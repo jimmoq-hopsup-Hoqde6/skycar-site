@@ -1,5 +1,5 @@
 """Read-only provider verification. Never accepts operator supplied budget evidence."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_CEILING
 import re
 from bounded_coding_pilot import MAX_CENTS, PilotError
@@ -58,38 +58,62 @@ class ProviderBilling:
     def __init__(self, client):
         self.client = client
 
+    def month_observed_spend(self, project, month):
+        """Unrounded observed provider spend for an ended UTC month (YYYY-MM).
+
+        The Costs API reports aggregate amounts for a time window; it does not
+        certify a month as finalized, so this is an observation with its window
+        and time, never a settlement receipt."""
+        if not re.fullmatch(r"proj_[A-Za-z0-9]+", project) or not re.fullmatch(r"20[0-9]{2}-(0[1-9]|1[0-2])", month):
+            raise PilotError("Invalid project or month")
+        start = datetime.strptime(month + '-01', '%Y-%m-%d').replace(tzinfo=timezone.utc)
+        end = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
+        if end > datetime.now(timezone.utc):
+            raise PilotError("Month has not ended")
+        with diagnostic_gate('billing_costs'):
+            total = self._costs(project, int(start.timestamp()), int(end.timestamp()))
+        return {'usd': total, 'window_start_utc': start.isoformat(), 'window_end_utc': end.isoformat(),
+                'observed_at_utc': datetime.now(timezone.utc).isoformat()}
+
     def verify(self, project, requested, require_headroom=True):
         if not re.fullmatch(r"proj_[A-Za-z0-9]+", project):
             raise PilotError("Invalid project ID")
         with diagnostic_gate('billing_costs'):
             now = datetime.now(timezone.utc)
             start = int(now.replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp())
-            total = Decimal(0)
-            page = None
-            seen = set()
-            for _ in range(10):
-                options = {"page": page} if page is not None else {}
-                costs = self.client.admin.organization.usage.costs(
-                    start_time=start, end_time=int(now.timestamp()) + 1,
-                    project_ids=[project], group_by=["project_id"], limit=31, **options)
-                for bucket in costs.data:
-                    for row in bucket.results:
-                        if (row.object != "organization.costs.result" or row.project_id != project
-                                or row.amount is None or row.amount.currency != "usd"
-                                or type(row.amount.value) not in (int, float)):
-                            raise PilotError("Unverifiable project cost data")
-                        value = Decimal(str(row.amount.value))
-                        if not value.is_finite():
-                            raise PilotError("Invalid cost amount")
-                        total += max(value, Decimal(0))
-                if costs.has_more is False:
-                    break
-                page = costs.next_page
-                if not isinstance(page, str) or not page or page in seen:
-                    raise PilotError("Unverifiable cost pagination")
-                seen.add(page)
-            else:
-                raise PilotError("Project cost pagination exceeds bounds")
+            total = self._costs(project, start, int(now.timestamp()) + 1)
+        return self._proof(project, requested, require_headroom, total)
+
+    def _costs(self, project, start, end):
+        total = Decimal(0)
+        page = None
+        seen = set()
+        for _ in range(10):
+            options = {"page": page} if page is not None else {}
+            costs = self.client.admin.organization.usage.costs(
+                start_time=start, end_time=end,
+                project_ids=[project], group_by=["project_id"], limit=31, **options)
+            for bucket in costs.data:
+                for row in bucket.results:
+                    if (row.object != "organization.costs.result" or row.project_id != project
+                            or row.amount is None or row.amount.currency != "usd"
+                            or type(row.amount.value) not in (int, float)):
+                        raise PilotError("Unverifiable project cost data")
+                    value = Decimal(str(row.amount.value))
+                    if not value.is_finite():
+                        raise PilotError("Invalid cost amount")
+                    total += max(value, Decimal(0))
+            if costs.has_more is False:
+                break
+            page = costs.next_page
+            if not isinstance(page, str) or not page or page in seen:
+                raise PilotError("Unverifiable cost pagination")
+            seen.add(page)
+        else:
+            raise PilotError("Project cost pagination exceeds bounds")
+        return total
+
+    def _proof(self, project, requested, require_headroom, total):
         with diagnostic_gate('billing_project'):
             record = self.client.admin.organization.projects.retrieve(project)
             if record.id != project or record.status != "active":

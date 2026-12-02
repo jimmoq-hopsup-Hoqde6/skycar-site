@@ -5,7 +5,7 @@ on:
     inputs:
       operation:
         type: choice
-        options: [preflight, initialize-ledger, verify-billing, release-reservation, run]
+        options: [preflight, initialize-ledger, verify-billing, release-reservation, reconcile-reservation, run]
         default: preflight
         required: true
       approved_sha:
@@ -17,7 +17,7 @@ on:
         type: string
         required: false
       release_run_id:
-        description: release-reservation only - the exact failed executor run whose pre-artifact reservation to release
+        description: release-reservation / reconcile-reservation only - the exact failed executor run whose pre-artifact reservation to release
         type: string
         required: false
       budget_cents:
@@ -130,6 +130,35 @@ jobs:
           python3 scripts/autonomy/executor_pipeline.py release-reservation
           --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
           --release-run-id "$RELEASE_RUN_ID" --evidence "$RUNNER_TEMP/failed-evidence"
+  reconcile:
+    needs: preflight
+    if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (inputs.operation == 'reconcile-reservation')"
+    environment: skycar-agent-pilot
+    permissions:
+      contents: write # Trusted controller writes only its durable ledger Git ref.
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned controller dependencies before credential injection
+        run: python3 -m pip install -r scripts/autonomy/requirements-pilot.txt
+      - name: Reconcile a failed reservation from a closed month, keeping record and budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKYCAR_OPENAI_ORGANIZATION_ID: ${{ vars.SKYCAR_OPENAI_ORGANIZATION_ID }}
+          SKYCAR_OPENAI_BILLING_READ_KEY: ${{ secrets.SKYCAR_OPENAI_BILLING_READ_KEY }}
+          # Session listing only; no session creation or model input.
+          SKYCAR_OPENAI_CODING_KEY: ${{ secrets.SKYCAR_OPENAI_CODING_KEY }}
+          # Owner's dated dashboard check (no secrets), bound to run/session/project/month.
+          SKYCAR_OWNER_RECONCILIATION: ${{ vars.SKYCAR_OWNER_RECONCILIATION }}
+        run: >-
+          python3 scripts/autonomy/executor_pipeline.py reconcile-reservation
+          --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
+          --release-run-id "$RELEASE_RUN_ID"
   coding:
     needs: preflight
     if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (inputs.operation == 'initialize-ledger' || inputs.operation == 'run')"

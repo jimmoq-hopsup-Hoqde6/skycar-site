@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Reviewed one-task pipeline. Default is offline preflight; no issue polling or schedule."""
 import argparse
+from decimal import Decimal
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import time
 import urllib.parse
@@ -146,6 +149,216 @@ def ensure_session_absent(client, session_id):
         return True
 
 
+def require_failed_executor_run(github, failed_run_id, run_id):
+    with diagnostic_gate('failed_run'):
+        if not re.fullmatch(r'[1-9][0-9]*', failed_run_id or '') or failed_run_id == run_id:
+            raise pilot.PilotError('A different, exact failed run is required')
+        run = github.request('GET', PREFIX + '/actions/runs/' + failed_run_id)
+        if (str(run.get('id')) != failed_run_id or run.get('status') != 'completed'
+                or run.get('conclusion') not in FAILED_CONCLUSIONS
+                or run.get('path') != '.github/workflows/skycar-technician-executor.yml'
+                or run.get('event') != 'workflow_dispatch' or run.get('head_branch') != 'main'):
+            raise pilot.PilotError('Run is not a completed, failed technician executor run')
+    return run
+
+
+def active_reservation(github, project, failed_run_id):
+    ledger = Ledger(github, project)
+    with diagnostic_gate('ledger_release'):
+        _, state = ledger.load()
+        key = state['active']
+        entry = state['tasks'].get(key) if key else None
+        if entry is None or entry['phase'] != 'reserved' or entry['run_id'] != failed_run_id:
+            raise pilot.PilotError('Only the active pre-artifact reservation of that run can be released')
+    return ledger, key, entry
+
+
+RECOVERY_DIR = Path('scripts/autonomy/recovery')
+MANIFEST_FIELDS = {
+    'version', 'kind', 'repository', 'failed_run_id', 'project_id', 'task_id', 'source_sha',
+    'request_fingerprint', 'ledger_key', 'ledger_parent', 'owner_acceptance_sha256', 'budget_cents',
+    'reservation_month', 'session_id', 'session_id_source', 'failure', 'pre_run_baseline',
+    'post_run_observation', 'max_accepted_added_cost_usd'}
+BASELINE_FIELDS = {'observed_spend_cents', 'rounding', 'lower_bound_exclusive_usd',
+                   'upper_bound_inclusive_usd', 'source_run_id', 'verified_at_utc'}
+
+
+def usd(value):
+    if not isinstance(value, str) or not re.fullmatch(r'[0-9]+\.[0-9]{2}', value):
+        raise pilot.PilotError('Invalid USD amount')
+    return Decimal(value)
+
+
+def recovery_manifest(root, sha, failed_run_id):
+    """Historical facts of one failed run, read from the reviewed commit itself."""
+    with diagnostic_gate('recovery_manifest'):
+        if not re.fullmatch(r'[1-9][0-9]*', failed_run_id or '') or not re.fullmatch(r'[a-f0-9]{40}', sha):
+            raise pilot.PilotError('Invalid failed run id or source')
+        spec = f'{sha}:{(RECOVERY_DIR / f"run-{failed_run_id}.json").as_posix()}'
+        kind = subprocess.run(['git', '-C', str(root), 'cat-file', '-t', spec],
+                              capture_output=True, text=True, timeout=30)
+        if kind.returncode != 0 or kind.stdout.strip() != 'blob':
+            raise pilot.PilotError('No reviewed recovery manifest for this run at the approved source')
+        raw = subprocess.run(['git', '-C', str(root), 'show', spec], capture_output=True,
+                             timeout=30, check=True).stdout
+        if len(raw) > 20_000:
+            raise pilot.PilotError('Recovery manifest too large')
+        try:
+            value = json.loads(raw)
+        except ValueError:
+            raise pilot.PilotError('Recovery manifest is not JSON')
+        base = value.get('pre_run_baseline') if type(value) is dict else None
+        if (type(value) is not dict or set(value) != MANIFEST_FIELDS or value['version'] != 1
+                or value['kind'] != 'skycar_reservation_recovery_manifest'
+                or value['repository'] != pilot.REPOSITORY or value['failed_run_id'] != failed_run_id
+                or not re.fullmatch(r'sess_[A-Za-z0-9]+', str(value['session_id']))
+                or not re.fullmatch(r'[a-f0-9]{40}', str(value['ledger_parent']))
+                or value['ledger_key'] != f"{value['task_id']}@{value['source_sha']}"
+                or type(base) is not dict or set(base) != BASELINE_FIELDS
+                or base['rounding'] != 'ceil_to_cent' or type(base['observed_spend_cents']) is not int
+                or usd(base['upper_bound_inclusive_usd']) != Decimal(base['observed_spend_cents']) / 100
+                or usd(base['lower_bound_exclusive_usd']) != usd(base['upper_bound_inclusive_usd']) - Decimal('0.01')
+                or not Decimal('0') < usd(value['max_accepted_added_cost_usd']) <= Decimal('0.05')):
+            raise pilot.PilotError('Recovery manifest is malformed')
+        return value, hashlib.sha256(raw).hexdigest()
+
+
+def manifest_matches_ledger(manifest, project, parent, key, entry):
+    with diagnostic_gate('recovery_manifest'):
+        if (manifest['project_id'] != project or parent != manifest['ledger_parent']
+                or key != manifest['ledger_key'] or entry['run_id'] != manifest['failed_run_id']
+                or entry['fingerprint'] != manifest['request_fingerprint']
+                or entry['budget_cents'] != manifest['budget_cents']
+                or entry['month'] != manifest['reservation_month']
+                or entry.get('owner_risk_acceptance', {}).get('attestation_sha256')
+                != manifest['owner_acceptance_sha256']):
+            raise pilot.PilotError('Ledger no longer matches the reviewed recovery manifest')
+
+
+OWNER_RECONCILIATION_FIELDS = {
+    'version', 'attestation_type', 'repository', 'reviewer', 'failed_run_id',
+    'recovery_manifest_sha256', 'dashboard_sessions_empty', 'accepts_added_cost_below_usd',
+    'verified_at_utc', 'expires_at_utc'}
+
+
+def owner_reconciliation(raw, manifest, manifest_sha, now=None):
+    """Owner's dated dashboard check and bounded-uncertainty acceptance. It attests
+    the check only; historical facts come from the reviewed manifest."""
+    with diagnostic_gate('owner_reconciliation'):
+        try:
+            value = json.loads(raw or '')
+            verified = datetime.fromisoformat(value['verified_at_utc'])
+            expires = datetime.fromisoformat(value['expires_at_utc'])
+        except (KeyError, TypeError, ValueError):
+            raise pilot.PilotError('Owner reconciliation is not valid')
+        now = now or datetime.now(timezone.utc)
+        if (type(value) is not dict or set(value) != OWNER_RECONCILIATION_FIELDS or value['version'] != 1
+                or value['attestation_type'] != 'owner_reservation_reconciliation'
+                or value['repository'] != pilot.REPOSITORY
+                or value['reviewer'] != pilot.REPOSITORY.split('/')[0]
+                or value['failed_run_id'] != manifest['failed_run_id']
+                or value['recovery_manifest_sha256'] != manifest_sha
+                or value['dashboard_sessions_empty'] is not True
+                or value['accepts_added_cost_below_usd'] != manifest['max_accepted_added_cost_usd']
+                or verified.utcoffset() != timedelta(0) or expires.utcoffset() != timedelta(0)
+                or not verified <= now <= expires or expires - verified > timedelta(hours=24)):
+            raise pilot.PilotError('Owner reconciliation does not match this recovery')
+        return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+def session_not_listed(client, session_id):
+    """Provider listing with the coding key must succeed, be complete, and omit the session."""
+    with diagnostic_gate('session_absence'):
+        page = client.beta.agents.sessions.list(limit=100)
+        has_more = getattr(page, 'has_more', None)
+        if has_more is None and callable(getattr(page, 'has_next_page', None)):
+            has_more = page.has_next_page()
+        if has_more is not False:
+            raise pilot.PilotError('Provider session listing is not complete')
+        if session_id in {getattr(item, 'id', None) for item in page.data}:
+            raise pilot.PilotError('Session is still listed; use release-reservation')
+        return False
+
+
+def added_cost_bound(manifest, observed):
+    """Upper bound on cost added after the rounded pre-run baseline.
+
+    The baseline was rounded up to a cent, so the true pre-run spend is only
+    known to lie in (lower, upper]. Added cost is therefore strictly below
+    observed - lower; zero added cost is never proven from this data."""
+    with diagnostic_gate('billing_verification'):
+        base = manifest['pre_run_baseline']
+        lower = usd(base['lower_bound_exclusive_usd'])
+        if type(observed['usd']) is not Decimal or not observed['usd'].is_finite():
+            raise pilot.PilotError('Unverifiable observed spend')
+        if observed['usd'] <= lower:
+            raise pilot.PilotError('Observed month spend is below the reviewed baseline; inconsistent')
+        bound = observed['usd'] - lower
+        if bound > usd(manifest['max_accepted_added_cost_usd']):
+            raise pilot.PilotError('Possible added cost exceeds the accepted bound; provider reconciliation required')
+        return bound
+
+
+def reconcile_failed_reservation(sha, project, failed_run_id, github, billing, coding_client, raw,
+                                 root='.', now=None):
+    """Owner-approved, protected recovery when the automatic release is impossible.
+
+    Historical facts come only from the reviewed recovery manifest committed at
+    the approved SHA, bound to the exact current ledger commit. The owner attests
+    a dated dashboard check and accepts a bounded, explicitly unproven added-cost
+    uncertainty. The record, owner marker and reserved budget stay."""
+    run_id = workflow_context(sha, enabled=False)
+    with diagnostic_gate('current_main'):
+        if github.main() != sha:
+            raise pilot.PilotError('Approved source is no longer current main')
+    with diagnostic_gate('environment_protection'):
+        github.environment()
+    manifest, manifest_sha = recovery_manifest(root, sha, failed_run_id)
+    run = require_failed_executor_run(github, failed_run_id, run_id)
+    ledger = Ledger(github, project)
+    with diagnostic_gate('ledger_release'):
+        parent, state = ledger.load()
+        key = state['active']
+        entry = state['tasks'].get(key) if key else None
+        if entry is None or entry['phase'] != 'reserved' or entry['run_id'] != failed_run_id:
+            raise pilot.PilotError('Only the active pre-artifact reservation of that run can be released')
+    manifest_matches_ledger(manifest, project, parent, key, entry)
+    now = now or datetime.now(timezone.utc)
+    with diagnostic_gate('ledger_release'):
+        if entry['month'] >= now.strftime('%Y-%m'):
+            raise pilot.PilotError('Reservation month has not ended')
+    owner_digest = owner_reconciliation(raw, manifest, manifest_sha, now)
+    listed = session_not_listed(coding_client, manifest['session_id'])
+    with diagnostic_gate('billing_verification'):
+        observed = billing.month_observed_spend(project, entry['month'])
+    bound = added_cost_bound(manifest, observed)
+    with diagnostic_gate('billing_verification'):
+        proof = billing.verify(project, 1, False)
+    release = {'released_by_run_id': run_id, 'failed_run_conclusion': run['conclusion'],
+               'observed_spend_cents': proof['observed_spend_cents'],
+               'limit_cents': proof['limit_cents'], 'verified_at_utc': proof['verified_at_utc'],
+               'session_id': manifest['session_id'], 'session_absent_confirmed': False,
+               'reconciliation': {
+                   'recovery_manifest_sha256': manifest_sha,
+                   'owner_reconciliation_sha256': owner_digest,
+                   'provider_session_listed': listed,
+                   'reservation_month_window': [observed['window_start_utc'], observed['window_end_utc']],
+                   'reservation_month_observed_spend_usd': str(observed['usd']),
+                   'reservation_month_observed_at_utc': observed['observed_at_utc'],
+                   'pre_run_baseline_cents': manifest['pre_run_baseline']['observed_spend_cents'],
+                   'added_cost_upper_bound_exclusive_usd': str(bound),
+                   'accepted_added_cost_below_usd': manifest['max_accepted_added_cost_usd'],
+                   'zero_cost_proven': False}}
+    with diagnostic_gate('ledger_release'):
+        key = ledger.release(failed_run_id, release, expected_parent=parent)
+    return {'status': 'reservation_reconciled_RECORD_KEPT', 'task': key, 'failed_run_id': failed_run_id,
+            'session_id': manifest['session_id'], 'recovery_manifest_sha256': manifest_sha,
+            'reservation_month_observed_spend_usd': str(observed['usd']),
+            'added_cost_upper_bound_exclusive_usd': str(bound), 'zero_cost_proven': False,
+            'observed_spend_cents': proof['observed_spend_cents'],
+            'remaining_headroom_cents': proof['limit_cents'] - proof['observed_spend_cents']}
+
+
 def release_failed_reservation(sha, project, failed_run_id, github, billing, coding_client, evidence):
     """Owner-approved, protected: free the lease of one failed pre-artifact run.
 
@@ -158,22 +371,8 @@ def release_failed_reservation(sha, project, failed_run_id, github, billing, cod
             raise pilot.PilotError('Approved source is no longer current main')
     with diagnostic_gate('environment_protection'):
         github.environment()
-    with diagnostic_gate('failed_run'):
-        if not re.fullmatch(r'[1-9][0-9]*', failed_run_id or '') or failed_run_id == run_id:
-            raise pilot.PilotError('A different, exact failed run is required')
-        run = github.request('GET', PREFIX + '/actions/runs/' + failed_run_id)
-        if (str(run.get('id')) != failed_run_id or run.get('status') != 'completed'
-                or run.get('conclusion') not in FAILED_CONCLUSIONS
-                or run.get('path') != '.github/workflows/skycar-technician-executor.yml'
-                or run.get('event') != 'workflow_dispatch' or run.get('head_branch') != 'main'):
-            raise pilot.PilotError('Run is not a completed, failed technician executor run')
-    ledger = Ledger(github, project)
-    with diagnostic_gate('ledger_release'):
-        _, state = ledger.load()
-        key = state['active']
-        entry = state['tasks'].get(key) if key else None
-        if entry is None or entry['phase'] != 'reserved' or entry['run_id'] != failed_run_id:
-            raise pilot.PilotError('Only the active pre-artifact reservation of that run can be released')
+    run = require_failed_executor_run(github, failed_run_id, run_id)
+    ledger, key, entry = active_reservation(github, project, failed_run_id)
     session_id = failed_run_session(evidence, dict(entry, _key=key))
     session_absent = ensure_session_absent(coding_client, session_id)
     # Billing is read after the session is confirmed gone, so no turn can still be accruing.
@@ -336,7 +535,7 @@ def publish(root, sha, task_id, project, cents, token, evidence, validation, git
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('operation',choices=('preflight','initialize-ledger','verify-billing','release-reservation',
-                                             'execute','validate','publish'))
+                                             'reconcile-reservation','execute','validate','publish'))
     parser.add_argument('--release-run-id',default='')
     parser.add_argument('--root',type=Path,default=Path.cwd())
     parser.add_argument('--sha',required=True)
@@ -403,6 +602,22 @@ def main():
                             base_url='https://api.openai.com/v1', max_retries=0, timeout=30) as coder:
                     result = release_failed_reservation(args.sha, args.project_id, args.release_run_id,
                         GitHub(os.environ.get('GH_TOKEN')), ProviderBilling(admin), coder, args.evidence)
+        elif args.operation=='reconcile-reservation':
+            with diagnostic_gate('credentials'):
+                from openai import OpenAI
+                org = os.environ.get('SKYCAR_OPENAI_ORGANIZATION_ID', '')
+                key = os.environ.get('SKYCAR_OPENAI_BILLING_READ_KEY')
+                coding_key = os.environ.get('SKYCAR_OPENAI_CODING_KEY')
+                if not re.fullmatch(r'org-[A-Za-z0-9]+', org) or not key or not coding_key:
+                    raise pilot.PilotError('Organization, billing-read and coding credentials required')
+                # Coding client: session listing only; never creates sessions or turns.
+                with OpenAI(admin_api_key=key, organization=org, base_url='https://api.openai.com/v1',
+                            max_retries=BILLING_READ_RETRIES, timeout=20) as admin, \
+                     OpenAI(api_key=coding_key, project=args.project_id, organization=org,
+                            base_url='https://api.openai.com/v1', max_retries=0, timeout=30) as coder:
+                    result = reconcile_failed_reservation(args.sha, args.project_id, args.release_run_id,
+                        GitHub(os.environ.get('GH_TOKEN')), ProviderBilling(admin), coder,
+                        os.environ.get('SKYCAR_OWNER_RECONCILIATION'), root=args.root)
         elif args.operation=='execute':
             require_approval(token,args.approved_fingerprint)
             workflow_context(args.sha)

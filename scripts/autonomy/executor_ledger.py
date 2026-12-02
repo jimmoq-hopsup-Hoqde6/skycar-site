@@ -6,6 +6,7 @@ Initialization is a separate protected operator action; missing history never re
 from copy import deepcopy
 from datetime import datetime, timezone
 import json
+from decimal import Decimal, InvalidOperation
 import re
 from executor_github import GitHubError, PREFIX
 from bounded_coding_pilot import MAX_CENTS, PilotError
@@ -30,8 +31,48 @@ def validate_owner_marker(marker):
         raise PilotError('Invalid durable owner acceptance')
 
 
+RECONCILIATION_FIELDS = {
+    'recovery_manifest_sha256', 'owner_reconciliation_sha256', 'provider_session_listed',
+    'reservation_month_window', 'reservation_month_observed_spend_usd',
+    'reservation_month_observed_at_utc', 'pre_run_baseline_cents',
+    'added_cost_upper_bound_exclusive_usd', 'accepted_added_cost_below_usd', 'zero_cost_proven'}
+
+
+def _decimal(value):
+    try:
+        number = Decimal(value) if isinstance(value, str) else None
+    except InvalidOperation:
+        number = None
+    if number is None or not number.is_finite():
+        raise PilotError('Invalid reconciled reservation evidence')
+    return number
+
+
 def validate_release(entry):
     release = entry.get('release')
+    # Two shapes: the session was seen then confirmed 404 (automatic), or, after the
+    # reservation month closed, owner dashboard reconciliation backed by final
+    # provider costs and a provider session listing (session_absent_confirmed False).
+    if type(release) is dict and release.get('session_absent_confirmed') is False:
+        recon = release.get('reconciliation')
+        if (set(release) != RELEASE_FIELDS | {'reconciliation'} or type(recon) is not dict
+                or set(recon) != RECONCILIATION_FIELDS
+                or any(not isinstance(recon[k], str) or not re.fullmatch(r'[a-f0-9]{64}', recon[k])
+                       for k in ('recovery_manifest_sha256', 'owner_reconciliation_sha256'))
+                or recon['provider_session_listed'] is not False
+                or recon['zero_cost_proven'] is not False  # rounded baseline: never proven
+                or type(recon['pre_run_baseline_cents']) is not int
+                or not 0 <= recon['pre_run_baseline_cents'] <= MAX_CENTS
+                or type(recon['reservation_month_window']) is not list
+                or len(recon['reservation_month_window']) != 2
+                or not all(isinstance(t, str) for t in recon['reservation_month_window'])
+                or not isinstance(recon['reservation_month_observed_at_utc'], str)
+                or not Decimal(0) < _decimal(recon['added_cost_upper_bound_exclusive_usd'])
+                <= _decimal(recon['accepted_added_cost_below_usd']) <= Decimal('0.05')
+                or _decimal(recon['reservation_month_observed_spend_usd']) < 0):
+            raise PilotError('Invalid reconciled reservation evidence')
+        release = {k: v for k, v in release.items() if k != 'reconciliation'}
+        release['session_absent_confirmed'] = True  # validated shape below; absence is reconciled
     if (type(release) is not dict or set(release) != RELEASE_FIELDS
             or not isinstance(release['released_by_run_id'], str)
             or not re.fullmatch(r'[1-9][0-9]*', release['released_by_run_id'])
@@ -217,9 +258,11 @@ class Ledger:
             state["active"] = None
         self.save(parent, state)
 
-    def release(self, run_id, release):
+    def release(self, run_id, release, expected_parent=None):
         """Free the lease of a pre-artifact reservation; keep its record and budget."""
         parent, state = self.load()
+        if expected_parent is not None and parent != expected_parent:
+            raise PilotError('Ledger changed since the recovery checks')
         key = state['active']
         entry = state['tasks'].get(key) if key else None
         if (entry is None or entry['phase'] != 'reserved' or entry['run_id'] != run_id

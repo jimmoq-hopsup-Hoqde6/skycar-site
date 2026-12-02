@@ -336,6 +336,45 @@ refund anything:
 * its full reserved budget still counts toward the month's 500-cent ceiling;
 * the same task/SHA can never be reserved again (a retry needs a new SHA).
 
+**Reconciliation after the reservation month has ended.** When the automatic
+release is impossible (the failed run's evidence artifact has expired, or the
+session is no longer visible so the see-delete-404 proof cannot be made), the
+protected `reconcile-reservation` operation (owner approval required) may free
+the same lease only when all hold:
+
+* **Reviewed recovery manifest.** `scripts/autonomy/recovery/run-<id>.json`,
+  read with `git show` from the approved commit (never the working tree), holds
+  the historical facts: project, run, task, source SHA, request fingerprint,
+  ledger key, the exact **ledger parent commit**, owner-acceptance digest,
+  budget, month, session id (with its source), failure, and the rounded pre-run
+  baseline with its source run. It is reviewed like code. Every fact must match
+  the current ledger exactly, and the release write is compare-and-swap on that
+  same parent, so any ledger change since review refuses.
+* **Owner check.** The Actions variable `SKYCAR_OWNER_RECONCILIATION` (no
+  secrets, at most 24 hours) attests only the dated dashboard check
+  (`dashboard_sessions_empty: true`) and accepts the manifest's bounded cost
+  uncertainty (`accepts_added_cost_below_usd`). It names the manifest by SHA-256
+  and cannot supply or change historical facts.
+* **Provider session listing.** The coding key's listing for the project
+  succeeds, is complete, and does not contain the manifest's session.
+* **Observed spend, bounded uncertainty.** The reservation month must have
+  ended (UTC). The Costs API reports aggregate amounts for a window and is not
+  a settlement receipt, so this is recorded as **observed** spend with its
+  window and observation time. The pre-run baseline survives only as a value
+  rounded up to a cent, so the true pre-run spend is known only to lie in
+  `(lower, upper]`. Added cost is therefore strictly below
+  `observed_unrounded - lower`; that bound must be positive and no higher than
+  the manifest's `max_accepted_added_cost_usd` (at most 0.05). Zero added cost
+  is **never** recorded as proven (`zero_cost_proven: false`). An observation
+  at or below the lower bound is inconsistent and blocks.
+
+The release is recorded with `session_absent_confirmed: false` and a
+`reconciliation` block holding the manifest and attestation digests,
+`provider_session_listed: false`, the month window, the unrounded observed
+spend and its time, the pre-run baseline, the added-cost upper bound and
+accepted bound, and `zero_cost_proven: false`. Record, owner marker and
+reserved budget stay, exactly as for an automatic release.
+
 A released owner attempt stays consumed. Another attempt requires a fresh
 owner acceptance whose optional `supersedes_run_id` names that exact released
 run; each released run can be superseded once, at most
