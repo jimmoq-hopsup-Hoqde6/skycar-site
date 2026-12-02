@@ -30,8 +30,28 @@ def validate_owner_marker(marker):
         raise PilotError('Invalid durable owner acceptance')
 
 
+RECONCILIATION_FIELDS = {'reservation_month_final_spend_cents', 'pre_run_spend_cents',
+                         'owner_reconciliation_sha256', 'provider_session_listed'}
+
+
 def validate_release(entry):
     release = entry.get('release')
+    # Two shapes: the session was seen then confirmed 404 (automatic), or, after the
+    # reservation month closed, owner dashboard reconciliation backed by final
+    # provider costs and a provider session listing (session_absent_confirmed False).
+    if type(release) is dict and release.get('session_absent_confirmed') is False:
+        recon = release.get('reconciliation')
+        if (set(release) != RELEASE_FIELDS | {'reconciliation'} or type(recon) is not dict
+                or set(recon) != RECONCILIATION_FIELDS
+                or type(recon['reservation_month_final_spend_cents']) is not int
+                or type(recon['pre_run_spend_cents']) is not int
+                or not 0 <= recon['reservation_month_final_spend_cents'] <= recon['pre_run_spend_cents'] <= MAX_CENTS
+                or not isinstance(recon['owner_reconciliation_sha256'], str)
+                or not re.fullmatch(r'[a-f0-9]{64}', recon['owner_reconciliation_sha256'])
+                or recon['provider_session_listed'] is not False):
+            raise PilotError('Invalid reconciled reservation evidence')
+        release = {k: v for k, v in release.items() if k != 'reconciliation'}
+        release['session_absent_confirmed'] = True  # validated shape below; absence is reconciled
     if (type(release) is not dict or set(release) != RELEASE_FIELDS
             or not isinstance(release['released_by_run_id'], str)
             or not re.fullmatch(r'[1-9][0-9]*', release['released_by_run_id'])

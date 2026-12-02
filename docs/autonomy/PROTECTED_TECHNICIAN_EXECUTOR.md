@@ -336,6 +336,29 @@ refund anything:
 * its full reserved budget still counts toward the month's 500-cent ceiling;
 * the same task/SHA can never be reserved again (a retry needs a new SHA).
 
+**Reconciliation after the reservation month closes.** When the automatic
+release is impossible (the failed run's evidence artifact has expired, or the
+session is no longer visible so the see-delete-404 proof cannot be made), the
+protected `reconcile-reservation` operation (owner approval required) may free
+the same lease only when all hold:
+
+* the reservation's month has ended (UTC), so its provider costs are final;
+* the Actions variable `SKYCAR_OWNER_RECONCILIATION` holds the owner's dated
+  dashboard check (no secrets), valid for at most 24 hours and bound to the
+  repository, owner, project, failed run, session id and reservation month,
+  with `dashboard_sessions_empty: true` and the owner-recorded
+  `pre_run_spend_cents`;
+* the coding key's provider session listing for the project succeeds, is
+  complete, and does not contain the session;
+* final provider spend for the reservation month is no higher than
+  `pre_run_spend_cents`, i.e. the failed run added no cost. Otherwise it stays
+  blocked for provider support.
+
+The release is recorded with `session_absent_confirmed: false` and a
+`reconciliation` block (final month spend, pre-run spend, attestation digest,
+`provider_session_listed: false`). Record, owner marker and reserved budget
+stay, exactly as for an automatic release.
+
 A released owner attempt stays consumed. Another attempt requires a fresh
 owner acceptance whose optional `supersedes_run_id` names that exact released
 run; each released run can be superseded once, at most
