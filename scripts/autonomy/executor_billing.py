@@ -58,17 +58,22 @@ class ProviderBilling:
     def __init__(self, client):
         self.client = client
 
-    def month_spend_cents(self, project, month):
-        """Final provider spend for a closed UTC month (YYYY-MM), rounded up to cents."""
+    def month_observed_spend(self, project, month):
+        """Unrounded observed provider spend for an ended UTC month (YYYY-MM).
+
+        The Costs API reports aggregate amounts for a time window; it does not
+        certify a month as finalized, so this is an observation with its window
+        and time, never a settlement receipt."""
         if not re.fullmatch(r"proj_[A-Za-z0-9]+", project) or not re.fullmatch(r"20[0-9]{2}-(0[1-9]|1[0-2])", month):
             raise PilotError("Invalid project or month")
         start = datetime.strptime(month + '-01', '%Y-%m-%d').replace(tzinfo=timezone.utc)
         end = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
         if end > datetime.now(timezone.utc):
-            raise PilotError("Month is not closed")
+            raise PilotError("Month has not ended")
         with diagnostic_gate('billing_costs'):
             total = self._costs(project, int(start.timestamp()), int(end.timestamp()))
-        return int((total * 100).to_integral_value(rounding=ROUND_CEILING))
+        return {'usd': total, 'window_start_utc': start.isoformat(), 'window_end_utc': end.isoformat(),
+                'observed_at_utc': datetime.now(timezone.utc).isoformat()}
 
     def verify(self, project, requested, require_headroom=True):
         if not re.fullmatch(r"proj_[A-Za-z0-9]+", project):

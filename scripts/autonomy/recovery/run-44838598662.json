@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "kind": "skycar_reservation_recovery_manifest",
+  "repository": "jimmoq-hopsup-Hoqde6/skycar-site",
+  "failed_run_id": "44838598662",
+  "project_id": "proj_6X0oPYbwi6a70uC4NP5AXiso",
+  "task_id": "technician-command-account-v1",
+  "source_sha": "7134f92cfcf458f5f76b1d51e500dd8f2a0e800e",
+  "request_fingerprint": "3172ccd6b0e79a6904fa37e50fa024731f84c219f467a6f0e4223c3bac5f7b2a",
+  "ledger_key": "technician-command-account-v1@7134f92cfcf458f5f76b1d51e500dd8f2a0e800e",
+  "ledger_parent": "4cea51eb3c4140b1403009c1963bb4c216af7006",
+  "owner_acceptance_sha256": "18ff6d1ac96f7346a41597d8a574dc28cea18e5f262e73795594924b991719a8",
+  "budget_cents": 313,
+  "reservation_month": "2026-11",
+  "session_id": "sess_0b3601bf748c0fc8806b00dc9ece44819aa834774b31465e2f",
+  "session_id_source": "run/state.json of the failed run's technician-coding-evidence artifact (since expired), as recorded by the reviewer of PR #131; not present in surviving run logs",
+  "failure": {
+    "stage": "coding_session",
+    "http_status": 401,
+    "provider_request_id": "req_befe07774bea4eaeb18b2d422de1e532"
+  },
+  "pre_run_baseline": {
+    "observed_spend_cents": 187,
+    "rounding": "ceil_to_cent",
+    "lower_bound_exclusive_usd": "1.86",
+    "upper_bound_inclusive_usd": "1.87",
+    "source_run_id": "44830488983",
+    "verified_at_utc": "2026-11-20T22:38:27.494961+00:00"
+  },
+  "post_run_observation": {
+    "observed_spend_cents": 187,
+    "source_run_id": "44844739770",
+    "verified_at_utc": "2026-11-21T00:38:55.103777+00:00"
+  },
+  "max_accepted_added_cost_usd": "0.01"
+}
