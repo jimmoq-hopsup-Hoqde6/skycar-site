@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "task_id": "auth-workspace-landing-v1",
+  "status": "proposed_acceptance_inputs_not_execution_authorization",
+  "default_cases": [
+    {"id": "customer", "roles": ["customer"], "destination": "/garage"},
+    {"id": "technician", "roles": ["technician"], "destination": "/technician/jobs"},
+    {"id": "operations", "roles": ["admin"], "destination": "/operations/care"},
+    {"id": "technician_customer", "roles": ["customer", "technician"], "destination": "/technician/jobs"},
+    {"id": "operations_technician", "roles": ["technician", "admin"], "destination": "/operations/care"},
+    {"id": "operations_all", "roles": ["customer", "admin", "technician"], "destination": "/operations/care"},
+    {"id": "duplicates", "roles": ["technician", "technician", "customer"], "destination": "/technician/jobs"},
+    {"id": "empty", "roles": [], "destination": "/garage"},
+    {"id": "fleet_member", "roles": ["fleet_member"], "destination": "/garage"},
+    {"id": "fleet_admin", "roles": ["fleet_admin", "customer"], "destination": "/garage"}
+  ],
+  "invalid_role_cases": [
+    {"id": "unknown_role", "roles": ["superadmin"]},
+    {"id": "unknown_with_known", "roles": ["admin", "superadmin"]},
+    {"id": "wrong_case", "roles": ["ADMIN"]},
+    {"id": "not_array", "roles": "admin"},
+    {"id": "null", "roles": null},
+    {"id": "non_string", "roles": [true]}
+  ],
+  "explicit_return_cases": [
+    {"id": "garage_return", "next": "/garage/jobs", "destination": "/garage/jobs"},
+    {"id": "technician_return", "next": "/technician/jobs", "destination": "/technician/jobs"},
+    {"id": "operations_return", "next": "/operations/care", "destination": "/operations/care"},
+    {"id": "journey_return", "next": "/care/journey/11111111-1111-4111-8111-111111111111?from=receipt#photos", "destination": "/care/journey/11111111-1111-4111-8111-111111111111?from=receipt#photos"}
+  ],
+  "rejected_return_cases": [
+    {"id": "foreign_origin", "next": "https://evil.test/"},
+    {"id": "protocol_relative", "next": "//evil.test/"},
+    {"id": "backslash", "next": "/\\evil.test/"},
+    {"id": "api", "next": "/api/v1/garage/vehicles"},
+    {"id": "operations_sibling", "next": "/operations/care-other"},
+    {"id": "operations_child", "next": "/operations/care/child"},
+    {"id": "operations_traversal", "next": "/operations/care/../secrets"},
+    {"id": "encoded_traversal", "next": "/operations/care/%2e%2e/secrets"},
+    {"id": "control_character", "next": "/garage\n"},
+    {"id": "wrong_type", "next": {"role": "admin"}}
+  ]
+}
