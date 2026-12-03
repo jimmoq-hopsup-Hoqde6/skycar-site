@@ -8,6 +8,8 @@ This is an operational preparation team with an external background schedule, no
 
 The nine roles are project manager, product designer, customer app developer, technician app developer, backend developer, QA tester, security reviewer, release engineer and advisory code reviewer. The ninth role supplies technical review; qualified independent human approval remains a separate gate.
 
+Marcel subsequently requested autonomous operation. See [AUTONOMY.md](AUTONOMY.md) for the hourly operating cycle, spending boundaries and concrete dependencies for recurring coding. The schedule can run preparation without a new chat instruction; paid execution still requires the existing protected path and reviewed recurring-run authority.
+
 ## Current queue
 
 1. Workspace landing #140: await current-head independent review and integration of executor PR #142; fresh run-specific approvals remain required.
