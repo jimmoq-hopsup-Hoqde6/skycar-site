@@ -86,7 +86,33 @@ function signInInput(value) {
     || password.length < 1 || password.length > 1024) {
     fault('VALIDATION_FAILED', 400, 'Check the sign-in details.');
   }
-  return { email, password, redirectTo: safeReturnPath(input.next) };
+  return { email, password, redirectTo: safeReturnPath(input.next, null) };
+}
+
+const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const WORKSPACE_ROLES = new Set(['customer', 'technician', 'fleet_member', 'fleet_admin', 'admin']);
+
+async function defaultWorkspace(client, signedInUser) {
+  function unavailable() {
+    fault('AUTH_UNAVAILABLE', 503, 'Unable to open your workspace. Please try again.', { retryable: true });
+  }
+  try {
+    const verified = await client.auth.getUser();
+    const user = verified?.data?.user;
+    if (verified?.error || !user || typeof user.id !== 'string' || !USER_ID_PATTERN.test(user.id)
+      || signedInUser?.id !== user.id) unavailable();
+    const result = await client.from('user_roles').select('user_id,role').eq('user_id', user.id);
+    if (result?.error || !Array.isArray(result?.data) || result.data.length > 100) unavailable();
+    const roles = new Set();
+    for (const row of result.data) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)
+        || row.user_id !== user.id || typeof row.role !== 'string' || !WORKSPACE_ROLES.has(row.role)) unavailable();
+      roles.add(row.role);
+    }
+    return roles.has('admin') ? '/operations/care' : roles.has('technician') ? '/technician/jobs' : '/garage';
+  } catch {
+    unavailable();
+  }
 }
 
 export function createAuthHandlers(dependencies, boundaryOptions = {}) {
@@ -95,9 +121,10 @@ export function createAuthHandlers(dependencies, boundaryOptions = {}) {
       return withApiBoundary(request, API_ROUTE_TEMPLATES.authSignIn, async () => {
         const { email, password, redirectTo } = signInInput(await readJson(request));
         const client = await dependencies.connect();
-        const { error } = await client.auth.signInWithPassword({ email, password });
+        const { data, error } = await client.auth.signInWithPassword({ email, password });
         if (error) fault('INVALID_CREDENTIALS', 401, 'Email or password is incorrect.');
-        return apiResult({ redirectTo }, { headers: { Vary: 'Cookie' } });
+        const destination = redirectTo ?? await defaultWorkspace(client, data?.user);
+        return apiResult({ redirectTo: destination }, { headers: { Vary: 'Cookie' } });
       }, boundaryOptions);
     },
 
