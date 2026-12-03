@@ -1,7 +1,12 @@
 # Next supervised bot task: authenticated workspace landing
 
-Status: executor implementation prepared for independent review; NOT approved for execution or dispatched.
-The new task requires independent security attestation; the historical D-009 owner exception is not accepted.
+Status: executor implementation merged through #142; the separate D-010 owner
+alternative remains proposed and unsigned. No new paid run is approved or
+dispatched by this document.
+The independent security-attestation path remains available. Proposed D-010 adds
+one task-specific owner-risk alternative (at most 300 US cents), pending personal
+owner policy acceptance and protected integration; no acceptance is active from
+this document. The historical D-009 owner exception is not accepted.
 Issue: #140.
 Proposed task ID: `auth-workspace-landing-v1`.
 Dependency: independently accepted operations return-link fix #138.
@@ -145,9 +150,12 @@ Prepare a separate reviewed implementation covering all of these together:
 Only after that implementation and #138 have independent review, required CI,
 merge and offline preflight can a new run be prepared with the current provider
 headroom. The selected path requires a fresh independent security attestation for source and
-policy, a new approved request fingerprint bound to source/task/project/budget, and
-the protected environment approval for that run. There is no owner-risk exception
-for this task; D-009 remains limited to the original pilot.
+policy, or the exact-run D-010 owner-risk acceptance described in
+`docs/autonomy/WORKSPACE_OWNER_APPROVAL.md` after that separate policy is accepted
+and integrated. Both paths require a new approved request fingerprint bound to
+source/task/project/budget and protected environment approval for that run.
+D-010 permits only one attempt at at most 300 US cents and asserts no independent
+audit. D-009 remains limited to the original pilot.
 No workflow/run number, budget or acceptance from the completed pilot is reused.
 
 ## Definition of done
