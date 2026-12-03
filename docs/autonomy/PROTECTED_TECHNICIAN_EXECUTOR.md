@@ -84,6 +84,19 @@ claim that the controller reads Vercel account settings itself. It expires withi
 expiry during publication leaves the durable lease blocked without creating a ref.
 No live attestation is installed by this PR.
 
+### Proposed D-010 alternative for the workspace task
+
+Marcel requested a different approval arrangement on 3 December 2026 because no
+separate technical reviewer is available. The proposed D-010 path in
+[WORKSPACE_OWNER_APPROVAL.md](WORKSPACE_OWNER_APPROVAL.md) permits one supervised
+`auth-workspace-landing-v1` run for at most 300 US cents only after personal owner
+policy acceptance, protected integration and a separate exact-run acceptance.
+It explicitly records `independent_review=false` and
+`external_integrations_audited=false`; the owner accepts unverified external
+build risk rather than certifying an independent audit. No active acceptance is
+installed by this proposal. The original independent schema below remains
+unchanged. D-009 remains restricted to its original technician task.
+
 The protected environment variable is a JSON object with exactly these fields
 (replace placeholders only after the independent live audit):
 
@@ -102,9 +115,9 @@ The protected environment variable is a JSON object with exactly these fields
 
 The reviewer must differ from the repository owner. Retain the existing required
 environment review and no-admin-bypass controls; the JSON does not replace them.
-This original schema and its validation remain unchanged. The sole alternative is
-the explicit D-009 owner exception described below; owner acceptance must never be
-represented as independent review.
+This original schema and its validation remain unchanged. Task-specific owner
+exceptions are D-009 below and proposed D-010 in the linked workspace runbook;
+owner acceptance must never be represented as independent review.
 Source for Vercel's branch control:
 https://vercel.com/docs/project-configuration/git-configuration#gitdeploymentenabled
 

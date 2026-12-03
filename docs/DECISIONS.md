@@ -183,3 +183,48 @@ Moogly88 are not independent and must not be cited as independent approval.
 Marcel will review and merge the gate PR himself, create/save any individual
 acceptance himself, and separately approve the single run in GitHub Actions.
 No AI may sign or install an owner acceptance on his behalf.
+
+## D-010 — Proposed owner acceptance for one workspace-routing run
+Date: 2026-12-03
+Status: PROPOSED; implementation prepared for owner review; not accepted or active
+
+Marcel requested a different approval arrangement because a separate technical
+security reviewer is unavailable. Prepare an explicit owner-risk alternative for
+exactly one supervised `auth-workspace-landing-v1` invocation (issue #140), with
+an approved request of at most 300 US cents. This proposal does not activate it.
+
+The owner would acknowledge the assistant's evidence and personally accept the
+remaining unverified external build/integration risk. This is recorded as
+`attestation_type=owner_risk_acceptance`, `decision_id=D-010`,
+`independent_review=false` and `external_integrations_audited=false`.
+No independent audit is asserted. In particular, an unexpected third-party build
+could access credentials available to that integration; the US$3 request ceiling
+does not bound that credential or data exposure risk.
+
+The acceptance must bind exact current main, policy digest, workspace task,
+project, exact requested budget, request fingerprint and one numeric Actions run
+ID; validity is at most 24 hours. The owner must acknowledge the evidence,
+unverified external build risk, supervised draft-only scope and actual provider
+hard-limit verification. No assistant may sign or save the acceptance for him.
+
+An atomic ledger reservation consumes D-010 before session creation, permanently
+across source changes, run IDs and months. A failed, uncertain or released attempt
+still consumes it; D-010 has no supersession/retry path. Original D-009 records,
+its historical bounded recovery rules and the independent-attestation path remain
+unchanged. Global lease, cumulative monthly reservations of at most US$5, live
+provider headroom checks, no paid-client retry, cleanup, credential/network
+isolation, exact production transformation, trusted acceptance and draft-only
+publishing remain required.
+
+Required owner environment approvals, main-only execution and disabled admin
+bypass remain in place. This proposal does not remove branch protection, submit
+a review through another account, merge, deploy, enable unattended/repeated paid
+work, change secrets, run a migration or contact customers. Existing protected
+merge rules still apply. Owner risk acceptance is distinct from technical review.
+
+The owner must personally accept this concrete policy after inspecting the tested
+proposal, integrate it through the protected process, then create the separate
+run-bound acceptance and approve the waiting stages. See
+`docs/autonomy/WORKSPACE_OWNER_APPROVAL.md` for evidence, residual risk and the
+unsigned operational template. Future owner exceptions require a new decision
+and reviewed implementation; this one does not reset an earlier exception.

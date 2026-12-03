@@ -516,8 +516,10 @@ def publish(root, sha, task_id, project, cents, token, evidence, validation, git
             'head':branch,'base':'main','draft':True,'maintainer_can_modify':False,
             'body':f'Bounded AI task `{task_id}` for #{issue_number(task_id)}.\n\nBase: `{sha}`. '
                    f'Artifact SHA-256: `{digest}`.\n\n'
-                   + ('Build risk accepted by Marcel (@jimmoq-hopsup-Hoqde6) under D-009; '
+                   + (f"Build risk accepted by Marcel (@jimmoq-hopsup-Hoqde6) under {acceptance['decision_id']}; "
                       'owner_risk_acceptance, independent_review=false. One supervised pilot only.\n\n'
+                      + ('External integrations are not independently audited; the owner accepts '
+                         'the residual build risk.\n\n' if acceptance['decision_id'] == 'D-010' else '')
                       if acceptance is not None else '') +
                    'The scoped Node tests and fixed operator acceptance passed in a pinned '
                    'network-disabled container without credentials. Full application CI and '
@@ -554,7 +556,9 @@ def main():
                     'project_id':args.project_id,'budget_cents':args.budget_cents,'request_fingerprint':token,
                     'read_paths':spec.read_paths,'write_paths':spec.write_paths,
                     'build_policy_sha256':policy_digest(args.root,args.sha),
-                    'publication':('Requires current independent security attestation; D-009 is not valid for this task'
+                    'publication':('Requires current independent security attestation or one-run owner risk acceptance '
+                                   '(D-010, maximum 300 cents, unverified external build risk acknowledged); '
+                                   'D-009 is not valid for this task'
                                    if args.task == 'auth-workspace-landing-v1' else
                                    'Requires current independent attestation or one-run owner risk acceptance (D-009)'),
                     'billing':'Live provider hard-limit/cost verification required before execution'}
