@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reviewed one-task pipeline. Default is offline preflight; no issue polling or schedule."""
+"""Reviewed fixed-task pipeline. Default is offline preflight; no issue polling or schedule."""
 import argparse
 from decimal import Decimal
 from datetime import datetime, timedelta, timezone
@@ -19,7 +19,7 @@ from executor_github import GitHub, GitHubError, PREFIX
 from executor_ledger import Ledger
 from executor_build_guard import policy_digest, require_build_attestation, owner_acceptance_marker
 from executor_validation import read_json, validate, validate_run, verify_validation
-from technician_tasks import select, approved_issue, require_production_baseline
+from executor_tasks import select, approved_issue, require_production_baseline, issue_number, title
 
 
 # Only the read-only Admin client uses bounded SDK retries.
@@ -29,7 +29,7 @@ def prepare(root, sha, task_id, project, cents):
     with diagnostic_gate('source_request'):
         spec = select(task_id)
         files = pilot.source_snapshot(root, sha, task=spec)
-        require_production_baseline(files)
+        require_production_baseline(files, task_id)
         request = pilot.build_request(files, sha, cents, task=spec)
         token = pilot.fingerprint(request, task=spec, provider_project_id=project)
         return spec, request, token
@@ -411,7 +411,7 @@ def coding_run(root, sha, task_id, project, cents, token, output, github, coding
     with diagnostic_gate('environment_protection'):
         github.environment()
     with diagnostic_gate('issue_approval'):
-        approved_issue(github.request('GET',PREFIX+'/issues/101'))
+        approved_issue(github.request('GET',PREFIX+'/issues/'+str(issue_number(task_id))), task_id)
     with diagnostic_gate('build_acceptance'):
         acceptance = build_authorization(root, sha, task_id, project, cents, token, run_id)
     with diagnostic_gate('billing_verification'):
@@ -462,7 +462,7 @@ def publish(root, sha, task_id, project, cents, token, evidence, validation, git
     if ledger_github.main() != sha:
         raise pilot.PilotError('Main advanced; do not silently rebase an approved task')
     ledger_github.environment()
-    approved_issue(ledger_github.request('GET',PREFIX+'/issues/101'))
+    approved_issue(ledger_github.request('GET',PREFIX+'/issues/'+str(issue_number(task_id))), task_id)
     acceptance = build_authorization(root, sha, task_id, project, cents, token, run_id)
     _, _, files, digest = validate_run(root,sha,task_id,Path(evidence)/'run',token,run_id)
     receipt = read_json(Path(validation)/'validation.json',4096)
@@ -481,7 +481,7 @@ def publish(root, sha, task_id, project, cents, token, evidence, validation, git
         raise pilot.PilotError('Candidate differs from durable coding evidence')
     branch = 'agent/'+task_id+'/'+sha[:12]
     if entry['phase'] == 'coded':
-        commit = github.commit_files(sha,files,'AI draft: technician command account precondition')
+        commit = github.commit_files(sha,files,'AI draft: '+title(task_id))
         ledger.advance(key,token,run_id,'coded','publishing',candidate_commit=commit,
                        validation_sha256=hashlib.sha256(json.dumps(receipt,sort_keys=True).encode()).hexdigest())
     elif entry['phase'] != 'publishing':
@@ -512,9 +512,9 @@ def publish(root, sha, task_id, project, cents, token, evidence, validation, git
         if ledger_github.main()!=sha:
             raise pilot.PilotError('Main advanced during publication')
         pr = github.request('POST',PREFIX+'/pulls',{
-            'title':'[AI draft] Validate technician command response account',
+            'title':'[AI draft] '+title(task_id),
             'head':branch,'base':'main','draft':True,'maintainer_can_modify':False,
-            'body':f'Bounded AI task `{task_id}` for #101.\n\nBase: `{sha}`. '
+            'body':f'Bounded AI task `{task_id}` for #{issue_number(task_id)}.\n\nBase: `{sha}`. '
                    f'Artifact SHA-256: `{digest}`.\n\n'
                    + ('Build risk accepted by Marcel (@jimmoq-hopsup-Hoqde6) under D-009; '
                       'owner_risk_acceptance, independent_review=false. One supervised pilot only.\n\n'
@@ -554,7 +554,9 @@ def main():
                     'project_id':args.project_id,'budget_cents':args.budget_cents,'request_fingerprint':token,
                     'read_paths':spec.read_paths,'write_paths':spec.write_paths,
                     'build_policy_sha256':policy_digest(args.root,args.sha),
-                    'publication':'Requires current independent attestation or one-run owner risk acceptance (D-009)',
+                    'publication':('Requires current independent security attestation; D-009 is not valid for this task'
+                                   if args.task == 'auth-workspace-landing-v1' else
+                                   'Requires current independent attestation or one-run owner risk acceptance (D-009)'),
                     'billing':'Live provider hard-limit/cost verification required before execution'}
         elif args.operation=='validate':
             require_approval(token,args.approved_fingerprint)

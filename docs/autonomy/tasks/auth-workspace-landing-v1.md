@@ -1,6 +1,7 @@
 # Next supervised bot task: authenticated workspace landing
 
-Status: prepared specification; NOT registered, approved for execution, or dispatched.
+Status: executor implementation prepared for independent review; NOT approved for execution or dispatched.
+The new task requires independent security attestation; the historical D-009 owner exception is not accepted.
 Issue: #140.
 Proposed task ID: `auth-workspace-landing-v1`.
 Dependency: independently accepted operations return-link fix #138.
@@ -116,8 +117,10 @@ the old byte-level guard with a path-only allowlist or candidate-reported TAP.
 
 ## Executor work required before a paid run
 
-The current main supports only `technician-command-account-v1`, issue #101 and
-its exact insertion. This proposed task cannot be selected or run there.
+The previous executor supported only `technician-command-account-v1`, issue #101 and
+its exact insertion. The companion executor implementation adds the separate task
+with a pinned production transformation and task-specific external assertions.
+Registration in code does not approve execution.
 
 Prepare a separate reviewed implementation covering all of these together:
 
@@ -141,8 +144,10 @@ Prepare a separate reviewed implementation covering all of these together:
 
 Only after that implementation and #138 have independent review, required CI,
 merge and offline preflight can a new run be prepared with the current provider
-headroom. It must receive a fresh acceptance bound to the new run, source, task,
-project, exact budget and fingerprint, then the protected environment approval.
+headroom. The selected path requires a fresh independent security attestation for source and
+policy, a new approved request fingerprint bound to source/task/project/budget, and
+the protected environment approval for that run. There is no owner-risk exception
+for this task; D-009 remains limited to the original pilot.
 No workflow/run number, budget or acceptance from the completed pilot is reused.
 
 ## Definition of done

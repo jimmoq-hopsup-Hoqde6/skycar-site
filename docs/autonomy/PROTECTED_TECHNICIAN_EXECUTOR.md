@@ -509,3 +509,64 @@ Do not rerun an old attempt or reset the ledger. After a source change, obtain a
 new exact-main fingerprint and owner-signed, run-bound acceptance through the
 existing protected process. Diagnostics do not authorize inference, merge,
 publication or deployment.
+
+## Workspace landing task (issue #140)
+
+The protected workflow now offers a fixed `task` choice. The default remains the
+historical `technician-command-account-v1`; select `auth-workspace-landing-v1`
+explicitly for the next supervised run. Task choice is propagated through offline
+preflight, coding, isolated validation and draft publication. The original task
+retains its original production baseline and cannot run again against the already
+fixed technician source. Its tests reconstruct that historical baseline only
+inside disposable fixtures; no live application security fix is removed.
+
+The new task is bound to open issue #140 with both `agent-approved` and
+`skycar-task:auth-workspace-landing-v1` labels. Issue text never becomes a prompt.
+`workspace-transform.json` pins the three production baselines from
+`edb2d5cf28456b522dc79190fa6581758764587b` and the entire permitted post-change
+content. Review that transformation as application code. Only those exact bytes
+are accepted; the model cannot supply alternate production JavaScript/TypeScript.
+The fourth writable file is the auth unit test file, whose existing contents must
+remain unchanged as a prefix. Trusted probes, task metadata and authority modules
+are never writable by the model. This PR itself changes no deployed auth file.
+
+Validation runs the scoped auth tests and the workspace adapter in separate,
+credential-free containers with network disabled. The trusted Python parent
+asserts 47 named cases, their fresh nonces, exact provider-call sequences, status,
+private response headers, role precedence and destinations. Task-specific case
+inventories are required in receipts; the original technician receipt cannot
+publish a workspace artifact. Missing responses, forged summaries, early exits
+and arbitrary production instrumentation fail closed. Real-container CI includes
+the new task as well as all original technician isolation tests.
+
+The build policy now hashes all committed controller Python, probe, task JSON,
+SDK requirements and recovery files, plus the workspace case inventory, in
+addition to every workflow and Vercel configuration. Changes require a refreshed
+policy digest and independent review. Generated `agent/` branches remain excluded
+from automatic GitHub/Vercel builds. No token, permission, spend cap, environment
+approval, ledger, cleanup, source/fingerprint gate or draft-only limit is relaxed.
+
+**Authorization:** D-009 remains specific to the historical technician pilot and
+is rejected for the workspace task. No new owner-exception decision is introduced.
+A current independent build-security attestation for the reviewed source/policy
+is required, together with a newly generated fingerprint binding source, task,
+project and exact requested budget, and the protected environment approval. An
+independent reviewer must audit external integrations and sign the attestation;
+this implementation does not assert that audit has happened. Do not reuse an old
+run, fingerprint or acceptance. Once merged, perform a fresh offline preflight,
+then the free protected billing/key check and choose a budget that fits the
+provider's actual headroom before queuing the paid run.
+
+Example offline preparation (no API calls):
+
+```sh
+python3 scripts/autonomy/executor_pipeline.py preflight \
+  --task auth-workspace-landing-v1 --sha "$(git rev-parse HEAD)" \
+  --project-id YOUR_DEDICATED_PROJECT_ID --budget-cents 100
+```
+
+The amount above is illustrative, not spending approval. After a validated draft
+PR has independent review and full application CI, merge and verify real default
+sign-ins for customer, technician and operations staging accounts. Keep the
+existing endpoint authorization and ownership-denial tests. No production launch
+or activation of the other bots is part of this task.
