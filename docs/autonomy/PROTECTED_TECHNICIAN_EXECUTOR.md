@@ -323,6 +323,25 @@ the ledger can advance. A failed or uncertain run stays blocked for owner
 reconciliation against session/cost evidence. Do not delete or rewrite ledger
 history to retry. There is deliberately no automated recovery/reset command.
 
+**Settling published runs (returning unused budget).** Every run reserves its
+full requested budget against the 500-cent monthly ledger ceiling. When a later
+run is booked, the controller settles earlier runs of the same month that are
+`published` and whose draft PR (creation time read from GitHub, matching
+`agent/<task>/…`) has existed for at least `SETTLE_AFTER_HOURS = 24`, so their
+costs are expected to have appeared in the provider's reporting. Settled runs
+stop counting at their full cap. The month then counts the provider's observed
+month-to-date spend from the same pre-reservation billing proof (which includes
+every cost in the dedicated project) plus `SETTLE_MARGIN_CENTS = 1`, alongside
+the full cap of every unsettled run. Settlement is recorded in
+`settlements[month]` (observed spend, time, settling run id, settled task keys)
+in the same compare-and-swap ledger write as the new reservation. `months[]`
+keeps the full reservation history; the 500-cent ceiling applies to capacity in
+use, which equals that history for any month without a settlement. Observed
+spend may only increase between settlements, each run settles once, and a failed
+or mismatched PR lookup leaves the run at its full cap. Assumption: provider
+cost reporting lags less than 24 hours. The provider-enforced hard limit
+remains the backstop if it does not.
+
 **Owner-approved release of a failed pre-artifact reservation.** The protected
 `release-reservation` operation (owner approval in `skycar-agent-pilot`
 required) frees only the global lease of the active task when all hold: its

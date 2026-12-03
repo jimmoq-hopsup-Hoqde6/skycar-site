@@ -94,8 +94,68 @@ def month_now():
     return datetime.now(timezone.utc).strftime("%Y-%m")
 
 
+# Settlement: a published run whose costs have had time to appear stops counting at
+# its full cap. Its month then counts the provider's observed month-to-date spend
+# (which conservatively includes every cost in the dedicated project) plus a
+# rounding margin, alongside the full cap of every unsettled run.
+SETTLE_MARGIN_CENTS = 1
+SETTLE_AFTER_HOURS = 24
+STATE_KEYS = {"version", "project_id", "active", "months", "tasks"}
+
+
+def validate_settlements(state):
+    settlements = state.get('settlements', {})
+    if type(settlements) is not dict or len(settlements) > 120:
+        raise PilotError('Invalid ledger settlements')
+    for month, record in settlements.items():
+        tasks = record.get('tasks') if type(record) is dict else None
+        if (not isinstance(month, str) or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month)
+                or type(record) is not dict
+                or set(record) != {'observed_spend_cents', 'verified_at_utc', 'settled_by_run_id', 'tasks'}
+                or type(record['observed_spend_cents']) is not int
+                or not 0 <= record['observed_spend_cents'] <= MAX_CENTS
+                or not isinstance(record['verified_at_utc'], str)
+                or not isinstance(record['settled_by_run_id'], str)
+                or not re.fullmatch(r"\d+", record['settled_by_run_id'])
+                or type(tasks) is not list or not tasks or len(set(tasks)) != len(tasks)
+                or any(key not in state['tasks'] or state['tasks'][key]['phase'] != 'published'
+                       or state['tasks'][key]['month'] != month for key in tasks)):
+            raise PilotError('Invalid ledger settlements')
+
+
+def month_capacity_used(state, month):
+    """Cents of the monthly ceiling in use: settled runs by observed spend, others by full cap."""
+    record = state.get('settlements', {}).get(month)
+    settled = set(record['tasks']) if record else set()
+    unsettled = sum(entry['budget_cents'] for key, entry in state['tasks'].items()
+                    if entry['month'] == month and key not in settled)
+    observed = record['observed_spend_cents'] + SETTLE_MARGIN_CENTS if record else 0
+    return unsettled + observed
+
+
+def settle(state, month, keys, proof, run_id):
+    """Record that `keys` (published, cooled runs of `month`) are covered by observed spend."""
+    if not keys:
+        return state
+    result = deepcopy(state)
+    record = result.setdefault('settlements', {}).get(month)
+    if (type(proof) is not dict or type(proof.get('observed_spend_cents')) is not int
+            or not isinstance(proof.get('verified_at_utc'), str)
+            or record and proof['observed_spend_cents'] < record['observed_spend_cents']):
+        raise PilotError('Settlement proof is invalid or older than the recorded settlement')
+    prior = record['tasks'] if record else []
+    for key in keys:
+        entry = result['tasks'].get(key)
+        if entry is None or entry['phase'] != 'published' or entry['month'] != month or key in prior:
+            raise PilotError('Only unsettled published runs of this month can be settled')
+    result['settlements'][month] = {'observed_spend_cents': proof['observed_spend_cents'],
+                                    'verified_at_utc': proof['verified_at_utc'],
+                                    'settled_by_run_id': run_id, 'tasks': prior + sorted(keys)}
+    return result
+
+
 def validate_state(state, project):
-    if (type(state) is not dict or set(state) != {"version", "project_id", "active", "months", "tasks"}
+    if (type(state) is not dict or set(state) - {'settlements'} != STATE_KEYS
             or type(state["version"]) is not int or state["version"] != 1 or state["project_id"] != project
             or type(state["months"]) is not dict or type(state["tasks"]) is not dict
             or len(state["tasks"]) > 100 or len(state["months"]) > 120):
@@ -148,12 +208,20 @@ def validate_state(state, project):
         raise PilotError('Unreconciled task is missing its global lease')
     if live_owner_runs > 1 or owner_runs['D-009'] > MAX_OWNER_ATTEMPTS or owner_runs['D-010'] > 1:
         raise PilotError('Owner decision permits only one live pilot and bounded explicit retries')
-    if totals != state["months"] or any(type(n) is not int or not 0 <= n <= MAX_CENTS for n in totals.values()):
+    validate_settlements(state)  # after every entry is known to be well formed
+    # months[] stays the full reservation history; the ceiling applies to capacity in use
+    # (identical to the history total for any month without a settlement).
+    if (totals != state["months"] or any(type(n) is not int or n < 0 for n in totals.values())
+            or any(month not in totals for month in state.get('settlements', {}))
+            or any(month_capacity_used(state, month) > MAX_CENTS for month in totals)):
         raise PilotError("Ledger cumulative reservations are inconsistent")
     return state
 
 
-def reserve(state, project, task, sha, fingerprint, cents, run_id, month, owner_acceptance=None):
+def reserve(state, project, task, sha, fingerprint, cents, run_id, month, owner_acceptance=None,
+            settle_keys=(), settle_proof=None):
+    validate_state(state, project)
+    state = settle(state, month, list(settle_keys), settle_proof, run_id)
     validate_state(state, project)
     if owner_acceptance is not None:
         validate_owner_marker(owner_acceptance)
@@ -178,7 +246,7 @@ def reserve(state, project, task, sha, fingerprint, cents, run_id, month, owner_
     if (state["active"] is not None or key in state["tasks"]
             or state["months"] and month < max(state["months"])
             or type(cents) is not int or not 1 <= cents <= MAX_CENTS
-            or state["months"].get(month, 0) + cents > MAX_CENTS):
+            or month_capacity_used(state, month) + cents > MAX_CENTS):
         raise PilotError("Replay, active/uncertain lease or cumulative budget blocks this run")
     result = deepcopy(state)
     result["tasks"][key] = {"fingerprint": fingerprint, "budget_cents": cents,
@@ -242,9 +310,11 @@ class Ledger:
         self.github.request("PATCH", PREFIX + "/git/refs/" + REF, {"sha": sha, "force": False})
         return sha
 
-    def claim(self, task, sha, fingerprint, cents, run_id, owner_acceptance=None):
+    def claim(self, task, sha, fingerprint, cents, run_id, owner_acceptance=None,
+              settle_keys=(), settle_proof=None):
         parent, state = self.load()
-        state, key = reserve(state, self.project, task, sha, fingerprint, cents, run_id, month_now(), owner_acceptance)
+        state, key = reserve(state, self.project, task, sha, fingerprint, cents, run_id, month_now(),
+                             owner_acceptance, settle_keys, settle_proof)
         self.save(parent, state)
         return key
 

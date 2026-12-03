@@ -16,7 +16,7 @@ import bounded_coding_pilot as pilot
 from executor_diagnostics import diagnostic_gate, safe_failure
 from executor_billing import ProviderBilling
 from executor_github import GitHub, GitHubError, PREFIX
-from executor_ledger import Ledger
+from executor_ledger import Ledger, SETTLE_AFTER_HOURS, month_now
 from executor_build_guard import policy_digest, require_build_attestation, owner_acceptance_marker
 from executor_validation import read_json, validate, validate_run, verify_validation
 from executor_tasks import select, approved_issue, require_production_baseline, issue_number, title
@@ -401,6 +401,37 @@ def require_full_budget_headroom(proof, cents):
     return proof
 
 
+def settleable_runs(github, state, month, verified_at_utc):
+    """Published runs of `month` whose draft PR has existed for SETTLE_AFTER_HOURS.
+
+    The PR's creation time comes from GitHub (immutable, provider-recorded) and is
+    after all of that run's model usage, so after the cooling period its costs are
+    expected to appear in the provider's month-to-date spend. A lookup failure or
+    mismatch simply leaves the run at its full cap."""
+    with diagnostic_gate('ledger_settlement'):
+        now = datetime.fromisoformat(verified_at_utc)
+        settled = set(state.get('settlements', {}).get(month, {}).get('tasks', []))
+        keys = []
+        for key, entry in sorted(state['tasks'].items()):
+            if entry['phase'] != 'published' or entry['month'] != month or key in settled:
+                continue
+            number = entry.get('draft_pr')
+            if type(number) is not int or number < 1:
+                continue
+            try:
+                pr = github.request('GET', PREFIX + '/pulls/' + str(number))
+                created = datetime.fromisoformat(str(pr['created_at']).replace('Z', '+00:00'))
+            except Exception:
+                continue
+            task, sha = key.split('@')
+            if (pr.get('number') != number or not str(pr.get('head', {}).get('ref', '')).startswith(f'agent/{task}/')
+                    or created.utcoffset() != timedelta(0)
+                    or now - created < timedelta(hours=SETTLE_AFTER_HOURS)):
+                continue
+            keys.append(key)
+        return keys
+
+
 def coding_run(root, sha, task_id, project, cents, token, output, github, coding_client, billing):
     spec, request, actual = prepare(root,sha,task_id,project,cents)
     require_approval(actual,token)
@@ -415,12 +446,16 @@ def coding_run(root, sha, task_id, project, cents, token, output, github, coding
     with diagnostic_gate('build_acceptance'):
         acceptance = build_authorization(root, sha, task_id, project, cents, token, run_id)
     with diagnostic_gate('billing_verification'):
-        require_full_budget_headroom(billing.verify(project,cents), cents)
+        proof = require_full_budget_headroom(billing.verify(project,cents), cents)
+    ledger = Ledger(github,project)
     with diagnostic_gate('ledger_reservation'):
-        ledger = Ledger(github,project)
+        _, current = ledger.load()
+    settle_keys = settleable_runs(github, current, month_now(), proof['verified_at_utc'])
+    with diagnostic_gate('ledger_reservation'):
         output = Path(output)
         output.mkdir(exist_ok=False,mode=0o700)
-        key = ledger.claim(task_id,sha,token,cents,run_id,owner_acceptance=acceptance)
+        key = ledger.claim(task_id,sha,token,cents,run_id,owner_acceptance=acceptance,
+                           settle_keys=settle_keys,settle_proof=proof)
     approval = {'task':task_id,'sha':sha,'project_id':project,'budget_cents':cents,
                 'request_fingerprint':token,'run_id':run_id,'ledger_key':key}
     pilot.write_json(output/'approval.json',approval)
