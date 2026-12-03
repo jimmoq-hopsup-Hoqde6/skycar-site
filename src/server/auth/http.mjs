@@ -70,7 +70,8 @@ export function safeReturnPath(value, fallback = '/garage') {
   try { parsed = new URL(value, 'https://skycar.invalid'); }
   catch { fault('VALIDATION_FAILED', 400, 'Choose a valid Skycar return page.'); }
   if (parsed.origin !== 'https://skycar.invalid'
-    || !(JOURNEY_RETURN_PATH.test(parsed.pathname)
+    || !(parsed.pathname === '/operations/care'
+      || JOURNEY_RETURN_PATH.test(parsed.pathname)
       || SAFE_RETURN_ROOTS.some(root => parsed.pathname === root || parsed.pathname.startsWith(`${root}/`)))) {
     fault('VALIDATION_FAILED', 400, 'Choose a valid Skycar return page.');
   }

@@ -75,6 +75,31 @@ test('request-status and My Jobs return paths survive sign-in', () => {
   assert.equal(safeReturnPath('/garage/jobs'), '/garage/jobs');
 });
 
+test('the operations sign-in link returns to the exact operations page', async () => {
+  const path = '/operations/care';
+  assert.equal(safeReturnPath(path), path);
+  assert.equal(safeReturnPath(path + '?from=sign-in#queue'), path + '?from=sign-in#queue');
+  const { calls, handlers } = setup();
+  const response = await handlers.signIn(request('/api/v1/auth/sign-in', {
+    email: 'operator@example.test', password: 'test-only', next: path,
+  }));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).data.redirectTo, path);
+  assert.equal(calls.length, 1);
+});
+
+for (const next of ['/operations', '/operations/care-other', '/operations/care/child', '/operations/care/../secrets']) {
+  test(`reject unapproved operations return path ${JSON.stringify(next)}`, async () => {
+    const { calls, handlers } = setup();
+    assert.throws(() => safeReturnPath(next), error => error instanceof ApiFault && error.code === 'VALIDATION_FAILED');
+    const response = await handlers.signIn(request('/api/v1/auth/sign-in', {
+      email: 'operator@example.test', password: 'test-only', next,
+    }));
+    assert.equal(response.status, 400);
+    assert.equal(calls.length, 0);
+  });
+}
+
 for (const next of ['https://evil.test/', '//evil.test/', '/\\evil.test/', '/api/v1/garage/vehicles', '/auth/sign-out', '/', 'javascript:alert(1)']) {
   test(`reject unsafe return path ${JSON.stringify(next)}`, () => {
     assert.throws(() => safeReturnPath(next), error => error instanceof ApiFault && error.code === 'VALIDATION_FAILED');
