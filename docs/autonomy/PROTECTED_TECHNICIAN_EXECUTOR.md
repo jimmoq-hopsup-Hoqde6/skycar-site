@@ -323,24 +323,37 @@ the ledger can advance. A failed or uncertain run stays blocked for owner
 reconciliation against session/cost evidence. Do not delete or rewrite ledger
 history to retry. There is deliberately no automated recovery/reset command.
 
-**Settling published runs (returning unused budget).** Every run reserves its
-full requested budget against the 500-cent monthly ledger ceiling. When a later
-run is booked, the controller settles earlier runs of the same month that are
-`published` and whose draft PR (creation time read from GitHub, matching
-`agent/<task>/…`) has existed for at least `SETTLE_AFTER_HOURS = 24`, so their
-costs are expected to have appeared in the provider's reporting. Settled runs
-stop counting at their full cap. The month then counts the provider's observed
-month-to-date spend from the same pre-reservation billing proof (which includes
-every cost in the dedicated project) plus `SETTLE_MARGIN_CENTS = 1`, alongside
-the full cap of every unsettled run. Settlement is recorded in
-`settlements[month]` (observed spend, time, settling run id, settled task keys)
-in the same compare-and-swap ledger write as the new reservation. `months[]`
-keeps the full reservation history; the 500-cent ceiling applies to capacity in
-use, which equals that history for any month without a settlement. Observed
-spend may only increase between settlements, each run settles once, and a failed
-or mismatched PR lookup leaves the run at its full cap. Assumption: provider
-cost reporting lags less than 24 hours. The provider-enforced hard limit
-remains the backstop if it does not.
+**Settling published runs (returning unused budget) — owner spending policy.**
+Every run reserves its full requested budget against the 500-cent monthly ledger
+ceiling. To let unused reservations return, the owner chose (4 Dec 2026,
+option 1) to accept a documented residual risk rather than wait for month end:
+
+* **Eligibility.** When a later run is booked, the window end is the current
+  UTC midnight. Published runs of that month whose draft PR (GitHub
+  `created_at`, matching `agent/<task>/…` and number) was created at least
+  `SETTLE_AFTER_HOURS = 24` before the window end are eligible. A failed or
+  mismatched lookup leaves a run at its full cap.
+* **Two identical readings.** The controller reads provider spend for
+  `[month start, window end)`. Runs after the window end cannot change this
+  figure, only late-reported charges can. The first reading is stored as
+  `settlement_candidates[month]`. Settlement happens only when a later
+  booking reads the **same window** with the **same amount** at least
+  `SETTLE_STABLE_HOURS = 6` after the first. A different amount restarts the
+  clock.
+* **Accounting.** Settled runs then count as that window reading plus
+  `SETTLE_MARGIN_CENTS = 1` instead of their full caps, alongside the full cap
+  of every unsettled run. `settlements[month]` records the reading, window,
+  both read times, the settling run and the tasks, in the same compare-and-swap
+  write as the new reservation. `months[]` keeps the full reservation history,
+  and the 500-cent ceiling applies to capacity in use. Readings and windows may
+  only move forward, and each run settles once.
+* **Residual risk (accepted).** The Costs API has no completeness watermark, so
+  two identical readings are **evidence, not proof**, that charges for the
+  settled runs are fully reported. Charges reported after both readings can
+  exceed the 1-cent margin and the ledger would under-count them. The
+  provider-enforced project hard limit is the real spending ceiling and the
+  backstop. The worst expected outcome is a later run being stopped by that
+  limit, not spend above it. This is never described as verified unused budget.
 
 **Owner-approved release of a failed pre-artifact reservation.** The protected
 `release-reservation` operation (owner approval in `skycar-agent-pilot`

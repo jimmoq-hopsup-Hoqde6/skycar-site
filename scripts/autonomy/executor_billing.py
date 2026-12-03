@@ -75,6 +75,16 @@ class ProviderBilling:
         return {'usd': total, 'window_start_utc': start.isoformat(), 'window_end_utc': end.isoformat(),
                 'observed_at_utc': datetime.now(timezone.utc).isoformat()}
 
+    def window_spend_cents(self, project, start, end):
+        """Observed spend for [start, end) rounded up to cents. An observation, not a
+        settlement receipt: the Costs API has no completeness watermark."""
+        if (not re.fullmatch(r"proj_[A-Za-z0-9]+", project) or start.utcoffset() != timedelta(0)
+                or end.utcoffset() != timedelta(0) or not start < end <= datetime.now(timezone.utc)):
+            raise PilotError("Invalid spend window")
+        with diagnostic_gate('billing_costs'):
+            total = self._costs(project, int(start.timestamp()), int(end.timestamp()))
+        return int((total * 100).to_integral_value(rounding=ROUND_CEILING))
+
     def verify(self, project, requested, require_headroom=True):
         if not re.fullmatch(r"proj_[A-Za-z0-9]+", project):
             raise PilotError("Invalid project ID")

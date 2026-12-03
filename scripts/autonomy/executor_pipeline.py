@@ -401,15 +401,12 @@ def require_full_budget_headroom(proof, cents):
     return proof
 
 
-def settleable_runs(github, state, month, verified_at_utc):
-    """Published runs of `month` whose draft PR has existed for SETTLE_AFTER_HOURS.
+def settleable_runs(github, state, month, cutoff):
+    """Published runs of `month` whose draft PR was created at or before `cutoff`.
 
-    The PR's creation time comes from GitHub (immutable, provider-recorded) and is
-    after all of that run's model usage, so after the cooling period its costs are
-    expected to appear in the provider's month-to-date spend. A lookup failure or
-    mismatch simply leaves the run at its full cap."""
+    The PR's creation time comes from GitHub (immutable) and is after all of that
+    run's model usage. A lookup failure or mismatch leaves the run at full cap."""
     with diagnostic_gate('ledger_settlement'):
-        now = datetime.fromisoformat(verified_at_utc)
         settled = set(state.get('settlements', {}).get(month, {}).get('tasks', []))
         keys = []
         for key, entry in sorted(state['tasks'].items()):
@@ -425,11 +422,31 @@ def settleable_runs(github, state, month, verified_at_utc):
                 continue
             task, sha = key.split('@')
             if (pr.get('number') != number or not str(pr.get('head', {}).get('ref', '')).startswith(f'agent/{task}/')
-                    or created.utcoffset() != timedelta(0)
-                    or now - created < timedelta(hours=SETTLE_AFTER_HOURS)):
+                    or created.utcoffset() != timedelta(0) or created > cutoff):
                 continue
             keys.append(key)
         return keys
+
+
+def settlement_reading(github, billing, project, state, read_at_utc):
+    """Fixed-window spend reading for runs eligible to settle, or None.
+
+    The window ends at today's UTC midnight, so runs after it cannot change the
+    reading; only late-reported charges can. The ledger settles only when two such
+    readings of the same window, SETTLE_STABLE_HOURS apart, are identical."""
+    now = datetime.fromisoformat(read_at_utc)
+    month = now.strftime('%Y-%m')
+    window_end = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    month_start = window_end.replace(day=1)
+    if window_end <= month_start:
+        return None
+    tasks = settleable_runs(github, state, month, window_end - timedelta(hours=SETTLE_AFTER_HOURS))
+    if not tasks:
+        return None
+    with diagnostic_gate('billing_verification'):
+        spend = billing.window_spend_cents(project, month_start, window_end)
+    return {'observed_spend_cents': spend, 'window_end_utc': window_end.isoformat(),
+            'read_at_utc': read_at_utc, 'tasks': tasks}
 
 
 def coding_run(root, sha, task_id, project, cents, token, output, github, coding_client, billing):
@@ -450,12 +467,12 @@ def coding_run(root, sha, task_id, project, cents, token, output, github, coding
     ledger = Ledger(github,project)
     with diagnostic_gate('ledger_reservation'):
         _, current = ledger.load()
-    settle_keys = settleable_runs(github, current, month_now(), proof['verified_at_utc'])
+    settle_request = settlement_reading(github, billing, project, current, proof['verified_at_utc'])
     with diagnostic_gate('ledger_reservation'):
         output = Path(output)
         output.mkdir(exist_ok=False,mode=0o700)
         key = ledger.claim(task_id,sha,token,cents,run_id,owner_acceptance=acceptance,
-                           settle_keys=settle_keys,settle_proof=proof)
+                           settle_request=settle_request)
     approval = {'task':task_id,'sha':sha,'project_id':project,'budget_cents':cents,
                 'request_fingerprint':token,'run_id':run_id,'ledger_key':key}
     pilot.write_json(output/'approval.json',approval)

@@ -1,17 +1,26 @@
-"""Settling cooled published runs returns unused reserved budget to the month."""
+"""Settlement returns unused reserved budget only after two identical window readings."""
 from copy import deepcopy
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
+from types import SimpleNamespace as NS
 import unittest
-import test_protected_executor as fixtures
+from unittest.mock import Mock
 from test_protected_executor import FakeGitHub, PREFIX
 from bounded_coding_pilot import PilotError
-from executor_ledger import (MAX_CENTS, SETTLE_MARGIN_CENTS, Ledger, month_capacity_used, reserve,
-                             validate_state)
-from executor_pipeline import settleable_runs
+from executor_ledger import MAX_CENTS, SETTLE_MARGIN_CENTS, Ledger, month_capacity_used, reserve, validate_state
+from executor_pipeline import settleable_runs, settlement_reading
 
 PROJECT = 'proj_test'
 MONTH = '2099-01'
+WINDOW = '2099-01-20T00:00:00+00:00'
 T1, T2, T3 = 'technician-command-account-v1', 'auth-workspace-landing-v1', 'other-task-v1'
+
+
+def finish(state, key, pr, session='sess_x'):
+    state['tasks'][key].update(phase='published', artifact_sha256='a' * 64, session_id=session,
+                               observed_spend_cents=0, candidate_commit='c' * 40,
+                               validation_sha256='d' * 64, draft_pr=pr)
+    state['active'] = None
+    return validate_state(state, PROJECT)
 
 
 def published_state():
@@ -20,107 +29,124 @@ def published_state():
     keys = []
     for task, sha, cents, run, pr in ((T1, 'a', 187, '1', 136), (T2, 'b', 300, '2', 146)):
         state, key = reserve(state, PROJECT, task, sha * 40, 'f' * 64, cents, run, MONTH)
-        state['tasks'][key].update(phase='published', artifact_sha256='a' * 64, session_id='sess_x',
-                                   observed_spend_cents=0, candidate_commit='c' * 40,
-                                   validation_sha256='d' * 64, draft_pr=pr)
-        state['active'] = None
+        state = finish(state, key, pr)
         keys.append(key)
-    return validate_state(state, PROJECT), keys
+    return state, keys
 
 
-def proof(spend, at='2099-01-20T00:00:00+00:00'):
-    return {'observed_spend_cents': spend, 'verified_at_utc': at}
+def reading(spend, tasks, at, window=WINDOW):
+    return {'observed_spend_cents': spend, 'window_end_utc': window, 'read_at_utc': at, 'tasks': list(tasks)}
 
 
-class SettlementLedgerTests(unittest.TestCase):
+class TwoReadingSettlementTests(unittest.TestCase):
+    def first(self, spend=40):
+        state, keys = published_state()
+        new, k3 = reserve(state, PROJECT, T3, 'c' * 40, 'e' * 64, 10, '3', MONTH,
+                          settle_request=reading(spend, keys, '2099-01-20T01:00:00+00:00'))
+        return finish(new, k3, 150, 'sess_3'), keys, k3
+
+    def book(self, state, request, cents=1, task='x-task', sha='f', run='4'):
+        return reserve(state, PROJECT, task, sha * 40, 'e' * 64, cents, run, MONTH, settle_request=request)
+
     def test_unsettled_month_behaves_exactly_as_before(self):
         state, _ = published_state()
         self.assertEqual(month_capacity_used(state, MONTH), 487)
         with self.assertRaises(PilotError):
             reserve(state, PROJECT, T3, 'c' * 40, 'e' * 64, 14, '3', MONTH)
-        new, _ = reserve(state, PROJECT, T3, 'c' * 40, 'e' * 64, 13, '3', MONTH)
-        self.assertNotIn('settlements', new)
 
-    def test_settling_returns_unused_budget_and_keeps_history(self):
-        state, keys = published_state()
-        new, key = reserve(state, PROJECT, T3, 'c' * 40, 'e' * 64, 300, '3', MONTH,
-                           settle_keys=keys, settle_proof=proof(40))
+    def test_first_reading_only_records_a_candidate(self):
+        state, keys, _ = self.first()
+        self.assertNotIn('settlements', state)
+        self.assertEqual(state['settlement_candidates'][MONTH]['tasks'], sorted(keys))
+        self.assertEqual(month_capacity_used(state, MONTH), 497)  # still full caps
+
+    def test_identical_second_reading_six_hours_later_settles(self):
+        state, keys, _ = self.first()
+        new, _ = self.book(state, reading(40, keys, '2099-01-20T07:00:00+00:00'), cents=300)
         record = new['settlements'][MONTH]
         self.assertEqual(record['tasks'], sorted(keys))
-        self.assertEqual(record['observed_spend_cents'], 40)
-        self.assertEqual(record['settled_by_run_id'], '3')
-        self.assertEqual(new['months'][MONTH], 787)  # full reservation history is kept
-        self.assertEqual(month_capacity_used(new, MONTH), 40 + SETTLE_MARGIN_CENTS + 300)
-        for k in keys:  # settled entries are untouched
+        self.assertEqual((record['first_read_at_utc'], record['confirmed_at_utc']),
+                         ('2099-01-20T01:00:00+00:00', '2099-01-20T07:00:00+00:00'))
+        self.assertNotIn('settlement_candidates', new)
+        self.assertEqual(new['months'][MONTH], 797)  # reservation history kept
+        self.assertEqual(month_capacity_used(new, MONTH), 40 + SETTLE_MARGIN_CENTS + 10 + 300)
+        for k in keys:
             self.assertEqual(new['tasks'][k], state['tasks'][k])
-        self.assertEqual(new['active'], key)
+
+    def test_changed_or_too_early_readings_do_not_settle(self):
+        state, keys, _ = self.first()
+        changed, _ = self.book(state, reading(41, keys, '2099-01-20T08:00:00+00:00'))
+        early, _ = self.book(state, reading(40, keys, '2099-01-20T06:59:59+00:00'))
+        for new in (changed, early):
+            self.assertNotIn('settlements', new)
+            self.assertEqual(month_capacity_used(new, MONTH), 487 + 10 + 1)
+        # A late charge restarts the clock; a too-early identical reading keeps the first.
+        self.assertEqual(changed['settlement_candidates'][MONTH]['first_read_at_utc'], '2099-01-20T08:00:00+00:00')
+        self.assertEqual(early['settlement_candidates'][MONTH]['first_read_at_utc'], '2099-01-20T01:00:00+00:00')
+
+    def test_a_new_window_restarts_the_candidate(self):
+        state, keys, _ = self.first()
+        new, _ = self.book(state, reading(40, keys, '2099-01-21T07:00:00+00:00', '2099-01-21T00:00:00+00:00'))
+        self.assertNotIn('settlements', new)
+        self.assertEqual(new['settlement_candidates'][MONTH]['window_end_utc'], '2099-01-21T00:00:00+00:00')
 
     def test_ceiling_still_applies_after_settlement(self):
-        state, keys = published_state()
-        # observed 200 + margin 1 + 300 = 501 > 500
-        with self.assertRaises(PilotError):
-            reserve(state, PROJECT, T3, 'c' * 40, 'e' * 64, 300, '3', MONTH,
-                    settle_keys=keys, settle_proof=proof(200))
-        new, _ = reserve(state, PROJECT, T3, 'c' * 40, 'e' * 64, 299, '3', MONTH,
-                         settle_keys=keys, settle_proof=proof(200))
+        state, keys, _ = self.first(spend=200)
+        with self.assertRaises(PilotError):  # 200 + 1 + 10 + 290 = 501
+            self.book(state, reading(200, keys, '2099-01-20T08:00:00+00:00'), cents=290)
+        new, _ = self.book(state, reading(200, keys, '2099-01-20T08:00:00+00:00'), cents=289)
         self.assertEqual(month_capacity_used(new, MONTH), MAX_CENTS)
 
-    def test_partial_settlement_counts_unsettled_runs_at_full_cap(self):
-        state, keys = published_state()
-        new, _ = reserve(state, PROJECT, T3, 'c' * 40, 'e' * 64, 100, '3', MONTH,
-                         settle_keys=[keys[0]], settle_proof=proof(30))
-        self.assertEqual(month_capacity_used(new, MONTH), 30 + SETTLE_MARGIN_CENTS + 300 + 100)
+    def test_later_eligible_runs_settle_in_a_following_round(self):
+        state, keys, k3 = self.first()
+        settled, k4 = self.book(state, reading(40, keys + [k3], '2099-01-20T07:00:00+00:00'))
+        self.assertEqual(settled['settlements'][MONTH]['tasks'], sorted(keys))
+        self.assertEqual(settled['settlement_candidates'][MONTH]['tasks'], [k3])
+        settled = finish(settled, k4, 151, 'sess_4')
+        window2 = '2099-01-22T00:00:00+00:00'
+        r1, k5 = self.book(settled, reading(55, [k3], '2099-01-22T01:00:00+00:00', window2), task='y-task', sha='e', run='5')
+        r1 = finish(r1, k5, 152, 'sess_5')
+        r2, _ = self.book(r1, reading(55, [k3], '2099-01-22T08:00:00+00:00', window2), task='z-task', sha='d', run='6')
+        self.assertEqual(r2['settlements'][MONTH]['tasks'], sorted(keys + [k3]))
+        self.assertEqual(r2['settlements'][MONTH]['observed_spend_cents'], 55)
 
-    def test_only_unsettled_published_runs_of_the_month_settle(self):
-        state, keys = published_state()
-        reserved, rkey = reserve(state, PROJECT, T3, 'c' * 40, 'e' * 64, 1, '3', MONTH)
-        cases = [(reserved, [rkey]), (state, ['nope@' + 'a' * 40]), (state, keys + keys[:1])]
-        for i, (base, settle_keys) in enumerate(cases):
+    def settled(self):
+        state, keys, k3 = self.first()
+        new, k4 = self.book(state, reading(40, keys, '2099-01-20T07:00:00+00:00'))
+        return finish(new, k4, 160, 'sess_4'), keys, k3
+
+    def test_regressions_and_invalid_readings_are_refused(self):
+        state, keys, k3 = self.settled()
+        day = '2099-01-21T00:00:00+00:00'
+        bad = [reading(39, [k3], 'r', day),                         # spend went down
+               reading(50, [k3], 'r', '2099-01-19T00:00:00+00:00'),  # window went back
+               reading(50, keys[:1], 'r', day),                      # already settled
+               reading(50, [k3], 'r', '2099-01-21T12:00:00+00:00'),  # not a UTC midnight
+               reading(50, ['nope@' + 'a' * 40], 'r', day),
+               reading(501, [k3], 'r', day),
+               dict(reading(50, [k3], 'r', day), extra=1)]
+        for i, request in enumerate(bad):
             with self.subTest(case=i), self.assertRaises(PilotError):
-                reserve(base, PROJECT, 'z-task', 'e' * 40, 'e' * 64, 1, '9', MONTH,
-                        settle_keys=settle_keys, settle_proof=proof(10))
-        other_month, _ = published_state()
-        with self.assertRaises(PilotError):  # wrong month
-            reserve(other_month, PROJECT, T3, 'c' * 40, 'e' * 64, 1, '3', '2099-02',
-                    settle_keys=keys, settle_proof=proof(10))
+                self.book(state, request, task='q-task', sha='9', run='7')
 
-    def test_settled_runs_cannot_be_settled_again_and_spend_is_monotonic(self):
-        state, keys = published_state()
-        first, k3 = reserve(state, PROJECT, T3, 'c' * 40, 'e' * 64, 50, '3', MONTH,
-                            settle_keys=[keys[0]], settle_proof=proof(40))
-        first['tasks'][k3].update(phase='published', artifact_sha256='a' * 64, session_id='sess_y',
-                                  observed_spend_cents=40, candidate_commit='c' * 40,
-                                  validation_sha256='d' * 64, draft_pr=150)
-        first['active'] = None
-        validate_state(first, PROJECT)
-        with self.assertRaises(PilotError):  # already settled
-            reserve(first, PROJECT, 'x-task', 'f' * 40, 'e' * 64, 1, '4', MONTH,
-                    settle_keys=[keys[0]], settle_proof=proof(60))
-        with self.assertRaises(PilotError):  # observed spend went backwards
-            reserve(first, PROJECT, 'x-task', 'f' * 40, 'e' * 64, 1, '4', MONTH,
-                    settle_keys=[keys[1]], settle_proof=proof(39))
-        later, _ = reserve(first, PROJECT, 'x-task', 'f' * 40, 'e' * 64, 1, '4', MONTH,
-                           settle_keys=[keys[1], k3], settle_proof=proof(70))
-        self.assertEqual(later['settlements'][MONTH]['tasks'], [keys[0]] + sorted([keys[1], k3]))
-        self.assertEqual(month_capacity_used(later, MONTH), 70 + SETTLE_MARGIN_CENTS + 1)
-
-    def test_invalid_settlement_records_fail_closed(self):
-        state, keys = published_state()
-        good, _ = reserve(state, PROJECT, T3, 'c' * 40, 'e' * 64, 1, '3', MONTH,
-                          settle_keys=keys, settle_proof=proof(40))
+    def test_invalid_stored_records_fail_closed(self):
+        good, keys, k3 = self.settled()
+        settled = lambda s: s['settlements'][MONTH]
         cases = [
-            lambda s: s['settlements'][MONTH].update(observed_spend_cents=-1),
-            lambda s: s['settlements'][MONTH].update(observed_spend_cents=501),
-            lambda s: s['settlements'][MONTH].update(tasks=[]),
-            lambda s: s['settlements'][MONTH].update(tasks=keys + keys[:1]),
-            lambda s: s['settlements'][MONTH].update(extra=1),
-            lambda s: s['settlements'][MONTH].update(settled_by_run_id='x'),
-            lambda s: s['settlements'].update({'2099-02': s['settlements'][MONTH]}),
-            lambda s: s['settlements'][MONTH]['tasks'].append(s['active']),  # not published
-            lambda s: s.update(settlements=[]),
+            lambda s: settled(s).update(observed_spend_cents=-1),
+            lambda s: settled(s).update(window_end_utc='2099-01-20T05:00:00+00:00'),
+            lambda s: settled(s).update(window_end_utc='2099-02-03T00:00:00+00:00'),
+            lambda s: settled(s).update(window_end_utc='2099-01-01T00:00:00+00:00'),
+            lambda s: settled(s).update(tasks=[]),
+            lambda s: settled(s).pop('confirmed_at_utc'),
+            lambda s: settled(s).update(settled_by_run_id='x'),
+            lambda s: settled(s)['tasks'].append('nope@' + 'a' * 40),
+            lambda s: s.update(settlement_candidates={MONTH: dict(settled(s))}),  # wrong keys
+            lambda s: s.update(settlement_candidates={MONTH: {                    # overlaps settled
+                'observed_spend_cents': 1, 'window_end_utc': WINDOW, 'first_read_at_utc': 'x',
+                'tasks': list(settled(s)['tasks'])}}),
             lambda s: s.update(unknown={}),
-            # capacity over the ceiling despite settlement
-            lambda s: s['settlements'][MONTH].update(observed_spend_cents=499),
+            lambda s: settled(s).update(observed_spend_cents=499),               # over the ceiling
         ]
         for i, change in enumerate(cases):
             bad = deepcopy(good); change(bad)
@@ -128,7 +154,7 @@ class SettlementLedgerTests(unittest.TestCase):
                 validate_state(bad, PROJECT)
 
 
-class SettleableRunsTests(unittest.TestCase):
+class PipelineReadingTests(unittest.TestCase):
     class PullsGitHub(FakeGitHub):
         def __init__(self, pulls, **kwargs):
             super().__init__(**kwargs); self.pulls = pulls
@@ -142,45 +168,42 @@ class SettleableRunsTests(unittest.TestCase):
                 return pr
             return super().request(method, path, body)
 
-    def pr(self, number, task, sha, created):
-        return {'number': number, 'created_at': created, 'head': {'ref': f'agent/{task}/{sha[:12]}'}}
+    def pr(self, number, task, created):
+        return {'number': number, 'created_at': created, 'head': {'ref': f'agent/{task}/abc'}}
 
-    def test_only_cooled_matching_prs_settle(self):
+    def test_window_ends_at_utc_midnight_and_cutoff_is_24h_before(self):
         state, keys = published_state()
-        now = '2099-01-20T00:00:00+00:00'
-        gh = self.PullsGitHub({'136': self.pr(136, T1, 'a' * 40, '2099-01-18T23:59:59Z'),
-                               '146': self.pr(146, T2, 'b' * 40, '2099-01-19T01:00:00Z')})
-        self.assertEqual(settleable_runs(gh, state, MONTH, now), [keys[0]])  # 146 only 23h old
-        gh.pulls['146']['created_at'] = '2099-01-19T00:00:00Z'
-        self.assertEqual(settleable_runs(gh, state, MONTH, now), sorted(keys))
+        gh = self.PullsGitHub({'136': self.pr(136, T1, '2099-01-19T00:00:00Z'),
+                               '146': self.pr(146, T2, '2099-01-19T00:00:01Z')})
+        billing = NS(window_spend_cents=Mock(return_value=33))
+        result = settlement_reading(gh, billing, PROJECT, state, '2099-01-20T09:30:00+00:00')
+        self.assertEqual(result, {'observed_spend_cents': 33, 'window_end_utc': WINDOW,
+                                  'read_at_utc': '2099-01-20T09:30:00+00:00', 'tasks': [keys[0]]})
+        start, end = billing.window_spend_cents.call_args.args[1:]
+        self.assertEqual((start.isoformat(), end.isoformat()), ('2099-01-01T00:00:00+00:00', WINDOW))
 
-    def test_mismatched_missing_or_failed_lookups_stay_at_full_cap(self):
+    def test_no_reading_on_the_first_or_without_eligible_runs(self):
+        state, _ = published_state()
+        billing = NS(window_spend_cents=Mock(return_value=1))
+        gh = self.PullsGitHub({})
+        self.assertIsNone(settlement_reading(gh, billing, PROJECT, state, '2099-01-01T12:00:00+00:00'))
+        self.assertIsNone(settlement_reading(gh, billing, PROJECT, state, '2099-01-20T12:00:00+00:00'))
+        billing.window_spend_cents.assert_not_called()
+
+    def test_mismatched_or_failed_pr_lookups_stay_at_full_cap(self):
         state, keys = published_state()
-        now = '2099-01-30T00:00:00+00:00'
+        cutoff = datetime(2099, 1, 29, tzinfo=timezone.utc)
         old = '2099-01-01T00:00:00Z'
-        for pulls in ({'136': self.pr(999, T1, 'a' * 40, old)},          # number mismatch
-                      {'136': self.pr(136, 'other-task', 'a' * 40, old)},  # wrong branch
+        for pulls in ({'136': self.pr(999, T1, old)}, {'136': self.pr(136, 'other-task', old)},
                       {'136': {'number': 136, 'created_at': 'bad', 'head': {'ref': f'agent/{T1}/x'}}},
-                      {'136': self.pr(136, T1, 'a' * 40, '2099-01-01T00:00:00+10:30')},
-                      {}):                                                   # lookup failure
-            gh = self.PullsGitHub(pulls)
+                      {'136': self.pr(136, T1, '2099-01-01T00:00:00+10:30')}, {}):
             with self.subTest(pulls=pulls):
-                self.assertNotIn(keys[0], settleable_runs(gh, state, MONTH, now))
-
-    def test_already_settled_and_other_months_are_skipped(self):
-        state, keys = published_state()
-        state, _ = reserve(state, PROJECT, T3, 'c' * 40, 'e' * 64, 1, '3', MONTH,
-                           settle_keys=[keys[0]], settle_proof=proof(10))
-        old = '2099-01-01T00:00:00Z'
-        gh = self.PullsGitHub({'136': self.pr(136, T1, 'a' * 40, old), '146': self.pr(146, T2, 'b' * 40, old)})
-        self.assertEqual(settleable_runs(gh, state, MONTH, '2099-01-30T00:00:00+00:00'), [keys[1]])
-        self.assertEqual(settleable_runs(gh, state, '2099-02', '2099-02-10T00:00:00+00:00'), [])
+                self.assertNotIn(keys[0], settleable_runs(self.PullsGitHub(pulls), state, MONTH, cutoff))
 
 
 class LedgerClaimSettlementTests(unittest.TestCase):
-    def test_claim_persists_settlement_and_reservation_together(self):
-        gh = FakeGitHub()
-        ledger = Ledger(gh, PROJECT)
+    def test_claim_persists_reading_and_reservation_together(self):
+        ledger = Ledger(FakeGitHub(), PROJECT)
         ledger.initialize()
         k1 = ledger.claim(T1, 'a' * 40, 'f' * 64, 300, '1')
         for old, new, evidence in (('reserved', 'coded', {'artifact_sha256': 'a' * 64, 'session_id': 'sess_y',
@@ -189,14 +212,13 @@ class LedgerClaimSettlementTests(unittest.TestCase):
                                                             'validation_sha256': 'd' * 64}),
                                    ('publishing', 'published', {'draft_pr': 136})):
             ledger.advance(k1, 'f' * 64, '1', old, new, **evidence)
-        with self.assertRaises(PilotError):
-            ledger.claim(T2, 'b' * 40, 'e' * 64, 201, '2')
-        k2 = ledger.claim(T2, 'b' * 40, 'e' * 64, 400, '2', settle_keys=[k1],
-                          settle_proof={'observed_spend_cents': 25, 'verified_at_utc': 'x'})
+        month = ledger.load()[1]['tasks'][k1]['month']
+        k2 = ledger.claim(T2, 'b' * 40, 'e' * 64, 100, '2',
+                          settle_request=reading(25, [k1], 'r1', month + '-02T00:00:00+00:00'))
         state = ledger.load()[1]
         self.assertEqual(state['active'], k2)
-        self.assertEqual(state['settlements'][state['tasks'][k2]['month']]['tasks'], [k1])
-        self.assertEqual(month_capacity_used(state, state['tasks'][k2]['month']), 25 + SETTLE_MARGIN_CENTS + 400)
+        self.assertEqual(state['settlement_candidates'][month]['tasks'], [k1])
+        self.assertNotIn('settlements', state)
 
 
 if __name__ == '__main__':

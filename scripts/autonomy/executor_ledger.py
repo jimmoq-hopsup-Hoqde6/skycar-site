@@ -94,37 +94,66 @@ def month_now():
     return datetime.now(timezone.utc).strftime("%Y-%m")
 
 
-# Settlement: a published run whose costs have had time to appear stops counting at
-# its full cap. Its month then counts the provider's observed month-to-date spend
-# (which conservatively includes every cost in the dedicated project) plus a
-# rounding margin, alongside the full cap of every unsettled run.
+# Settlement returns unused reserved budget. Spending policy (owner decision,
+# option 1): the provider Costs API has no completeness watermark, so settlement
+# is NOT proof that every charge has been reported. A run is settled only when
+#   * its draft PR was created at least SETTLE_AFTER_HOURS before a fixed window
+#     end (a UTC midnight), and
+#   * two provider readings of month-to-date spend up to that window end, taken
+#     at least SETTLE_STABLE_HOURS apart, are identical.
+# Settled runs then count as that window reading plus SETTLE_MARGIN_CENTS instead
+# of their full cap. Residual risk: charges reported later than both readings can
+# exceed the margin; the provider-enforced project hard limit is the backstop.
 SETTLE_MARGIN_CENTS = 1
 SETTLE_AFTER_HOURS = 24
+SETTLE_STABLE_HOURS = 6
 STATE_KEYS = {"version", "project_id", "active", "months", "tasks"}
+MONTH_RE = r"\d{4}-(0[1-9]|1[0-2])"
+UTC_MIDNIGHT_RE = r"\d{4}-\d{2}-\d{2}T00:00:00\+00:00"
+
+
+def _reading(value, keys):
+    return (type(value) is dict and set(value) == keys
+            and type(value.get('observed_spend_cents')) is int
+            and 0 <= value['observed_spend_cents'] <= MAX_CENTS
+            and isinstance(value.get('window_end_utc'), str)
+            and re.fullmatch(UTC_MIDNIGHT_RE, value['window_end_utc']) is not None)
+
+
+def _tasks_of(state, month, tasks):
+    return (type(tasks) is list and tasks and len(set(tasks)) == len(tasks)
+            and all(key in state['tasks'] and state['tasks'][key]['phase'] == 'published'
+                    and state['tasks'][key]['month'] == month for key in tasks))
+
+
+SETTLEMENT_KEYS = {'observed_spend_cents', 'window_end_utc', 'first_read_at_utc',
+                   'confirmed_at_utc', 'settled_by_run_id', 'tasks'}
+CANDIDATE_KEYS = {'observed_spend_cents', 'window_end_utc', 'first_read_at_utc', 'tasks'}
 
 
 def validate_settlements(state):
-    settlements = state.get('settlements', {})
-    if type(settlements) is not dict or len(settlements) > 120:
-        raise PilotError('Invalid ledger settlements')
-    for month, record in settlements.items():
-        tasks = record.get('tasks') if type(record) is dict else None
-        if (not isinstance(month, str) or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month)
-                or type(record) is not dict
-                or set(record) != {'observed_spend_cents', 'verified_at_utc', 'settled_by_run_id', 'tasks'}
-                or type(record['observed_spend_cents']) is not int
-                or not 0 <= record['observed_spend_cents'] <= MAX_CENTS
-                or not isinstance(record['verified_at_utc'], str)
-                or not isinstance(record['settled_by_run_id'], str)
-                or not re.fullmatch(r"\d+", record['settled_by_run_id'])
-                or type(tasks) is not list or not tasks or len(set(tasks)) != len(tasks)
-                or any(key not in state['tasks'] or state['tasks'][key]['phase'] != 'published'
-                       or state['tasks'][key]['month'] != month for key in tasks)):
+    for name, keys in (('settlements', SETTLEMENT_KEYS), ('settlement_candidates', CANDIDATE_KEYS)):
+        records = state.get(name, {})
+        if type(records) is not dict or len(records) > 120:
+            raise PilotError('Invalid ledger settlements')
+        for month, record in records.items():
+            if (not isinstance(month, str) or not re.fullmatch(MONTH_RE, month) or month not in state['months']
+                    or not _reading(record, keys) or not record['window_end_utc'].startswith(month + '-')
+                    or record['window_end_utc'].startswith(month + '-01T')
+                    or not isinstance(record['first_read_at_utc'], str)
+                    or not _tasks_of(state, month, record['tasks'])
+                    or name == 'settlements' and (not isinstance(record['confirmed_at_utc'], str)
+                        or not isinstance(record['settled_by_run_id'], str)
+                        or not re.fullmatch(r"\d+", record['settled_by_run_id']))):
+                raise PilotError('Invalid ledger settlements')
+    for month, cand in state.get('settlement_candidates', {}).items():
+        settled = state.get('settlements', {}).get(month, {}).get('tasks', [])
+        if set(cand['tasks']) & set(settled):
             raise PilotError('Invalid ledger settlements')
 
 
 def month_capacity_used(state, month):
-    """Cents of the monthly ceiling in use: settled runs by observed spend, others by full cap."""
+    """Cents of the monthly ceiling in use: settled runs by stable window reading, others by full cap."""
     record = state.get('settlements', {}).get(month)
     settled = set(record['tasks']) if record else set()
     unsettled = sum(entry['budget_cents'] for key, entry in state['tasks'].items()
@@ -133,29 +162,63 @@ def month_capacity_used(state, month):
     return unsettled + observed
 
 
-def settle(state, month, keys, proof, run_id):
-    """Record that `keys` (published, cooled runs of `month`) are covered by observed spend."""
-    if not keys:
+def _hours_between(a, b):
+    from datetime import datetime
+    return (datetime.fromisoformat(b) - datetime.fromisoformat(a)).total_seconds() / 3600
+
+
+def settle(state, month, request, run_id):
+    """Record a window reading; settle runs only when a prior reading of the same
+    window, at least SETTLE_STABLE_HOURS earlier, is identical."""
+    if not request:
         return state
+    if (type(request) is not dict
+            or set(request) != {'observed_spend_cents', 'window_end_utc', 'read_at_utc', 'tasks'}
+            or not _reading({k: request[k] for k in ('observed_spend_cents', 'window_end_utc')},
+                            {'observed_spend_cents', 'window_end_utc'})
+            or not isinstance(request['read_at_utc'], str)
+            or not _tasks_of(state, month, request['tasks'])):
+        raise PilotError('Invalid settlement reading')
     result = deepcopy(state)
-    record = result.setdefault('settlements', {}).get(month)
-    if (type(proof) is not dict or type(proof.get('observed_spend_cents')) is not int
-            or not isinstance(proof.get('verified_at_utc'), str)
-            or record and proof['observed_spend_cents'] < record['observed_spend_cents']):
-        raise PilotError('Settlement proof is invalid or older than the recorded settlement')
-    prior = record['tasks'] if record else []
-    for key in keys:
-        entry = result['tasks'].get(key)
-        if entry is None or entry['phase'] != 'published' or entry['month'] != month or key in prior:
-            raise PilotError('Only unsettled published runs of this month can be settled')
-    result['settlements'][month] = {'observed_spend_cents': proof['observed_spend_cents'],
-                                    'verified_at_utc': proof['verified_at_utc'],
-                                    'settled_by_run_id': run_id, 'tasks': prior + sorted(keys)}
+    settled = result.get('settlements', {}).get(month)
+    already = set(settled['tasks']) if settled else set()
+    if already & set(request['tasks']) or settled and (
+            request['window_end_utc'] < settled['window_end_utc']
+            or request['observed_spend_cents'] < settled['observed_spend_cents']):
+        raise PilotError('Settlement reading is older than the recorded settlement')
+    candidates = result.setdefault('settlement_candidates', {})
+    cand = candidates.get(month)
+    if (cand and cand['window_end_utc'] == request['window_end_utc']
+            and cand['observed_spend_cents'] == request['observed_spend_cents']
+            and set(cand['tasks']) <= set(request['tasks'])
+            and _hours_between(cand['first_read_at_utc'], request['read_at_utc']) >= SETTLE_STABLE_HOURS):
+        result.setdefault('settlements', {})[month] = {
+            'observed_spend_cents': cand['observed_spend_cents'], 'window_end_utc': cand['window_end_utc'],
+            'first_read_at_utc': cand['first_read_at_utc'], 'confirmed_at_utc': request['read_at_utc'],
+            'settled_by_run_id': run_id, 'tasks': sorted(already | set(cand['tasks']))}
+        remaining = sorted(set(request['tasks']) - set(cand['tasks']))
+        if remaining:
+            candidates[month] = {'observed_spend_cents': request['observed_spend_cents'],
+                                 'window_end_utc': request['window_end_utc'],
+                                 'first_read_at_utc': request['read_at_utc'], 'tasks': remaining}
+        else:
+            del candidates[month]
+    elif (cand and cand['window_end_utc'] == request['window_end_utc']
+            and cand['observed_spend_cents'] == request['observed_spend_cents']
+            and set(cand['tasks']) <= set(request['tasks'])):
+        pass  # identical reading but too soon: keep the earlier first reading
+    else:
+        candidates[month] = {'observed_spend_cents': request['observed_spend_cents'],
+                             'window_end_utc': request['window_end_utc'],
+                             'first_read_at_utc': request['read_at_utc'],
+                             'tasks': sorted(request['tasks'])}
+    if not candidates:
+        del result['settlement_candidates']
     return result
 
 
 def validate_state(state, project):
-    if (type(state) is not dict or set(state) - {'settlements'} != STATE_KEYS
+    if (type(state) is not dict or set(state) - {'settlements', 'settlement_candidates'} != STATE_KEYS
             or type(state["version"]) is not int or state["version"] != 1 or state["project_id"] != project
             or type(state["months"]) is not dict or type(state["tasks"]) is not dict
             or len(state["tasks"]) > 100 or len(state["months"]) > 120):
@@ -212,16 +275,15 @@ def validate_state(state, project):
     # months[] stays the full reservation history; the ceiling applies to capacity in use
     # (identical to the history total for any month without a settlement).
     if (totals != state["months"] or any(type(n) is not int or n < 0 for n in totals.values())
-            or any(month not in totals for month in state.get('settlements', {}))
             or any(month_capacity_used(state, month) > MAX_CENTS for month in totals)):
         raise PilotError("Ledger cumulative reservations are inconsistent")
     return state
 
 
 def reserve(state, project, task, sha, fingerprint, cents, run_id, month, owner_acceptance=None,
-            settle_keys=(), settle_proof=None):
+            settle_request=None):
     validate_state(state, project)
-    state = settle(state, month, list(settle_keys), settle_proof, run_id)
+    state = settle(state, month, settle_request, run_id)
     validate_state(state, project)
     if owner_acceptance is not None:
         validate_owner_marker(owner_acceptance)
@@ -310,11 +372,10 @@ class Ledger:
         self.github.request("PATCH", PREFIX + "/git/refs/" + REF, {"sha": sha, "force": False})
         return sha
 
-    def claim(self, task, sha, fingerprint, cents, run_id, owner_acceptance=None,
-              settle_keys=(), settle_proof=None):
+    def claim(self, task, sha, fingerprint, cents, run_id, owner_acceptance=None, settle_request=None):
         parent, state = self.load()
         state, key = reserve(state, self.project, task, sha, fingerprint, cents, run_id, month_now(),
-                             owner_acceptance, settle_keys, settle_proof)
+                             owner_acceptance, settle_request)
         self.save(parent, state)
         return key
 
