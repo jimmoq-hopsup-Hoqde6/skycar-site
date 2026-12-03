@@ -1,0 +1,55 @@
+"""Closed task dispatch shared by prepare, validation and publisher. No issue-derived prompts."""
+from bounded_coding_pilot import PilotError
+import technician_tasks as technician
+import workspace_task as workspace
+import executor_acceptance as technician_acceptance
+import workspace_acceptance
+
+
+def select(task_id):
+    if task_id == technician.TASK_ID:
+        return technician.TECHNICIAN
+    if task_id == workspace.TASK_ID:
+        return workspace.WORKSPACE
+    raise PilotError('Task is not in the reviewed registry')
+
+
+def module(task_id):
+    select(task_id)
+    return workspace if task_id == workspace.TASK_ID else technician
+
+
+def issue_number(task_id):
+    return 140 if module(task_id) is workspace else 101
+
+
+def approved_issue(issue, task_id=technician.TASK_ID):
+    if module(task_id) is technician:
+        return technician.approved_issue(issue)
+    if (type(issue) is not dict or issue.get('number') != 140 or 'pull_request' in issue
+            or issue.get('state') != 'open' or type(issue.get('labels')) is not list):
+        raise PilotError('Expected the open workspace issue #140')
+    labels = {x.get('name') for x in issue['labels'] if type(x) is dict and type(x.get('name')) is str}
+    if not {'agent-approved', 'skycar-task:' + task_id} <= labels or labels & {
+            'production', 'payment', 'customer-data', 'secrets', 'deployment', 'permission-change'}:
+        raise PilotError('Workspace issue lacks explicit reviewed task approval')
+
+
+def require_production_baseline(original, task_id=technician.TASK_ID):
+    return module(task_id).require_production_baseline(original)
+
+
+def require_production_change(original, files, task_id=technician.TASK_ID):
+    return module(task_id).require_production_change(original, files)
+
+
+def acceptance(task_id):
+    selected = module(task_id)
+    if selected is workspace:
+        return workspace_acceptance, 'workspace-probe.mjs', workspace.TEST_COMMAND
+    return technician_acceptance, 'technician-probe.mjs', technician.TEST_COMMAND
+
+
+def title(task_id):
+    return ('Route signed-in accounts to their workspace' if module(task_id) is workspace
+            else 'Validate technician command response account')

@@ -1,6 +1,12 @@
 # Next supervised bot task: authenticated workspace landing
 
-Status: prepared specification; NOT registered, approved for execution, or dispatched.
+Status: executor implementation merged through #142; the separate D-010 owner
+alternative remains proposed and unsigned. No new paid run is approved or
+dispatched by this document.
+The independent security-attestation path remains available. Proposed D-010 adds
+one task-specific owner-risk alternative (at most 300 US cents), pending personal
+owner policy acceptance and protected integration; no acceptance is active from
+this document. The historical D-009 owner exception is not accepted.
 Issue: #140.
 Proposed task ID: `auth-workspace-landing-v1`.
 Dependency: independently accepted operations return-link fix #138.
@@ -116,8 +122,10 @@ the old byte-level guard with a path-only allowlist or candidate-reported TAP.
 
 ## Executor work required before a paid run
 
-The current main supports only `technician-command-account-v1`, issue #101 and
-its exact insertion. This proposed task cannot be selected or run there.
+The previous executor supported only `technician-command-account-v1`, issue #101 and
+its exact insertion. The companion executor implementation adds the separate task
+with a pinned production transformation and task-specific external assertions.
+Registration in code does not approve execution.
 
 Prepare a separate reviewed implementation covering all of these together:
 
@@ -141,8 +149,13 @@ Prepare a separate reviewed implementation covering all of these together:
 
 Only after that implementation and #138 have independent review, required CI,
 merge and offline preflight can a new run be prepared with the current provider
-headroom. It must receive a fresh acceptance bound to the new run, source, task,
-project, exact budget and fingerprint, then the protected environment approval.
+headroom. The selected path requires a fresh independent security attestation for source and
+policy, or the exact-run D-010 owner-risk acceptance described in
+`docs/autonomy/WORKSPACE_OWNER_APPROVAL.md` after that separate policy is accepted
+and integrated. Both paths require a new approved request fingerprint bound to
+source/task/project/budget and protected environment approval for that run.
+D-010 permits only one attempt at at most 300 US cents and asserts no independent
+audit. D-009 remains limited to the original pilot.
 No workflow/run number, budget or acceptance from the completed pilot is reused.
 
 ## Definition of done

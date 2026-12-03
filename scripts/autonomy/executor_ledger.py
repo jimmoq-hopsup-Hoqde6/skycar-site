@@ -24,7 +24,9 @@ def validate_owner_marker(marker):
     if type(marker) is dict and 'supersedes_run_id' in marker:
         keys = keys | {'supersedes_run_id'}
     if (type(marker) is not dict or set(marker) != keys
-            or marker['decision_id'] != 'D-009' or not isinstance(marker['attestation_sha256'], str)
+            or marker['decision_id'] not in ('D-009', 'D-010')
+            or marker['decision_id'] == 'D-010' and 'supersedes_run_id' in marker
+            or not isinstance(marker['attestation_sha256'], str)
             or not re.fullmatch(r'[a-f0-9]{64}', marker['attestation_sha256'])
             or 'supersedes_run_id' in marker and (not isinstance(marker['supersedes_run_id'], str)
                 or not re.fullmatch(r'[1-9][0-9]*', marker['supersedes_run_id']))):
@@ -102,7 +104,7 @@ def validate_state(state, project):
         raise PilotError("Missing active task record")
     totals = {}
     pending = []
-    owner_runs = 0
+    owner_runs = {'D-009': 0, 'D-010': 0}
     live_owner_runs = 0
     for key, entry in state["tasks"].items():
         if (not isinstance(key, str) or type(entry) is not dict
@@ -118,8 +120,13 @@ def validate_state(state, project):
         totals[entry["month"]] = totals.get(entry["month"], 0) + entry["budget_cents"]
         if 'owner_risk_acceptance' in entry:
             validate_owner_marker(entry['owner_risk_acceptance'])
-            owner_runs += 1
-            if entry['phase'] != 'released':
+            decision = entry['owner_risk_acceptance']['decision_id']
+            if (decision == 'D-010' and (not key.startswith('auth-workspace-landing-v1@')
+                    or entry['budget_cents'] > 300)
+                    or decision == 'D-009' and not key.startswith('technician-command-account-v1@')):
+                raise PilotError('Owner decision does not cover this task or budget')
+            owner_runs[decision] += 1
+            if decision == 'D-009' and entry['phase'] != 'released':
                 live_owner_runs += 1
         if entry['phase'] == 'released':
             validate_release(entry)
@@ -139,7 +146,7 @@ def validate_state(state, project):
             raise PilotError('Missing draft PR identity')
     if pending != ([] if state['active'] is None else [state['active']]):
         raise PilotError('Unreconciled task is missing its global lease')
-    if live_owner_runs > 1 or owner_runs > MAX_OWNER_ATTEMPTS:
+    if live_owner_runs > 1 or owner_runs['D-009'] > MAX_OWNER_ATTEMPTS or owner_runs['D-010'] > 1:
         raise PilotError('Owner decision permits only one live pilot and bounded explicit retries')
     if totals != state["months"] or any(type(n) is not int or not 0 <= n <= MAX_CENTS for n in totals.values()):
         raise PilotError("Ledger cumulative reservations are inconsistent")
@@ -150,7 +157,11 @@ def reserve(state, project, task, sha, fingerprint, cents, run_id, month, owner_
     validate_state(state, project)
     if owner_acceptance is not None:
         validate_owner_marker(owner_acceptance)
-        prior = [entry for entry in state['tasks'].values() if 'owner_risk_acceptance' in entry]
+        decision = owner_acceptance['decision_id']
+        prior = [entry for entry in state['tasks'].values()
+                 if entry.get('owner_risk_acceptance', {}).get('decision_id') == decision]
+        if decision == 'D-010' and prior:
+            raise PilotError('Workspace owner acceptance is consumed, including failed or released runs')
         if prior:
             # A failed attempt stays consumed. Only a fresh acceptance that names the
             # exact released run it supersedes may authorize another attempt.
