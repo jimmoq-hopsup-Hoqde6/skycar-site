@@ -323,6 +323,35 @@ the ledger can advance. A failed or uncertain run stays blocked for owner
 reconciliation against session/cost evidence. Do not delete or rewrite ledger
 history to retry. There is deliberately no automated recovery/reset command.
 
+**Standing monthly owner authorization (D-011).** Instead of one run-specific
+acceptance per run, the owner may set the Actions variable
+`SKYCAR_STANDING_AUTHORIZATION` once per calendar month. It covers any number of
+draft-only runs that each satisfy every other gate, and is accepted only when:
+
+* it is signed by the repository owner (`reviewer`), with
+  `attestation_type: owner_standing_authorization`, `decision_id: D-011`,
+  `draft_only: true` and `independent_review: false`;
+* `policy_sha256` equals the current reviewed build-policy digest, so **any**
+  change to workflows, `vercel.json` or the controller scripts invalidates it
+  until the owner re-authorizes;
+* `month` is the current UTC month, `expires_at_utc` is no later than the start
+  of the next month, and it is at most 31 days long;
+* `allowed_tasks` lists 1–20 task ids that are all in the closed, reviewed task
+  registry, and the run's task is one of them (new tasks still need a reviewed
+  definition merged to `main`);
+* the run's budget is at most `max_run_cents` (at most 300), and the project
+  matches;
+* the checklist (`reviewed_task_registry_only`, `provider_hard_limit_confirmed`,
+  `accepts_unverified_external_build_risk`, `draft_only_runs_understood`) is all
+  true.
+
+A per-run `SKYCAR_GENERATED_BUILD_ATTESTATION`, when present, always takes
+precedence. Each D-011 run is recorded with a `D-011` marker. Replay of a
+task/SHA, the single active lease, the 300-cent per-run cap and the monthly
+ledger ceiling all still apply. This does **not** remove the
+`skycar-agent-pilot` environment's required-reviewer approval, which the
+controller still verifies; changing that is a separate, explicit decision.
+
 **Owner-approved release of a failed pre-artifact reservation.** The protected
 `release-reservation` operation (owner approval in `skycar-agent-pilot`
 required) frees only the global lease of the active task when all hold: its

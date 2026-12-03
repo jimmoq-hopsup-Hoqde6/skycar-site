@@ -190,6 +190,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SKYCAR_GENERATED_BUILD_ATTESTATION: ${{ vars.SKYCAR_GENERATED_BUILD_ATTESTATION }}
+          SKYCAR_STANDING_AUTHORIZATION: ${{ vars.SKYCAR_STANDING_AUTHORIZATION }}
         run: >-
           python3 scripts/autonomy/executor_pipeline.py initialize-ledger
           --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
@@ -198,6 +199,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SKYCAR_GENERATED_BUILD_ATTESTATION: ${{ vars.SKYCAR_GENERATED_BUILD_ATTESTATION }}
+          SKYCAR_STANDING_AUTHORIZATION: ${{ vars.SKYCAR_STANDING_AUTHORIZATION }}
           SKYCAR_OPENAI_ORGANIZATION_ID: ${{ vars.SKYCAR_OPENAI_ORGANIZATION_ID }}
           SKYCAR_OPENAI_CODING_KEY: ${{ secrets.SKYCAR_OPENAI_CODING_KEY }}
           SKYCAR_OPENAI_BILLING_READ_KEY: ${{ secrets.SKYCAR_OPENAI_BILLING_READ_KEY }}
@@ -277,6 +279,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SKYCAR_GENERATED_BUILD_ATTESTATION: ${{ vars.SKYCAR_GENERATED_BUILD_ATTESTATION }}
+          SKYCAR_STANDING_AUTHORIZATION: ${{ vars.SKYCAR_STANDING_AUTHORIZATION }}
           SKYCAR_PR_PUBLISHER_TOKEN: ${{ secrets.SKYCAR_PR_PUBLISHER_TOKEN }}
         run: >-
           python3 scripts/autonomy/executor_pipeline.py publish

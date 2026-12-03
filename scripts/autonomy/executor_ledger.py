@@ -24,8 +24,8 @@ def validate_owner_marker(marker):
     if type(marker) is dict and 'supersedes_run_id' in marker:
         keys = keys | {'supersedes_run_id'}
     if (type(marker) is not dict or set(marker) != keys
-            or marker['decision_id'] not in ('D-009', 'D-010')
-            or marker['decision_id'] == 'D-010' and 'supersedes_run_id' in marker
+            or marker['decision_id'] not in ('D-009', 'D-010', 'D-011')
+            or marker['decision_id'] in ('D-010', 'D-011') and 'supersedes_run_id' in marker
             or not isinstance(marker['attestation_sha256'], str)
             or not re.fullmatch(r'[a-f0-9]{64}', marker['attestation_sha256'])
             or 'supersedes_run_id' in marker and (not isinstance(marker['supersedes_run_id'], str)
@@ -104,7 +104,7 @@ def validate_state(state, project):
         raise PilotError("Missing active task record")
     totals = {}
     pending = []
-    owner_runs = {'D-009': 0, 'D-010': 0}
+    owner_runs = {'D-009': 0, 'D-010': 0, 'D-011': 0}
     live_owner_runs = 0
     for key, entry in state["tasks"].items():
         if (not isinstance(key, str) or type(entry) is not dict
@@ -123,6 +123,7 @@ def validate_state(state, project):
             decision = entry['owner_risk_acceptance']['decision_id']
             if (decision == 'D-010' and (not key.startswith('auth-workspace-landing-v1@')
                     or entry['budget_cents'] > 300)
+                    or decision == 'D-011' and entry['budget_cents'] > 300
                     or decision == 'D-009' and not key.startswith('technician-command-account-v1@')):
                 raise PilotError('Owner decision does not cover this task or budget')
             owner_runs[decision] += 1
@@ -160,6 +161,12 @@ def reserve(state, project, task, sha, fingerprint, cents, run_id, month, owner_
         decision = owner_acceptance['decision_id']
         prior = [entry for entry in state['tasks'].values()
                  if entry.get('owner_risk_acceptance', {}).get('decision_id') == decision]
+        if decision == 'D-011':
+            # Standing monthly authorization: many runs, each still a unique task@sha,
+            # bounded per run (300) and by the monthly ledger ceiling below.
+            if cents > 300:
+                raise PilotError('Standing authorization caps each run at 300 cents')
+            prior = []
         if decision == 'D-010' and prior:
             raise PilotError('Workspace owner acceptance is consumed, including failed or released runs')
         if prior:
