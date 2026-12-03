@@ -9,6 +9,7 @@
     ".github/workflows/garage-care-integration.yml": "9ed93eb35541d6560d997121d1ab1609694e62dc9e1d1e8c52007ce521559e30",
     ".github/workflows/garage-postgres.yml": "95c256a0e4b8acfc8a428bf8899777879e63044abb4136671abf78463970a1a7",
     ".github/workflows/skycar-bounded-pilot-tests.yml": "7b81711e23e60af2c46920767ce82635521c8e912442dd6774c71a1dfcecb992",
+    ".github/workflows/skycar-coordination-tests.yml": "34e0a271e34582f676672abcffb2b10c41846d820e0b8e7c80f2efd60a99b8b6",
     ".github/workflows/skycar-openai-connection-test.yml": "916be2d68a20847be80fc033b2e9a39910c595fb09f106cc79c59da06e213a11",
     ".github/workflows/skycar-protected-executor-tests.yml": "72f492d7d580fe51b77fa6c1daf85e4af52fbf40081714aee5ec748df4d23848",
     ".github/workflows/skycar-smoke-offline-tests.yml": "1172307d973470f8a1c2950004759d1c565f70929fc4a0e1b317004aa7f54158",

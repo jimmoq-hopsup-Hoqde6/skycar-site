@@ -1,0 +1,25 @@
+name: Skycar sequential queue tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/coordination/**'
+      - 'tests/coordination/**'
+      - '.github/workflows/skycar-coordination-tests.yml'
+permissions:
+  contents: read
+jobs:
+  durable-queue:
+    if: "!startsWith(github.head_ref || github.ref_name, 'agent/')"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify exact tested revision
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - name: Exercise durable queue without provider calls
+        run: python3 -m unittest discover -s tests/coordination -v
