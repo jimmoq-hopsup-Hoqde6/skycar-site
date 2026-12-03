@@ -16,6 +16,72 @@ WORKSPACE_OWNER_MAX_CENTS = 300
 WORKSPACE_OWNER_CHECKLIST = {'reviewed_assistant_evidence',
     'accepts_unverified_external_build_risk', 'provider_hard_limit_confirmed',
     'supervised_draft_only_understood'}
+# D-011: one owner authorization for a calendar month covering many draft-only runs
+# of named, already-reviewed registry tasks, instead of one acceptance per run.
+STANDING_DECISION = 'D-011'
+STANDING_VARIABLE = 'SKYCAR_STANDING_AUTHORIZATION'
+STANDING_MAX_RUN_CENTS = 300
+STANDING_MAX_TASKS = 20
+STANDING_CHECKLIST = {'reviewed_task_registry_only', 'provider_hard_limit_confirmed',
+                      'accepts_unverified_external_build_risk', 'draft_only_runs_understood',
+                      'understands_reservation_is_not_a_charge_cap'}
+STANDING_FIELDS = {'version', 'attestation_type', 'decision_id', 'repository', 'reviewer',
+                   'policy_sha256', 'project_id', 'month', 'allowed_tasks', 'max_run_cents',
+                   'draft_only', 'independent_review', 'checklist', 'verified_at_utc', 'expires_at_utc', 'cost_control'}
+
+
+def next_month_start(month):
+    start = datetime.strptime(month + '-01', '%Y-%m-%d').replace(tzinfo=timezone.utc)
+    return (start.replace(day=28) + timedelta(days=4)).replace(day=1)
+
+
+def require_standing_authorization(raw, digest, context, now=None):
+    """Validate a D-011 monthly owner authorization against this exact run."""
+    import executor_tasks  # local: the closed registry imports this module's dependencies
+    if not raw or len(raw.encode()) > 4096:
+        raise PilotError('Standing owner authorization is required')
+    value = decode(raw)
+    current = datetime.now(timezone.utc) if now is None else now
+    try:
+        verified = datetime.fromisoformat(value['verified_at_utc'])
+        expires = datetime.fromisoformat(value['expires_at_utc'])
+        month_end = next_month_start(value['month'])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        raise PilotError('Standing owner authorization is expired or invalid') from None
+    tasks = value.get('allowed_tasks')
+    def registered(task):
+        try:
+            executor_tasks.select(task)
+            return True
+        except PilotError:
+            return False
+    if (type(value) is not dict or set(value) != STANDING_FIELDS or type(value['version']) is not int
+            or value['version'] != 1 or value['attestation_type'] != 'owner_standing_authorization'
+            or value['decision_id'] != STANDING_DECISION or value['repository'] != REPOSITORY
+            or not isinstance(value['reviewer'], str)
+            or value['reviewer'].lower() != REPOSITORY.split('/')[0].lower()
+            or value['policy_sha256'] != digest
+            or value['cost_control'] != 'provider_project_cap_only'
+            or value['draft_only'] is not True or value['independent_review'] is not False
+            or type(value['max_run_cents']) is not int
+            or not 1 <= value['max_run_cents'] <= STANDING_MAX_RUN_CENTS
+            or type(tasks) is not list or not 1 <= len(tasks) <= STANDING_MAX_TASKS
+            or len(set(map(str, tasks))) != len(tasks)
+            or not all(isinstance(task, str) and registered(task) for task in tasks)
+            or type(value['checklist']) is not dict or set(value['checklist']) != STANDING_CHECKLIST
+            or any(answer is not True for answer in value['checklist'].values())
+            or verified.utcoffset() != timedelta(0) or expires.utcoffset() != timedelta(0)
+            or value['month'] != current.strftime('%Y-%m')
+            or not verified <= current < expires or expires > month_end
+            or not timedelta(0) < expires - verified <= timedelta(days=31)):
+        raise PilotError('Standing owner authorization is invalid, expired or for another month')
+    if (type(context) is not dict
+            or set(context) != {'run_id', 'project_id', 'task_id', 'budget_cents', 'request_fingerprint'}
+            or context['project_id'] != value['project_id'] or context['task_id'] not in tasks
+            or type(context['budget_cents']) is not int
+            or not 1 <= context['budget_cents'] <= value['max_run_cents']):
+        raise PilotError('Standing owner authorization does not cover this task, project or budget')
+    return digest
 
 
 def decode(raw):
@@ -81,6 +147,9 @@ def policy_digest(root, sha):
 def require_build_attestation(root, sha, now=None, *, context=None):
     digest = policy_digest(root, sha)
     raw = os.environ.get('SKYCAR_GENERATED_BUILD_ATTESTATION', '')
+    if not raw and os.environ.get(STANDING_VARIABLE, ''):
+        # A per-run attestation, when present, always takes precedence.
+        return require_standing_authorization(os.environ[STANDING_VARIABLE], digest, context, now)
     if not raw or len(raw.encode()) > 4096:
         raise PilotError('Protected live build-security attestation is required')
     value = decode(raw)
@@ -139,7 +208,12 @@ def require_build_attestation(root, sha, now=None, *, context=None):
 
 def owner_acceptance_marker():
     """Call only after require_build_attestation validates the protected value."""
-    value = decode(os.environ.get('SKYCAR_GENERATED_BUILD_ATTESTATION', ''))
+    per_run = os.environ.get('SKYCAR_GENERATED_BUILD_ATTESTATION', '')
+    if not per_run and os.environ.get(STANDING_VARIABLE, ''):
+        value = decode(os.environ[STANDING_VARIABLE])
+        return {'decision_id': STANDING_DECISION,
+                'attestation_sha256': hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()}
+    value = decode(per_run)
     if value.get('attestation_type') != 'owner_risk_acceptance':
         return None
     marker = {'decision_id': value['decision_id'],

@@ -16,8 +16,9 @@ import bounded_coding_pilot as pilot
 from executor_diagnostics import diagnostic_gate, safe_failure
 from executor_billing import ProviderBilling
 from executor_github import GitHub, GitHubError, PREFIX
-from executor_ledger import Ledger
+from executor_ledger import Ledger, SETTLE_AFTER_HOURS, month_now
 from executor_build_guard import policy_digest, require_build_attestation, owner_acceptance_marker
+from executor_unattended import require_execution_environment
 from executor_validation import read_json, validate, validate_run, verify_validation
 from executor_tasks import select, approved_issue, require_production_baseline, issue_number, title
 
@@ -37,8 +38,13 @@ def prepare(root, sha, task_id, project, cents):
 
 def workflow_context(sha, *, enabled=True):
     with diagnostic_gate('workflow_context'):
+        recurring_schedule = (os.environ.get('GITHUB_EVENT_NAME') == 'schedule'
+            and os.environ.get('GITHUB_WORKFLOW_REF') == pilot.REPOSITORY + '/.github/workflows/skycar-recurring-worker.yml@refs/heads/main'
+            and os.environ.get('SKYCAR_UNATTENDED_ENABLED') == 'true'
+            and bool(os.environ.get('SKYCAR_STANDING_AUTHORIZATION'))
+            and not os.environ.get('SKYCAR_GENERATED_BUILD_ATTESTATION'))
         if (os.environ.get('GITHUB_REPOSITORY') != pilot.REPOSITORY
-                or os.environ.get('GITHUB_EVENT_NAME') != 'workflow_dispatch'
+                or (os.environ.get('GITHUB_EVENT_NAME') != 'workflow_dispatch' and not recurring_schedule)
                 or os.environ.get('GITHUB_REF') != 'refs/heads/main'
                 or os.environ.get('GITHUB_SHA') != sha
                 or os.environ.get('GITHUB_RUN_ATTEMPT') != '1'
@@ -156,8 +162,11 @@ def require_failed_executor_run(github, failed_run_id, run_id):
         run = github.request('GET', PREFIX + '/actions/runs/' + failed_run_id)
         if (str(run.get('id')) != failed_run_id or run.get('status') != 'completed'
                 or run.get('conclusion') not in FAILED_CONCLUSIONS
-                or run.get('path') != '.github/workflows/skycar-technician-executor.yml'
-                or run.get('event') != 'workflow_dispatch' or run.get('head_branch') != 'main'):
+                or (run.get('path'), run.get('event')) not in (
+                    ('.github/workflows/skycar-technician-executor.yml', 'workflow_dispatch'),
+                    ('.github/workflows/skycar-recurring-worker.yml', 'workflow_dispatch'),
+                    ('.github/workflows/skycar-recurring-worker.yml', 'schedule'))
+                or run.get('head_branch') != 'main'):
             raise pilot.PilotError('Run is not a completed, failed technician executor run')
     return run
 
@@ -401,6 +410,54 @@ def require_full_budget_headroom(proof, cents):
     return proof
 
 
+def settleable_runs(github, state, month, cutoff):
+    """Published runs of `month` whose draft PR was created at or before `cutoff`.
+
+    The PR's creation time comes from GitHub (immutable) and is after all of that
+    run's model usage. A lookup failure or mismatch leaves the run at full cap."""
+    with diagnostic_gate('ledger_settlement'):
+        settled = set(state.get('settlements', {}).get(month, {}).get('tasks', []))
+        keys = []
+        for key, entry in sorted(state['tasks'].items()):
+            if entry['phase'] != 'published' or entry['month'] != month or key in settled:
+                continue
+            number = entry.get('draft_pr')
+            if type(number) is not int or number < 1:
+                continue
+            try:
+                pr = github.request('GET', PREFIX + '/pulls/' + str(number))
+                created = datetime.fromisoformat(str(pr['created_at']).replace('Z', '+00:00'))
+            except Exception:
+                continue
+            task, sha = key.split('@')
+            if (pr.get('number') != number or not str(pr.get('head', {}).get('ref', '')).startswith(f'agent/{task}/')
+                    or created.utcoffset() != timedelta(0) or created > cutoff):
+                continue
+            keys.append(key)
+        return keys
+
+
+def settlement_reading(github, billing, project, state, read_at_utc):
+    """Fixed-window spend reading for runs eligible to settle, or None.
+
+    The window ends at today's UTC midnight, so runs after it cannot change the
+    reading; only late-reported charges can. The ledger settles only when two such
+    readings of the same window, SETTLE_STABLE_HOURS apart, are identical."""
+    now = datetime.fromisoformat(read_at_utc)
+    month = now.strftime('%Y-%m')
+    window_end = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    month_start = window_end.replace(day=1)
+    if window_end <= month_start:
+        return None
+    tasks = settleable_runs(github, state, month, window_end - timedelta(hours=SETTLE_AFTER_HOURS))
+    if not tasks:
+        return None
+    with diagnostic_gate('billing_verification'):
+        spend = billing.window_spend_cents(project, month_start, window_end)
+    return {'observed_spend_cents': spend, 'window_end_utc': window_end.isoformat(),
+            'read_at_utc': read_at_utc, 'tasks': tasks}
+
+
 def coding_run(root, sha, task_id, project, cents, token, output, github, coding_client, billing):
     spec, request, actual = prepare(root,sha,task_id,project,cents)
     require_approval(actual,token)
@@ -409,18 +466,28 @@ def coding_run(root, sha, task_id, project, cents, token, output, github, coding
         if github.main() != sha:
             raise pilot.PilotError('Approved source is no longer current main')
     with diagnostic_gate('environment_protection'):
-        github.environment()
+        require_execution_environment(github, root, sha, {
+            'task_id':task_id,'project_id':project,'budget_cents':cents,
+            'request_fingerprint':token,'run_id':run_id})
     with diagnostic_gate('issue_approval'):
         approved_issue(github.request('GET',PREFIX+'/issues/'+str(issue_number(task_id))), task_id)
     with diagnostic_gate('build_acceptance'):
         acceptance = build_authorization(root, sha, task_id, project, cents, token, run_id)
     with diagnostic_gate('billing_verification'):
-        require_full_budget_headroom(billing.verify(project,cents), cents)
+        proof = require_full_budget_headroom(billing.verify(project,cents), cents)
+    ledger = Ledger(github,project)
     with diagnostic_gate('ledger_reservation'):
-        ledger = Ledger(github,project)
+        _, current = ledger.load()
+    settle_request = settlement_reading(github, billing, project, current, proof['verified_at_utc'])
+    with diagnostic_gate('ledger_reservation'):
         output = Path(output)
         output.mkdir(exist_ok=False,mode=0o700)
-        key = ledger.claim(task_id,sha,token,cents,run_id,owner_acceptance=acceptance)
+        if acceptance is not None and acceptance.get('decision_id') == 'D-011':
+            from recurring_dispatch import require_recurring_admission, read_config
+            require_recurring_admission(github, project, task_id,
+                integrations=read_config(root, sha)['integrations'])
+        key = ledger.claim(task_id,sha,token,cents,run_id,owner_acceptance=acceptance,
+                           settle_request=settle_request)
     approval = {'task':task_id,'sha':sha,'project_id':project,'budget_cents':cents,
                 'request_fingerprint':token,'run_id':run_id,'ledger_key':key}
     pilot.write_json(output/'approval.json',approval)
@@ -461,7 +528,9 @@ def publish(root, sha, task_id, project, cents, token, evidence, validation, git
     run_id = workflow_context(sha)
     if ledger_github.main() != sha:
         raise pilot.PilotError('Main advanced; do not silently rebase an approved task')
-    ledger_github.environment()
+    require_execution_environment(ledger_github, root, sha, {
+        'task_id':task_id,'project_id':project,'budget_cents':cents,
+        'request_fingerprint':token,'run_id':run_id})
     approved_issue(ledger_github.request('GET',PREFIX+'/issues/'+str(issue_number(task_id))), task_id)
     acceptance = build_authorization(root, sha, task_id, project, cents, token, run_id)
     _, _, files, digest = validate_run(root,sha,task_id,Path(evidence)/'run',token,run_id)
@@ -517,11 +586,13 @@ def publish(root, sha, task_id, project, cents, token, evidence, validation, git
             'body':f'Bounded AI task `{task_id}` for #{issue_number(task_id)}.\n\nBase: `{sha}`. '
                    f'Artifact SHA-256: `{digest}`.\n\n'
                    + (f"Build risk accepted by Marcel (@jimmoq-hopsup-Hoqde6) under {acceptance['decision_id']}; "
-                      'owner_risk_acceptance, independent_review=false. One supervised pilot only.\n\n'
+                      + ('owner_standing_authorization, independent_review=false. Bounded draft-only recurring work.\n\n'
+                       if acceptance['decision_id'] == 'D-011' else
+                       'owner_risk_acceptance, independent_review=false. One supervised pilot only.\n\n')
                       + ('External integrations are not independently audited; the owner accepts '
-                         'the residual build risk.\n\n' if acceptance['decision_id'] == 'D-010' else '')
+                         'the residual build risk.\n\n' if acceptance['decision_id'] in ('D-010', 'D-011') else '')
                       if acceptance is not None else '') +
-                   'The scoped Node tests and fixed operator acceptance passed in a pinned '
+                   'The scoped Node checks and fixed operator acceptance passed in a pinned '
                    'network-disabled container without credentials. Full application CI and '
                    'independent QA/security review remain required. No approval, merge, live '
                    'migration or production promotion is authorized by this draft. '
@@ -536,7 +607,7 @@ def publish(root, sha, task_id, project, cents, token, evidence, validation, git
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation',choices=('preflight','initialize-ledger','verify-billing','release-reservation',
+    parser.add_argument('operation',choices=('preflight','control-preflight','initialize-ledger','verify-billing','release-reservation',
                                              'reconcile-reservation','execute','validate','publish'))
     parser.add_argument('--release-run-id',default='')
     parser.add_argument('--root',type=Path,default=Path.cwd())
@@ -550,8 +621,16 @@ def main():
     parser.add_argument('--output',type=Path)
     args=parser.parse_args()
     try:
-        spec, request, token=prepare(args.root,args.sha,args.task,args.project_id,args.budget_cents)
-        if args.operation=='preflight':
+        if args.operation in ('preflight','execute','validate','publish'):
+            spec, request, token=prepare(args.root,args.sha,args.task,args.project_id,args.budget_cents)
+        else:
+            control_policy = policy_digest(args.root, args.sha)
+        if args.operation=='control-preflight':
+            if not re.fullmatch(r'proj_[A-Za-z0-9]+',args.project_id):
+                raise pilot.PilotError('Invalid project')
+            result={'status':'control_preflight_NO_CODING','sha':args.sha,
+                    'build_policy_sha256':control_policy,'project_id':args.project_id}
+        elif args.operation=='preflight':
             result={'status':'offline_preflight_NOT_AUTHORIZED','sha':args.sha,'task':spec.task_id,
                     'project_id':args.project_id,'budget_cents':args.budget_cents,'request_fingerprint':token,
                     'read_paths':spec.read_paths,'write_paths':spec.write_paths,
