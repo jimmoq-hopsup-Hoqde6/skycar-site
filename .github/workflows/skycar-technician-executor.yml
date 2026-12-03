@@ -1,4 +1,4 @@
-name: Skycar protected technician coding job
+name: Skycar protected coding job
 # One supervised task. No schedule, issue trigger, merge, release or automatic approval.
 on:
   workflow_dispatch:
@@ -7,6 +7,12 @@ on:
         type: choice
         options: [preflight, initialize-ledger, verify-billing, release-reservation, reconcile-reservation, run]
         default: preflight
+        required: true
+      task:
+        description: Independently reviewed fixed task
+        type: choice
+        options: [technician-command-account-v1, auth-workspace-landing-v1]
+        default: technician-command-account-v1
         required: true
       approved_sha:
         description: Exact reviewed current main commit
@@ -31,6 +37,7 @@ concurrency:
   group: skycar-protected-technician-executor
   cancel-in-progress: false
 env:
+  TASK_ID: ${{ inputs.task }}
   APPROVED_SHA: ${{ inputs.approved_sha }}
   APPROVED_FINGERPRINT: ${{ inputs.approved_fingerprint }}
   RELEASE_RUN_ID: ${{ inputs.release_run_id }}
@@ -55,7 +62,7 @@ jobs:
           test "$APPROVED_SHA" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
           python3 scripts/autonomy/executor_pipeline.py preflight \
-            --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS" \
+            --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS" \
             > "$RUNNER_TEMP/technician-preflight.json"
           python3 - <<'PY'
           import json,os
@@ -95,7 +102,7 @@ jobs:
           SKYCAR_OPENAI_CODING_KEY: ${{ secrets.SKYCAR_OPENAI_CODING_KEY }}
         run: >-
           python3 scripts/autonomy/executor_pipeline.py verify-billing
-          --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
+          --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
   release:
     needs: preflight
     if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (inputs.operation == 'release-reservation')"
@@ -128,7 +135,7 @@ jobs:
           SKYCAR_OPENAI_CODING_KEY: ${{ secrets.SKYCAR_OPENAI_CODING_KEY }}
         run: >-
           python3 scripts/autonomy/executor_pipeline.py release-reservation
-          --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
+          --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
           --release-run-id "$RELEASE_RUN_ID" --evidence "$RUNNER_TEMP/failed-evidence"
   reconcile:
     needs: preflight
@@ -157,7 +164,7 @@ jobs:
           SKYCAR_OWNER_RECONCILIATION: ${{ vars.SKYCAR_OWNER_RECONCILIATION }}
         run: >-
           python3 scripts/autonomy/executor_pipeline.py reconcile-reservation
-          --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
+          --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
           --release-run-id "$RELEASE_RUN_ID"
   coding:
     needs: preflight
@@ -185,7 +192,7 @@ jobs:
           SKYCAR_GENERATED_BUILD_ATTESTATION: ${{ vars.SKYCAR_GENERATED_BUILD_ATTESTATION }}
         run: >-
           python3 scripts/autonomy/executor_pipeline.py initialize-ledger
-          --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
+          --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
       - name: Execute exactly one approved technician task
         if: inputs.operation == 'run'
         env:
@@ -196,7 +203,7 @@ jobs:
           SKYCAR_OPENAI_BILLING_READ_KEY: ${{ secrets.SKYCAR_OPENAI_BILLING_READ_KEY }}
         run: >-
           python3 scripts/autonomy/executor_pipeline.py execute
-          --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
+          --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
           --approved-fingerprint "$APPROVED_FINGERPRINT" --output "$RUNNER_TEMP/technician-evidence"
       - name: Preserve bounded evidence even on failure
         id: evidence
@@ -232,7 +239,7 @@ jobs:
       - name: Run candidate and fixed acceptance without credentials or network
         run: >-
           python3 scripts/autonomy/executor_pipeline.py validate
-          --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
+          --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
           --approved-fingerprint "$APPROVED_FINGERPRINT" --evidence "$RUNNER_TEMP/coding-download"
           --output "$RUNNER_TEMP/technician-validation"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -273,6 +280,6 @@ jobs:
           SKYCAR_PR_PUBLISHER_TOKEN: ${{ secrets.SKYCAR_PR_PUBLISHER_TOKEN }}
         run: >-
           python3 scripts/autonomy/executor_pipeline.py publish
-          --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
+          --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
           --approved-fingerprint "$APPROVED_FINGERPRINT" --evidence "$RUNNER_TEMP/coding-download"
           --validation "$RUNNER_TEMP/validation-download"

@@ -276,10 +276,14 @@ class PipelineTests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         self.base=Path(self.tmp.name);self.root=self.base/'source';self.root.mkdir()
         subprocess.run(['git','init','-q',str(self.root)],check=True)
-        configuration = [POLICY, 'vercel.json', *(str(p.relative_to(ROOT)) for p in (ROOT/'.github/workflows').glob('*'))]
+        configuration = [POLICY, *json.loads((ROOT/POLICY).read_text())['files']]
         for path in (*TECHNICIAN.read_paths, *configuration):
             target=self.root/path;target.parent.mkdir(parents=True,exist_ok=True)
-            target.write_bytes((ROOT/path).read_bytes())
+            raw = (ROOT/path).read_bytes()
+            if path == 'src/server/technician/http.mjs':
+                from technician_tasks import ACCOUNT_GUARD
+                raw = raw.replace(ACCOUNT_GUARD, b'', 1)
+            target.write_bytes(raw)
         subprocess.run(['git','-C',str(self.root),'add','.'],check=True)
         subprocess.run(['git','-C',str(self.root),'-c','user.name=Unit','-c','user.email=unit@example.invalid',
                         'commit','-qm','immutable fixture'],check=True)

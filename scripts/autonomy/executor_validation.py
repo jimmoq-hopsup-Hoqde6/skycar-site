@@ -11,8 +11,8 @@ import tempfile
 import time
 import uuid
 from bounded_coding_pilot import PilotError, source_snapshot, validate_artifact
-from technician_tasks import select, TEST_COMMAND, require_production_change
-from executor_acceptance import CASES, challenges, verify_responses
+from technician_tasks import TEST_COMMAND
+from executor_tasks import select, require_production_change, acceptance as task_acceptance
 
 IMAGE = 'node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54'
 MAX_EVIDENCE_BYTES = 200_000
@@ -63,7 +63,7 @@ def validate_run(root, sha, task_id, evidence, fingerprint, run_id):
             or state.get('artifact_sha256') != digest):
         raise PilotError("Artifact does not match cleaned-up authorized coding run")
     files = validate_artifact(raw, task=spec)
-    require_production_change(original, files)
+    require_production_change(original, files, task_id)
     if all(content.encode() == original[path] for path, content in files.items()):
         raise PilotError("Task produced no code change")
     for content in files.values():
@@ -129,6 +129,7 @@ def validate(root, sha, task_id, evidence, fingerprint, run_id, output):
     output = Path(output)
     output.mkdir(exist_ok=False)
     acceptance = (Path(__file__).resolve().parent/'acceptance').resolve()
+    supervisor, probe_name, test_command = task_acceptance(task_id)
     subprocess.run(['docker','pull',IMAGE],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
                    timeout=180)
     with tempfile.TemporaryDirectory(prefix='skycar-validation-') as tmp:
@@ -140,31 +141,32 @@ def validate(root, sha, task_id, evidence, fingerprint, run_id, output):
         for path, content in files.items():
             (workspace/path).write_text(content,encoding='utf-8')
         unit_log, probe = output/'unit.log', output/'probe.json'
-        run_container(workspace, acceptance, unit_log, TEST_COMMAND)
-        expected = challenges()
-        run_container(workspace, acceptance, probe, ('node', '/acceptance/technician-probe.mjs'),
+        run_container(workspace, acceptance, unit_log, test_command)
+        expected = supervisor.challenges()
+        run_container(workspace, acceptance, probe, ('node', '/acceptance/'+probe_name),
                       json.dumps(expected).encode())
         # These assertions run in this trusted Python process, outside candidate execution.
         # Empty output, early exit, forged TAP/summary and missing cases cannot authorize a PR.
-        passed = verify_responses(expected, read_json(probe))
+        passed = supervisor.verify_responses(expected, read_json(probe))
         log = output/'tests.log'
         log.write_text(json.dumps(dict(passed, supervisor='external-v1',
             unit_log_sha256=hashlib.sha256(unit_log.read_bytes()).hexdigest()), sort_keys=True)+'\n')
         receipt = {'version':2,'task':spec.task_id,'sha':sha,'request_fingerprint':fingerprint,
                    'run_id':run_id,'artifact_sha256':digest,'status':'isolated_tests_passed',
                    'test_log_sha256':hashlib.sha256(log.read_bytes()).hexdigest(),
-                   'supervisor':'external-v1','acceptance_cases':list(CASES),
+                   'supervisor':'external-v1','acceptance_cases':list(supervisor.CASES),
                    'image':IMAGE,'network':'none','credentials':'none'}
     (output/'validation.json').write_text(json.dumps(receipt,indent=2)+'\n')
     return receipt
 
 
 def verify_validation(receipt, task_id, sha, fingerprint, run_id, digest):
+    supervisor, _, _ = task_acceptance(task_id)
     fields={'version','task','sha','request_fingerprint','run_id','artifact_sha256','status',
             'test_log_sha256','image','network','credentials','supervisor','acceptance_cases'}
     if (type(receipt) is not dict or set(receipt)!=fields or type(receipt['version']) is not int
             or receipt['version']!=2 or receipt.get('supervisor')!='external-v1'
-            or receipt.get('acceptance_cases')!=list(CASES) or receipt['task']!=task_id or receipt['sha']!=sha
+            or receipt.get('acceptance_cases')!=list(supervisor.CASES) or receipt['task']!=task_id or receipt['sha']!=sha
             or receipt['request_fingerprint']!=fingerprint or receipt['run_id']!=run_id
             or receipt['artifact_sha256']!=digest or receipt['status']!='isolated_tests_passed'
             or receipt['image']!=IMAGE or receipt['network']!='none' or receipt['credentials']!='none'

@@ -56,7 +56,10 @@ def policy_digest(root, sha):
             or type(policy['files']) is not dict):
         raise PilotError('Invalid generated-build policy')
     workflows = git(root, 'ls-tree', '-r', '--name-only', sha, '--', '.github/workflows').decode().splitlines()
-    expected = set(workflows) | {'vercel.json'}
+    trusted = git(root, 'ls-tree', '-r', '--name-only', sha, '--', 'scripts/autonomy').decode().splitlines()
+    trusted = {p for p in trusted if p.endswith(('.py', '.mjs', '.json', '.txt')) and p != POLICY}
+    trusted.add('docs/autonomy/tasks/auth-workspace-landing-v1.cases.json')
+    expected = set(workflows) | {'vercel.json'} | trusted
     if not workflows or set(policy['files']) != expected:
         raise PilotError('New, missing or unreviewed workflow blocks publication')
     for path, digest in policy['files'].items():
@@ -64,8 +67,8 @@ def policy_digest(root, sha):
         raw = source(root, sha, path)
         if hashlib.sha256(raw).hexdigest() != digest:
             raise PilotError('Build configuration changed since policy review')
-        if path != 'vercel.json': guarded_jobs(raw)
-        elif json.dumps(decode(raw), sort_keys=True) != json.dumps({'git': {'deploymentEnabled': {'agent/**': False}}}, sort_keys=True):
+        if path in workflows: guarded_jobs(raw)
+        elif path == 'vercel.json' and json.dumps(decode(raw), sort_keys=True) != json.dumps({'git': {'deploymentEnabled': {'agent/**': False}}}, sort_keys=True):
             raise PilotError('Vercel generated-branch builds are not disabled')
     return hashlib.sha256(json.dumps(policy, sort_keys=True).encode()).hexdigest()
 
