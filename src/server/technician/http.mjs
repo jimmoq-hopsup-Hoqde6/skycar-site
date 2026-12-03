@@ -32,6 +32,7 @@ export function createTechnicianHandlers(dependencies,options={}) {
       let body;try{const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}body=readTechnicianCommand(JSON.parse(new TextDecoder().decode(bytes)));}catch{throw technicianFault('VALIDATION_FAILED');}
       const result=await dependencies.command(key,commandKey,body,expectedAccount);
       try{identifier(result.account);}catch{throw technicianFault('UNAVAILABLE');}
+      requireTechnicianAccount(result.account,expectedAccount);
       let data;try{data=readTechnicianCommandResult(result.data,key,body.action);}catch{throw technicianFault('UNAVAILABLE');}
       return apiResult(data,{headers:{Vary:'Cookie','X-Skycar-Account':result.account}});
     }),
