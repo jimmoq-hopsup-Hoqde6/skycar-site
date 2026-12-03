@@ -50,3 +50,25 @@ test('start requires empty payload and an exact in-progress result',async()=>{
  const h=createTechnicianHandlers({async command(job,key,body,expected){assert.equal(expected,account);assert.equal(job,id);assert.equal(key,quoteId);assert.deepEqual(body,start);return {account,data};}},quiet);
  const response=await h.command(request(start),id);assert.equal(response.status,200);assert.deepEqual((await response.json()).data,data);
 });
+
+for(const [action,state] of [['quote','quotes_ready'],['decline','review'],['start','in_progress'],['complete','completed']]){
+ const body=action==='quote'?command:{action,payload:{}};
+ const data={id,action,state,quote_id:action==='quote'?quoteId:null,replayed:false};
+ test(`${action} rejects a different returned account before reading success data`,async()=>{
+  let calls=0,dataReads=0;
+  const handlers=createTechnicianHandlers({async command(job,key,value,expected){
+   calls++;assert.equal(job,id);assert.equal(key,quoteId);assert.deepEqual(value,body);assert.equal(expected,account);
+   return {account:quoteId,get data(){dataReads++;return data;}};
+  }},quiet);
+  const response=await handlers.command(request(body),id);
+  assert.equal(calls,1);assert.equal(response.status,403);assert.equal(dataReads,0);
+  assert.equal(response.headers.get('Cache-Control'),'private, no-store');assert.equal(response.headers.get('Vary'),'Cookie');assert.equal(response.headers.get('X-Skycar-Account'),null);
+  const value=await response.json();assert.equal(value.error.code,'FORBIDDEN');assert.equal(value.error.retryable,false);assert.equal(Object.hasOwn(value,'data'),false);
+ });
+ test(`${action} preserves a valid same-account response`,async()=>{
+  const handlers=createTechnicianHandlers({async command(){return {account,data};}},quiet);
+  const response=await handlers.command(request(body),id);
+  assert.equal(response.status,200);assert.equal(response.headers.get('X-Skycar-Account'),account);assert.equal(response.headers.get('Cache-Control'),'private, no-store');assert.equal(response.headers.get('Vary'),'Cookie');
+  const value=await response.json();assert.deepEqual(value.data,data);assert.equal(value.meta.requestId,response.headers.get('X-Request-Id'));
+ });
+}
