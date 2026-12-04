@@ -53,15 +53,7 @@ class WorkspaceOwnerTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)/'source'; self.root.mkdir()
-        config = json.loads((ROOT/'scripts/autonomy/generated-build-policy.json').read_text())
-        for path in set(workspace.task.READ_PATHS) | set(config['files']) | {'scripts/autonomy/generated-build-policy.json'}:
-            target = self.root/path; target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes((ROOT/path).read_bytes())
-        subprocess.run(['git','init','-q',str(self.root)], check=True)
-        subprocess.run(['git','-C',str(self.root),'add','.'], check=True)
-        subprocess.run(['git','-C',str(self.root),'-c','user.name=Unit',
-                        '-c','user.email=unit@example.invalid','commit','-qm','workspace fixture'], check=True)
-        self.sha = subprocess.check_output(['git','-C',str(self.root),'rev-parse','HEAD'], text=True).strip()
+        self.sha = workspace.make_workspace_source(self.root)
         _, _, self.token = prepare(self.root, self.sha, TASK, 'proj_test', 300)
         self.context = dict(run_id='123', project_id='proj_test', task_id=TASK,
                             budget_cents=300, request_fingerprint=self.token)
