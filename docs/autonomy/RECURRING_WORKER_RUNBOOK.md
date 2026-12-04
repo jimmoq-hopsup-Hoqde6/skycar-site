@@ -15,7 +15,7 @@ The read-only selector reads the committed closed task queue and derives a fresh
 request/fingerprint from current main. It verifies D-011, issue labels, completed
 prior integrations, exact accepted-head formal reviewer metadata, successful core
 head/integration CI and accepted-merge ancestry. Historical draft136 is explicitly
-mapped to its reviewed adoption PR137; recovered released runs remain consumed.
+mapped to its reviewed adoption PR137; routing146 is mapped to integration153; recovered released runs remain consumed.
 Actual human independence remains an external review requirement: a GitHub account
 and APPROVED metadata cannot prove that a human inspected the code.
 
@@ -45,8 +45,9 @@ change app code, alter credentials/roles or send a customer message.
 The 41 month-plan cards are still planning, not automatically executable tasks.
 After this canary, the worker becomes idle until another concrete reviewed task
 is registered, authorized and eligible. Its prior draft must receive real review
-and accepted integration before subsequent coding. The current unmerged routing
-draft146 is also an admission blocker; do not bypass it to run a duplicate task.
+and accepted integration before subsequent coding. Routing146 is adopted by integration153 at the identical candidate commit.
+That adoption must itself have a formal human approval, all required checks and
+merged ancestry. An unmerged or unreviewed153 still blocks the next assignment.
 
 ## Cost authorization: reservation is not a charge cap
 
@@ -101,3 +102,18 @@ All final settings/signatures need a concrete owner handoff. A broad request to
 finish engineering is not a human technical review, a saved acceptance or proof
 that runtime settings have changed. Until those steps are observed, report this
 as a tested implementation awaiting activation, not all bots running unattended.
+
+## December 4 integration correction
+
+GitHub rejected merging original146 with `10 of 10 required status checks are expected`,
+even after identical-head companion153 passed the full matrix. Use153 as the
+reviewed adoption, with its own formal human approval and normal merge checks.
+The committed map retains136→137 and adds146→153; neither mapping waives review,
+CI, candidate identity or merge ancestry.
+
+The recurring selector needs explicit `actions: read` for environment/branch-policy
+evidence and `checks: read` for accepted-head checks. Coding admission also needs
+`checks: read`; it already has `actions: read`. Validation remains credential-free
+and read-only. No write permission, live setting or paid execution is added.
+Refresh the final standing authorization policy fingerprint after this correction
+is independently reviewed and merged; the earlier unsigned draft is stale.

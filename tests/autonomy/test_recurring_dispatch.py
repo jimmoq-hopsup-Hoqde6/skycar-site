@@ -141,6 +141,39 @@ class RecurringAdmissionTests(unittest.TestCase):
         self.assertEqual(self.admit(state(tasks))['tasks'], tasks)
         self.assertTrue(all(method == 'GET' for method, _ in self.gh.calls))
 
+    def test_committed_mapping_covers_both_historical_adoptions(self):
+        historical=self.gh
+        workspace=GitHub()
+        workspace.original['number']=146
+        workspace.original['head']['sha']='9'*40
+        workspace.accepted['number']=153
+        workspace.accepted['head']['sha']='9'*40
+        workspace.accepted['merge_commit_sha']='8'*40
+        workspace.reviews[0]['commit_id']='9'*40
+        workspace.comparison={'status':'ahead','base_commit':{'sha':'8'*40},'merge_base_commit':{'sha':'8'*40}}
+        for check in workspace.checks:check['head_sha']='9'*40
+        class Both:
+            def main(self):return MAIN
+            def request(self,method,path,body=None):
+                route=path.removeprefix(PREFIX)
+                if route=='/pulls/146':return deepcopy(workspace.original)
+                if route=='/pulls/153':return deepcopy(workspace.accepted)
+                if route=='/pulls/153/reviews?per_page=100':return deepcopy(workspace.reviews)
+                if route.startswith('/commits/'+'9'*40) or route.startswith('/compare/'+'8'*40):
+                    return workspace.request(method,path,body)
+                return historical.request(method,path,body)
+        self.gh=Both()
+        tasks=published()
+        tasks['workspace-task@'+'b'*40]={'phase':'published','draft_pr':146,'candidate_commit':'9'*40}
+        root=Path(__file__).resolve().parents[2]
+        mappings=json.loads((root/'scripts/autonomy/recurring-tasks.json').read_text())['integrations']
+        self.admit(state(tasks),integrations=mappings)
+        with self.assertRaisesRegex(PilotError,'accepted main integration'):
+            self.admit(state(tasks),integrations=[m for m in mappings if m['draft_pr']!=146])
+        workspace.reviews=[]
+        with self.assertRaisesRegex(PilotError,'formal approval'):
+            self.admit(state(tasks),integrations=mappings)
+
     def test_unmerged_draft_blocks_a_distinct_next_assignment(self):
         self.gh.accepted['merged'] = False
         with self.assertRaisesRegex(PilotError, 'accepted main integration'):

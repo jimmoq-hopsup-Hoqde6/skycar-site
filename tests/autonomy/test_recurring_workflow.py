@@ -41,6 +41,21 @@ class RecurringWorkflowTests(unittest.TestCase):
         for line in raw.splitlines():
             if 'uses:' in line:self.assertRegex(line,r'@[a-f0-9]{40}$')
 
+    def test_admission_jobs_can_read_environment_and_accepted_head_checks(self):
+        raw=(ROOT/'.github/workflows/skycar-recurring-worker.yml').read_text()
+        for name in ('select', 'coding'):
+            job=raw.split('\n  '+name+':\n',1)[1]
+            # Only this job's explicit permission block; no top-level/default grants.
+            import re
+            job=re.split(r'\n  [a-z]+:\n',job,maxsplit=1)[0]
+            permission_block=re.search(r'    permissions:\n((?:      [a-z-]+: [a-z]+\n)+)',job).group(1)
+            permissions=dict(re.findall(r'      ([a-z-]+): ([a-z]+)',permission_block))
+            with self.subTest(job=name):
+                self.assertEqual(permissions['actions'],'read')
+                self.assertEqual(permissions['checks'],'read')
+                self.assertEqual(permissions['contents'],'read' if name=='select' else 'write')
+                self.assertEqual(set(permissions),{'contents','actions','checks','issues','pull-requests'})
+
     def test_recovery_accepts_only_known_failed_recurring_or_legacy_workflows(self):
         class Failed:
             def request(self,*_args):return self.run
