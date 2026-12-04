@@ -1,175 +1,62 @@
-name: Skycar bounded recurring worker
+name: Skycar read-only admission diagnostic
 on:
-  schedule:
-    - cron: '27 * * * *'
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: skycar-protected-technician-executor
-  cancel-in-progress: false
-env:
-  PROJECT_ID: ${{ vars.SKYCAR_CODING_PROJECT_ID }}
-  SKYCAR_EXECUTOR_ENABLED: ${{ vars.SKYCAR_EXECUTOR_ENABLED }}
-  SKYCAR_UNATTENDED_ENABLED: ${{ vars.SKYCAR_UNATTENDED_ENABLED }}
-  PYTHONDONTWRITEBYTECODE: '1'
+  actions: read
+  checks: read
+  issues: read
+  pull-requests: read
 jobs:
-  select:
-    if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (github.repository == 'jimmoq-hopsup-Hoqde6/skycar-site' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && vars.SKYCAR_EXECUTOR_ENABLED == 'true' && vars.SKYCAR_UNATTENDED_ENABLED == 'true')"
-    environment: skycar-agent-pilot
+  diagnose:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'jimmoq-hopsup-Hoqde6/skycar-site' && github.ref == 'refs/heads/diagnostics/recurring-read-only'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
-      checks: read
-      issues: read
-      pull-requests: read
-    outputs:
-      ready: ${{ steps.select.outputs.ready }}
-      task: ${{ steps.select.outputs.task }}
-      sha: ${{ steps.select.outputs.sha }}
-      fingerprint: ${{ steps.select.outputs.fingerprint }}
-      budget_cents: ${{ steps.select.outputs.budget_cents }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: ${{ github.sha }}
+          ref: 4642b26b5821b9f71de5d9fb32f9e1b630035074
           persist-credentials: false
-      - name: Select one unconsumed reviewed task without inference
-        id: select
+      - name: Read admission evidence only; no claim, model, secrets or publication
         env:
           GH_TOKEN: ${{ github.token }}
-          SKYCAR_GENERATED_BUILD_ATTESTATION: ${{ vars.SKYCAR_GENERATED_BUILD_ATTESTATION }}
-          SKYCAR_STANDING_AUTHORIZATION: ${{ vars.SKYCAR_STANDING_AUTHORIZATION }}
-        run: >-
-          python3 scripts/autonomy/recurring_dispatch.py select --sha "$GITHUB_SHA"
-          --project-id "$PROJECT_ID" --github-output "$GITHUB_OUTPUT"
-  coding:
-    needs: select
-    if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (needs.select.outputs.ready == 'true')"
-    environment: skycar-agent-pilot
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: write
-      actions: read
-      checks: read
-      issues: read
-      pull-requests: read
-    outputs:
-      artifact_id: ${{ steps.evidence.outputs.artifact-id }}
-    env:
-      TASK_ID: ${{ needs.select.outputs.task }}
-      APPROVED_SHA: ${{ needs.select.outputs.sha }}
-      APPROVED_FINGERPRINT: ${{ needs.select.outputs.fingerprint }}
-      BUDGET_CENTS: ${{ needs.select.outputs.budget_cents }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Install pinned controller before credential injection
-        run: python3 -m pip install -r scripts/autonomy/requirements-pilot.txt
-      - name: Execute one exact standing-authorized task
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SKYCAR_GENERATED_BUILD_ATTESTATION: ${{ vars.SKYCAR_GENERATED_BUILD_ATTESTATION }}
-          SKYCAR_STANDING_AUTHORIZATION: ${{ vars.SKYCAR_STANDING_AUTHORIZATION }}
-          SKYCAR_OPENAI_ORGANIZATION_ID: ${{ vars.SKYCAR_OPENAI_ORGANIZATION_ID }}
-          SKYCAR_OPENAI_CODING_KEY: ${{ secrets.SKYCAR_OPENAI_CODING_KEY }}
-          SKYCAR_OPENAI_BILLING_READ_KEY: ${{ secrets.SKYCAR_OPENAI_BILLING_READ_KEY }}
-        run: >-
-          python3 scripts/autonomy/executor_pipeline.py execute --task "$TASK_ID"
-          --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
-          --approved-fingerprint "$APPROVED_FINGERPRINT" --output "$RUNNER_TEMP/technician-evidence"
-      - name: Preserve bounded evidence even on failure
-        if: always()
-        id: evidence
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: technician-coding-evidence
-          path: |
-            ${{ runner.temp }}/technician-evidence/approval.json
-            ${{ runner.temp }}/technician-evidence/run/state.json
-            ${{ runner.temp }}/technician-evidence/run/changes.json
-          retention-days: 7
-          if-no-files-found: warn
-  validation:
-    needs: [select, coding]
-    if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (needs.select.outputs.ready == 'true')"
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    env:
-      TASK_ID: ${{ needs.select.outputs.task }}
-      APPROVED_SHA: ${{ needs.select.outputs.sha }}
-      APPROVED_FINGERPRINT: ${{ needs.select.outputs.fingerprint }}
-      BUDGET_CENTS: ${{ needs.select.outputs.budget_cents }}
-    outputs:
-      artifact_id: ${{ steps.receipt.outputs.artifact-id }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          artifact-ids: ${{ needs.coding.outputs.artifact_id }}
-          path: ${{ runner.temp }}/coding-download
-          merge-multiple: true
-      - name: Validate actual candidate without network or credentials
-        run: >-
-          python3 scripts/autonomy/executor_pipeline.py validate --task "$TASK_ID"
-          --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
-          --approved-fingerprint "$APPROVED_FINGERPRINT" --evidence "$RUNNER_TEMP/coding-download"
-          --output "$RUNNER_TEMP/technician-validation"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        id: receipt
-        with:
-          name: technician-isolated-validation
-          path: ${{ runner.temp }}/technician-validation/
-          retention-days: 7
-  publisher:
-    needs: [select, coding, validation]
-    if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (needs.select.outputs.ready == 'true')"
-    environment: skycar-agent-pilot
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: write
-      actions: read
-      issues: read
-      pull-requests: read
-    env:
-      TASK_ID: ${{ needs.select.outputs.task }}
-      APPROVED_SHA: ${{ needs.select.outputs.sha }}
-      APPROVED_FINGERPRINT: ${{ needs.select.outputs.fingerprint }}
-      BUDGET_CENTS: ${{ needs.select.outputs.budget_cents }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          artifact-ids: ${{ needs.coding.outputs.artifact_id }}
-          path: ${{ runner.temp }}/coding-download
-          merge-multiple: true
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          artifact-ids: ${{ needs.validation.outputs.artifact_id }}
-          path: ${{ runner.temp }}/validation-download
-          merge-multiple: true
-      - name: Publish one validated draft; never approve, merge or deploy
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SKYCAR_GENERATED_BUILD_ATTESTATION: ${{ vars.SKYCAR_GENERATED_BUILD_ATTESTATION }}
-          SKYCAR_STANDING_AUTHORIZATION: ${{ vars.SKYCAR_STANDING_AUTHORIZATION }}
-          SKYCAR_PR_PUBLISHER_TOKEN: ${{ secrets.SKYCAR_PR_PUBLISHER_TOKEN }}
-        run: >-
-          python3 scripts/autonomy/executor_pipeline.py publish --task "$TASK_ID"
-          --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
-          --approved-fingerprint "$APPROVED_FINGERPRINT" --evidence "$RUNNER_TEMP/coding-download"
-          --validation "$RUNNER_TEMP/validation-download"
+          PYTHONPATH: scripts/autonomy
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          from executor_github import GitHub
+          from executor_ledger import Ledger
+          from executor_pipeline import prepare
+          from recurring_dispatch import read_config, require_recurring_admission
+          from executor_tasks import approved_issue
+          project = 'proj_6X0oPYbwi6a70uC4NP5AXiso'
+          task = 'month-one-handoff-v1'
+          sha = '4642b26b5821b9f71de5d9fb32f9e1b630035074'
+          class ReadOnlyGitHub(GitHub):
+              def request(self, method, path, body=None):
+                  if method != 'GET' or body is not None:
+                      raise RuntimeError('Diagnostic forbids writes')
+                  return super().request(method, path)
+          gh = ReadOnlyGitHub(os.environ['GH_TOKEN'])
+          stages = [
+              ('current_main', lambda: gh.main() == sha),
+              ('ledger_read', lambda: Ledger(gh, project).load()),
+              ('environment_protection', lambda: gh.environment(unattended=True)),
+              ('source_request', lambda: prepare(Path.cwd(), sha, task, project, 10)),
+              ('issue_approval', lambda: approved_issue(gh.request('GET', '/repos/jimmoq-hopsup-Hoqde6/skycar-site/issues/151'), task)),
+              ('historical_admission', lambda: require_recurring_admission(gh, project, task, integrations=read_config(Path.cwd(), sha)['integrations'])),
+          ]
+          for stage, check in stages:
+              print(json.dumps({'stage': stage, 'status': 'starting'}), flush=True)
+              try:
+                  result = check()
+                  if result is False:
+                      raise RuntimeError('Diagnostic mismatch')
+              except Exception as exc:
+                  status = getattr(exc, 'status_code', None)
+                  print(json.dumps({'stage': stage, 'status': 'blocked', 'http_status': status if type(status) is int else None}), flush=True)
+                  sys.exit(1)
+              print(json.dumps({'stage': stage, 'status': 'passed'}), flush=True)
+          PY
