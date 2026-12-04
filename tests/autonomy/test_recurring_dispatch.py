@@ -1,5 +1,6 @@
 """Read-only selection and durable historical admission; no paid or GitHub writes."""
 from copy import deepcopy
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -7,10 +8,11 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/autonomy'))
 from bounded_coding_pilot import PilotError, REPOSITORY
-from executor_github import PREFIX
+from executor_github import PREFIX, GitHub as TransportGitHub
 import recurring_dispatch as dispatch
 
 MAIN, CANDIDATE, MERGE = 'a' * 40, 'c' * 40, 'd' * 40
@@ -116,6 +118,23 @@ class RecurringConfigTests(unittest.TestCase):
 class RecurringAdmissionTests(unittest.TestCase):
     def setUp(self):
         self.gh = GitHub()
+
+    def test_historical_admission_uses_the_real_client_path_guard(self):
+        fixture = self.gh
+        class ReadTransport:
+            def open(self, request, timeout):
+                self_url = urlsplit(request.full_url)
+                path = self_url.path + ('?' + self_url.query if self_url.query else '')
+                if path == PREFIX + '/branches/main':
+                    value = {'protected': True, 'commit': {'sha': MAIN}}
+                else:
+                    value = fixture.request(request.get_method(), path)
+                return BytesIO(json.dumps(value).encode())
+        client = TransportGitHub('test-credential')
+        client._opener = ReadTransport()
+        with patch('recurring_dispatch.Ledger.load', return_value=('1' * 40, state(published()))):
+            dispatch.require_recurring_admission(client, PROJECT, TASK)
+        self.assertIn(('GET', PREFIX + '/compare/' + MERGE + '...' + MAIN), fixture.calls)
 
     def admit(self, value, **kwargs):
         with patch.object(dispatch.Ledger, 'load', return_value=('0' * 40, value)):
