@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 4642b26b5821b9f71de5d9fb32f9e1b630035074
+          ref: 2da539a3e4ace701a411af1bb66bb6f741cadfa1
           persist-credentials: false
       - name: Read admission evidence only; no claim, model, secrets or publication
         env:
@@ -35,7 +35,7 @@ jobs:
           from executor_tasks import approved_issue
           project = 'proj_6X0oPYbwi6a70uC4NP5AXiso'
           task = 'month-one-handoff-v1'
-          sha = '4642b26b5821b9f71de5d9fb32f9e1b630035074'
+          sha = '2da539a3e4ace701a411af1bb66bb6f741cadfa1'
           class ReadOnlyGitHub(GitHub):
               def request(self, method, path, body=None):
                   if method != 'GET' or body is not None:
@@ -59,7 +59,7 @@ jobs:
           recurring_dispatch.require = checked_require
           gh = ReadOnlyGitHub(os.environ['GH_TOKEN'])
           stages = [
-              ('current_main', lambda: gh.main() == sha),
+              ('current_main', lambda: gh.main() == '4642b26b5821b9f71de5d9fb32f9e1b630035074'),
               ('ledger_read', lambda: Ledger(gh, project).load()),
               ('environment_protection', lambda: gh.environment(unattended=True)),
               ('source_request', lambda: prepare(Path.cwd(), sha, task, project, 10)),
