@@ -29,8 +29,13 @@ class GitHub:
         self._opener = urllib.request.build_opener(NoRedirect)
 
     def request(self, method, path, body=None):
+        # GitHub's immutable ancestry endpoint contains three literal dots.
+        # Only an exact, read-only SHA comparison may use that delimiter.
+        comparison = (method == "GET" and body is None and re.fullmatch(
+            re.escape(PREFIX) + r"/compare/[a-f0-9]{40}\.\.\.[a-f0-9]{40}", path))
         if (method not in ("GET", "POST", "PATCH") or not path.startswith(PREFIX + "/")
-                or ".." in path or "#" in path or "\n" in path):
+                or (".." in path or path.startswith(PREFIX + "/compare/")) and not comparison
+                or "#" in path or "\n" in path):
             raise PilotError("GitHub request outside fixed repository")
         raw = None if body is None else json.dumps(body).encode()
         if raw is not None and len(raw) > 1_500_000:
