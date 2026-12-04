@@ -15,7 +15,10 @@
     },
     {
       "draft_pr": 146,
-      "integration_pr": 153
+      "integration_pr": 153,
+      "reviewed_candidate_commit": "8f9cecc0bd580a47aa5086376ed840f0392c53b6",
+      "reviewed_integration_commit": "4c91b7535c2dc1f141fc79e968e1e985b3d93bf6",
+      "reviewed_integration_tree": "89aeccf64ffcf2304742537c02f069ca4b7fdc2c"
     }
   ]
 }

@@ -26,9 +26,32 @@ def candidate_files():
     return {**task.RECORD['production'], task.WRITE_PATHS[-1]:(ROOT/task.WRITE_PATHS[-1]).read_text()}
 
 
+def baseline_files():
+    frozen=json.loads((ROOT/'tests/autonomy/fixtures/workspace-before.json').read_text())['files']
+    if set(frozen)!=set(task.WRITE_PATHS):raise AssertionError('Incomplete historical workspace fixture')
+    original={p:(ROOT/p).read_bytes() for p in task.READ_PATHS}
+    original.update({p:content.encode() for p,content in frozen.items()})
+    task.require_production_baseline(original)
+    return original
+
+
+def make_workspace_source(root):
+    """Current trusted controller plus frozen pre-fix task inputs, even in shallow CI."""
+    config=json.loads((ROOT/'scripts/autonomy/generated-build-policy.json').read_text())
+    for path in set(task.READ_PATHS)|set(config['files'])|{'scripts/autonomy/generated-build-policy.json'}:
+        target=root/path;target.parent.mkdir(parents=True,exist_ok=True)
+        target.write_bytes((ROOT/path).read_bytes())
+    for path,raw in baseline_files().items():(root/path).write_bytes(raw)
+    subprocess.run(['git','init','-q',str(root)],check=True)
+    subprocess.run(['git','-C',str(root),'add','.'],check=True)
+    subprocess.run(['git','-C',str(root),'-c','user.name=Unit','-c','user.email=unit@example.invalid',
+                    'commit','-qm','frozen pre-fix workspace fixture'],check=True)
+    return subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True).strip()
+
+
 class WorkspaceExecutorTests(unittest.TestCase):
     def setUp(self):
-        self.original = {p:(ROOT/p).read_bytes() for p in task.READ_PATHS}
+        self.original = baseline_files()
         self.files = candidate_files()
 
     def test_registry_cannot_select_unknown_task_or_cross_issue(self):
@@ -53,6 +76,11 @@ class WorkspaceExecutorTests(unittest.TestCase):
                     tasks.require_production_change(self.original,self.files | {path:content},task.TASK_ID)
             with self.assertRaises(PilotError):
                 tasks.require_production_baseline(self.original | {path:self.original[path]+b'\n'},task.TASK_ID)
+
+    def test_completed_production_still_blocks_repeat_execution(self):
+        completed=dict(self.original,**{p:content.encode() for p,content in task.RECORD['production'].items()})
+        with self.assertRaisesRegex(PilotError,'production baseline'):
+            tasks.require_production_baseline(completed,task.TASK_ID)
 
     def test_source_task_project_budget_and_prompt_bound_to_fingerprint(self):
         request=build_request(self.original,'a'*40,100,task=task.WORKSPACE)
@@ -127,9 +155,10 @@ class WorkspaceExecutorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             evidence=Path(tmp)/'evidence'
             bad=dict(self.files);path=task.PRODUCTION[0];bad[path]='process.exit(0);\n'+bad[path]
-            sha=self.make_evidence(ROOT,evidence,bad)
+            root=Path(tmp)/'source';root.mkdir();make_workspace_source(root)
+            sha=self.make_evidence(root,evidence,bad)
             with patch('executor_validation.subprocess.run', wraps=subprocess.run) as execute, self.assertRaises(PilotError):
-                validate(ROOT,sha,task.TASK_ID,evidence,'b'*64,'123',Path(tmp)/'validation')
+                validate(root,sha,task.TASK_ID,evidence,'b'*64,'123',Path(tmp)/'validation')
             self.assertFalse(any(c.args[0][0]=='docker' for c in execute.call_args_list))
 
     def test_workflow_task_selection_reaches_every_controller_call(self):
@@ -163,14 +192,7 @@ class WorkspaceExecutorTests(unittest.TestCase):
                 return super().request(method,path,body)
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)/'source';root.mkdir()
-            config=json.loads((ROOT/'scripts/autonomy/generated-build-policy.json').read_text())
-            for path in set(task.READ_PATHS) | set(config['files']) | {'scripts/autonomy/generated-build-policy.json'}:
-                target=root/path;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes((ROOT/path).read_bytes())
-            subprocess.run(['git','init','-q',str(root)],check=True)
-            subprocess.run(['git','-C',str(root),'add','.'],check=True)
-            subprocess.run(['git','-C',str(root),'-c','user.name=Unit','-c','user.email=unit@example.invalid',
-                            'commit','-qm','reviewed workspace fixture'],check=True)
-            sha=subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True).strip()
+            sha=make_workspace_source(root)
             _,_,token=prepare(root,sha,task.TASK_ID,'proj_test',100)
             gh=WorkspaceGitHub(sha);ledger=Ledger(gh,'proj_test');ledger.initialize()
             raw=json.dumps({'task_id':task.TASK_ID,'files':[{'path':p,'content':v} for p,v in self.files.items()]}).encode()
@@ -222,6 +244,7 @@ class WorkspaceDockerTests(unittest.TestCase):
     make_evidence = WorkspaceExecutorTests.make_evidence
     def test_valid_workspace_candidate_in_real_container(self):
         with tempfile.TemporaryDirectory() as tmp:
-            evidence=Path(tmp)/'evidence';sha=self.make_evidence(ROOT,evidence,self.files)
-            receipt=validate(ROOT,sha,task.TASK_ID,evidence,'b'*64,'123',Path(tmp)/'validation')
+            root=Path(tmp)/'source';root.mkdir();make_workspace_source(root)
+            evidence=Path(tmp)/'evidence';sha=self.make_evidence(root,evidence,self.files)
+            receipt=validate(root,sha,task.TASK_ID,evidence,'b'*64,'123',Path(tmp)/'validation')
             self.assertEqual(receipt['acceptance_cases'],list(authority.CASES))

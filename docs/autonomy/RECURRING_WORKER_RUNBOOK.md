@@ -117,3 +117,21 @@ evidence and `checks: read` for accepted-head checks. Coding admission also need
 and read-only. No write permission, live setting or paid execution is added.
 Refresh the final standing authorization policy fingerprint after this correction
 is independently reviewed and merged; the earlier unsigned draft is stale.
+
+## Reviewed routing main-update pin
+
+Owner authorized updating153 from main on4December. GitHub created
+`4c91b7535c2dc1f141fc79e968e1e985b3d93bf6`, tree
+`89aeccf64ffcf2304742537c02f069ca4b7fdc2c`, from candidate
+`8f9cecc0bd580a47aa5086376ed840f0392c53b6` and main
+`6ae7ec28a8292e3f1f778962c970440151dc8399`.
+The binary Git diff of the four routing files against their respective merge bases
+is byte-for-byte identical before and after this update. No application patch was
+regenerated. The full tree differs because it now includes the reviewed controls.
+
+The146→153 mapping therefore pins that exact candidate/integration/tree triple.
+Any mismatch fails closed. Other adoptions still require identical full trees.
+This is a reviewed explicit exception, not general patch-equivalence inference.
+The updated153 head still needs its own exact-head formal human review, passing
+core checks and merged ancestry. This control correction also requires review
+and final integration before owner standing authorization is prepared.
