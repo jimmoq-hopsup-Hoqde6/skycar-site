@@ -1,0 +1,103 @@
+# Recurring worker integration and final activation
+
+Status: combined implementation candidate, not a running paid service.
+This branch combines #144, #147, revised #148, #149 and the planning files in #150.
+It does not merge those PRs to main, create a human review or change live settings.
+
+## What is implemented
+
+The new hourly/manual `skycar-recurring-worker.yml` uses the same concurrency
+group as the legacy protected executor. Its jobs are select → coding → isolated
+validation → draft publisher. Both repository switches must be exactly `true`;
+missing/false values skip the workflow. No PR/issue event can start paid work.
+
+The read-only selector reads the committed closed task queue and derives a fresh
+request/fingerprint from current main. It verifies D-011, issue labels, completed
+prior integrations, exact accepted-head formal reviewer metadata, successful core
+head/integration CI and accepted-merge ancestry. Historical draft136 is explicitly
+mapped to its reviewed adoption PR137; recovered released runs remain consumed.
+Actual human independence remains an external review requirement: a GitHub account
+and APPROVED metadata cannot prove that a human inspected the code.
+
+The paid path repeats admission with the same pinned mapping. The existing Git
+notes ledger is the durable host adapter and atomic spending/intent fence. D-011
+reservation rejects any consumed logical task ID across revisions/months. No new
+SQLite service, second budget or separate task reservation store is installed.
+The SQLite queue and coordinator module remain independently tested foundations;
+this worker uses GitHub's existing durable notes ledger for actual admission.
+
+The no-tap helper validates standing authority before checking environment mode.
+Only explicitly enabled D-011 with no per-run value may use a main-only environment
+without reviewers. All legacy diagnostics/recovery retain strict reviewer checks;
+restore that environment protection before a manual recovery. Diagnostics and
+recovery have a task-independent control preflight so an already implemented
+product baseline cannot prevent safe billing or recovery operations.
+
+## First executable assignment
+
+The proposed queue contains exactly one new registered assignment,
+`month-one-handoff-v1`, issue151, with a **10-US-cent reservation**. It can change
+one Markdown document to exact reviewed bytes. The real Node container observer
+checks those bytes and the trusted Python supervisor verifies fresh challenges.
+This is a plumbing canary, not a claim of an app feature. It cannot merge/deploy,
+change app code, alter credentials/roles or send a customer message.
+
+The 41 month-plan cards are still planning, not automatically executable tasks.
+After this canary, the worker becomes idle until another concrete reviewed task
+is registered, authorized and eligible. Its prior draft must receive real review
+and accepted integration before subsequent coding. The current unmerged routing
+draft146 is also an admission blocker; do not bypass it to run a duplicate task.
+
+## Cost authorization: reservation is not a charge cap
+
+The provider fallback currently omits session `spend_control`. Therefore
+`budget_cents` and D-011 `max_run_cents` bind the requested internal reservation;
+they **do not prove a provider-enforced per-run charge ceiling**. The dedicated
+provider project hard limit (at most US$5 under current code) is the external
+backstop. Do not promise that the canary's actual bill cannot exceed ten cents.
+The owner must explicitly understand and accept this before activating this mode.
+
+The revised standing schema requires `cost_control: provider_project_cap_only`
+and checklist `understands_reservation_is_not_a_charge_cap: true`. Old standing
+records lacking this disclosure are rejected. This proposal changes no actual
+budget and does not sign/save an authorization. If a genuine per-run charge cap
+is required instead, leave this service disabled until a supported mechanism is
+implemented and verified.
+
+Existing reservations are not erased. Last inspected December history was 487/500
+US cents, leaving 13 cents of conservative capacity; the 10-cent canary reservation
+fits that ledger arithmetic but not an independently proven ten-cent charge cap.
+Live billing, acceptance and admission must still pass. Settlement uses the revised
+#148 fixed-window/two-reading policy, with acknowledged late-reporting risk; a stable
+cost observation is not a final receipt. Missing capacity blocks larger subsequent
+tasks. A first settlement reading coupled to a rejected booking may not persist;
+review a free checkpoint/reconciliation path before relying on it for liveness.
+
+## Remaining activation sequence
+
+1. Independently review the exact combined head and passing head/integration CI,
+   including real Docker canary validation. Resolve any required changes.
+2. Review/integrate routing draft146 through the established safe path and verify
+   its accepted head/CI/merge ancestry. Preserve the historical136→137 mapping.
+3. Merge the reviewed controller candidate. Refresh the final source and policy
+   digest; do not silently activate a different branch or stale policy.
+4. Confirm the dedicated project's hard-limit setting and current spend/session
+   disposition. Prepare one month-bound D-011 record naming only the canary for
+   initial activation, the reservation maximum and project-cap-only cost mode.
+   The owner personally records current verification/expiry and saves acceptance.
+   Handle the expired per-run D010 value explicitly; it must not shadow D-011.
+5. The owner explicitly changes `skycar-agent-pilot` to no required reviewers,
+   no unknown protection rules, no admin bypass and only custom main branch.
+   Preserve branch protection and human merge/release review. Reuse existing
+   protected secrets without reading, copying or displaying their values.
+6. Enable both switches as the final owner-approved activation and dispatch the
+   exact workflow once (or let the hourly event arrive). Observe one model session,
+   confirmed deletion, real isolated validation, a draft, ledger completion and
+   post-run spend evidence. An uncertain result stops; never rerun paid work.
+7. Verify the next wake-up is idle, then record actual costs and canary outcome.
+   No-tap coding is distinct from automatic merge or production deployment.
+
+All final settings/signatures need a concrete owner handoff. A broad request to
+finish engineering is not a human technical review, a saved acceptance or proof
+that runtime settings have changed. Until those steps are observed, report this
+as a tested implementation awaiting activation, not all bots running unattended.

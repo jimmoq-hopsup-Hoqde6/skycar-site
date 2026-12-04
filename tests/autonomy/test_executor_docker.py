@@ -82,3 +82,29 @@ class DockerAcceptance(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+@unittest.skipUnless(os.environ.get('SKYCAR_DOCKER_TESTS') == '1', 'Requires isolated Docker CI')
+class RecurringCanaryDockerTests(unittest.TestCase):
+    def test_actual_canary_document_passes_trusted_isolated_observer(self):
+        import subprocess
+        import tempfile
+        import canary_task
+        import canary_acceptance
+        from executor_pipeline import prepare
+        from executor_validation import validate
+        root = Path(__file__).resolve().parents[2]
+        sha = subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True).strip()
+        _,_,token=prepare(root,sha,canary_task.TASK_ID,'proj_test',10)
+        raw=json.dumps({'task_id':canary_task.TASK_ID,'files':[
+            {'path':canary_task.DOCUMENT,'content':canary_task.EXPECTED}]}).encode()
+        with tempfile.TemporaryDirectory() as tmp:
+            evidence=Path(tmp)/'run';evidence.mkdir()
+            (evidence/'changes.json').write_bytes(raw)
+            (evidence/'state.json').write_text(json.dumps({'sha':sha,'task':canary_task.TASK_ID,
+                'request_fingerprint':token,'status':'artifact_validated_NOT_TESTED',
+                'cleanup':'deletion_requested','session_visible_after_deletion':False,
+                'artifact_sha256':hashlib.sha256(raw).hexdigest()}))
+            receipt=validate(root,sha,canary_task.TASK_ID,evidence,token,'321',Path(tmp)/'validation')
+            self.assertEqual(receipt['acceptance_cases'],list(canary_acceptance.CASES))
+            self.assertEqual(receipt['network'],'none')
+            self.assertEqual(receipt['credentials'],'none')
