@@ -323,6 +323,72 @@ the ledger can advance. A failed or uncertain run stays blocked for owner
 reconciliation against session/cost evidence. Do not delete or rewrite ledger
 history to retry. There is deliberately no automated recovery/reset command.
 
+**Settling published runs (returning unused budget) — owner spending policy.**
+Every run reserves its full requested budget against the 500-cent monthly ledger
+ceiling. To let unused reservations return, the owner chose (4 Dec 2026,
+option 1) to accept a documented residual risk rather than wait for month end:
+
+* **Eligibility.** When a later run is booked, the window end is the current
+  UTC midnight. Published runs of that month whose draft PR (GitHub
+  `created_at`, matching `agent/<task>/…` and number) was created at least
+  `SETTLE_AFTER_HOURS = 24` before the window end are eligible. A failed or
+  mismatched lookup leaves a run at its full cap.
+* **Two identical readings.** The controller reads provider spend for
+  `[month start, window end)`. Runs after the window end cannot change this
+  figure, only late-reported charges can. The first reading is stored as
+  `settlement_candidates[month]`. Settlement happens only when a later
+  booking reads the **same window** with the **same amount** at least
+  `SETTLE_STABLE_HOURS = 6` after the first. A different amount restarts the
+  clock.
+* **Accounting.** Settled runs then count as that window reading plus
+  `SETTLE_MARGIN_CENTS = 1` instead of their full caps, alongside the full cap
+  of every unsettled run. `settlements[month]` records the reading, window,
+  both read times, the settling run and the tasks, in the same compare-and-swap
+  write as the new reservation. `months[]` keeps the full reservation history,
+  and the 500-cent ceiling applies to capacity in use. Readings and windows may
+  only move forward, and each run settles once.
+* **Residual risk (accepted).** The Costs API has no completeness watermark, so
+  two identical readings are **evidence, not proof**, that charges for the
+  settled runs are fully reported. Charges reported after both readings can
+  exceed the 1-cent margin and the ledger would under-count them. The
+  provider-enforced project hard limit is the real spending ceiling and the
+  backstop. The worst expected outcome is a later run being stopped by that
+  limit, not spend above it. This is never described as verified unused budget.
+
+
+**Standing monthly owner authorization (D-011).** Instead of one run-specific
+acceptance per run, the owner may set the Actions variable
+`SKYCAR_STANDING_AUTHORIZATION` once per calendar month. It covers any number of
+draft-only runs that each satisfy every other gate, and is accepted only when:
+
+* it is signed by the repository owner (`reviewer`), with
+  `attestation_type: owner_standing_authorization`, `decision_id: D-011`,
+  `draft_only: true` and `independent_review: false`;
+* `policy_sha256` equals the current reviewed build-policy digest, so **any**
+  change to workflows, `vercel.json` or the controller scripts invalidates it
+  until the owner re-authorizes;
+* `month` is the current UTC month, `expires_at_utc` is no later than the start
+  of the next month, and it is at most 31 days long;
+* `allowed_tasks` lists 1–20 task ids that are all in the closed, reviewed task
+  registry, and the run's task is one of them (new tasks still need a reviewed
+  definition merged to `main`);
+* the run's budget is at most `max_run_cents` (at most 300), and the project
+  matches;
+* the checklist (`reviewed_task_registry_only`, `provider_hard_limit_confirmed`,
+  `accepts_unverified_external_build_risk`, `draft_only_runs_understood`) is all
+  true.
+
+A per-run `SKYCAR_GENERATED_BUILD_ATTESTATION`, when present, always takes
+precedence. Each D-011 run is recorded with a `D-011` marker. Replay of a
+task/SHA, the single active lease, the 300-cent per-run cap and the monthly
+ledger ceiling all still apply. Under provider fallback, these per-run numbers
+bind internal reservations, not provider-enforced per-run charge caps. D-011 now
+requires `cost_control: provider_project_cap_only` and explicit acknowledgement
+`understands_reservation_is_not_a_charge_cap`. The verified project hard limit
+is the spending backstop. This does **not** remove the
+`skycar-agent-pilot` environment's required-reviewer approval, which the
+controller still verifies; changing that is a separate, explicit decision.
+
 **Owner-approved release of a failed pre-artifact reservation.** The protected
 `release-reservation` operation (owner approval in `skycar-agent-pilot`
 required) frees only the global lease of the active task when all hold: its

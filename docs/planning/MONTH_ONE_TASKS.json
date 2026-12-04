@@ -1,0 +1,2862 @@
+{
+  "schema_version": 1,
+  "plan_id": "skycar-month-one-v1",
+  "prepared_on": "2026-12-04",
+  "timezone": "Australia/Adelaide",
+  "repository": "jimmoq-hopsup-Hoqde6/skycar-site",
+  "baseline_sha": "6b91e2d6ca3a3005453dc1886700af7fe0dca584",
+  "activation_date": null,
+  "horizon": "Day 1–30 after approved unattended activation; dependency order overrides target windows.",
+  "mode": "planning-only",
+  "execution_authorized": false,
+  "roles": [
+    "project-manager",
+    "product-designer",
+    "customer-developer",
+    "technician-developer",
+    "backend-developer",
+    "qa-tester",
+    "security-reviewer",
+    "release-engineer",
+    "code-reviewer"
+  ],
+  "task_count": 41,
+  "topological_order": [
+    "M1-P01",
+    "M1-A01",
+    "M1-S01",
+    "M1-A02",
+    "M1-A03",
+    "M1-A04",
+    "M1-Q01",
+    "M1-A05",
+    "M1-A06",
+    "M1-B01",
+    "M1-B02",
+    "M1-D01",
+    "M1-C02",
+    "M1-B03",
+    "M1-Q05",
+    "M1-B04",
+    "M1-V01",
+    "M1-T03",
+    "M1-Q02",
+    "M1-T04",
+    "M1-C05",
+    "M1-B05",
+    "M1-R01",
+    "M1-R03",
+    "M1-B06",
+    "M1-B07",
+    "M1-C01",
+    "M1-C03",
+    "M1-C04",
+    "M1-D02",
+    "M1-S02",
+    "M1-Q03",
+    "M1-D03",
+    "M1-P02",
+    "M1-Q06",
+    "M1-R02",
+    "M1-Q04",
+    "M1-P03",
+    "M1-T01",
+    "M1-T02",
+    "M1-T05"
+  ],
+  "tasks": [
+    {
+      "id": "M1-P01",
+      "title": "Freeze the baseline and reconcile existing work",
+      "owner": "project-manager",
+      "support": [
+        "qa-tester",
+        "release-engineer"
+      ],
+      "window": "PRE; refresh D1",
+      "priority": "P0",
+      "kind": "planning",
+      "status": "ready-for-preparation",
+      "depends_on": [],
+      "existing_issues": [
+        143,
+        140,
+        101,
+        114,
+        133
+      ],
+      "source_evidence": [
+        "docs/DECISIONS.md",
+        "docs/qa/staging/connected-journey-20261203.md",
+        "docs/TEAM_OPERATING_SYSTEM.md"
+      ],
+      "deliverables": [
+        "A revision-bound baseline, issue mapping and one owner per active change."
+      ],
+      "proposed_file_scope": [
+        "docs/DECISIONS.md",
+        "docs/qa/staging/connected-journey-20261203.md",
+        "docs/TEAM_OPERATING_SYSTEM.md"
+      ],
+      "instructions": [
+        "Read current main, all active PR heads and the latest dated hosted evidence; supersede historical claims only where newer evidence supports it.",
+        "Map this backlog to existing issues; link rather than create duplicate defects.",
+        "Record implemented, tested locally, tested on staging and still unverified separately; route conflicts to the coordinator."
+      ],
+      "acceptance_criteria": [
+        "PR146 routing is reused rather than reimplemented; PR147 queue and PR148/149 controls are inventoried at their actual heads.",
+        "The December hosted customer-to-technician-to-Garage happy path is recorded as one synthetic pass, not public readiness.",
+        "Issue114 is checked against current lock-test code before any duplicate fix; issue133 remains a separate coverage question.",
+        "Every task has one logical owner and a proposed scope; no historical scratch path is treated as durable evidence."
+      ],
+      "verification": [],
+      "human_gates": [],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-A01",
+      "title": "Close review of the durable sequential queue",
+      "owner": "backend-developer",
+      "support": [
+        "qa-tester",
+        "security-reviewer"
+      ],
+      "window": "PRE-ACTIVATION",
+      "priority": "P0",
+      "kind": "controller",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-P01"
+      ],
+      "existing_issues": [
+        143,
+        147
+      ],
+      "source_evidence": [],
+      "deliverables": [
+        "Reviewed queue candidate with real process/concurrency, crash and expiry evidence."
+      ],
+      "proposed_file_scope": [
+        "scripts/coordination/sequential_queue.py",
+        "tests/coordination/test_sequential_queue.py",
+        "docs/autonomy/UNATTENDED_DELIVERY.md"
+      ],
+      "instructions": [
+        "Read the exact PR147 implementation and reuse its 21 tests.",
+        "Address review findings on an isolated branch; retain immutable reservations and stopped-by-default initialization.",
+        "Confirm storage, backup and external-effect limits are explicit before proposing installation."
+      ],
+      "acceptance_criteria": [
+        "Two processes claiming the same task produce one winner; duplicate wake-ups never reissue a work token.",
+        "Crashes, stopped state, missing/corrupt DB and uncertain outcomes block further execution without resetting history.",
+        "Expiry persists before rejection; backward time cannot revive an expired batch.",
+        "Queue records are not misrepresented as proof of human review, provider charging or remote publishing."
+      ],
+      "verification": [
+        "python3 -m unittest discover -s tests/coordination -v"
+      ],
+      "human_gates": [
+        "Independent human technical review before integration/installation."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-A02",
+      "title": "Build the trusted executor adapter and non-paying simulator",
+      "owner": "backend-developer",
+      "support": [
+        "qa-tester",
+        "security-reviewer",
+        "code-reviewer"
+      ],
+      "window": "PRE-ACTIVATION",
+      "priority": "P0",
+      "kind": "controller",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-A01",
+        "M1-S01"
+      ],
+      "existing_issues": [
+        143,
+        120
+      ],
+      "source_evidence": [
+        "scripts/autonomy/executor_pipeline.py",
+        "scripts/autonomy/executor_tasks.py",
+        "scripts/autonomy/executor_ledger.py"
+      ],
+      "deliverables": [
+        "Isolated adapter proposal plus a reproducible non-paying end-to-end simulator."
+      ],
+      "proposed_file_scope": [
+        "scripts/autonomy/executor_pipeline.py",
+        "scripts/autonomy/executor_tasks.py",
+        "scripts/autonomy/executor_ledger.py",
+        "docs/autonomy/UNATTENDED_DELIVERY.md"
+      ],
+      "instructions": [
+        "Define the boundary from a reviewed registered task through claim, durable consume-before-send, execution, cleanup, isolation validation and one draft result.",
+        "Inject fake provider and publisher implementations; simulate crash before send, after send and before saving external IDs.",
+        "Use a durable external idempotency/uncertainty protocol; neither a queue claim nor an HTTP retry alone may authorize resubmission.",
+        "Extend trusted policy pins if executable controller files/workflows change; do not read task instructions directly from arbitrary issue text."
+      ],
+      "acceptance_criteria": [
+        "No model, GitHub publishing or customer API calls occur in simulation.",
+        "Duplicate/crashed wake-ups produce at most one fake paid submission and one fake draft; unknown outcomes stop rather than retry.",
+        "Current main, registry definition, task, project, source, fingerprint and budget are verified at the execution boundary.",
+        "Validation runs without credentials/network; cleanup and post-run budget failures prevent publication.",
+        "A recorded human review/integration result is verified by the trusted adapter before advancing; supplied JSON hashes alone do not establish it."
+      ],
+      "verification": [
+        "python3 -m unittest discover -s tests/coordination -v",
+        "<pinned-pilot-python> -m unittest discover -s tests/autonomy -v"
+      ],
+      "human_gates": [
+        "Human review of the adapter/controller policy; external backend tests and installation remain separately gated."
+      ],
+      "exclusions": [
+        "No live service installation, paid invocation, auto-merge or protection changes."
+      ],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-A03",
+      "title": "Unify recurring authorization and spending accounting",
+      "owner": "backend-developer",
+      "support": [
+        "security-reviewer",
+        "qa-tester"
+      ],
+      "window": "PRE-ACTIVATION",
+      "priority": "P0",
+      "kind": "controller",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-S01"
+      ],
+      "existing_issues": [
+        148,
+        149
+      ],
+      "source_evidence": [
+        "scripts/autonomy/executor_build_guard.py",
+        "scripts/autonomy/executor_billing.py",
+        "scripts/autonomy/executor_ledger.py",
+        "scripts/autonomy/generated-build-policy.json"
+      ],
+      "deliverables": [
+        "One combined policy/accounting candidate preserving existing history and exact final control bindings."
+      ],
+      "proposed_file_scope": [
+        "scripts/autonomy/executor_build_guard.py",
+        "scripts/autonomy/executor_billing.py",
+        "scripts/autonomy/executor_ledger.py",
+        "scripts/autonomy/generated-build-policy.json"
+      ],
+      "instructions": [
+        "Integrate PR148/149 only after their findings are resolved; coordinate with PR147 workflow hash changes.",
+        "Resolve the 24-hour observed-spend assumption: do not treat time or rounded cost observations as final settlement without complete-cost evidence or explicit reviewed reconciliation.",
+        "Specify recurring month/project/task/per-run/aggregate limits, expiry, revocation and treatment of stale per-run D010 precedence.",
+        "Keep queue and executor under one spending authority; import/reconcile old reservations without inventing a second allowance."
+      ],
+      "acceptance_criteria": [
+        "Changed controller/workflow policy invalidates old standing authorization; new tasks must already be in the reviewed registry.",
+        "Month boundary, cap, owner, project, task, malformed input and stale authority tests reject before paid calls.",
+        "Failed/uncertain charges remain conservatively accounted for; no ledger reset or hidden budget release.",
+        "Historical December reservations of 487/500 cents are preserved until evidence-supported reconciliation; final spend is not inferred from rounded zero.",
+        "No tap-removal or merge authority is inferred from draft-only standing approval."
+      ],
+      "verification": [
+        "<pinned-pilot-python> -m unittest discover -s tests/autonomy -v"
+      ],
+      "human_gates": [
+        "Owner personally approves the exact recurring policy and any new spending limit after combined implementation/review."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-A04",
+      "title": "Choose and verify persistent execution hosting",
+      "owner": "release-engineer",
+      "support": [
+        "security-reviewer",
+        "qa-tester"
+      ],
+      "window": "PRE-ACTIVATION",
+      "priority": "P0",
+      "kind": "operations",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-A01",
+        "M1-A02"
+      ],
+      "existing_issues": [
+        143
+      ],
+      "source_evidence": [
+        ".github/workflows/skycar-technician-executor.yml"
+      ],
+      "deliverables": [
+        "A concrete hosting/installation proposal with restart, storage, backup, secret-boundary and stop evidence."
+      ],
+      "proposed_file_scope": [
+        "docs/autonomy/UNATTENDED_DELIVERY.md",
+        ".github/workflows/skycar-technician-executor.yml"
+      ],
+      "instructions": [
+        "Compare supported existing infrastructure first; justify any additional persistent host rather than adding a new paid service by default.",
+        "Prove SQLite persistence on one trusted local disk or review an alternative durable backend; ephemeral runner artifacts are not a safe sole queue.",
+        "Define least-privilege credentials, generated-code isolation, service monitoring, immutable execution logs and separate stop-versus-cancel behavior.",
+        "Rehearse restart/restore using disposable state and explain how restoring old state cannot replay already submitted work."
+      ],
+      "acceptance_criteria": [
+        "Host, owner, persistent state path/backend, scheduler and recovery responsibility are named.",
+        "No network filesystem/replica assumptions are made without tested locking guarantees.",
+        "No credentials enter generated code, previews, logs or repository artifacts.",
+        "Two competing wake-ups and a host restart preserve one active execution and all reservations.",
+        "Installation cost, ongoing cost and residual risks are reviewable before any purchase or permission expansion."
+      ],
+      "verification": [
+        "python3 -m unittest discover -s tests/coordination -v"
+      ],
+      "human_gates": [
+        "Owner approval only for concrete hosting purchase/new access/service installation, if needed."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-A05",
+      "title": "Compile the first reviewed executable task batch",
+      "owner": "project-manager",
+      "support": [
+        "backend-developer",
+        "qa-tester",
+        "code-reviewer"
+      ],
+      "window": "PRE; refresh per batch",
+      "priority": "P0",
+      "kind": "planning",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-A02",
+        "M1-A03",
+        "M1-Q01"
+      ],
+      "existing_issues": [
+        143,
+        140
+      ],
+      "source_evidence": [
+        "scripts/autonomy/executor_tasks.py",
+        "docs/autonomy/tasks/"
+      ],
+      "deliverables": [
+        "Small reviewed manifests for the first genuinely ready product tasks; this planning JSON remains non-executable."
+      ],
+      "proposed_file_scope": [
+        "scripts/autonomy/executor_tasks.py",
+        "docs/autonomy/tasks/"
+      ],
+      "instructions": [
+        "Select at most three highest-priority ready tasks whose reproduction/contract dependencies passed; do not recode completed registry tasks.",
+        "Resolve exact current source after prior integrations; define precise production/test allowlists, source hashes, independent acceptance probes and bounded run budget.",
+        "Review task registry and controller policy updates before adding task IDs to a standing authorization.",
+        "When source advances, regenerate and review the manifest instead of silently rebasing or running stale bytes."
+      ],
+      "acceptance_criteria": [
+        "Every selected task has an actual registered ID, scoped prompt, closed file list, baseline and fixed acceptance probe.",
+        "No entry is compiled merely because it appears in the month plan.",
+        "Blocked/conditional tasks and both already-completed pilot tasks cannot trigger unnecessary paid runs.",
+        "Sequential dependencies with unknown future source SHAs are resolved after integration, not guessed in advance.",
+        "The batch cost fits approved aggregate and live provider headroom with historical commitments included."
+      ],
+      "verification": [
+        "<pinned-pilot-python> -m unittest discover -s tests/autonomy -v"
+      ],
+      "human_gates": [
+        "Independent review of executable task/controller changes; owner authorization names the final reviewed task IDs and limits."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-A06",
+      "title": "Run one bounded unattended canary and verify the stop path",
+      "owner": "release-engineer",
+      "support": [
+        "qa-tester",
+        "security-reviewer"
+      ],
+      "window": "PRE: final canary",
+      "priority": "P0",
+      "kind": "activation",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-A03",
+        "M1-A04",
+        "M1-A05",
+        "M1-S01"
+      ],
+      "existing_issues": [
+        143,
+        120
+      ],
+      "source_evidence": [
+        ".github/workflows/skycar-technician-executor.yml"
+      ],
+      "deliverables": [
+        "One recorded unattended draft-production cycle under final approved policy, or an explicit blocked report."
+      ],
+      "proposed_file_scope": [
+        "docs/autonomy/UNATTENDED_DELIVERY.md",
+        ".github/workflows/skycar-technician-executor.yml"
+      ],
+      "instructions": [
+        "Check that final controller review, installed adapter, persistent store, provider limits and personal standing authorization are all valid.",
+        "Use exactly one newly reviewed task and fresh source binding; do not retry uncertain paid work.",
+        "Verify one submission, cleanup, isolated tests, post-run accounting and one draft PR.",
+        "Exercise the stop mechanism without destroying evidence; document cancellation separately from stopping future work."
+      ],
+      "acceptance_criteria": [
+        "No per-run tap is claimed removed until the reviewed code and owner-controlled GitHub setting actually agree.",
+        "One canary runs only within the approved provider/project/budget and produces a draft rather than a merge or deployment.",
+        "Logs prove cleanup/disposition and accounting; missing evidence leaves work blocked.",
+        "Stop prevents further dispatch and a restarted scheduler cannot duplicate the canary.",
+        "Only after observed success may the next ready reviewed task be considered."
+      ],
+      "verification": [
+        "<pinned-pilot-python> -m unittest discover -s tests/autonomy -v",
+        "python3 -m unittest discover -s tests/coordination -v"
+      ],
+      "human_gates": [
+        "Explicit final activation approval; any removal of required-reviewer protections requires its own reviewed decision and owner setting change."
+      ],
+      "exclusions": [
+        "No auto-merge, production release or expansion to nine simultaneous paid workers."
+      ],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-P02",
+      "title": "Operate the daily queue and weekly evidence review",
+      "owner": "project-manager",
+      "support": [
+        "product-designer",
+        "customer-developer",
+        "technician-developer",
+        "backend-developer",
+        "qa-tester",
+        "security-reviewer",
+        "release-engineer",
+        "code-reviewer"
+      ],
+      "window": "D1–30",
+      "priority": "P0",
+      "kind": "coordination",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-P01"
+      ],
+      "existing_issues": [
+        143
+      ],
+      "source_evidence": [
+        "docs/TEAM_OPERATING_SYSTEM.md",
+        "docs/planning/MONTH_ONE_TASKS.json"
+      ],
+      "deliverables": [
+        "Updated task status, weekly evidence summaries, blocked decisions and next eligible task."
+      ],
+      "proposed_file_scope": [
+        "docs/TEAM_OPERATING_SYSTEM.md",
+        "docs/planning/MONTH_ONE_TASKS.json"
+      ],
+      "instructions": [
+        "At each configured coordinator cycle refresh current source, issue/PR state and prior results; act only on changed evidence or a concrete deliverable.",
+        "Dispatch at most three relevant preparation specialists; use one paid coding worker only after activation.",
+        "Keep one writer per file and merge repeated bug reports into one task.",
+        "At the end of each week report accepted product outcomes, not counts of documents, chat messages or configured bots."
+      ],
+      "acceptance_criteria": [
+        "No work is described as running unless a real invocation and evidence exist.",
+        "Tasks blocked on decisions, human review, capabilities or budget remain visibly blocked.",
+        "If delegation/runtime access is absent, coordinator records the limitation and performs useful allowed preparation directly.",
+        "Weekly scope is reduced before safety or acceptance criteria are weakened.",
+        "Actual cost/reservations and remaining approved headroom are reported without speculative final billing."
+      ],
+      "verification": [],
+      "human_gates": [],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-P03",
+      "title": "Publish the month-end outcome and next-month ready queue",
+      "owner": "project-manager",
+      "support": [
+        "qa-tester",
+        "release-engineer"
+      ],
+      "window": "D28–30",
+      "priority": "P1",
+      "kind": "planning",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-Q04",
+        "M1-D03"
+      ],
+      "existing_issues": [
+        143,
+        71,
+        100
+      ],
+      "source_evidence": [
+        "docs/planning/MONTH_ONE_TASKS.json",
+        "docs/TEAM_OPERATING_SYSTEM.md"
+      ],
+      "deliverables": [
+        "Accepted-delivery summary, unresolved risks, actual spend and prioritized next-month backlog."
+      ],
+      "proposed_file_scope": [
+        "docs/planning/MONTH_ONE_TASKS.json",
+        "docs/TEAM_OPERATING_SYSTEM.md"
+      ],
+      "instructions": [
+        "Close only task acceptance supported by exact source and evidence; split unfinished tasks into explicit remaining work.",
+        "Compare the reliable private-pilot outcome with the initial baseline and record autonomous versus supervised work honestly.",
+        "Carry forward commercial/native-platform decisions separately from current mobile-web delivery."
+      ],
+      "acceptance_criteria": [
+        "Every completed card links final PR/revision, actual tests and any required human disposition.",
+        "Open defects have severity, reproduction, owner and next action; unresolved gates are not hidden.",
+        "Payments, notifications, native apps and public release are labelled according to actual delivered evidence.",
+        "Next-month tasks are deduplicated and budget/proposed operating limits are concrete."
+      ],
+      "verification": [],
+      "human_gates": [],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-D01",
+      "title": "Freeze role-entry and customer journey interaction rules",
+      "owner": "product-designer",
+      "support": [
+        "customer-developer",
+        "technician-developer",
+        "qa-tester"
+      ],
+      "window": "D1–3",
+      "priority": "P0",
+      "kind": "design",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-P01"
+      ],
+      "existing_issues": [
+        140
+      ],
+      "source_evidence": [
+        "src/features/auth/auth-entry.tsx",
+        "src/app/auth/sign-in/page.tsx",
+        "src/features/care/journey/types.ts"
+      ],
+      "deliverables": [
+        "Screen/state/copy contract for existing sign-in and request-to-completion screens."
+      ],
+      "proposed_file_scope": [
+        "src/features/auth/auth-entry.tsx",
+        "src/app/auth/sign-in/page.tsx",
+        "src/features/care/journey/types.ts"
+      ],
+      "instructions": [
+        "Map the three roles, explicit returns, unavailable-role response and existing journey milestones.",
+        "Specify loading, empty, expired, denied and uncertain states; use synthetic annotated screens.",
+        "List each presentation change as a bounded implementation subtask, without changing authentication rules."
+      ],
+      "acceptance_criteria": [
+        "Customer/technician/operations destinations agree with reviewed routing.",
+        "Safe explicit next is preserved; requested is never labelled confirmed.",
+        "Completion review never implies charge/payment or a verified physical repair.",
+        "Every error/recovery state has accessible text and one safe next action.",
+        "No new signup, native app, payment or permission flow is invented."
+      ],
+      "verification": [],
+      "human_gates": [
+        "Final screenshots use the integrated routing revision."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-C01",
+      "title": "Verify customer entry across Garage and the connected journey",
+      "owner": "customer-developer",
+      "support": [
+        "qa-tester",
+        "release-engineer"
+      ],
+      "window": "D2–5",
+      "priority": "P0",
+      "kind": "verification",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-V01",
+        "M1-R01"
+      ],
+      "existing_issues": [
+        140,
+        90,
+        71
+      ],
+      "source_evidence": [
+        "src/server/auth/http.mjs",
+        "src/features/care/journey/customer.tsx",
+        "tests/api/auth-session.test.mjs",
+        "tests/ui/care-connected-customer.mjs"
+      ],
+      "deliverables": [
+        "Exact-revision customer sign-in, explicit-return, account-switch and journey evidence."
+      ],
+      "proposed_file_scope": [
+        "src/server/auth/http.mjs",
+        "src/features/care/journey/customer.tsx",
+        "tests/api/auth-session.test.mjs",
+        "tests/ui/care-connected-customer.mjs"
+      ],
+      "instructions": [
+        "Use local synthetic tests first; replay hosted acceptance only under the release fixture authorization.",
+        "Check sign-in through Garage/request/receipt/My Jobs/journey/completion history.",
+        "Propose a fix only for an actual reproduced failure."
+      ],
+      "acceptance_criteria": [
+        "Plain customer sign-in opens Garage and safe explicit journey return wins over the default.",
+        "A→B replacement/sign-out removes A’s labels, images, drafts and retry controls.",
+        "Receipt, My Jobs, journey and Garage reflect the same persisted milestones.",
+        "Unrelated accounts receive non-disclosing denials for known job/photo IDs.",
+        "No payment or production-ready claim is added."
+      ],
+      "verification": [
+        "node --test tests/unit/auth-http.test.mjs",
+        "node --test tests/api/auth-session.test.mjs",
+        "node tests/ui/care-connected-customer.mjs"
+      ],
+      "human_gates": [
+        "Hosted writes use an approved fixture plan and already-authorized synthetic sessions."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-C02",
+      "title": "Reproduce quote expiry on a continuously open page",
+      "owner": "customer-developer",
+      "support": [
+        "qa-tester",
+        "product-designer"
+      ],
+      "window": "D3–6",
+      "priority": "P0",
+      "kind": "reproduction",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-D01"
+      ],
+      "existing_issues": [
+        143
+      ],
+      "source_evidence": [
+        "src/features/care/journey/customer.tsx",
+        "tests/ui/care-connected-customer.mjs"
+      ],
+      "deliverables": [
+        "Deterministic expiry/selection/replacement reproduction and expected behavior."
+      ],
+      "proposed_file_scope": [
+        "src/features/care/journey/customer.tsx",
+        "tests/ui/care-connected-customer.mjs"
+      ],
+      "instructions": [
+        "Keep the page visible and focused across a synthetic quote expiry.",
+        "Exercise expiry before selection, while the address form is open and immediately before submission.",
+        "Record client controls and server outcome separately; include replacement, withdrawal and return-from-background cases."
+      ],
+      "acceptance_criteria": [
+        "Case does not rely on navigation/focus refresh to trigger expiry.",
+        "Expired display/selectability and actual server rejection are recorded separately.",
+        "A client UX defect is not described as a server expiry bypass without proof.",
+        "Each demonstrated failure has a failing test or exact reproducible script."
+      ],
+      "verification": [
+        "node tests/ui/care-connected-customer.mjs"
+      ],
+      "human_gates": [],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-C03",
+      "title": "Correct open-page expiry behavior only if reproduced",
+      "owner": "customer-developer",
+      "support": [
+        "qa-tester",
+        "code-reviewer"
+      ],
+      "window": "D6–10",
+      "priority": "P1",
+      "kind": "conditional-fix",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-C02",
+        "M1-A05"
+      ],
+      "existing_issues": [
+        143
+      ],
+      "source_evidence": [
+        "src/features/care/journey/customer.tsx",
+        "tests/ui/care-connected-customer.mjs",
+        "tests/ui/care-journey-privacy.mjs"
+      ],
+      "deliverables": [
+        "Small client correction and failing-before/passing-after regressions, or evidence-backed no-fix closure."
+      ],
+      "proposed_file_scope": [
+        "src/features/care/journey/customer.tsx",
+        "tests/ui/care-connected-customer.mjs",
+        "tests/ui/care-journey-privacy.mjs"
+      ],
+      "instructions": [
+        "Use C02’s accepted behavior; omit the change if no defect is demonstrated.",
+        "Clear invalid selection on expiry/replacement and expose understandable refresh/retry guidance.",
+        "Retain original idempotency key/payload for uncertain commands and cancel stale callbacks on scope change."
+      ],
+      "acceptance_criteria": [
+        "Expired options cannot remain actionable after the defined refresh/expiry handling.",
+        "Selected quote invalidated by replacement/expiry is cleared without leaking the address.",
+        "Client time never overrides server authority or confirms an appointment.",
+        "Unmount, role/account changes and delayed responses cannot resurrect private selection.",
+        "API authority, pricing, quote issuance and migrations are unchanged."
+      ],
+      "verification": [
+        "SKYCAR_ENV=demo npm run check",
+        "node tests/ui/care-connected-customer.mjs",
+        "node tests/ui/care-journey-privacy.mjs"
+      ],
+      "human_gates": [
+        "Reviewed executable manifest and available approved budget before paid coding."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-C04",
+      "title": "Verify photo recovery and uncertain customer commands",
+      "owner": "customer-developer",
+      "support": [
+        "qa-tester",
+        "security-reviewer"
+      ],
+      "window": "D8–13",
+      "priority": "P1",
+      "kind": "verification",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-Q01"
+      ],
+      "existing_issues": [
+        90
+      ],
+      "source_evidence": [
+        "tests/ui/guest-photo-recovery.mjs",
+        "tests/ui/booking-photo-intake.mjs",
+        "tests/ui/photo-picker-refresh.mjs",
+        "tests/ui/care-journey-privacy.mjs"
+      ],
+      "deliverables": [
+        "Failure matrix and only the missing regressions/corrections."
+      ],
+      "proposed_file_scope": [
+        "tests/ui/guest-photo-recovery.mjs",
+        "tests/ui/booking-photo-intake.mjs",
+        "tests/ui/photo-picker-refresh.mjs",
+        "tests/ui/care-journey-privacy.mjs"
+      ],
+      "instructions": [
+        "Interrupt upload before storage, after partial storage and after storage before acknowledgement.",
+        "Test exact retry for non-photo commands and account changes while responses are pending.",
+        "Reuse current recovery implementation; do not rewrite the upload system."
+      ],
+      "acceptance_criteria": [
+        "Retry preserves original image count/order/bytes and does not duplicate saved media.",
+        "Changed command payload cannot reuse the old idempotency key.",
+        "Authorization denial/account switch clears files, previews and retained commands.",
+        "Same-account refresh preserves only recovery state allowed by the contract."
+      ],
+      "verification": [
+        "node tests/ui/guest-photo-recovery.mjs",
+        "node tests/ui/booking-photo-intake.mjs",
+        "node tests/ui/photo-picker-refresh.mjs",
+        "node tests/ui/care-journey-privacy.mjs"
+      ],
+      "human_gates": [
+        "Hosted fault injection requires the release fixture plan."
+      ],
+      "exclusions": [
+        "No public media URLs, storage-policy expansion or new background uploader."
+      ],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-D02",
+      "title": "Audit and polish mobile-web accessibility",
+      "owner": "product-designer",
+      "support": [
+        "customer-developer",
+        "qa-tester"
+      ],
+      "window": "D10–17",
+      "priority": "P1",
+      "kind": "design-and-conditional-fix",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-D01",
+        "M1-C02"
+      ],
+      "existing_issues": [
+        100
+      ],
+      "source_evidence": [
+        "src/features/auth/auth-entry.tsx",
+        "src/features/care/journey/customer.tsx",
+        "tests/ui/care-entry.mjs",
+        "tests/ui/care-my-jobs.mjs",
+        "tests/ui/customer-completion-review.mjs"
+      ],
+      "deliverables": [
+        "Prioritized reproducible mobile/accessibility findings and separately bounded presentation fixes."
+      ],
+      "proposed_file_scope": [
+        "src/features/auth/auth-entry.tsx",
+        "src/features/care/journey/customer.tsx",
+        "tests/ui/care-entry.mjs",
+        "tests/ui/care-my-jobs.mjs",
+        "tests/ui/customer-completion-review.mjs"
+      ],
+      "instructions": [
+        "Audit existing customer screens at 320/390/1440px, zoom and long-content states.",
+        "Check labels, focus order, status announcements, touch targets and busy/uncertain guidance.",
+        "Pair each actual defect with a scoped test and design correction rather than a whole-product redesign."
+      ],
+      "acceptance_criteria": [
+        "No horizontal overflow or hidden appointment/price/error text under the defined fixtures.",
+        "Keyboard focus is visible and ordered; labels and validation are understandable to assistive technology.",
+        "Busy/uncertain controls prevent duplicate submissions and explain safe recovery.",
+        "Requested/confirmed/cancelled/completed remain distinct in wording and appearance.",
+        "Viewport emulation is not recorded as physical-device or native-app acceptance."
+      ],
+      "verification": [
+        "node tests/ui/care-entry.mjs",
+        "node tests/ui/care-my-jobs.mjs",
+        "node tests/ui/care-connected-customer.mjs",
+        "node tests/ui/customer-completion-review.mjs"
+      ],
+      "human_gates": [],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-C05",
+      "title": "Verify cancellation and completion-issue recovery",
+      "owner": "customer-developer",
+      "support": [
+        "qa-tester",
+        "backend-developer",
+        "product-designer"
+      ],
+      "window": "D15–22",
+      "priority": "P1",
+      "kind": "verification",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-Q02",
+        "M1-D01"
+      ],
+      "existing_issues": [
+        89
+      ],
+      "source_evidence": [
+        "tests/unit/customer-completion-review.test.mjs",
+        "tests/ui/customer-completion-review.mjs",
+        "tests/ui/care-connected-customer.mjs",
+        "docs/CARE_JOURNEY_API.md"
+      ],
+      "deliverables": [
+        "State-transition/recovery matrix and bounded fixes only for proven failures."
+      ],
+      "proposed_file_scope": [
+        "tests/unit/customer-completion-review.test.mjs",
+        "tests/ui/customer-completion-review.mjs",
+        "tests/ui/care-connected-customer.mjs",
+        "docs/CARE_JOURNEY_API.md"
+      ],
+      "instructions": [
+        "Use current backend transition authority and synthetic local/disposable fixtures.",
+        "Exercise cancellation requests, successful confirmation and completion-issue reporting across reload/retry/denial.",
+        "Separate an issue report from a refund or automatic dispute decision."
+      ],
+      "acceptance_criteria": [
+        "Cancellation request never falsely implies capacity has been released.",
+        "Completion confirmation persists and links to exactly one history item.",
+        "Issue text is private to authorized customer/operations views.",
+        "Exact retry creates one action; changed-payload replay is rejected.",
+        "Wrong state/account, expired sessions and late responses leave no stale private controls."
+      ],
+      "verification": [
+        "node --test tests/unit/customer-completion-review.test.mjs",
+        "node tests/ui/customer-completion-review.mjs",
+        "node tests/ui/care-connected-customer.mjs",
+        "GARAGE_CARE_TEST_DATABASE_URL=<fresh-local-disposable-url> node --test tests/integration/garage-care-db.test.mjs"
+      ],
+      "human_gates": [
+        "Any new cancellation/refund semantics require an owner decision; existing behavior may be verified without one."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-D03",
+      "title": "Prepare the accepted customer-to-technician demonstration",
+      "owner": "product-designer",
+      "support": [
+        "customer-developer",
+        "qa-tester",
+        "release-engineer"
+      ],
+      "window": "D23–30",
+      "priority": "P1",
+      "kind": "evidence",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-C01",
+        "M1-T04",
+        "M1-Q03",
+        "M1-R01"
+      ],
+      "existing_issues": [
+        71,
+        90
+      ],
+      "source_evidence": [
+        "docs/qa/staging/connected-journey-20261203.md",
+        "docs/STAGING_PHONE_TEST_RUNBOOK.md"
+      ],
+      "deliverables": [
+        "Reproducible demo script and concise redacted evidence pack for the accepted scope."
+      ],
+      "proposed_file_scope": [
+        "docs/qa/staging/connected-journey-20261203.md",
+        "docs/STAGING_PHONE_TEST_RUNBOOK.md"
+      ],
+      "instructions": [
+        "Bind the script to one accepted staging revision and approved synthetic role fixtures.",
+        "Demonstrate request/photo/quote/booking/technician completion/customer review/Garage history and one negative/recovery case.",
+        "Record missing capabilities and unperformed steps rather than staging a misleading success."
+      ],
+      "acceptance_criteria": [
+        "Exact source, deployment and fixture provenance are included.",
+        "Screenshots contain no credentials, real customer data, raw private paths or unnecessary fixture identifiers.",
+        "Device/browser labels correspond to actual devices; missing physical checks remain outstanding.",
+        "No public launch, store submission, live charge/payout/notification or real repair claim is made."
+      ],
+      "verification": [],
+      "human_gates": [
+        "Authorized staging exercise and human device steps where bots lack device access."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-T01",
+      "title": "Reproduce dated technician availability exceptions",
+      "owner": "technician-developer",
+      "support": [
+        "qa-tester"
+      ],
+      "window": "D1–4",
+      "priority": "P0",
+      "kind": "reproduction",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-R01",
+        "M1-Q01"
+      ],
+      "existing_issues": [
+        101,
+        53
+      ],
+      "source_evidence": [
+        "src/features/technician/availability.tsx",
+        "src/server/technician/availability-http.mjs",
+        "docs/TECHNICIAN_AVAILABILITY_API.md"
+      ],
+      "deliverables": [
+        "Trace editor→PUT→response→GET→reload for a closed date and replacement window."
+      ],
+      "proposed_file_scope": [
+        "src/features/technician/availability.tsx",
+        "src/server/technician/availability-http.mjs",
+        "docs/TECHNICIAN_AVAILABILITY_API.md"
+      ],
+      "instructions": [
+        "Reuse local synthetic fixtures and record Adelaide date/offset, expected revision and redacted request/response.",
+        "Identify whether the previous non-persistence was automation, validation, API persistence or presentation.",
+        "Close as not reproduced with evidence if the actual app behaves correctly."
+      ],
+      "acceptance_criteria": [
+        "Closed date and a date with replacement hours are tested independently.",
+        "Save rejection, accepted-save/missing-GET and correct-GET/wrong-editor are distinguished.",
+        "A fresh reload proves the observed persistence boundary.",
+        "No application defect is assumed from the historical automated form attempt."
+      ],
+      "verification": [
+        "node --test tests/unit/technician-availability.test.mjs",
+        "HAPPY_DOM_MODULE=<installed-module> node tests/ui/technician-availability-state.mjs",
+        "node tests/ui/technician-availability-refresh.mjs"
+      ],
+      "human_gates": [],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-T02",
+      "title": "Fix a demonstrated dated-exception defect",
+      "owner": "technician-developer",
+      "support": [
+        "qa-tester",
+        "code-reviewer"
+      ],
+      "window": "D4–8",
+      "priority": "P1",
+      "kind": "conditional-fix",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-T01",
+        "M1-A05"
+      ],
+      "existing_issues": [
+        101,
+        53
+      ],
+      "source_evidence": [
+        "src/features/technician/availability.tsx",
+        "src/server/technician/availability-http.mjs",
+        "tests/unit/technician-availability.test.mjs",
+        "tests/ui/technician-availability-refresh.mjs"
+      ],
+      "deliverables": [
+        "Minimal boundary fix with failing-before/passing-after reproduction, or no-fix closure."
+      ],
+      "proposed_file_scope": [
+        "src/features/technician/availability.tsx",
+        "src/server/technician/availability-http.mjs",
+        "tests/unit/technician-availability.test.mjs",
+        "tests/ui/technician-availability-refresh.mjs"
+      ],
+      "instructions": [
+        "Change only the boundary proven by T01; preserve existing multi-window semantics.",
+        "Test stale revision, exact retry, account change and DST validation alongside the reproduction.",
+        "If a schema change is required, stop and propose a reviewed forward migration rather than editing applied history."
+      ],
+      "acceptance_criteria": [
+        "Exact T01 failure passes after reload.",
+        "Empty exception windows mean closed; a dated exception replaces weekly hours.",
+        "Unedited multi-window dates retain every window.",
+        "Invalid DST/instant ordering remains an editable error without partial writes.",
+        "Same-key retry, stale revision and changed-account protections remain."
+      ],
+      "verification": [
+        "node --test tests/unit/technician-availability.test.mjs",
+        "node tests/ui/technician-availability-refresh.mjs",
+        "GARAGE_CARE_TEST_DATABASE_URL=<fresh-local-disposable-url> node --test tests/integration/garage-care-db.test.mjs",
+        "SKYCAR_ENV=demo npm run check"
+      ],
+      "human_gates": [
+        "Reviewed executable manifest; owner decision only if behavior would differ from the current contract."
+      ],
+      "exclusions": [
+        "No new calendar, rescheduling or timezone expansion."
+      ],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-T03",
+      "title": "Verify technician inbox and assignment privacy",
+      "owner": "technician-developer",
+      "support": [
+        "security-reviewer",
+        "qa-tester"
+      ],
+      "window": "D5–9",
+      "priority": "P1",
+      "kind": "verification",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-V01",
+        "M1-Q01"
+      ],
+      "existing_issues": [
+        51,
+        101
+      ],
+      "source_evidence": [
+        "docs/TECHNICIAN_INBOX_API.md",
+        "docs/TECHNICIAN_QUOTES_API.md",
+        "tests/unit/technician-inbox.test.mjs",
+        "tests/unit/technician-commands.test.mjs",
+        "tests/ui/technician-inbox.mjs"
+      ],
+      "deliverables": [
+        "Source-bound technician-specific negative matrix; no duplicate general privacy rewrite."
+      ],
+      "proposed_file_scope": [
+        "docs/TECHNICIAN_INBOX_API.md",
+        "docs/TECHNICIAN_QUOTES_API.md",
+        "tests/unit/technician-inbox.test.mjs",
+        "tests/unit/technician-commands.test.mjs",
+        "tests/ui/technician-inbox.mjs"
+      ],
+      "instructions": [
+        "Cover invitation, selection, role/link revocation and source-vehicle authority.",
+        "Inspect private projections before and after selection, then switch accounts with pending requests.",
+        "Coordinate findings with S02; assign each actual defect once."
+      ],
+      "acceptance_criteria": [
+        "Uninvited technician cannot read request or damage photo.",
+        "Invited but unselected technician does not receive selected-job contact/address.",
+        "Revoked role, inactive link/expert and transferred/archived vehicle are rechecked.",
+        "Account A→B or denial clears detail, quote drafts and pending commands.",
+        "Technician-only identity remains denied at operations routes."
+      ],
+      "verification": [
+        "node --test tests/unit/technician-inbox.test.mjs tests/unit/technician-commands.test.mjs",
+        "node tests/ui/technician-inbox.mjs",
+        "GARAGE_CARE_TEST_DATABASE_URL=<fresh-local-disposable-url> node --test tests/integration/garage-care-db.test.mjs"
+      ],
+      "human_gates": [],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-T04",
+      "title": "Verify completion-photo and completion-command recovery",
+      "owner": "technician-developer",
+      "support": [
+        "backend-developer",
+        "qa-tester",
+        "security-reviewer"
+      ],
+      "window": "D9–14",
+      "priority": "P1",
+      "kind": "verification",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-T03",
+        "M1-Q02"
+      ],
+      "existing_issues": [
+        101,
+        89
+      ],
+      "source_evidence": [
+        "docs/TECHNICIAN_FULFILMENT_API.md",
+        "tests/unit/technician-completion.test.mjs",
+        "tests/ui/technician-completion.mjs"
+      ],
+      "deliverables": [
+        "Failure-injection evidence and bounded repairs only for demonstrated completion gaps."
+      ],
+      "proposed_file_scope": [
+        "docs/TECHNICIAN_FULFILMENT_API.md",
+        "tests/unit/technician-completion.test.mjs",
+        "tests/ui/technician-completion.mjs"
+      ],
+      "instructions": [
+        "Interrupt partial upload and lost completion responses using synthetic media.",
+        "Reload/reselect identical files and retry the original command, then exercise changed-account cleanup.",
+        "Verify authoritative events/history in a disposable database."
+      ],
+      "acceptance_criteria": [
+        "Upload alone never completes the job.",
+        "Image count/order/bytes are immutable across exact retry; changed manifest conflicts rather than overwrites.",
+        "Partial upload has a safe identical-file recovery path and no false evidence-ready state.",
+        "Completion rechecks stored bytes, current assignment and source authority.",
+        "Lost-response retry yields one completion event and one Garage history item; private drafts clear on account change."
+      ],
+      "verification": [
+        "node --test tests/unit/technician-completion.test.mjs",
+        "node tests/ui/technician-completion.mjs",
+        "GARAGE_CARE_TEST_DATABASE_URL=<fresh-local-disposable-url> node --test tests/integration/garage-care-db.test.mjs"
+      ],
+      "human_gates": [],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-T05",
+      "title": "Clarify appointment and timezone guidance",
+      "owner": "technician-developer",
+      "support": [
+        "product-designer",
+        "qa-tester"
+      ],
+      "window": "D12–17",
+      "priority": "P1",
+      "kind": "conditional-fix",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-D01",
+        "M1-T01"
+      ],
+      "existing_issues": [
+        101
+      ],
+      "source_evidence": [
+        "docs/TECHNICIAN_QUOTES_API.md",
+        "src/features/technician/availability.tsx",
+        "tests/ui/technician-quotes.mjs",
+        "tests/ui/technician-inbox.mjs"
+      ],
+      "deliverables": [
+        "Bounded presentation corrections for documented inconsistencies, with regression evidence."
+      ],
+      "proposed_file_scope": [
+        "docs/TECHNICIAN_QUOTES_API.md",
+        "src/features/technician/availability.tsx",
+        "tests/ui/technician-quotes.mjs",
+        "tests/ui/technician-inbox.mjs"
+      ],
+      "instructions": [
+        "Audit device-local input versus Adelaide display and expiry/start/end messages.",
+        "Use designer-approved copy; correct only a reproduced mismatch.",
+        "Keep server timing, price and state semantics unchanged."
+      ],
+      "acceptance_criteria": [
+        "Device-input timezone and Adelaide appointment display are explicit.",
+        "Invalid expiry/start/end or DST input has actionable redacted validation.",
+        "Expiry/start/duration restrictions remain server-authoritative.",
+        "Scheduled/not-yet-started/refresh-at-start guidance is distinct.",
+        "Narrow mobile layouts do not hide timezone or confirmation requirements."
+      ],
+      "verification": [
+        "node tests/ui/technician-quotes.mjs",
+        "node tests/ui/technician-inbox.mjs",
+        "node tests/ui/technician-availability-refresh.mjs",
+        "SKYCAR_ENV=demo npm run check"
+      ],
+      "human_gates": [],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-B01",
+      "title": "Agree saved-availability enforcement semantics",
+      "owner": "backend-developer",
+      "support": [
+        "technician-developer",
+        "product-designer",
+        "security-reviewer"
+      ],
+      "window": "D1–5",
+      "priority": "P0",
+      "kind": "contract",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-P01"
+      ],
+      "existing_issues": [
+        53
+      ],
+      "source_evidence": [
+        "docs/DECISIONS.md",
+        "docs/TECHNICIAN_AVAILABILITY_API.md",
+        "docs/TECHNICIAN_AVAILABILITY_CONTRACT_RPC.md",
+        "supabase/migrations/20261101063000_technician_availability_enforcement_delta.sql"
+      ],
+      "deliverables": [
+        "Reviewed transition contract, DST/boundary fixture table and migration ownership."
+      ],
+      "proposed_file_scope": [
+        "docs/DECISIONS.md",
+        "docs/TECHNICIAN_AVAILABILITY_API.md",
+        "docs/TECHNICIAN_AVAILABILITY_CONTRACT_RPC.md",
+        "supabase/migrations/20261101063000_technician_availability_enforcement_delta.sql"
+      ],
+      "instructions": [
+        "Reuse the existing care_technician_availability_check evaluator; do not build a second engine.",
+        "Define separately what quote issue, customer selection and operations confirmation guarantee.",
+        "Specify concurrent schedule-edit linearization, missing schedules, exceptions and whether any audited override is allowed."
+      ],
+      "acceptance_criteria": [
+        "Never-published schedule maps to AVAILABILITY_REQUIRED; published empty schedule maps to SLOT_UNAVAILABLE.",
+        "Dated exceptions replace weekly hours; the full slot fits one half-open Adelaide-day window.",
+        "Cross-midnight and ambiguous/nonexistent weekly boundaries fail closed according to the accepted contract.",
+        "Hours changed after quote or selection have an explicit outcome.",
+        "Operations override is neither assumed nor silently added."
+      ],
+      "verification": [
+        "GARAGE_CARE_TEST_DATABASE_URL=<fresh-local-disposable-url> node --test tests/integration/garage-care-db.test.mjs"
+      ],
+      "human_gates": [
+        "Owner decides whether saved hours are mandatory at each transition and whether any operations override is permitted. Proposed default: no override, full-slot check at confirmation."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-B02",
+      "title": "Apply the accepted availability rule at quote issue if required",
+      "owner": "backend-developer",
+      "support": [
+        "technician-developer",
+        "qa-tester"
+      ],
+      "window": "D6–11",
+      "priority": "P1",
+      "kind": "conditional-implementation",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-B01",
+        "M1-A05"
+      ],
+      "existing_issues": [
+        53,
+        101
+      ],
+      "source_evidence": [
+        "docs/TECHNICIAN_QUOTES_API.md",
+        "docs/TECHNICIAN_AVAILABILITY_CONTRACT_RPC.md",
+        "tests/integration/technician-quotes.acceptance.mjs",
+        "tests/ui/technician-quotes.mjs"
+      ],
+      "deliverables": [
+        "Forward-only quote-boundary change using the existing evaluator and redacted error mapping."
+      ],
+      "proposed_file_scope": [
+        "docs/TECHNICIAN_QUOTES_API.md",
+        "docs/TECHNICIAN_AVAILABILITY_CONTRACT_RPC.md",
+        "tests/integration/technician-quotes.acceptance.mjs",
+        "tests/ui/technician-quotes.mjs"
+      ],
+      "instructions": [
+        "Only implement quote-time enforcement if B01 explicitly requires it. Otherwise record an accepted not-needed disposition with rationale; do not add a restriction the owner did not accept. Identify the current RPC/server mapping and exact allowlist if implementation proceeds.",
+        "Invoke the existing evaluator at the accepted boundary and preserve the current quote/idempotency ledger.",
+        "Add boundary, missing schedule, exceptions, rejection rollback and authority tests."
+      ],
+      "acceptance_criteria": [
+        "Entire slot fits current offered hours; closed/outside/missing-schedule cases match B01.",
+        "Quote remains a proposal and does not reserve capacity.",
+        "Exact replay succeeds consistently; changed-body replay conflicts.",
+        "Role/link/invitation/insurance/service/source checks remain authoritative.",
+        "Rejected availability leaves no quote/event/audit/idempotency partial state."
+      ],
+      "verification": [
+        "GARAGE_CARE_TEST_DATABASE_URL=<fresh-local-disposable-url> node --test tests/integration/garage-care-db.test.mjs",
+        "node tests/ui/technician-quotes.mjs",
+        "SKYCAR_ENV=demo npm run check"
+      ],
+      "human_gates": [
+        "Accepted B01 and reviewed migration/task manifest; no hosted migration by coding bots."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-B03",
+      "title": "Recheck availability on customer selection if required",
+      "owner": "backend-developer",
+      "support": [
+        "customer-developer",
+        "qa-tester"
+      ],
+      "window": "D10–15",
+      "priority": "P1",
+      "kind": "conditional-implementation",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-B01",
+        "M1-B02",
+        "M1-C02"
+      ],
+      "existing_issues": [
+        53
+      ],
+      "source_evidence": [
+        "docs/CARE_JOURNEY_API.md",
+        "tests/integration/customer-technician-race.acceptance.mjs",
+        "tests/ui/care-connected-customer.mjs"
+      ],
+      "deliverables": [
+        "Selection-time evaluator integration and refresh guidance, only if B01 requires it."
+      ],
+      "proposed_file_scope": [
+        "docs/CARE_JOURNEY_API.md",
+        "tests/integration/customer-technician-race.acceptance.mjs",
+        "tests/ui/care-connected-customer.mjs"
+      ],
+      "instructions": [
+        "Omit implementation with documented rationale if the accepted contract only enforces availability at confirmation.",
+        "Reuse the existing evaluator; do not add a new booking state.",
+        "Test hours changed since issuance, other experts, exact retry and guest/account scope."
+      ],
+      "acceptance_criteria": [
+        "Changed hours are not silently treated as unchanged.",
+        "Expired/withdrawn/now-unavailable quote cannot create a booking request under the accepted rule.",
+        "Other valid experts’ quotes are unaffected.",
+        "Selection still means booking_requested, never confirmed/reserved/paid.",
+        "Exact retries retain one booking-request event and current ownership/capability checks."
+      ],
+      "verification": [
+        "GARAGE_CARE_TEST_DATABASE_URL=<fresh-local-disposable-url> node --test tests/integration/garage-care-db.test.mjs",
+        "node tests/ui/care-connected-customer.mjs",
+        "SKYCAR_ENV=demo npm run check"
+      ],
+      "human_gates": [
+        "B01 contract disposition and reviewed executable manifest."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-B04",
+      "title": "Enforce saved hours atomically at confirmation if required",
+      "owner": "backend-developer",
+      "support": [
+        "qa-tester",
+        "security-reviewer",
+        "code-reviewer"
+      ],
+      "window": "D14–22",
+      "priority": "P0",
+      "kind": "conditional-implementation",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-B01",
+        "M1-B02",
+        "M1-B03",
+        "M1-Q05"
+      ],
+      "existing_issues": [
+        53,
+        133
+      ],
+      "source_evidence": [
+        "docs/CARE_JOURNEY_API.md",
+        "docs/TECHNICIAN_AVAILABILITY_CONTRACT_RPC.md",
+        "tests/integration/care-journey-lock-order.acceptance.mjs",
+        "tests/integration/customer-technician-race.acceptance.mjs"
+      ],
+      "deliverables": [
+        "Forward migration integrating the existing evaluator with confirmation and schedule-edit concurrency."
+      ],
+      "proposed_file_scope": [
+        "docs/CARE_JOURNEY_API.md",
+        "docs/TECHNICIAN_AVAILABILITY_CONTRACT_RPC.md",
+        "tests/integration/care-journey-lock-order.acceptance.mjs",
+        "tests/integration/customer-technician-race.acceptance.mjs"
+      ],
+      "instructions": [
+        "Only implement this confirmation rule if B01 explicitly requires it. Otherwise record an accepted not-needed disposition with rationale. If proceeding, identify the current forward replacement and designated migration writer.",
+        "Integrate with existing capacity lock/overlap checks, not a second booking ledger.",
+        "Test confirmation versus schedule edits and overlapping confirmations with deterministic barriers.",
+        "Preserve the canonical lock ordering and explain every added lock in the PR."
+      ],
+      "acceptance_criteria": [
+        "Outside/closed/missing-schedule confirmation rejects under the accepted rule.",
+        "Overlapping confirmations cannot both win; touching half-open slots follow existing rules.",
+        "Concurrent schedule edit and confirmation produce one specified serial outcome, without a check/write gap.",
+        "Lock-prefix, pairwise and stress evidence show no introduced inversion.",
+        "Failure rolls back all journey/request/event/command changes; replay remains safe."
+      ],
+      "verification": [
+        "GARAGE_CARE_TEST_DATABASE_URL=<fresh-local-disposable-url> node --test tests/integration/garage-care-db.test.mjs",
+        "node tests/ui/care-operations.mjs",
+        "SKYCAR_ENV=demo npm run check"
+      ],
+      "human_gates": [
+        "Independent lock-order/security review; human authorization for any later staging migration."
+      ],
+      "exclusions": [
+        "No implicit override, auto-dispatch, rescheduling or charging."
+      ],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-B05",
+      "title": "Reconcile journey, technician and Garage state after races",
+      "owner": "backend-developer",
+      "support": [
+        "customer-developer",
+        "technician-developer",
+        "qa-tester"
+      ],
+      "window": "D20–27",
+      "priority": "P1",
+      "kind": "verification",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-B04",
+        "M1-T04",
+        "M1-C05"
+      ],
+      "existing_issues": [
+        89,
+        66
+      ],
+      "source_evidence": [
+        "tests/integration/my-jobs-journey-state.acceptance.mjs",
+        "tests/integration/customer-technician-race.acceptance.mjs",
+        "tests/integration/technician-work-start.acceptance.mjs",
+        "tests/integration/technician-completion.acceptance.mjs"
+      ],
+      "deliverables": [
+        "Exact-source state/retry matrix and isolated fixes only for newly proven inconsistencies."
+      ],
+      "proposed_file_scope": [
+        "tests/integration/my-jobs-journey-state.acceptance.mjs",
+        "tests/integration/customer-technician-race.acceptance.mjs",
+        "tests/integration/technician-work-start.acceptance.mjs",
+        "tests/integration/technician-completion.acceptance.mjs"
+      ],
+      "instructions": [
+        "Check authoritative customer, selected technician and operations projections after refresh.",
+        "Exercise start/cancel and completion/review races plus replay under changed authority.",
+        "Reuse the existing connected journey and history implementation."
+      ],
+      "acceptance_criteria": [
+        "All authorized projections agree on scheduled/in-progress/completed/cancellation-requested states.",
+        "Races yield only specified serial outcomes.",
+        "Completed journey creates exactly one Garage history record.",
+        "Customer issue text is private to customer/operations and absent from technician projections/events.",
+        "Transfer/archive/revocation/account change cannot restore old access or duplicate history."
+      ],
+      "verification": [
+        "GARAGE_CARE_TEST_DATABASE_URL=<fresh-local-disposable-url> node --test tests/integration/garage-care-db.test.mjs",
+        "node tests/ui/technician-completion.mjs",
+        "node tests/ui/customer-completion-review.mjs",
+        "node tests/ui/care-connected-customer.mjs",
+        "SKYCAR_ENV=demo npm run check"
+      ],
+      "human_gates": [],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-B06",
+      "title": "Specify notifications and a provider-free test sink",
+      "owner": "backend-developer",
+      "support": [
+        "security-reviewer",
+        "qa-tester"
+      ],
+      "window": "D12–20",
+      "priority": "P2",
+      "kind": "contract-and-isolated-adapter",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-R03"
+      ],
+      "existing_issues": [
+        52
+      ],
+      "source_evidence": [],
+      "deliverables": [
+        "Notification contract; after its review, isolated injectable adapter and synthetic test sink."
+      ],
+      "proposed_file_scope": [
+        "docs/proposals/CARE_NOTIFICATIONS.md",
+        "src/server/notifications/",
+        "tests/unit/care-notifications-*.test.mjs"
+      ],
+      "instructions": [
+        "Adopt issue52’s exact scope: event IDs, authorized recipients, consent, minimal payload, deduplication, retry/backoff and failure visibility.",
+        "Keep the adapter isolated from shared journey/schema/worker scheduling until a separate integration handoff.",
+        "Use only a test sink and synthetic recipients."
+      ],
+      "acceptance_criteria": [
+        "Stored event, queued delivery and delivered status are distinct.",
+        "Repeated event/retry/provider failure/wrong-recipient cases have deterministic tests.",
+        "No secrets/contact payloads enter logs.",
+        "Final wiring, provider/environment requirements and unresolved decisions are explicit.",
+        "No external message or live provider activation occurs."
+      ],
+      "verification": [
+        "Run only the new isolated notification unit tests after the contract/paths exist."
+      ],
+      "human_gates": [
+        "Contract review before adapter code; owner selects/authorizes any later provider or external delivery."
+      ],
+      "exclusions": [
+        "No shared schema, booking/payment changes, live send or new subscription."
+      ],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-B07",
+      "title": "Write the paid-MVP payment/refund/payout contract",
+      "owner": "backend-developer",
+      "support": [
+        "product-designer",
+        "security-reviewer",
+        "qa-tester"
+      ],
+      "window": "D12–20",
+      "priority": "P2",
+      "kind": "contract",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-R03"
+      ],
+      "existing_issues": [
+        54
+      ],
+      "source_evidence": [],
+      "deliverables": [
+        "Reviewable lifecycle/state diagrams, adversarial scenario matrix and explicit commercial decision list."
+      ],
+      "proposed_file_scope": [
+        "docs/proposals/CARE_PAYMENTS.md",
+        "tests/review/payment-scenarios.*"
+      ],
+      "instructions": [
+        "Preserve separate quote/booking/fulfilment/money states and server-owned amounts.",
+        "Specify duplicate checkout/webhook, interrupted checkout, signature/replay, failed refund and dispute hold/release scenarios.",
+        "List required provider/configuration names without secret values; do not implement live charging."
+      ],
+      "acceptance_criteria": [
+        "Authoritative amount source, charge/release timing and payment/refund/payout states are explicit.",
+        "Fees, cancellation/refund rules and dispute behavior remain questions until the owner decides.",
+        "Duplicate callbacks cannot imply duplicate money movement in the proposed model.",
+        "Service completion does not imply payment success or earnings.",
+        "No executable integration, earnings UI, account purchase, live webhook, charge or payout is added."
+      ],
+      "verification": [
+        "Validate scenario/state completeness by contract review; no live payment calls."
+      ],
+      "human_gates": [
+        "Owner decides commercial rules/provider before any sandbox integration or spending."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-V01",
+      "title": "Review routing first and every later task candidate",
+      "owner": "code-reviewer",
+      "support": [
+        "qa-tester",
+        "security-reviewer",
+        "release-engineer"
+      ],
+      "window": "PRE routing; D1–30 reviews",
+      "priority": "P0",
+      "kind": "advisory-review",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-P01"
+      ],
+      "existing_issues": [
+        146,
+        140
+      ],
+      "source_evidence": [
+        "src/server/auth/http.mjs",
+        "src/features/auth/auth-entry.tsx",
+        "src/app/auth/sign-in/page.tsx",
+        "tests/unit/auth-http.test.mjs"
+      ],
+      "deliverables": [
+        "Exact-head advisory report, resolved findings, head/integration CI and a genuine human disposition."
+      ],
+      "proposed_file_scope": [
+        "src/server/auth/http.mjs",
+        "src/features/auth/auth-entry.tsx",
+        "src/app/auth/sign-in/page.tsx",
+        "tests/unit/auth-http.test.mjs"
+      ],
+      "instructions": [
+        "Start with PR146 at its actual latest head; inspect verified-account binding, role precedence, explicit return and private-error/cookie boundaries. For every later candidate repeat exact-head scope, contract, error/privacy, test-sensitivity and rollback review before a human merge decision.",
+        "Report findings with reproduction and proposed file scope; do not submit an AI report as human approval.",
+        "Coordinate the existing reviewed integration path and verify final CI after any rebase/fix."
+      ],
+      "acceptance_criteria": [
+        "Customer→Garage, technician→jobs and admin→operations; admin precedence is deterministic.",
+        "Safe explicit returns are preserved and foreign/malformed role rows fail closed.",
+        "No credential, account/provider detail or new privileged route access is exposed.",
+        "Full required head/integration application/database/browser CI is non-skipped on final candidate.",
+        "Actual human review/merge approval is linked separately from AI findings."
+      ],
+      "verification": [
+        "SKYCAR_ENV=demo npm run check",
+        "node --test tests/api/*.test.mjs"
+      ],
+      "human_gates": [
+        "Genuine human review and protected merge/staging promotion approvals."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-S01",
+      "title": "Review combined autonomy controls and integration order",
+      "owner": "security-reviewer",
+      "support": [
+        "code-reviewer",
+        "qa-tester"
+      ],
+      "window": "PRE-ACTIVATION",
+      "priority": "P0",
+      "kind": "advisory-review",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-P01"
+      ],
+      "existing_issues": [
+        147,
+        148,
+        149
+      ],
+      "source_evidence": [
+        "scripts/autonomy/executor_build_guard.py",
+        "scripts/autonomy/executor_ledger.py",
+        "scripts/autonomy/executor_github.py",
+        "scripts/autonomy/generated-build-policy.json",
+        ".github/workflows/skycar-technician-executor.yml"
+      ],
+      "deliverables": [
+        "Combined threat/control matrix, blockers and ordered integration/review checklist."
+      ],
+      "proposed_file_scope": [
+        "scripts/autonomy/executor_build_guard.py",
+        "scripts/autonomy/executor_ledger.py",
+        "scripts/autonomy/executor_github.py",
+        "scripts/autonomy/generated-build-policy.json",
+        ".github/workflows/skycar-technician-executor.yml"
+      ],
+      "instructions": [
+        "Inspect exact PR147/148/149 heads and any companion no-tap/auto-merge proposal separately.",
+        "Verify policy/task/project/month/cost binding, stale per-run precedence, one active lease, replay and uncertain-outcome stops.",
+        "Require complete-cost evidence or reviewed explicit reconciliation before treating PR148 observations as reusable budget."
+      ],
+      "acceptance_criteria": [
+        "All controller/workflow pins survive final integration and old authority invalidates when controls change.",
+        "D011 is owner/project/month/task/per-run bound and draft-only; it is not merge authority.",
+        "Queue is not a second budget and D009/D010 are not reused.",
+        "Missing/expired/malformed/changed authorization stops before paid execution.",
+        "No protection removal, permission expansion or auto-merge is hidden inside a documentation or standing-approval change."
+      ],
+      "verification": [
+        "python3 -m unittest discover -s tests/coordination -v",
+        "<pinned-pilot-python> -m unittest discover -s tests/autonomy -v"
+      ],
+      "human_gates": [
+        "Human technical review and exact owner acceptance for activation, budget/protection changes."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-Q01",
+      "title": "Publish the current evidence and regression matrix",
+      "owner": "qa-tester",
+      "support": [
+        "release-engineer",
+        "customer-developer",
+        "technician-developer"
+      ],
+      "window": "PRE; refresh D1–4",
+      "priority": "P0",
+      "kind": "planning",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-P01"
+      ],
+      "existing_issues": [
+        71,
+        90,
+        89
+      ],
+      "source_evidence": [
+        "docs/qa/staging/connected-journey-20261203.md",
+        "tests/local-api/README.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/care-entry-ui.yml"
+      ],
+      "deliverables": [
+        "Matrix linking each task/claim to exact revision, tier, fixture, result and remaining gap."
+      ],
+      "proposed_file_scope": [
+        "docs/qa/staging/connected-journey-20261203.md",
+        "tests/local-api/README.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/care-entry-ui.yml"
+      ],
+      "instructions": [
+        "Inventory actual tests and workflows before choosing commands.",
+        "Separate inspection, mocks, real local services, hosted staging and physical-device evidence.",
+        "Map uncovered cases to one owner and task; supersede old claims only with dated evidence."
+      ],
+      "acceptance_criteria": [
+        "December hosted happy path is retained while missing negatives/device/commercial coverage remains open.",
+        "Every task identifies test tier and fixture boundary.",
+        "A mock/screenshot cannot substitute for persistence, RLS or hosted acceptance.",
+        "Existing passing tests are reused; unchanged suites are not rerun solely to create activity."
+      ],
+      "verification": [],
+      "human_gates": [],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-S02",
+      "title": "Verify cross-account and private-media denial",
+      "owner": "security-reviewer",
+      "support": [
+        "qa-tester",
+        "backend-developer",
+        "customer-developer"
+      ],
+      "window": "D5–10",
+      "priority": "P0",
+      "kind": "verification",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-V01",
+        "M1-Q01"
+      ],
+      "existing_issues": [
+        51,
+        89
+      ],
+      "source_evidence": [
+        "tests/ui/care-journey-privacy.mjs",
+        "tests/ui/care-operations.mjs",
+        "tests/local-api/journey.mjs",
+        "tests/local-api/storage.mjs"
+      ],
+      "deliverables": [
+        "Negative-access evidence, with bounded regressions for demonstrated gaps."
+      ],
+      "proposed_file_scope": [
+        "tests/ui/care-journey-privacy.mjs",
+        "tests/ui/care-operations.mjs",
+        "tests/local-api/journey.mjs",
+        "tests/local-api/storage.mjs"
+      ],
+      "instructions": [
+        "Use generated local identities/media and separately authorized hosted fixtures only.",
+        "Exercise known job/vehicle/photo IDs across unrelated customer, guest, invited/uninvited/revoked technician and operations scopes.",
+        "Run real local API modes per README on fresh disposable infrastructure; never redirect fixture SQL to hosted Supabase."
+      ],
+      "acceptance_criteria": [
+        "Customer B cannot read A’s job/vehicle/media; uninvited/revoked technician and technician→operations access are denied.",
+        "Guest capability is bound to its request and direct private Storage access is denied.",
+        "Sign-out/account change clears private records, files, previews and uncertain commands.",
+        "Denied and missing identifiers produce non-disclosing responses without leaking object existence.",
+        "No new role grant or permission expansion is introduced merely to pass tests."
+      ],
+      "verification": [
+        "node tests/ui/care-journey-privacy.mjs",
+        "node tests/ui/care-operations.mjs",
+        "SKYCAR_LOCAL_API_TEST=1 <approved-loopback-prerequisites> node tests/local-api/run.mjs",
+        "SKYCAR_LOCAL_API_TEST=1 SKYCAR_LOCAL_REVIEW_MODE=issue <approved-loopback-prerequisites> node tests/local-api/run.mjs"
+      ],
+      "human_gates": [
+        "Any new hosted fixture identities or role provisioning need specific owner authorization."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-Q02",
+      "title": "Verify uncertain commands and concurrent transitions",
+      "owner": "qa-tester",
+      "support": [
+        "backend-developer",
+        "customer-developer",
+        "technician-developer"
+      ],
+      "window": "D8–14",
+      "priority": "P0",
+      "kind": "verification",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-Q01",
+        "M1-Q05"
+      ],
+      "existing_issues": [
+        89,
+        66
+      ],
+      "source_evidence": [
+        "tests/integration/customer-technician-race.acceptance.mjs",
+        "tests/integration/care-journey-lock-order.acceptance.mjs",
+        "tests/integration/customer-completion-review.acceptance.mjs"
+      ],
+      "deliverables": [
+        "Failure-injection/race matrix with reproduction scripts and one task per actual defect."
+      ],
+      "proposed_file_scope": [
+        "tests/integration/customer-technician-race.acceptance.mjs",
+        "tests/integration/care-journey-lock-order.acceptance.mjs",
+        "tests/integration/customer-completion-review.acceptance.mjs"
+      ],
+      "instructions": [
+        "Use fresh disposable PostgreSQL and documented barrier-based concurrency; no hosted SQL instrumentation.",
+        "Inject lost responses and repeat exact keys, then exercise changed payloads and revoked authority.",
+        "Compare events/history and private UI recovery with the allowed serial outcomes."
+      ],
+      "acceptance_criteria": [
+        "Lost response plus exact retry produces one action/event; changed-body replay conflicts.",
+        "Overlapping confirmation has at most one winner.",
+        "Simultaneous completion/review cannot duplicate Garage history.",
+        "Authority revocation blocks fresh/replayed commands and account change discards retained state.",
+        "Timeout or missing test observation is not counted as successful denial."
+      ],
+      "verification": [
+        "GARAGE_CARE_TEST_DATABASE_URL=<fresh-local-disposable-url> node --test tests/integration/garage-care-db.test.mjs",
+        "node tests/ui/care-journey-privacy.mjs",
+        "node tests/ui/technician-completion.mjs"
+      ],
+      "human_gates": [],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-Q03",
+      "title": "Perform real iPhone and Android browser acceptance",
+      "owner": "qa-tester",
+      "support": [
+        "product-designer",
+        "release-engineer"
+      ],
+      "window": "D15–22",
+      "priority": "P1",
+      "kind": "device-verification",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-V01",
+        "M1-R01",
+        "M1-D02",
+        "M1-S02"
+      ],
+      "existing_issues": [
+        90,
+        100
+      ],
+      "source_evidence": [
+        "docs/STAGING_PHONE_TEST_RUNBOOK.md",
+        "docs/qa/staging/connected-journey-20261203.md"
+      ],
+      "deliverables": [
+        "Device/browser/version matrix, redacted evidence and reproducible defects on one staging revision."
+      ],
+      "proposed_file_scope": [
+        "docs/STAGING_PHONE_TEST_RUNBOOK.md",
+        "docs/qa/staging/connected-journey-20261203.md"
+      ],
+      "instructions": [
+        "Prepare a short exact script and synthetic fixture inventory before requesting human device work.",
+        "Exercise actual iPhone Safari and Android Chrome, including upload chooser/camera where supported, keyboard, orientation and back/reload.",
+        "Check interrupted network/slow upload, role sign-in and private-data clearing; classify emulation separately."
+      ],
+      "acceptance_criteria": [
+        "Each device/browser result names actual hardware/version and tested revision.",
+        "Customer request→quote→booking→completion review and technician inbox/start/completion are exercised.",
+        "Touch/keyboard/focus and error recovery remain usable with no horizontal overflow at the supported phone sizes.",
+        "Denied access/account switches do not retain another account’s private state.",
+        "Unperformed device tests remain blocked; responsive emulation is never labelled physical or native acceptance."
+      ],
+      "verification": [
+        "Run the existing customer/technician browser CI matrices before physical-device steps."
+      ],
+      "human_gates": [
+        "Human physical-device actions if no device-control capability is available; owner-authorized staging fixture writes."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-R01",
+      "title": "Bind source, deployment and migration provenance",
+      "owner": "release-engineer",
+      "support": [
+        "backend-developer",
+        "qa-tester"
+      ],
+      "window": "PRE; refresh per candidate",
+      "priority": "P0",
+      "kind": "operations",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-P01"
+      ],
+      "existing_issues": [
+        88,
+        87
+      ],
+      "source_evidence": [
+        "docs/qa/staging/connected-journey-20261203.md",
+        "docs/STAGING_PHONE_TEST_RUNBOOK.md",
+        "docs/STAGING_BACKUP_EXECUTION.md",
+        ".github/workflows/staging-readiness.yml"
+      ],
+      "deliverables": [
+        "Redacted manifest binding app/controller SHA, CI, deployment/origin, runtime flags, migrations, fixtures and backups."
+      ],
+      "proposed_file_scope": [
+        "docs/qa/staging/connected-journey-20261203.md",
+        "docs/STAGING_PHONE_TEST_RUNBOOK.md",
+        "docs/STAGING_BACKUP_EXECUTION.md",
+        ".github/workflows/staging-readiness.yml"
+      ],
+      "instructions": [
+        "Read current GitHub, Vercel and Supabase metadata without secret values or hosted changes.",
+        "Reconcile historical phone/backup candidates against the current accepted source.",
+        "Identify proposed staging write/cleanup scope before any hosted acceptance."
+      ],
+      "acceptance_criteria": [
+        "Production, staging and preview are distinguished; no new routing is called deployed without observing it.",
+        "Migration count/names are not treated as definition equality.",
+        "Exact HTTPS origin and relevant feature flags are recorded.",
+        "Preview/browser artifacts contain no server credentials.",
+        "Any missing restore or hosted acceptance evidence remains explicitly unverified."
+      ],
+      "verification": [
+        "Read-only provider metadata and exact-revision CI checkout verification."
+      ],
+      "human_gates": [
+        "Any later deployment, migration, fixture provisioning or credential configuration is separately authorized."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-R02",
+      "title": "Verify encrypted backup and disposable recovery",
+      "owner": "release-engineer",
+      "support": [
+        "security-reviewer",
+        "backend-developer"
+      ],
+      "window": "D10–18",
+      "priority": "P1",
+      "kind": "recovery-verification",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-R01"
+      ],
+      "existing_issues": [
+        88
+      ],
+      "source_evidence": [
+        "ops/staging-backup/",
+        "docs/STAGING_BACKUP_EXECUTION.md"
+      ],
+      "deliverables": [
+        "Checksums, encrypted capture/oracle validation, restored synthetic sentinel state and cleanup evidence."
+      ],
+      "proposed_file_scope": [
+        "ops/staging-backup/",
+        "tests/ops/staging-backup*.test.mjs",
+        "docs/STAGING_BACKUP_EXECUTION.md"
+      ],
+      "instructions": [
+        "Reuse the reviewed backup implementation and choose a fresh disposable recovery target.",
+        "Exercise ciphertext/hash/oracle corruption and interruption cleanup.",
+        "Verify covered schema/role/data/private-media scope after recovery; list any uncovered recovery dependency."
+      ],
+      "acceptance_criteria": [
+        "Target and reviewed revision are bound; production cannot be selected.",
+        "CA/hostname validation remains enabled without insecure fallback.",
+        "Owner-held private recovery material never enters logs/repository/AI outputs.",
+        "Corruption rejects; expected synthetic sentinel state is recovered into fresh infrastructure.",
+        "Private temporary work directories are cleaned on success/failure; configuration alone is not counted as a successful backup."
+      ],
+      "verification": [
+        "node --test tests/ops/staging-backup*.test.mjs"
+      ],
+      "human_gates": [
+        "Owner recovery-key custody and specific approval for any hosted capture/recovery/export."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-R03",
+      "title": "Inventory payments, payouts and notification capability",
+      "owner": "release-engineer",
+      "support": [
+        "backend-developer",
+        "product-designer",
+        "project-manager"
+      ],
+      "window": "D5–12",
+      "priority": "P1",
+      "kind": "discovery",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-R01"
+      ],
+      "existing_issues": [
+        52,
+        54
+      ],
+      "source_evidence": [
+        "docs/FOUNDATION_ARCHITECTURE.md",
+        "docs/CARE_JOURNEY_API.md",
+        "docs/qa/staging/connected-journey-20261203.md"
+      ],
+      "deliverables": [
+        "Capability/decision brief distinguishing implemented, mocked, disconnected and owner-gated work."
+      ],
+      "proposed_file_scope": [
+        "docs/FOUNDATION_ARCHITECTURE.md",
+        "docs/CARE_JOURNEY_API.md",
+        "docs/qa/staging/connected-journey-20261203.md"
+      ],
+      "instructions": [
+        "Inspect source/contracts and safe configuration-presence metadata; never read secrets.",
+        "List provider/account/data-flow/cost prerequisites, charge/refund/payout decisions and communication consent needs.",
+        "Feed isolated contract work to B06/B07 without claiming an active integration."
+      ],
+      "acceptance_criteria": [
+        "Payment success is not inferred from service completion; notification delivery is not inferred from an outbox/event.",
+        "No provider purchase, account creation, live API/send/webhook or financial transaction occurs.",
+        "Required commercial decisions and sandbox prerequisites are explicit.",
+        "Release checklist states which capabilities remain disconnected."
+      ],
+      "verification": [
+        "Source/contract inventory and existing tests only."
+      ],
+      "human_gates": [
+        "Owner chooses commercial/provider requirements before later sandbox setup or spending."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-Q04",
+      "title": "Produce the final release-readiness decision packet",
+      "owner": "qa-tester",
+      "support": [
+        "security-reviewer",
+        "code-reviewer",
+        "release-engineer",
+        "project-manager"
+      ],
+      "window": "D25–30",
+      "priority": "P0",
+      "kind": "release-assessment",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-B05",
+        "M1-C05",
+        "M1-Q03",
+        "M1-Q06",
+        "M1-R02",
+        "M1-R03",
+        "M1-A06"
+      ],
+      "existing_issues": [
+        71,
+        90,
+        87
+      ],
+      "source_evidence": [
+        "docs/qa/staging/connected-journey-20261203.md",
+        "docs/STAGING_PHONE_TEST_RUNBOOK.md",
+        "docs/STAGING_BACKUP_EXECUTION.md"
+      ],
+      "deliverables": [
+        "Candidate-specific checklist, severity/reproduction/owner defect register and private-pilot/release recommendation."
+      ],
+      "proposed_file_scope": [
+        "docs/qa/staging/connected-journey-20261203.md",
+        "docs/STAGING_PHONE_TEST_RUNBOOK.md",
+        "docs/STAGING_BACKUP_EXECUTION.md"
+      ],
+      "instructions": [
+        "Bind all accepted feature evidence to one exact source/staging manifest; rerun only required changed integration scopes.",
+        "Run the final authorized hosted allowed/denied journey and compare with local/CI/device results.",
+        "State blocked gates and commercial/native limitations; recommend next private pilot, blocked, or separately approved release."
+      ],
+      "acceptance_criteria": [
+        "Required head/integration CI is passed and non-skipped; tested source equals the staged candidate.",
+        "Critical privacy, ownership, duplicate-command/history and concurrency findings are resolved.",
+        "Actual physical-device evidence and current restore/rollback evidence are linked or marked missing.",
+        "No unit-only, mock-only or stale-deployment evidence is treated as full release acceptance.",
+        "Production readiness and autonomous service status are separate human-owned decisions."
+      ],
+      "verification": [
+        "SKYCAR_ENV=demo npm run check",
+        "node --test tests/api/*.test.mjs",
+        "GARAGE_CARE_TEST_DATABASE_URL=<fresh-local-disposable-url> node --test tests/integration/garage-care-db.test.mjs",
+        "Run the final scoped component/browser and authorized hosted acceptance matrix."
+      ],
+      "human_gates": [
+        "Human final release decision; no automatic deployment, DNS, store submission or real customer onboarding."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-Q05",
+      "title": "Close deterministic lock-order coverage and reconcile the old flake",
+      "owner": "qa-tester",
+      "support": [
+        "backend-developer",
+        "code-reviewer"
+      ],
+      "window": "D4–9",
+      "priority": "P0",
+      "kind": "test-only",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-Q01"
+      ],
+      "existing_issues": [
+        133,
+        114
+      ],
+      "source_evidence": [
+        "tests/integration/care-journey-lock-order.acceptance.mjs",
+        "tests/integration/week1-cross-lock-order.acceptance.mjs",
+        "tests/integration/garage-care-db.test.mjs"
+      ],
+      "deliverables": [
+        "A deterministic lock-prefix regression candidate, or evidence that current source already closes issue133."
+      ],
+      "proposed_file_scope": [
+        "tests/integration/care-journey-lock-order.acceptance.mjs",
+        "tests/integration/week1-cross-lock-order.acceptance.mjs",
+        "tests/integration/garage-care-db.test.mjs"
+      ],
+      "instructions": [
+        "First inspect whether issue114’s gated-hold fix is already present; do not resurrect the fixed sleep-based probe.",
+        "Reproduce issue133’s early-cancel journey-lock mutant on disposable PostgreSQL.",
+        "If still uncovered, add prefix probes after scope/vehicle/request boundaries using existing PID/blocking barriers; preserve current negative controls."
+      ],
+      "acceptance_criteria": [
+        "Early journey lock mutant fails the deterministic probe, not just a randomized stress run.",
+        "Existing skip-lock/inversion negative controls still fail.",
+        "Unmutated source passes fresh-database and documented busy-load cases.",
+        "No fixed sleep becomes the sole correctness barrier and a missing observation never counts as a pass.",
+        "No applied migration, product function or hosted database is altered by the test-only change."
+      ],
+      "verification": [
+        "GARAGE_CARE_TEST_DATABASE_URL=<fresh-local-disposable-url> node --test tests/integration/garage-care-db.test.mjs"
+      ],
+      "human_gates": [
+        "Independent review of lock instrumentation and test sensitivity."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    },
+    {
+      "id": "M1-Q06",
+      "title": "Measure the connected journey before optimizing",
+      "owner": "qa-tester",
+      "support": [
+        "backend-developer",
+        "release-engineer",
+        "product-designer"
+      ],
+      "window": "D18–25",
+      "priority": "P1",
+      "kind": "performance",
+      "status": "blocked-on-dependencies",
+      "depends_on": [
+        "M1-Q01",
+        "M1-C04",
+        "M1-T04",
+        "M1-R01"
+      ],
+      "existing_issues": [
+        100
+      ],
+      "source_evidence": [
+        "tests/ui/care-connected-customer.mjs",
+        "tests/integration/garage-care-db.test.mjs",
+        "docs/qa/staging/connected-journey-20261203.md"
+      ],
+      "deliverables": [
+        "Exact-source route/API/DB baseline with p50/p95, sample sizes, device/network conditions and bounded optimization proposals."
+      ],
+      "proposed_file_scope": [
+        "tests/ui/care-connected-customer.mjs",
+        "tests/integration/garage-care-db.test.mjs",
+        "docs/qa/staging/connected-journey-20261203.md"
+      ],
+      "instructions": [
+        "Inventory request/upload/quote/selection/confirmation/completion/history calls and identify measurement tier.",
+        "Use isolated synthetic data for load; measure hosted performance only at an approved low-impact test rate.",
+        "Profile confirmed bottlenecks; propose small changes instead of optimizing from intuition."
+      ],
+      "acceptance_criteria": [
+        "Observed timing is separated from proposed targets in issue100.",
+        "Report endpoint p50/p95 and sample count; mobile LCP/INP/CLS are not called field-p75 from one lab run.",
+        "Correctness remains zero duplicate bookings/history under documented replay/concurrency tests.",
+        "No production load, real customer data or unapproved third-party telemetry is used.",
+        "Only measured regressions/bottlenecks become implementation follow-ups."
+      ],
+      "verification": [
+        "GARAGE_CARE_TEST_DATABASE_URL=<fresh-local-disposable-url> node --test tests/integration/garage-care-db.test.mjs",
+        "Document the selected local/CI/browser measurement commands and raw summarized timings."
+      ],
+      "human_gates": [
+        "Owner review of any target exception or hosted load scope."
+      ],
+      "exclusions": [],
+      "execution_authorized": false,
+      "executor_task_id": null,
+      "approved_source_sha": null,
+      "approved_fingerprint": null,
+      "approved_budget_cents": null,
+      "scope_note": "Proposed planning scope only. New paths/candidate-PR paths must be resolved and a closed allowlist reviewed before implementation.",
+      "handoff": [
+        "Exact task/source/PR head and final tree",
+        "Work actually performed and accepted dependency dispositions",
+        "Changed files and any schema/configuration effect",
+        "Actual commands/results and tested versus untested tiers",
+        "Cost/reservation/external identifiers only when a run actually occurred",
+        "Findings, required human disposition and next owner"
+      ]
+    }
+  ]
+}

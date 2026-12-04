@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "repository": "jimmoq-hopsup-Hoqde6/skycar-site",
+  "coordination_issue": 143,
+  "mode": "preparation-and-advisory",
+  "coordinator": "project-manager",
+  "specialist_concurrency": 3,
+  "product_execution": "existing-protected-executor-only",
+  "independent_approval": "external-human-required",
+  "roles": [
+    {
+      "id": "project-manager",
+      "title": "Project manager",
+      "instructions": "docs/autonomy/team/roles/project-manager.md"
+    },
+    {
+      "id": "product-designer",
+      "title": "Product designer",
+      "instructions": "docs/autonomy/team/roles/product-designer.md"
+    },
+    {
+      "id": "customer-developer",
+      "title": "Customer app developer",
+      "instructions": "docs/autonomy/team/roles/customer-developer.md"
+    },
+    {
+      "id": "technician-developer",
+      "title": "Technician app developer",
+      "instructions": "docs/autonomy/team/roles/technician-developer.md"
+    },
+    {
+      "id": "backend-developer",
+      "title": "Backend developer",
+      "instructions": "docs/autonomy/team/roles/backend-developer.md"
+    },
+    {
+      "id": "qa-tester",
+      "title": "QA tester",
+      "instructions": "docs/autonomy/team/roles/qa-tester.md"
+    },
+    {
+      "id": "security-reviewer",
+      "title": "Security reviewer",
+      "instructions": "docs/autonomy/team/roles/security-reviewer.md"
+    },
+    {
+      "id": "release-engineer",
+      "title": "Release engineer",
+      "instructions": "docs/autonomy/team/roles/release-engineer.md"
+    },
+    {
+      "id": "code-reviewer",
+      "title": "Advisory code reviewer",
+      "instructions": "docs/autonomy/team/roles/code-reviewer.md"
+    }
+  ]
+}

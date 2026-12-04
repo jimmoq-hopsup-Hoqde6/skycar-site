@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "enabled": true,
+  "tasks": [
+    {
+      "task_id": "month-one-handoff-v1",
+      "budget_cents": 10,
+      "issue": 151
+    }
+  ],
+  "integrations": [
+    {
+      "draft_pr": 136,
+      "integration_pr": 137
+    },
+    {
+      "draft_pr": 146,
+      "integration_pr": 153
+    }
+  ]
+}
