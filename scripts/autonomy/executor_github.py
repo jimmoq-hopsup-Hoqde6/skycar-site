@@ -68,11 +68,15 @@ class GitHub:
         rules = env.get("protection_rules")
         # No-tap operation is a distinct reviewed mode. The authorization helper
         # validates D-011 before requesting it; unknown/timer/custom rules fail closed.
+        # GitHub also includes the branch restriction as a branch_policy rule.
+        # Validate its exact main-only contents below, rather than rejecting it.
         if unattended:
-            if (type(env) is not dict or type(rules) is not list or rules
+            if (type(rules) is not list or len(rules) > 1
+                    or any(type(rule) is not dict or rule.get('type') != 'branch_policy'
+                           for rule in rules)
                     or env.get("deployment_branch_policy") != {
                         "protected_branches": False, "custom_branch_policies": True}):
-                raise PilotError("Unattended environment must have no approval or unknown rules")
+                raise PilotError("Unattended environment must have only a validated branch policy")
         elif (type(rules) is not list or not any(type(r) is dict
                 and r.get("type") == "required_reviewers" and r.get("reviewers") for r in rules)):
             raise PilotError("Protected environment requirements are not verified")
