@@ -167,6 +167,12 @@ class RecurringAdmissionTests(unittest.TestCase):
         tasks['workspace-task@'+'b'*40]={'phase':'published','draft_pr':146,'candidate_commit':'9'*40}
         root=Path(__file__).resolve().parents[2]
         mappings=json.loads((root/'scripts/autonomy/recurring-tasks.json').read_text())['integrations']
+        pinned=next(m for m in mappings if m['draft_pr']==146)
+        self.assertEqual(pinned['reviewed_candidate_commit'],'8f9cecc0bd580a47aa5086376ed840f0392c53b6')
+        self.assertEqual(pinned['reviewed_integration_commit'],'4c91b7535c2dc1f141fc79e968e1e985b3d93bf6')
+        self.assertEqual(pinned['reviewed_integration_tree'],'89aeccf64ffcf2304742537c02f069ca4b7fdc2c')
+        # The generic two-adoption fixture uses its own unchanged candidate trees.
+        mappings=[{k:m[k] for k in ('draft_pr','integration_pr')} for m in mappings]
         self.admit(state(tasks),integrations=mappings)
         with self.assertRaisesRegex(PilotError,'accepted main integration'):
             self.admit(state(tasks),integrations=[m for m in mappings if m['draft_pr']!=146])
@@ -187,6 +193,31 @@ class RecurringAdmissionTests(unittest.TestCase):
         self.gh.original['head']['sha'] = 'e' * 40
         with self.assertRaisesRegex(PilotError, 'draft identity'):
             self.admit(state(published()))
+
+    def test_only_explicit_reviewed_main_update_triple_may_change_full_tree(self):
+        self.gh.accepted['head']['sha']='e'*40
+        self.gh.reviews[0]['commit_id']='e'*40
+        self.gh.trees['e'*40]='0'*40
+        record={'draft_pr':136,'integration_pr':137,
+                'reviewed_candidate_commit':CANDIDATE,
+                'reviewed_integration_commit':'e'*40,
+                'reviewed_integration_tree':'0'*40}
+        self.admit(state(published()),integrations=[record])
+        for key in ('reviewed_candidate_commit','reviewed_integration_commit','reviewed_integration_tree'):
+            with self.subTest(key=key), self.assertRaisesRegex(PilotError,'explicit reviewed pin'):
+                self.admit(state(published()),integrations=[dict(record,**{key:'1'*40})])
+        self.gh.reviews[0]['commit_id']=CANDIDATE
+        with self.assertRaisesRegex(PilotError,'formal approval'):
+            self.admit(state(published()),integrations=[record])
+
+    def test_partial_malformed_or_extra_main_update_pins_are_rejected(self):
+        base={'draft_pr':136,'integration_pr':137}
+        good=dict(base,reviewed_candidate_commit=CANDIDATE,
+                  reviewed_integration_commit='e'*40,reviewed_integration_tree='0'*40)
+        for value in (dict(base,reviewed_candidate_commit=CANDIDATE),
+                      dict(good,reviewed_integration_tree='bad'),dict(good,extra=True)):
+            with self.subTest(value=value), self.assertRaises(PilotError):
+                dispatch.integrations_map([value])
 
     def test_adopted_different_commit_requires_identical_candidate_tree(self):
         self.gh.accepted['head']['sha'] = 'e' * 40

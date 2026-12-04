@@ -47,11 +47,15 @@ def integrations_map(records):
             'Invalid reviewed integration mapping')
     result = {}
     for item in records:
-        require(type(item) is dict and set(item) == {'draft_pr', 'integration_pr'}
-                and all(type(item[k]) is int and item[k] > 0 for k in item)
+        base = {'draft_pr', 'integration_pr'}
+        pins = {'reviewed_candidate_commit', 'reviewed_integration_commit', 'reviewed_integration_tree'}
+        require(type(item) is dict and set(item) in (base, base | pins)
+                and all(type(item[k]) is int and item[k] > 0 for k in base)
+                and all(type(item[k]) is str and re.fullmatch(SHA, item[k])
+                        for k in pins if k in item)
                 and item['draft_pr'] != item['integration_pr']
                 and item['draft_pr'] not in result, 'Invalid reviewed integration mapping')
-        result[item['draft_pr']] = item['integration_pr']
+        result[item['draft_pr']] = dict(item)
     return result
 
 
@@ -138,7 +142,8 @@ def _published_integration(github, entry, main, adopted):
     require(type(original) is dict and original.get('number') == original_number
             and original.get('head', {}).get('sha') == candidate,
             'Published draft identity differs from durable evidence')
-    accepted_number = adopted.get(original_number, original_number)
+    record = adopted.get(original_number, {})
+    accepted_number = record.get('integration_pr', original_number)
     pull = (original if accepted_number == original_number else
             github.request('GET', PREFIX + '/pulls/' + str(accepted_number)))
     require(type(pull) is dict and pull.get('number') == accepted_number
@@ -149,14 +154,29 @@ def _published_integration(github, entry, main, adopted):
     head, merge = pull.get('head', {}).get('sha'), pull.get('merge_commit_sha')
     require(type(head) is str and re.fullmatch(SHA, head)
             and type(merge) is str and re.fullmatch(SHA, merge), 'Invalid accepted integration identity')
+    if 'reviewed_candidate_commit' in record:
+        require(candidate == record['reviewed_candidate_commit']
+                and head == record['reviewed_integration_commit'],
+                'Adopted integration differs from the explicit reviewed pin')
     if head != candidate:
         require(accepted_number != original_number, 'Reviewed draft head changed')
         original_commit = github.request('GET', PREFIX + '/git/commits/' + candidate)
         accepted_commit = github.request('GET', PREFIX + '/git/commits/' + head)
         tree = original_commit.get('tree', {}).get('sha')
+        accepted_tree = accepted_commit.get('tree', {}).get('sha')
         require(type(tree) is str and re.fullmatch(SHA, tree)
-                and tree == accepted_commit.get('tree', {}).get('sha'),
-                'Adopted integration differs from the exact candidate tree')
+                and type(accepted_tree) is str and re.fullmatch(SHA, accepted_tree),
+                'Invalid adopted candidate tree evidence')
+        if 'reviewed_candidate_commit' in record:
+            # A main update changes the full tree. Only this exact reviewed
+            # candidate/integration/tree triple may differ; never infer equivalence.
+            require(candidate == record['reviewed_candidate_commit']
+                    and head == record['reviewed_integration_commit']
+                    and accepted_tree == record['reviewed_integration_tree'],
+                    'Adopted integration differs from the explicit reviewed pin')
+        else:
+            require(tree == accepted_tree,
+                    'Adopted integration differs from the exact candidate tree')
     _formal_review(github, pull, head)
     _required_checks(github, head)
     comparison = github.request('GET', PREFIX + '/compare/' + merge + '...' + main)
