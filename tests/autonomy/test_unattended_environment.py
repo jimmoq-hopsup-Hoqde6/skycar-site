@@ -80,6 +80,30 @@ class UnattendedEnvironmentTests(unittest.TestCase):
             self.check(gh)
         self.assertEqual(gh.calls, [])
 
+    def test_live_github_branch_policy_rule_allows_only_main(self):
+        gh = EnvironmentGitHub()
+        gh.env['protection_rules'] = [{'id': 71933452,
+            'node_id': 'GA_kwDOOfcy984ESZ4M', 'type': 'branch_policy'}]
+        with self.env(SKYCAR_UNATTENDED_ENABLED='true', **{STANDING_VARIABLE: standing()}):
+            self.assertEqual(self.check(gh)['decision_id'], 'D-011')
+        self.assertEqual(len(gh.calls), 2)
+        for branches in ([], [{'name': 'agent/*', 'type': 'branch'}],
+                        [{'name': 'main', 'type': 'tag'}],
+                        [{'name': 'main', 'type': 'branch'}, {'name': 'other', 'type': 'branch'}]):
+            gh.branches = {'total_count': len(branches), 'branch_policies': branches}
+            with self.subTest(branches=branches), self.assertRaises(PilotError):
+                gh.environment(unattended=True)
+
+    def test_branch_policy_never_hides_an_approval_or_unknown_rule(self):
+        branch = {'type': 'branch_policy'}
+        for extra in ({'type': 'required_reviewers', 'reviewers': []},
+                      {'type': 'wait_timer', 'wait_timer': 1}, {'type': 'custom'},
+                      {}, None, branch):
+            gh = EnvironmentGitHub()
+            gh.env['protection_rules'] = [branch, extra]
+            with self.subTest(extra=extra), self.assertRaises(PilotError):
+                gh.environment(unattended=True)
+
     def test_invalid_standing_rejected_before_environment(self):
         changes = [{'reviewer': 'someone-else'}, {'policy_sha256': 'e' * 64},
             {'month': '2099-02'}, {'allowed_tasks': ['unreviewed-task-v1']},

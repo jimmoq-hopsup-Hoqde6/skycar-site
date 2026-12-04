@@ -30,7 +30,7 @@
     "scripts/autonomy/executor_billing.py": "a2c40b6fdd049302425a09038c035f183744690c2a1fb84de4b77c4bcdd6de58",
     "scripts/autonomy/executor_build_guard.py": "82efbb2137a23fed0be54c26f0c99d9bb41b603d2656865561e6a116abdf9739",
     "scripts/autonomy/executor_diagnostics.py": "d75b4cc737989ba67b2f0df3851e98149ac116fc7f7f73c2cf1460d21cd46418",
-    "scripts/autonomy/executor_github.py": "27da34f274a7152bbe336a026d5c2ef1e13ded065f955cfe2de7845e05d243ce",
+    "scripts/autonomy/executor_github.py": "e8d4b89084791d44eec1cd49d991707014d84f52f3c1124cb13c69b7a108f115",
     "scripts/autonomy/executor_ledger.py": "0de9f19d4ecb38f33b912db9a2b236c6ddc4915b2e7d62cbb845ade8df73a744",
     "scripts/autonomy/executor_pipeline.py": "68041f46c2414a53e591335bb238eb3402cbccbe422a49af1058c21a8fef7720",
     "scripts/autonomy/executor_tasks.py": "c48e161803cf89df6045c38ace758f34f79bbbbce927f7c92a01da0707f10134",
