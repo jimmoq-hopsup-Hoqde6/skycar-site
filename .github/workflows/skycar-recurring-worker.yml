@@ -24,7 +24,8 @@ jobs:
           PYTHONDONTWRITEBYTECODE: '1'
         run: |
           python3 - <<'PY'
-          import json, os, sys
+          import json, os, sys, inspect
+          import recurring_dispatch
           from pathlib import Path
           from executor_github import GitHub
           from executor_ledger import Ledger
@@ -39,6 +40,12 @@ jobs:
                   if method != 'GET' or body is not None:
                       raise RuntimeError('Diagnostic forbids writes')
                   return super().request(method, path)
+          original_require = recurring_dispatch.require
+          def checked_require(condition, message):
+              if not condition:
+                  print(json.dumps({'failed_rule_line': inspect.currentframe().f_back.f_lineno}), flush=True)
+              return original_require(condition, message)
+          recurring_dispatch.require = checked_require
           gh = ReadOnlyGitHub(os.environ['GH_TOKEN'])
           stages = [
               ('current_main', lambda: gh.main() == sha),
