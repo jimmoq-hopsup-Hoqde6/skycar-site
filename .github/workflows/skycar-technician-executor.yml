@@ -172,7 +172,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FAILED_JOB_ID: ${{ steps.manifest.outputs.job_id }}
-        run: gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$FAILED_JOB_ID/logs" > "$RUNNER_TEMP/pre-session-coding.log"
+        run: gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$FAILED_JOB_ID/logs" > "$RUNNER_TEMP/pre-session-coding.log"
       - name: Install pinned controller before billing credential injection
         run: python3 -m pip install -r scripts/autonomy/requirements-pilot.txt
       - name: Release reviewed pre-session hold; retain budget and permanent task history
