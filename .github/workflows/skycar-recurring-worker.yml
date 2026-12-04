@@ -14,13 +14,13 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 419eed529e897dd97c9317d31d9640e7f12ff2cb
+          ref: f53de48c77cbf5b33739a05a17490736ad516f3a
           persist-credentials: false
       - name: Read the committed recovery manifest
         id: manifest
         run: >-
           python3 scripts/autonomy/pre_session_recovery.py manifest
-          --sha 419eed529e897dd97c9317d31d9640e7f12ff2cb
+          --sha f53de48c77cbf5b33739a05a17490736ad516f3a
           --failed-run-id 47437169685 --github-output "$GITHUB_OUTPUT"
       - name: Download pinned artifact without any API key
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -34,12 +34,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FAILED_JOB_ID: ${{ steps.manifest.outputs.job_id }}
-        run: gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$FAILED_JOB_ID/logs" > "$RUNNER_TEMP/pre-session-coding.log"
+        run: gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$FAILED_JOB_ID/logs" > "$RUNNER_TEMP/pre-session-coding.log"
       - name: Verify real evidence only; no release, coding, billing or retry
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
           python3 scripts/autonomy/pre_session_recovery.py verify-evidence
-          --sha 419eed529e897dd97c9317d31d9640e7f12ff2cb
+          --sha f53de48c77cbf5b33739a05a17490736ad516f3a
           --failed-run-id 47437169685 --evidence "$RUNNER_TEMP/pre-session-evidence"
           --log "$RUNNER_TEMP/pre-session-coding.log"
