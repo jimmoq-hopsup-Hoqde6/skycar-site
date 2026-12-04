@@ -32,7 +32,7 @@ async function postAuth(path: string, body: object): Promise<string> {
   return envelope.data.redirectTo;
 }
 
-export function SignInForm({ nextPath }: { nextPath: string }) {
+export function SignInForm({ nextPath }: { nextPath?: string | string[] }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
