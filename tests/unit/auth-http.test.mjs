@@ -208,3 +208,275 @@ test('journey lookalikes and traversal cannot authorize a sign-in return', async
     assert.equal(calls.length, 0, next);
   }
 });
+
+const workspaceUserId = '20000000-0000-4000-8000-000000000002';
+const otherWorkspaceUserId = '30000000-0000-4000-8000-000000000003';
+const workspaceCredentials = { email: 'workspace@example.test', password: 'workspace-password' };
+const privateProviderDetail = 'private-provider-detail workspace@example.test token=private-token';
+
+function workspaceSetup(options = {}) {
+  const userId = options.userId ?? workspaceUserId;
+  const calls = [];
+  const logs = [];
+  const query = {
+    select(columns) {
+      calls.push(['select', columns]);
+      if (options.throwAt === 'select') throw new Error(privateProviderDetail);
+      return this;
+    },
+    async eq(column, value) {
+      calls.push(['eq', column, value]);
+      if (options.throwAt === 'eq') throw new Error(privateProviderDetail);
+      return Object.hasOwn(options, 'roleResult') ? options.roleResult : {
+        data: (options.roles ?? ['customer']).map(role => ({ user_id: userId, role })), error: null,
+      };
+    },
+  };
+  const client = {
+    auth: {
+      async signInWithPassword(credentials) {
+        calls.push(['signIn', credentials]);
+        return Object.hasOwn(options, 'signInResult') ? options.signInResult : {
+          data: { user: { id: userId } }, error: null,
+        };
+      },
+      async getUser() {
+        calls.push(['getUser']);
+        if (options.throwAt === 'getUser') throw new Error(privateProviderDetail);
+        return Object.hasOwn(options, 'verifiedResult') ? options.verifiedResult : {
+          data: { user: { id: userId } }, error: null,
+        };
+      },
+    },
+    from(table) {
+      calls.push(['from', table]);
+      if (options.throwAt === 'from') throw new Error(privateProviderDetail);
+      return query;
+    },
+  };
+  const handlers = createAuthHandlers({ connect: async () => { calls.push(['connect']); return client; } }, {
+    makeRequestId: () => requestId,
+    now: () => 10,
+    logger: { info: value => logs.push(value), error: value => logs.push(value) },
+  });
+  return { calls, handlers, logs };
+}
+
+function workspaceSignIn(handlers, input = {}) {
+  return handlers.signIn(request('/api/v1/auth/sign-in', { ...workspaceCredentials, ...input }));
+}
+
+async function assertWorkspaceUnavailable(response, logs) {
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  const body = await response.json();
+  assert.deepEqual(body, {
+    error: {
+      code: 'AUTH_UNAVAILABLE',
+      message: 'Unable to open your workspace. Please try again.',
+      fieldErrors: {},
+      retryable: true,
+    },
+    meta: { requestId },
+  });
+  assert.equal(logs.length, 1);
+  const log = JSON.parse(logs[0]);
+  assert.equal(log.status, 503);
+  assert.equal(log.code, 'AUTH_UNAVAILABLE');
+  assert.equal(log.retryable, true);
+  assert.equal(log.route, '/api/v1/auth/sign-in');
+  for (const secret of [privateProviderDetail, workspaceCredentials.email, workspaceCredentials.password,
+    'private-token', workspaceUserId, otherWorkspaceUserId]) {
+    assert.ok(!JSON.stringify(body).includes(secret), 'response must redact provider and account details');
+    assert.ok(!JSON.stringify(logs).includes(secret), 'logs must redact provider and account details');
+  }
+}
+
+for (const [label, roles, destination] of [
+  ['customer', ['customer'], '/garage'],
+  ['technician', ['technician'], '/technician/jobs'],
+  ['admin', ['admin'], '/operations/care'],
+  ['fleet member', ['fleet_member'], '/garage'],
+  ['fleet admin', ['fleet_admin'], '/garage'],
+  ['no roles', [], '/garage'],
+]) {
+  test(`default ${label} workspace uses the verified session and scoped role query`, async () => {
+    const { handlers, calls } = workspaceSetup({ roles });
+    const response = await workspaceSignIn(handlers);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+    assert.equal(response.headers.get('vary'), 'Cookie');
+    assert.equal((await response.json()).data.redirectTo, destination);
+    assert.deepEqual(calls, [
+      ['connect'], ['signIn', workspaceCredentials], ['getUser'],
+      ['from', 'user_roles'], ['select', 'user_id,role'], ['eq', 'user_id', workspaceUserId],
+    ]);
+  });
+}
+
+test('absent, null and empty next values select the authenticated workspace', async () => {
+  for (const next of [undefined, null, '']) {
+    const { handlers } = workspaceSetup({ roles: ['technician'] });
+    const response = await workspaceSignIn(handlers, { next });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).data.redirectTo, '/technician/jobs');
+    assert.equal(safeReturnPath(next), '/garage');
+    assert.equal(safeReturnPath(next, null), null);
+  }
+});
+
+test('all known role combinations honor admin then technician precedence regardless of order or duplicates', async () => {
+  const knownRoles = ['customer', 'technician', 'fleet_member', 'fleet_admin', 'admin'];
+  for (let mask = 0; mask < 2 ** knownRoles.length; mask++) {
+    const roles = knownRoles.filter((_, index) => mask & (1 << index));
+    const expected = roles.includes('admin') ? '/operations/care'
+      : roles.includes('technician') ? '/technician/jobs' : '/garage';
+    for (const ordered of [roles, [...roles].reverse(), [...roles, ...roles]]) {
+      const { handlers } = workspaceSetup({ roles: ordered });
+      const response = await workspaceSignIn(handlers);
+      assert.equal(response.status, 200, JSON.stringify(ordered));
+      assert.equal((await response.json()).data.redirectTo, expected, JSON.stringify(ordered));
+    }
+  }
+});
+
+test('separate signed-in accounts query their own session client without reusing roles', async () => {
+  for (const [userId, roles, expected] of [
+    [workspaceUserId, ['admin'], '/operations/care'],
+    [otherWorkspaceUserId, ['customer'], '/garage'],
+  ]) {
+    const { handlers, calls } = workspaceSetup({ userId, roles });
+    const response = await workspaceSignIn(handlers);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).data.redirectTo, expected);
+    assert.deepEqual(calls.at(-1), ['eq', 'user_id', userId]);
+    assert.equal(calls.filter(([name]) => name === 'connect').length, 1);
+  }
+});
+
+for (const [label, verifiedResult] of [
+  ['missing verification envelope', undefined],
+  ['null verification envelope', null],
+  ['missing verified user', { data: {} }],
+  ['null verified user', { data: { user: null } }],
+  ['missing verified ID', { data: { user: {} } }],
+  ['non-string verified ID', { data: { user: { id: 123 } } }],
+  ['malformed verified ID', { data: { user: { id: 'not-a-uuid' } } }],
+  ['invalid UUID version', { data: { user: { id: '20000000-0000-0000-8000-000000000002' } } }],
+  ['invalid UUID variant', { data: { user: { id: '20000000-0000-4000-0000-000000000002' } } }],
+  ['different verified account', { data: { user: { id: otherWorkspaceUserId } } }],
+  ['verification error with a user', { data: { user: { id: workspaceUserId } }, error: new Error(privateProviderDetail) }],
+]) {
+  test(`${label} fails closed before querying roles`, async () => {
+    const { handlers, calls, logs } = workspaceSetup({ verifiedResult });
+    await assertWorkspaceUnavailable(await workspaceSignIn(handlers), logs);
+    assert.deepEqual(calls, [['connect'], ['signIn', workspaceCredentials], ['getUser']]);
+  });
+}
+
+for (const [label, signInResult] of [
+  ['missing sign-in data', { error: null }],
+  ['missing sign-in user', { data: {}, error: null }],
+  ['null sign-in user', { data: { user: null }, error: null }],
+  ['missing sign-in ID', { data: { user: {} }, error: null }],
+  ['different sign-in account', { data: { user: { id: otherWorkspaceUserId } }, error: null }],
+]) {
+  test(`${label} cannot bind the verified session to this sign-in`, async () => {
+    const { handlers, calls, logs } = workspaceSetup({ signInResult });
+    await assertWorkspaceUnavailable(await workspaceSignIn(handlers), logs);
+    assert.deepEqual(calls, [['connect'], ['signIn', workspaceCredentials], ['getUser']]);
+  });
+}
+
+for (const [label, roleResult] of [
+  ['missing role result', undefined],
+  ['null role result', null],
+  ['missing role data', {}],
+  ['null role data', { data: null }],
+  ['object role data', { data: { role: 'admin' } }],
+  ['string role data', { data: 'admin' }],
+  ['too many roles', { data: Array.from({ length: 101 }, () => ({ user_id: workspaceUserId, role: 'admin' })) }],
+  ['null row', { data: [null] }],
+  ['array row', { data: [[]] }],
+  ['string row', { data: ['admin'] }],
+  ['numeric row', { data: [1] }],
+  ['missing row account', { data: [{ role: 'admin' }] }],
+  ['foreign row account', { data: [{ user_id: otherWorkspaceUserId, role: 'admin' }] }],
+  ['non-string row account', { data: [{ user_id: 123, role: 'admin' }] }],
+  ['missing role', { data: [{ user_id: workspaceUserId }] }],
+  ['non-string role', { data: [{ user_id: workspaceUserId, role: ['admin'] }] }],
+  ['unknown role', { data: [{ user_id: workspaceUserId, role: 'owner' }] }],
+  ['case-changed role', { data: [{ user_id: workspaceUserId, role: 'Admin' }] }],
+  ['padded role', { data: [{ user_id: workspaceUserId, role: 'admin ' }] }],
+  ['unknown role after admin', { data: [
+    { user_id: workspaceUserId, role: 'admin' }, { user_id: workspaceUserId, role: 'owner' },
+  ] }],
+  ['foreign account after admin', { data: [
+    { user_id: workspaceUserId, role: 'admin' }, { user_id: otherWorkspaceUserId, role: 'customer' },
+  ] }],
+  ['provider error with valid roles', { data: [{ user_id: workspaceUserId, role: 'admin' }], error: new Error(privateProviderDetail) }],
+]) {
+  test(`${label} produces a retryable redacted workspace failure`, async () => {
+    const { handlers, calls, logs } = workspaceSetup({ roleResult });
+    await assertWorkspaceUnavailable(await workspaceSignIn(handlers), logs);
+    assert.deepEqual(calls.at(-1), ['eq', 'user_id', workspaceUserId]);
+  });
+}
+
+test('the maximum supported role result remains valid', async () => {
+  const { handlers } = workspaceSetup({ roles: Array(100).fill('technician') });
+  const response = await workspaceSignIn(handlers);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).data.redirectTo, '/technician/jobs');
+});
+
+for (const throwAt of ['getUser', 'from', 'select', 'eq']) {
+  test(`provider exception at ${throwAt} is retryable and redacted`, async () => {
+    const { handlers, calls, logs } = workspaceSetup({ throwAt });
+    await assertWorkspaceUnavailable(await workspaceSignIn(handlers), logs);
+    assert.equal(calls.at(-1)[0], throwAt);
+  });
+}
+
+test('rejected credentials do not trigger session verification or role queries', async () => {
+  const { handlers, calls, logs } = workspaceSetup({
+    signInResult: { data: { user: { id: workspaceUserId } }, error: new Error(privateProviderDetail) },
+  });
+  const response = await workspaceSignIn(handlers);
+  assert.equal(response.status, 401);
+  const body = await response.json();
+  assert.equal(body.error.code, 'INVALID_CREDENTIALS');
+  assert.deepEqual(calls, [['connect'], ['signIn', workspaceCredentials]]);
+  assert.ok(!JSON.stringify([body, logs]).includes(privateProviderDetail));
+});
+
+for (const next of [
+  '/garage', '/garage/jobs?from=sign-in#jobs', '/care/request',
+  '/care/requests/11111111-1111-4111-8111-111111111111',
+  '/care/journey/11111111-1111-4111-8111-111111111111?from=receipt#photos',
+  '/technician/jobs?from=sign-in#queue', '/operations/care?from=sign-in#queue',
+]) {
+  test(`explicit safe return ${next} bypasses default workspace lookup`, async () => {
+    const { handlers, calls } = workspaceSetup({ roles: ['admin'], throwAt: 'getUser' });
+    const response = await workspaceSignIn(handlers, { next });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).data.redirectTo, next);
+    assert.deepEqual(calls, [['connect'], ['signIn', workspaceCredentials]]);
+  });
+}
+
+for (const next of [
+  'https://evil.test/', '//evil.test/', '/\\evil.test/', '/api/v1/garage/vehicles',
+  '/auth/sign-out', '/', 'javascript:alert(1)', '/operations', '/operations/care/child',
+  '/operations/care/../secrets', '/garage/../../secrets', '/technician-other',
+  '/care/journey/not-a-uuid', '/garage\n', '/garage\u0000', '/garage\u007f',
+  '/garage/' + 'a'.repeat(505), [' /garage'], ['/garage', '/technician/jobs'], 123, {},
+]) {
+  test(`unsafe next ${JSON.stringify(next)} fails before connecting to the provider`, async () => {
+    const { handlers, calls } = workspaceSetup();
+    const response = await workspaceSignIn(handlers, { next });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error.code, 'VALIDATION_FAILED');
+    assert.deepEqual(calls, []);
+  });
+}

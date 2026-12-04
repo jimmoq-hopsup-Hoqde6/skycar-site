@@ -14,7 +14,7 @@ export default async function SignInPage({ searchParams }: Props) {
       <p className="eyebrow">PRIVATE TEST ACCESS</p>
       <h1>Sign in to Skycar</h1>
       <p>Your Garage, photos and service requests are private to the signed-in account.</p>
-      <SignInForm nextPath={typeof next === "string" ? next : "/garage"} />
+      <SignInForm nextPath={next} />
       <p className="auth-boundary"><Link href="/auth/sign-out">Already signed in? Sign out on this device.</Link></p>
     </section>
   </main>;
