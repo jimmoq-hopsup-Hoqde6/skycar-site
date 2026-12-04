@@ -2,6 +2,8 @@
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_CEILING
 import re
+import time
+import math
 from bounded_coding_pilot import MAX_CENTS, PilotError
 from executor_diagnostics import diagnostic_gate
 
@@ -91,17 +93,26 @@ class ProviderBilling:
         with diagnostic_gate('billing_costs'):
             now = datetime.now(timezone.utc)
             start = int(now.replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp())
-            total = self._costs(project, start, int(now.timestamp()) + 1)
-        return self._proof(project, requested, require_headroom, total)
+            total, costs_at = self._costs(project, start, int(now.timestamp()) + 1, rolling=True)
+        return self._proof(project, requested, require_headroom, total, verified_at=costs_at)
 
-    def _costs(self, project, start, end):
+    def _costs(self, project, start, end, *, rolling=False):
+        def read():
+            # Restart the whole paginated snapshot after a cooldown. A current
+            # budget query must cover the new present, not the pre-cooldown time.
+            costs_at = datetime.now(timezone.utc)
+            query_end = int(costs_at.timestamp()) + 1 if rolling else end
+            total = self._costs_once(project, start, query_end)
+            return (total, costs_at) if rolling else total
+        return self._paced_costs(read)
+
+    def _costs_once(self, project, start, end):
         total = Decimal(0)
         page = None
         seen = set()
         for _ in range(10):
             options = {"page": page} if page is not None else {}
-            costs = self.client.admin.organization.usage.costs(
-                start_time=start, end_time=end,
+            costs = self.client.admin.organization.usage.costs(start_time=start, end_time=end,
                 project_ids=[project], group_by=["project_id"], limit=31, **options)
             for bucket in costs.data:
                 for row in bucket.results:
@@ -123,7 +134,30 @@ class ProviderBilling:
             raise PilotError("Project cost pagination exceeds bounds")
         return total
 
-    def _proof(self, project, requested, require_headroom, total):
+    def _paced_costs(self, read):
+        """One paced restart of a read-only Costs snapshot, never coding.
+
+        SDK retries can exhaust within seconds when an organization limits billing
+        reads by the minute. Give one cooldown after those bounded retries. Longer
+        provider delays fail closed; no cost proof is cached or made artificially fresh.
+        """
+        try:
+            return read()
+        except Exception as exc:
+            if getattr(exc, 'status_code', None) != 429:
+                raise
+            headers = getattr(getattr(exc, 'response', None), 'headers', {})
+            raw = headers.get('retry-after') if hasattr(headers, 'get') else None
+            try:
+                delay = 60.0 if raw is None else float(raw)
+            except (TypeError, ValueError):
+                raise exc from None
+            if not math.isfinite(delay) or not 0 <= delay <= 60:
+                raise
+            time.sleep(60)  # At least the accepted provider delay; at most one minute.
+        return read()
+
+    def _proof(self, project, requested, require_headroom, total, *, verified_at=None):
         with diagnostic_gate('billing_project'):
             record = self.client.admin.organization.projects.retrieve(project)
             if record.id != project or record.status != "active":
@@ -136,5 +170,5 @@ class ProviderBilling:
             proof = {"project_id": project, "currency": limit.currency, "interval": limit.interval,
                      "limit_cents": limit.threshold_amount, "enforcement": limit.enforcement.status,
                      "observed_spend_cents": int((total * 100).to_integral_value(rounding=ROUND_CEILING)),
-                     "verified_at_utc": datetime.now(timezone.utc).isoformat()}
+                     "verified_at_utc": (verified_at or datetime.now(timezone.utc)).isoformat()}
             return validate_proof(proof, project, requested, require_headroom=require_headroom)

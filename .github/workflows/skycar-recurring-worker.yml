@@ -1,80 +1,45 @@
-name: Skycar read-only admission diagnostic
+name: Skycar recurring worker
 on:
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
-  checks: read
-  issues: read
-  pull-requests: read
 jobs:
-  diagnose:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'jimmoq-hopsup-Hoqde6/skycar-site' && github.ref == 'refs/heads/diagnostics/recurring-read-only'
+  verify-evidence:
+    if: github.repository == 'jimmoq-hopsup-Hoqde6/skycar-site' && github.ref == 'refs/heads/diagnostics/recurring-read-only' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 2da539a3e4ace701a411af1bb66bb6f741cadfa1
+          ref: 419eed529e897dd97c9317d31d9640e7f12ff2cb
           persist-credentials: false
-      - name: Read admission evidence only; no claim, model, secrets or publication
+      - name: Read the committed recovery manifest
+        id: manifest
+        run: >-
+          python3 scripts/autonomy/pre_session_recovery.py manifest
+          --sha 419eed529e897dd97c9317d31d9640e7f12ff2cb
+          --failed-run-id 47437169685 --github-output "$GITHUB_OUTPUT"
+      - name: Download pinned artifact without any API key
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: ${{ steps.manifest.outputs.artifact_id }}
+          run-id: 47437169685
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/pre-session-evidence
+          merge-multiple: true
+      - name: Read exact failed coding log without printing it
         env:
           GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: scripts/autonomy
-          PYTHONDONTWRITEBYTECODE: '1'
-        run: |
-          python3 - <<'PY'
-          import json, os, sys, inspect
-          import recurring_dispatch
-          from pathlib import Path
-          from executor_github import GitHub
-          from executor_diagnostics import safe_failure
-          from executor_ledger import Ledger
-          from executor_pipeline import prepare
-          from recurring_dispatch import read_config, require_recurring_admission
-          from executor_tasks import approved_issue
-          project = 'proj_6X0oPYbwi6a70uC4NP5AXiso'
-          task = 'month-one-handoff-v1'
-          sha = '2da539a3e4ace701a411af1bb66bb6f741cadfa1'
-          class ReadOnlyGitHub(GitHub):
-              def request(self, method, path, body=None):
-                  if method != 'GET' or body is not None:
-                      raise RuntimeError('Diagnostic forbids writes')
-                  try:
-                      return super().request(method, path)
-                  except Exception as exc:
-                      reasons = {
-                          'GitHub response too large': 'response_size',
-                          'GitHub transport outcome unknown; reconcile before retry': 'transport',
-                          'Invalid GitHub JSON response': 'json',
-                          'GitHub request outside fixed repository': 'fixed_repository',
-                      }
-                      print(json.dumps({'read_path': path, 'failure': safe_failure(exc), 'client_reason': reasons.get(str(exc), 'unclassified')}), flush=True)
-                      raise
-          original_require = recurring_dispatch.require
-          def checked_require(condition, message):
-              if not condition:
-                  print(json.dumps({'failed_rule_line': inspect.currentframe().f_back.f_lineno}), flush=True)
-              return original_require(condition, message)
-          recurring_dispatch.require = checked_require
-          gh = ReadOnlyGitHub(os.environ['GH_TOKEN'])
-          stages = [
-              ('current_main', lambda: gh.main() == '4642b26b5821b9f71de5d9fb32f9e1b630035074'),
-              ('ledger_read', lambda: Ledger(gh, project).load()),
-              ('environment_protection', lambda: gh.environment(unattended=True)),
-              ('source_request', lambda: prepare(Path.cwd(), sha, task, project, 10)),
-              ('issue_approval', lambda: approved_issue(gh.request('GET', '/repos/jimmoq-hopsup-Hoqde6/skycar-site/issues/151'), task)),
-              ('historical_admission', lambda: require_recurring_admission(gh, project, task, integrations=read_config(Path.cwd(), sha)['integrations'])),
-          ]
-          for stage, check in stages:
-              print(json.dumps({'stage': stage, 'status': 'starting'}), flush=True)
-              try:
-                  result = check()
-                  if result is False:
-                      raise RuntimeError('Diagnostic mismatch')
-              except Exception as exc:
-                  status = getattr(exc, 'status_code', None)
-                  print(json.dumps({'stage': stage, 'status': 'blocked', 'http_status': status if type(status) is int else None}), flush=True)
-                  sys.exit(1)
-              print(json.dumps({'stage': stage, 'status': 'passed'}), flush=True)
-          PY
+          FAILED_JOB_ID: ${{ steps.manifest.outputs.job_id }}
+        run: gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$FAILED_JOB_ID/logs" > "$RUNNER_TEMP/pre-session-coding.log"
+      - name: Verify real evidence only; no release, coding, billing or retry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 scripts/autonomy/pre_session_recovery.py verify-evidence
+          --sha 419eed529e897dd97c9317d31d9640e7f12ff2cb
+          --failed-run-id 47437169685 --evidence "$RUNNER_TEMP/pre-session-evidence"
+          --log "$RUNNER_TEMP/pre-session-coding.log"

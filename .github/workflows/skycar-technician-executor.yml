@@ -5,7 +5,7 @@ on:
     inputs:
       operation:
         type: choice
-        options: [preflight, initialize-ledger, verify-billing, release-reservation, reconcile-reservation, run]
+        options: [preflight, initialize-ledger, verify-billing, release-reservation, release-pre-session, reconcile-reservation, run]
         default: preflight
         required: true
       task:
@@ -141,6 +141,49 @@ jobs:
           python3 scripts/autonomy/executor_pipeline.py release-reservation
           --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
           --release-run-id "$RELEASE_RUN_ID" --evidence "$RUNNER_TEMP/failed-evidence"
+  release-pre-session:
+    needs: preflight
+    if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (inputs.operation == 'release-pre-session')"
+    environment: skycar-agent-pilot
+    permissions:
+      contents: write # Reviewed manual recovery writes only the existing ledger ref.
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Read immutable reviewed recovery manifest
+        id: manifest
+        run: >-
+          python3 scripts/autonomy/pre_session_recovery.py manifest --sha "$APPROVED_SHA"
+          --failed-run-id "$RELEASE_RUN_ID" --github-output "$GITHUB_OUTPUT"
+      - name: Download only the reviewed failed run artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: ${{ steps.manifest.outputs.artifact_id }}
+          run-id: ${{ inputs.release_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/pre-session-evidence
+          merge-multiple: true
+      - name: Read the exact failed coding job log without printing it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED_JOB_ID: ${{ steps.manifest.outputs.job_id }}
+        run: gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$FAILED_JOB_ID/logs" > "$RUNNER_TEMP/pre-session-coding.log"
+      - name: Install pinned controller before billing credential injection
+        run: python3 -m pip install -r scripts/autonomy/requirements-pilot.txt
+      - name: Release reviewed pre-session hold; retain budget and permanent task history
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKYCAR_OPENAI_ORGANIZATION_ID: ${{ vars.SKYCAR_OPENAI_ORGANIZATION_ID }}
+          SKYCAR_OPENAI_BILLING_READ_KEY: ${{ secrets.SKYCAR_OPENAI_BILLING_READ_KEY }}
+        run: >-
+          python3 scripts/autonomy/pre_session_recovery.py release --sha "$APPROVED_SHA"
+          --failed-run-id "$RELEASE_RUN_ID" --project-id "$PROJECT_ID"
+          --evidence "$RUNNER_TEMP/pre-session-evidence" --log "$RUNNER_TEMP/pre-session-coding.log"
   reconcile:
     needs: preflight
     if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (inputs.operation == 'reconcile-reservation')"
