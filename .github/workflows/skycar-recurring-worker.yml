@@ -28,6 +28,7 @@ jobs:
           import recurring_dispatch
           from pathlib import Path
           from executor_github import GitHub
+          from executor_diagnostics import safe_failure
           from executor_ledger import Ledger
           from executor_pipeline import prepare
           from recurring_dispatch import read_config, require_recurring_admission
@@ -39,7 +40,17 @@ jobs:
               def request(self, method, path, body=None):
                   if method != 'GET' or body is not None:
                       raise RuntimeError('Diagnostic forbids writes')
-                  return super().request(method, path)
+                  try:
+                      return super().request(method, path)
+                  except Exception as exc:
+                      reasons = {
+                          'GitHub response too large': 'response_size',
+                          'GitHub transport outcome unknown; reconcile before retry': 'transport',
+                          'Invalid GitHub JSON response': 'json',
+                          'GitHub request outside fixed repository': 'fixed_repository',
+                      }
+                      print(json.dumps({'read_path': path, 'failure': safe_failure(exc), 'client_reason': reasons.get(str(exc), 'unclassified')}), flush=True)
+                      raise
           original_require = recurring_dispatch.require
           def checked_require(condition, message):
               if not condition:
