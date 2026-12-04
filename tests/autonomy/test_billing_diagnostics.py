@@ -48,10 +48,11 @@ class BillingDiagnosticsTests(unittest.TestCase):
         with OpenAI(admin_api_key='admin-unit-test',
                     max_retries=executor_pipeline.BILLING_READ_RETRIES,
                     http_client=httpx.Client(transport=httpx.MockTransport(throttled))) as client:
-            with self.assertRaises(RateLimitError):
+            with patch('executor_billing.time.sleep') as waits, self.assertRaises(RateLimitError):
                 from executor_billing import ProviderBilling
                 ProviderBilling(client).verify('proj_test', 313)
-        self.assertEqual(calls, ['GET'] * 4)
+        self.assertEqual(calls, ['GET'] * 8)  # Two snapshots, each with three SDK retries.
+        self.assertEqual(sum(c.args == (60,) for c in waits.call_args_list), 1)
         calls.clear()
         with OpenAI(api_key='coding-unit-test', max_retries=0,
                     http_client=httpx.Client(transport=httpx.MockTransport(throttled))) as client:

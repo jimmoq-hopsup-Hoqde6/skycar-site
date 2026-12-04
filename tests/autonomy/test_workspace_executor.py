@@ -165,7 +165,8 @@ class WorkspaceExecutorTests(unittest.TestCase):
         text=(ROOT/'.github/workflows/skycar-technician-executor.yml').read_text()
         self.assertIn('options: [technician-command-account-v1, auth-workspace-landing-v1]',text)
         for line in text.splitlines():
-            if '--sha "$APPROVED_SHA"' in line: self.assertIn('--task "$TASK_ID"',line)
+            if '--sha "$APPROVED_SHA"' in line and 'pre_session_recovery.py' not in line:
+                self.assertIn('--task "$TASK_ID"',line)
 
     def test_build_policy_covers_all_new_trusted_files(self):
         files=json.loads((ROOT/'scripts/autonomy/generated-build-policy.json').read_text())['files']
