@@ -4,7 +4,7 @@ import Link from 'next/link';
 import {DamagePhotos} from '@/features/care/damage-photos';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {readTechnicianInbox,readTechnicianDetail} from '@/domain/technician/inbox.mjs';
-import {quotePriceCents,quoteInstant,readTechnicianCommand,readTechnicianCommandResult} from '@/domain/technician/commands.mjs';
+import {quotePriceCents,quoteInstant,quoteTimeOptions,readTechnicianCommand,readTechnicianCommandResult} from '@/domain/technician/commands.mjs';
 import {api,states,date,money,JourneyApiError} from '@/features/care/journey/types';
 import './inbox.css';
 
@@ -14,6 +14,33 @@ type Inbox={profile:Profile;jobs:Job[];has_more:boolean};
 type OwnQuote={id:string;scope_summary:string;total_price_cents:number;currency:string;status:string;expires_at:string;starts_at:string;ends_at:string};
 type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];completion_photos?:number[]};
 type Attempt={key:string;account:string;id:string;action:'quote'|'decline'|'start'|'complete'|'upload';body?:string;files?:File[]};
+
+function QuoteTimeField({name,label}:{name:string;label:string}){
+  const [entry,setEntry]=useState<{value:string;options:string[]}>({value:'',options:[]});
+  const skipped=Boolean(entry.value)&&entry.options.length===0;
+  const hint='This time is skipped when the clocks move forward. Choose a time before or after the change.';
+  return <div>
+    <label>{label}<input type="datetime-local" name={name} required
+      aria-invalid={skipped||undefined} aria-describedby={skipped?`${name}-hint`:undefined}
+      onChange={event=>{
+        const {value}=event.currentTarget;
+        const options=quoteTimeOptions(value);
+        event.currentTarget.setCustomValidity(value&&options.length===0?hint:'');
+        setEntry({value,options});
+      }}/></label>
+    {skipped&&<p id={`${name}-hint`} role="status">{hint}</p>}
+    {entry.options.length>1&&<label>{label} occurrence
+      <select key={entry.value} name={`${name}_occurrence`} required defaultValue="">
+        <option value="">Choose an occurrence</option>
+        {entry.options.map((value,index)=>{
+          const parts=new Intl.DateTimeFormat('en-AU',{timeZoneName:'longOffset'}).formatToParts(new Date(value));
+          const offset=parts.find(part=>part.type==='timeZoneName')?.value;
+          return <option key={value} value={value}>{index===0?'First':'Second'} occurrence ({offset})</option>;
+        })}
+      </select>
+    </label>}
+  </div>;
+}
 
 function PrivatePhoto({id,slot,account,completion=false}:{id:string;slot:number;account:string;completion?:boolean}){
   const element=useRef<HTMLImageElement>(null);const[failed,setFailed]=useState(false);
@@ -97,8 +124,14 @@ export function TechnicianInbox({id}:{id?:string}){
     {job&&<>
       <section className="technician-panel"><p className="technician-eyebrow">{job.access==='invited'?'INVITATION TO REVIEW — NO BOOKING':'YOUR SELECTED JOB'}</p><h2>{job.vehicle}</h2><h3>{states[job.state].title}</h3><p>{states[job.state].detail}</p><p className="technician-description">{job.description}</p><p>Service postcode {job.postcode}</p>{job.appointment&&<p><strong>{date(job.appointment.starts_at)}</strong><br/>Until {date(job.appointment.ends_at)} · Adelaide time<br/>{['scheduled','in_progress','completed'].includes(job.state)?'Confirmed appointment':'Appointment requires confirmation'}</p>}</section>
       {!!detail?.own_quotes?.length&&<section className="technician-panel"><h2>Your saved proposals</h2><p>Only your expert’s quotes are shown. A proposal does not reserve a slot.</p>{detail.own_quotes.map(quote=><article key={quote.id} className="technician-saved-quote"><strong>{money(quote.total_price_cents)} · {quote.status}</strong><p>{quote.scope_summary}</p><p>{date(quote.starts_at)} to {date(quote.ends_at)} · Adelaide time<br/>Valid until {date(quote.expires_at)}</p></article>)}</section>}
-      {job.access==='invited'&&<section className="technician-panel"><h2>Propose your work and appointment</h2><p>Submit the complete AUD price and a time you can offer. Skycar operations confirms capacity after the customer selects a proposal.</p><form key={`${account}:${id}`} onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);try{void send('quote',{scope_summary:form.get('scope_summary'),total_price_cents:quotePriceCents(form.get('total_price')),expires_at:quoteInstant(form.get('expires_at')),starts_at:quoteInstant(form.get('starts_at')),ends_at:quoteInstant(form.get('ends_at'))});}catch(caught){setError(caught instanceof Error?caught.message:'Check your proposal.');}}}>
-        <fieldset disabled={busy||uncertain||loading}><label>Work and inspection scope<textarea name="scope_summary" required minLength={10} maxLength={2000}/></label><label>Total quote price (AUD)<input name="total_price" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" placeholder="495.00"/></label><div className="technician-form-grid"><label>Quote valid until<input name="expires_at" type="datetime-local" required/></label><label>Proposed appointment start<input name="starts_at" type="datetime-local" required/></label><label>Proposed appointment end<input name="ends_at" type="datetime-local" required/></label></div><p>Enter times in this device’s timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Saved appointments display in Adelaide time.</p><button type="submit">Send proposal to customer</button></fieldset>
+      {job.access==='invited'&&<section className="technician-panel"><h2>Propose your work and appointment</h2><p>Submit the complete AUD price and a time you can offer. Skycar operations confirms capacity after the customer selects a proposal.</p><form key={`${account}:${id}`} onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);
+        const time=(name:string)=>quoteInstant(form.get(name),String(form.get(`${name}_occurrence`)??''));
+        try{void send('quote',{scope_summary:form.get('scope_summary'),total_price_cents:quotePriceCents(form.get('total_price')),expires_at:time('expires_at'),starts_at:time('starts_at'),ends_at:time('ends_at')});}catch(caught){setError(caught instanceof Error?caught.message:'Check your proposal.');}}}>
+        <fieldset disabled={busy||uncertain||loading}><label>Work and inspection scope<textarea name="scope_summary" required minLength={10} maxLength={2000}/></label><label>Total quote price (AUD)<input name="total_price" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" placeholder="495.00"/></label><div className="technician-form-grid">
+          <QuoteTimeField name="expires_at" label="Quote valid until"/>
+          <QuoteTimeField name="starts_at" label="Proposed appointment start"/>
+          <QuoteTimeField name="ends_at" label="Proposed appointment end"/>
+        </div><p>Enter times in this device’s timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Saved appointments display in Adelaide time.</p><button type="submit">Send proposal to customer</button></fieldset>
       </form><form onSubmit={event=>{event.preventDefault();void send('decline',{});}}><fieldset disabled={busy||uncertain||loading}><label className="technician-check"><input type="checkbox" required/> I cannot take this request and want to withdraw my current proposal.</label><button type="submit">Decline request</button></fieldset></form></section>}
       {job.access==='selected'&&job.state==='scheduled'&&<section className="technician-panel"><h2>Start your confirmed work</h2><p>Start when you are ready to work at the confirmed appointment. The customer will see the saved progress.</p>{job.appointment&&Date.parse(job.appointment.starts_at)<=checkedAt?<form key={`${account}:${id}:start`} onSubmit={event=>{event.preventDefault();void send('start',{});}}><fieldset disabled={busy||uncertain||loading}><label className="technician-check"><input type="checkbox" required/> I am ready to start this confirmed job.</label><button type="submit">Start work</button></fieldset></form>:<p>Work can start at the appointment time. Refresh jobs when it is due.</p>}</section>}
       {job.access==='selected'&&['in_progress','completed'].includes(job.state)&&<section className="technician-panel">

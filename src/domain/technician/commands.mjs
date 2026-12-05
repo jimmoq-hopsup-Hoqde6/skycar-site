@@ -25,4 +25,32 @@ export function readOwnTechnicianQuotes(value){
   return value;
 }
 export function quotePriceCents(value){const text=String(value).trim();if(!/^\d{1,8}(?:\.\d{1,2})?$/.test(text))throw new Error('Enter an AUD price with up to two decimal places.');const cents=Math.round(Number(text)*100);if(cents<1||cents>100000000)throw new Error('Enter a price between $0.01 and $1,000,000.');return cents;}
-export function quoteInstant(value){const date=new Date(String(value));if(!Number.isFinite(date.getTime()))throw new Error('Enter valid appointment and expiry times.');return date.toISOString();}
+// A device-local wall time can have zero, one or two matching instants.
+export function quoteTimeOptions(value) {
+  if (typeof value !== 'string') return [];
+  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/.exec(value);
+  if (!match) return [];
+  const wallTime = `${match[1]}:${match[2] ?? '00'}.${(match[3] ?? '').padEnd(3, '0')}Z`;
+  const wall = Date.parse(wallTime);
+  if (!Number.isFinite(wall) || new Date(wall).toISOString() !== wallTime) return [];
+
+  // Sample both sides of any local clock change, then round-trip each offset.
+  // The shift can be less than an hour, including on Lord Howe Island.
+  const day = 86_400_000;
+  const offsets = new Set([new Date(wall - day).getTimezoneOffset(), new Date(wall + day).getTimezoneOffset()]);
+  const options = [];
+  for (const offset of offsets) {
+    const candidate = new Date(wall + offset * 60_000);
+    if (candidate.getTimezoneOffset() === offset) options.push(candidate.toISOString());
+  }
+  return options.sort();
+}
+
+export function quoteInstant(value, occurrence = '') {
+  if (instant(value)) return new Date(value).toISOString();
+  const options = quoteTimeOptions(value);
+  if (options.length === 1) return options[0];
+  if (!options.length) throw new Error('Enter a valid local date and time outside the skipped interval.');
+  if (options.includes(occurrence)) return occurrence;
+  throw new Error('Choose the first or second occurrence of the repeated time.');
+}

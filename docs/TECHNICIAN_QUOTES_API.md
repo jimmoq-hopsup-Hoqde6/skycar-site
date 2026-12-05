@@ -31,7 +31,7 @@ GET detail optionally adds `own_quotes`: latest 20 quotes for this linked expert
 
 ## Frontend recovery
 
-Quote form accepts device-local dates, converts them to exact instants and explicitly labels device timezone and Adelaide display. Refresh/account change discards drafts. On uncertain writes retain the exact key/body and allow only retry until reconciled. Denied/different-account writes clear private data/drafts/pending action. A focus refresh returning the same account may reconcile a stored uncertain result; no automatic repeated POST. A changed account cannot inherit an old action.
+The quote form uses the device timezone for entry. A skipped local time prompts the technician to change the time. A repeated time requires a choice of first or second occurrence with its UTC offset. The server receives the selected instant. The technician and customer see saved times in Adelaide time with the applicable offset. Refresh/account change discards drafts. On uncertain writes retain the exact key/body and allow only retry until reconciled. Denied/different-account writes clear private data/drafts/pending action. A focus refresh returning the same account may reconcile a stored uncertain result; no automatic repeated POST. A changed account cannot inherit an old action.
 
 ## Acceptance
 
