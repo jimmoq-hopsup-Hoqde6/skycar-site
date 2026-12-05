@@ -84,6 +84,18 @@ class HourlyUITrialTests(unittest.TestCase):
                 with self.assertRaises(PilotError):
                     executor_tasks.acceptance(SECOND if task_id == FIRST else FIRST)[0].verify_responses(challenge, result)
 
+    def test_direct_merge_uses_the_reviewed_original_even_if_ci_companion_auto_closes(self):
+        gh = TrialGitHub()
+        gh.original = dict(deepcopy(gh.accepted), number=136)
+        gh.original['head']['ref'] = 'agent/trial/candidate'
+        gh.reviews = []  # The companion supplied checks but was never separately approved.
+        entry, = published(FIRST).values()
+        dispatch._published_integration(gh, entry, MAIN, {}, task_id=FIRST)
+        self.assertFalse(any('pulls?' in path for _, path in gh.calls))
+        gh.original_reviews = []
+        with self.assertRaises(PilotError):
+            dispatch._published_integration(gh, entry, MAIN, {}, task_id=FIRST)
+
     def test_scheduled_selection_waits_for_accepted_first_and_idles_after_second(self):
         config = {'version':1, 'enabled': True, 'integrations':[], 'tasks':[
             {'task_id':FIRST, 'issue':165, 'budget_cents':100}, {'task_id':SECOND, 'issue':166, 'budget_cents':100}]}

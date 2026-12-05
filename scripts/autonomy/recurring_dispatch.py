@@ -144,6 +144,10 @@ TRIAL_COMPANION_TASKS = frozenset({'technician-dated-hours-guidance-v1',
 
 
 def _trial_integration(github, original, candidate):
+    # GitHub can also close a same-head CI companion when the original merges.
+    # The caller verifies the accepted original's review, checks and main ancestry.
+    if original.get('merged') is True:
+        return original
     number = original['number']
     branch = f'integration/agent-pr-{number}'
     query = urlencode({'state': 'closed', 'base': 'main',

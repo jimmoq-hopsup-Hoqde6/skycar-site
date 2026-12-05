@@ -46,7 +46,7 @@
     "scripts/autonomy/recovery/pre-session-47437169685.json": "bc6df295c3a95293b3b9351169e05a41150f8be36f1b840077a10c502589659e",
     "scripts/autonomy/recovery/run-44838598662.json": "996beecee92ba848ebfc2ecb3b5af0fdbe0365ff17328e8a569f6313c725421b",
     "scripts/autonomy/recurring-tasks.json": "8f03aaec13f20c06a9fb323f1ae1a3dd7284310342434d85b661846974662384",
-    "scripts/autonomy/recurring_dispatch.py": "36cd4819debd0b06e0b8e1de73d77ee8eb0552f06aed88f9743696cded7e768f",
+    "scripts/autonomy/recurring_dispatch.py": "a60ed6366e23f86dc7a80b88f1b55be3c986546b00e12844e1fd280318f79e17",
     "scripts/autonomy/requirements-pilot.txt": "5bf00c1db4ec68e4359c16fe3fcd1978a656c96abeb69ef3b88926b47ec76cc7",
     "scripts/autonomy/review_pilot_artifact.py": "c7c269a0cce72b13196119c93c096152e2284ad27595a2e241ca1c9c0a3b8b63",
     "scripts/autonomy/technician_tasks.py": "3c6e3691503298372e1c02981abc0afa84ece711ac82cf77a2310dede4c3eeaa",
