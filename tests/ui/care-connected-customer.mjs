@@ -29,18 +29,28 @@ try {
   const endsAt = new Date(Date.now() + 2 * 86400000 + 7200000).toISOString();
   const vehicle = { id: vehicleId, make: 'Toyota', model: 'Corolla', variant: 'Ascent Sport', year: 2020, registration: 'SKY123', registration_state: 'SA', revision: 1, archived_at: null, created_at: now, updated_at: now };
   const expert = { id: expertId, business_name: 'Adelaide Panel Care', description: 'Verified mobile repair specialist.', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2027-12-31', active: true };
-  const quote = { id: quoteId, expert_name: expert.business_name, expert_description: expert.description, scope_summary: 'Inspect and repair the left rear door scratch.', total_price_cents: 49500, currency: 'AUD', status: 'issued', expires_at: new Date(Date.now() + 86400000).toISOString(), starts_at: startsAt, ends_at: endsAt };
+  const quote = { id: quoteId, expert_name: expert.business_name, expert_description: expert.description, scope_summary: 'Inspect and repair the left rear door scratch.', total_price_cents: 49500, currency: 'AUD', status: 'issued', expires_at: new Date(Date.parse(now) + 7200000).toISOString(), starts_at: startsAt, ends_at: endsAt };
+  const expiresSoon = { ...quote, id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+    expert_name: 'Morning Repair', expires_at: new Date(Date.parse(now) + 60000).toISOString() };
+  const unopenedOffer = { ...quote, id: 'acacacac-acac-4cac-8cac-acacacacacac',
+    expert_name: 'Local Repair', expires_at: new Date(Date.parse(now) + 120000).toISOString() };
+  const secondOffer = { ...quote, id: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+    expert_name: 'Afternoon Repair', expires_at: new Date(Date.parse(now) + 3600000).toISOString() };
+  await page.clock.install({ time: new Date(now) });
+  const withdrawnOffer = { ...quote, id: 'abababab-abab-4bab-8bab-abababababab', expert_name: 'City Repair' };
+  let offeredQuotes = [expiresSoon, unopenedOffer, secondOffer, withdrawnOffer];
   let state = 'quotes_ready';
   let completionPhotos = [];
   let activeAccount = customerAccount;
   const commands = [];
+  const selectionAttempts = [];
   const events = () => [
     ...(state === 'booking_requested' || ['scheduled', 'in_progress', 'completed'].includes(state) ? [{ id: 1, type: 'booking_requested', occurred_at: now }] : []),
     ...(['scheduled', 'in_progress', 'completed'].includes(state) ? [{ id: 2, type: 'booking_confirmed', occurred_at: now }] : []),
     ...(['in_progress', 'completed'].includes(state) ? [{ id: 3, type: 'work_started', occurred_at: now }] : []),
     ...(state === 'completed' ? [{ id: 4, type: 'work_completed', occurred_at: now }] : []),
   ];
-  const snapshot = () => ({ id, kind: 'account', state, revision: events().length + 1, request: { vehicle: '2020 Toyota Corolla · SKY123', service: 'repair', description: 'Visible scratch on the left rear door', created_at: now }, details: { name: 'Synthetic Customer', phone: '0400000000', suburb: 'Adelaide', postcode: '5000', ...(state !== 'quotes_ready' ? { address: '1 Test Street' } : {}) }, quotes: [quote], selected_quote_id: state === 'quotes_ready' ? null : quoteId, appointment: state === 'quotes_ready' ? null : { starts_at: startsAt, ends_at: endsAt }, events: events(), photos: [], completion_photos: completionPhotos, completion_review: { state: state === 'completed' ? 'awaiting_review' : null } });
+  const snapshot = () => ({ id, kind: 'account', state, revision: events().length + 1, request: { vehicle: '2020 Toyota Corolla · SKY123', service: 'repair', description: 'Visible scratch on the left rear door', created_at: now }, details: { name: 'Synthetic Customer', phone: '0400000000', suburb: 'Adelaide', postcode: '5000', ...(state !== 'quotes_ready' ? { address: '1 Test Street' } : {}) }, quotes: offeredQuotes, selected_quote_id: state === 'quotes_ready' ? null : quoteId, appointment: state === 'quotes_ready' ? null : { starts_at: startsAt, ends_at: endsAt }, events: events(), photos: [], completion_photos: completionPhotos, completion_review: { state: state === 'completed' ? 'awaiting_review' : null } });
   const projection = () => ({ id, vehicle_id: vehicleId, vehicle_archived: false, service: 'repair', quote_state: state === 'quotes_ready' ? 'issued' : 'accepted', assignment_state: state === 'quotes_ready' ? 'none' : state === 'booking_requested' ? 'reserved' : 'accepted', fulfilment_state: state === 'quotes_ready' || state === 'booking_requested' ? null : state === 'scheduled' ? 'scheduled' : state === 'in_progress' ? 'in_progress' : 'completed', money_state: null, customer_stage: 'no_match', next_action: 'choose_recovery', responsible_role: 'customer', created_at: now, updated_at: now, next_update_at: null, is_overdue: false });
   const receipt = () => ({ ...projection(), description: 'Visible scratch on the left rear door', preferred_window: 'flexible', events: [{ id: 'legacy-1', sequence: 1, type: 'request_received', occurred_at: now }] });
 
@@ -63,11 +73,19 @@ try {
   await page.route(/\/api\/v1\/care\/journey\/[^/]+$/, async route => {
     if (route.request().method() === 'POST') {
       const body = route.request().postDataJSON();
-      commands.push(body.action);
+      const key = route.request().headers()['idempotency-key'];
+      selectionAttempts.push({ key, body });
       assert.equal(body.action, 'select_quote');
-      assert.equal(body.payload.quote_id, quoteId);
-      state = 'booking_requested';
-      return route.fulfill({ json: { data: { id, state, replayed: false } }, headers: { 'X-Skycar-Account': customerAccount } });
+      assert.deepEqual(body.payload, { quote_id: quoteId, address: '1 Test Street' });
+      assert.ok(key);
+      if (selectionAttempts.length === 1) {
+        commands.push(body.action);
+        state = 'booking_requested';
+        // The server records the booking, but its response is lost.
+        return route.abort('failed');
+      }
+      assert.deepEqual(selectionAttempts[1], selectionAttempts[0]);
+      return route.fulfill({ json: { data: { id, state, replayed: true } }, headers: { 'X-Skycar-Account': customerAccount } });
     }
     return route.fulfill({ json: { data: snapshot() }, headers: { 'X-Skycar-Account': customerAccount } });
   });
@@ -93,9 +111,47 @@ try {
   assert.equal(await page.getByText('Update overdue', { exact: true }).count(), 0);
   await page.getByRole('link', { name: /Review quotes/ }).click();
   await page.getByRole('heading', { name: 'Review your quotes' }).waitFor();
-  await page.getByRole('button', { name: /Review this quote/ }).click();
-  await page.getByLabel('Service street address').fill('1 Test Street');
+  const offer = name => page.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) });
+  const address = page.getByLabel('Service street address');
+  await offer(expiresSoon.expert_name).getByRole('button', { name: /Review this quote/ }).click();
+  await address.fill('2 First Draft Street');
+  await page.clock.fastForward(60001);
+  await address.waitFor({ state: 'detached', timeout: 3000 });
+  assert.equal(await offer(expiresSoon.expert_name).count(), 0);
+  assert.equal(await offer(withdrawnOffer.expert_name).count(), 1);
+
+  // The device clock can cross expiry while a background timer is still suspended.
+  await page.clock.setSystemTime(new Date(unopenedOffer.expires_at));
+  await offer(unopenedOffer.expert_name).getByRole('button').evaluate(button => button.click());
+  await offer(unopenedOffer.expert_name).waitFor({ state: 'detached' });
+  assert.equal(await address.count(), 0);
+
+  await offer(secondOffer.expert_name).getByRole('button', { name: /Review this quote/ }).click();
+  assert.equal(await address.inputValue(), '');
+  await address.fill('3 Second Draft Street');
+  await page.clock.setSystemTime(new Date(secondOffer.expires_at));
+  await address.evaluate(input => input.form.requestSubmit());
+  await address.waitFor({ state: 'detached' });
+  assert.deepEqual(commands, [], 'an expired selection must not send an appointment request');
+
+  // A refreshed projection withdraws the chosen quote and supplies its replacement.
+  await offer(withdrawnOffer.expert_name).getByRole('button', { name: /Review this quote/ }).click();
+  await address.fill('4 Withdrawn Draft Street');
+  offeredQuotes = [{ ...withdrawnOffer, status: 'withdrawn' }, quote];
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow')));
+  await offer(quote.expert_name).waitFor();
+  assert.equal(await offer(withdrawnOffer.expert_name).count(), 0);
+  assert.equal(await address.count(), 0);
+  await offer(quote.expert_name).getByRole('button', { name: /Review this quote/ }).click();
+  assert.equal(await address.inputValue(), '');
+  await address.fill('1 Test Street');
   await page.getByRole('button', { name: 'Request this appointment' }).click();
+  const retry = page.getByRole('button', { name: 'Check same action' });
+  await retry.waitFor();
+  await page.clock.fastForward(3600001);
+  await page.getByText(/There are no current quotes to select/).waitFor();
+  assert.equal(await address.count(), 0);
+  await retry.click();
   await page.getByRole('heading', { name: 'Your appointment is requested' }).waitFor();
   await page.getByText('Proposed appointment — confirmation required').waitFor();
   assert.equal(await page.getByText('Confirmed appointment', { exact: true }).count(), 0);
@@ -148,6 +204,7 @@ try {
     catch (error) { console.error('Garage history body:', await page.locator('body').innerText()); throw error; }
   }
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.equal(selectionAttempts.length, 2);
   assert.deepEqual(commands, ['select_quote', 'confirm', 'start', 'complete']);
   assert.deepEqual(errors, []);
   console.log('PASS: stale My Jobs → quote → requested appointment → operations confirmation → completion evidence → receipt/journey → Garage history');

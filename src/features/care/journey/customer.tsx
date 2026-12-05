@@ -10,6 +10,15 @@ import '../request-form.css';
 import '../guest-request-form.css';
 import './journey.css';
 type Attempt={key:string;account:string;action?:string;body?:string;photos?:File[]};
+function canSelectQuote(quote:Quote, now:number){
+ return quote.status==='issued' && Date.parse(quote.expires_at)>now;
+}
+function scheduleQuoteExpiry(expiresAt:number, onExpiry:(now:number)=>void){
+ // Browsers limit a single timeout to a signed 32-bit delay.
+ const delay=Math.min(Math.max(0,expiresAt-Date.now()),2_147_483_647);
+ const timer=window.setTimeout(()=>onExpiry(Date.now()),delay);
+ return ()=>window.clearTimeout(timer);
+}
 export function CustomerJourney({id}:{id:string}){
  const[data,setData]=useState<Journey|null>(null);const[account,setAccount]=useState('');const[loading,setLoading]=useState(true);
  const[error,setError]=useState('');const[busy,setBusy]=useState(false);const[uncertain,setUncertain]=useState(false);
@@ -17,6 +26,7 @@ export function CustomerJourney({id}:{id:string}){
  const[recoveringPhotos,setRecoveringPhotos]=useState(false);const recovering=useRef(false);
  const setPhotoRecovery=useCallback((value:boolean)=>{recovering.current=value;setRecoveringPhotos(value);},[]);
  const[files,setFiles]=useState<File[]>([]);const[preparing,setPreparing]=useState(false);const[chosen,setChosen]=useState<Quote|null>(null);
+ const[quoteTime,setQuoteTime]=useState(0);
  const[issueDetails,setIssueDetails]=useState('');const[verified,setVerified]=useState(false);
  const canAct=useRef(false);const[photoRevision,setPhotoRevision]=useState(0);
  const verifiedScope=useRef('');const attempt=useRef<Attempt|null>(null);const epoch=useRef(0);const authority=useRef(0);const locked=useRef(false);const read=useRef<AbortController|null>(null);
@@ -30,9 +40,9 @@ export function CustomerJourney({id}:{id:string}){
   // Keep draft components mounted during revalidation, but hide them until access is verified.
   canAct.current=false;setVerified(false);setLoading(true);setError('');
   try{const result=await api(`/api/v1/care/journey/${id}`,{signal:controller.signal});if(version!==epoch.current)return;if(!result.account)throw new Error('We could not verify access to this request.');
-   const next=readJourney(result.data,id);const scope=`${id}:${result.account}`;
+   const next=readJourney(result.data,id);const observedAt=Date.now();setQuoteTime(observedAt);const scope=`${id}:${result.account}`;
    if(verifiedScope.current!==scope){authority.current++;attempt.current=null;setUncertain(false);setFiles([]);setPreparing(false);setPhotoRecovery(false);setIssueDetails('');setChosen(null);}
-   else setChosen(current=>next.state==='quotes_ready'?next.quotes.find(quote=>quote.id===current?.id&&quote.status==='issued')||null:null);
+   else setChosen(current=>next.state==='quotes_ready'?next.quotes.find(quote=>quote.id===current?.id&&canSelectQuote(quote,observedAt))||null:null);
    if(!['review','quotes_ready'].includes(next.state)){setPhotoRecovery(false);setFiles([]);setPreparing(false);}
    else if(next.photos.length&&!recovering.current){setFiles([]);setPreparing(false);}
    verifiedScope.current=scope;
@@ -42,6 +52,21 @@ export function CustomerJourney({id}:{id:string}){
  },[id,clearPrivate,setPhotoRecovery]);
  const invalidate=useCallback(()=>{authority.current++;canAct.current=false;epoch.current++;read.current?.abort();},[]);
  useEffect(()=>{const refresh=()=>{void load();};const visible=()=>{if(document.visibilityState==='visible')refresh();};queueMicrotask(refresh);window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);document.addEventListener('visibilitychange',visible);return()=>{invalidate();window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);document.removeEventListener('visibilitychange',visible);};},[load,invalidate]);
+ const availableQuotes=data?.state==='quotes_ready'?data.quotes.filter(quote=>canSelectQuote(quote,quoteTime)):[];
+ const nextExpiry=availableQuotes.reduce((first,quote)=>Math.min(first,Date.parse(quote.expires_at)),Infinity);
+ const updateQuoteTime=useCallback((now:number)=>{
+  setQuoteTime(now);
+  setChosen(current=>current&&canSelectQuote(current,now)?current:null);
+ },[]);
+ useEffect(()=>{
+  if(!Number.isFinite(nextExpiry))return;
+  return scheduleQuoteExpiry(nextExpiry,updateQuoteTime);
+ },[nextExpiry,quoteTime,updateQuoteTime]);
+ function checkCurrentQuote(quote:Quote,now:number){
+  if(canSelectQuote(quote,now))return true;
+  updateQuoteTime(now);
+  return false;
+ }
  async function send(action?:string,payload?:unknown,upload=false){
   if(locked.current||!canAct.current||loading||verifiedScope.current!==`${id}:${account}`||!account||preparing)return;
   if(!attempt.current)attempt.current={key:crypto.randomUUID(),account,action,...(upload?{photos:[...files]}:{body:JSON.stringify({action,payload})})};
@@ -77,8 +102,9 @@ export function CustomerJourney({id}:{id:string}){
   {data&&state&&<div key={`${data.id}:${account}`} hidden={!visible} inert={!visible}>
    <ol className="journey-progress" aria-label="Service progress">{['Review','Quote','Appointment','Service','Complete'].map((label,index)=><li key={label} aria-current={index===state.step?'step':undefined} data-done={index<state.step}><span>{index<state.step?'✓':index+1}</span>{label}</li>)}</ol>
    <section className="journey-status"><p className="eyebrow">{data.request.service==='repair'?'REPAIR':'CLEANING'} · {data.kind==='guest'?'GUEST REQUEST':'GARAGE REQUEST'}</p><h2>{state.title}</h2><p>{state.detail}</p>{data.appointment&&<div className="journey-appointment"><strong>{date(data.appointment.starts_at)}</strong><span>Until {date(data.appointment.ends_at)} · Adelaide time</span><span>{['scheduled','in_progress','completed'].includes(data.state)?'Confirmed appointment':'Proposed appointment — confirmation required'}</span></div>}</section>
-   {data.state==='quotes_ready'&&<section className="journey-section"><div className="journey-section-title"><div><p className="eyebrow">YOUR OPTIONS</p><h2>Choose the care that suits you.</h2></div></div>{!data.quotes.length?<p>There are no current quotes to select. An updated quote is needed before you can request an appointment.</p>:<div className="journey-quote-grid">{data.quotes.filter(q=>q.status==='issued').map(q=><article className="journey-quote" key={q.id}><p className="eyebrow">EXPERT-REVIEWED QUOTE</p><h3>{q.expert_name}</h3><p>{q.expert_description}</p><strong className="journey-price">{money(q.total_price_cents)}</strong><span>Total quoted price</span><p className="journey-scope">{q.scope_summary}</p><dl><dt>Proposed appointment</dt><dd>{date(q.starts_at)}<br/>to {date(q.ends_at)}</dd><dt>Quote valid until</dt><dd>{date(q.expires_at)}</dd></dl><button className="care-entry-button" disabled={busy||uncertain} onClick={()=>setChosen(q)}>Review this quote ↗</button></article>)}</div>}
-   {chosen&&<form className="journey-panel journey-choice" onSubmit={e=>{e.preventDefault();const form=new FormData(e.currentTarget);void send('select_quote',{quote_id:chosen.id,address:form.get('address')});}}><h3>{chosen.expert_name} · {money(chosen.total_price_cents)}</h3><p>{chosen.scope_summary}</p><label className="care-field">Service street address<input name="address" minLength={5} maxLength={250} required autoComplete="street-address" placeholder="Street address for this appointment" disabled={busy||uncertain}/></label><p className="care-help">{data.details.suburb} {data.details.postcode}. Your selected window is a request until operations confirms availability. No payment is taken here.</p><button className="care-entry-button" disabled={busy||uncertain} type="submit">Request this appointment</button><button className="journey-text-button" disabled={busy||uncertain} onClick={()=>setChosen(null)} type="button">Back to quotes</button></form>}</section>}
+   {data.state==='quotes_ready'&&<section className="journey-section"><div className="journey-section-title"><div><p className="eyebrow">YOUR OPTIONS</p><h2>Choose the care that suits you.</h2></div></div>{!availableQuotes.length?<p role="status">There are no current quotes to select. Refresh to check for an updated quote.</p>:<div className="journey-quote-grid">{availableQuotes.map(q=><article className="journey-quote" key={q.id}><p className="eyebrow">EXPERT-REVIEWED QUOTE</p><h3>{q.expert_name}</h3><p>{q.expert_description}</p><strong className="journey-price">{money(q.total_price_cents)}</strong><span>Total quoted price</span><p className="journey-scope">{q.scope_summary}</p><dl><dt>Proposed appointment</dt><dd>{date(q.starts_at)}<br/>to {date(q.ends_at)}</dd><dt>Quote valid until</dt><dd>{date(q.expires_at)}</dd></dl><button className="care-entry-button" disabled={busy||uncertain} onClick={()=>{if(checkCurrentQuote(q,Date.now()))setChosen(q);}}>Review this quote ↗</button></article>)}</div>}
+   {availableQuotes.length>0&&data.quotes.some(q=>q.status==='issued'&&!canSelectQuote(q,quoteTime))&&<p role="status">An earlier quote has expired. You can choose a current quote or refresh for updates.</p>}
+   {chosen&&<form key={chosen.id} className="journey-panel journey-choice" onSubmit={e=>{e.preventDefault();if(!checkCurrentQuote(chosen,Date.now()))return;const form=new FormData(e.currentTarget);void send('select_quote',{quote_id:chosen.id,address:form.get('address')});}}><h3>{chosen.expert_name} · {money(chosen.total_price_cents)}</h3><p>{chosen.scope_summary}</p><label className="care-field">Service street address<input name="address" minLength={5} maxLength={250} required autoComplete="street-address" placeholder="Street address for this appointment" disabled={busy||uncertain}/></label><p className="care-help">{data.details.suburb} {data.details.postcode}. Your selected window is a request until operations confirms availability. No payment is taken here.</p><button className="care-entry-button" disabled={busy||uncertain} type="submit">Request this appointment</button><button className="journey-text-button" disabled={busy||uncertain} onClick={()=>setChosen(null)} type="button">Back to quotes</button></form>}</section>}
    {selected&&<section className="journey-panel"><p className="eyebrow">YOUR SELECTED EXPERT</p><h2>{selected.expert_name}</h2><strong className="journey-price">{money(selected.total_price_cents)}</strong><p>{selected.scope_summary}</p><p>{data.details.address} {data.details.suburb} {data.details.postcode}</p><p className="care-help">No payment has been taken through Skycar.</p></section>}
    <div className="journey-columns"><section className="journey-panel"><p className="eyebrow">THE WORK</p><h2>Your request</h2><p className="journey-description">{data.request.description}</p><div className="journey-private-photos">{data.photos.map(slot=><PrivateJourneyPhoto key={`${account}:${slot}:${photoRevision}`} id={id} slot={slot} account={account}/>)}</div>
    {['review','quotes_ready'].includes(data.state)&&<>
