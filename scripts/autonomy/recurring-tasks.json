@@ -10,12 +10,12 @@
     {
       "task_id": "customer-refresh-status-v1",
       "budget_cents": 100,
-      "issue": 90
+      "issue": 165
     },
     {
       "task_id": "technician-completion-photo-hint-v1",
       "budget_cents": 100,
-      "issue": 101
+      "issue": 166
     }
   ],
   "integrations": [

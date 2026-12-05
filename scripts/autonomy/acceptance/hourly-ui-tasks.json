@@ -1,15 +1,15 @@
 {
   "customer-refresh-status-v1": {
-    "issue": 90,
+    "issue": 165,
     "title": "Announce customer request refresh results",
     "path": "src/features/care/journey/customer.tsx",
-    "before": "<span>{loading?'Checking your request…':visible?'Latest recorded status':'Request unavailable'}</span>",
-    "after": "<span role=\"status\">{loading?'Checking your request…':visible?'Latest recorded status':'Request unavailable'}</span>",
+    "before": "<span>{loading?'Checking your request\u2026':visible?'Latest recorded status':'Request unavailable'}</span>",
+    "after": "<span role=\"status\">{loading?'Checking your request\u2026':visible?'Latest recorded status':'Request unavailable'}</span>",
     "baseline_sha256": "a71afaef18d293d64d5627510a448fa052a502a9c61d87946526f56a2c0e195d",
     "candidate_sha256": "fbd7b7f0ef8ccc4a9dd5b9821c4dc1cf53541d88604334bb3f41705f2c1162cd"
   },
   "technician-completion-photo-hint-v1": {
-    "issue": 101,
+    "issue": 166,
     "title": "Explain how to enable Complete work",
     "path": "src/features/technician/inbox.tsx",
     "before": "          <form key={`${account}:${id}:complete`}",

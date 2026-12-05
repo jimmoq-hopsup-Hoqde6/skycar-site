@@ -37,8 +37,8 @@ class TrialGitHub(GitHub):
                 return deepcopy(self.matches)
             if path == dispatch.PREFIX + '/pulls/136/reviews?per_page=100':
                 return deepcopy(self.original_reviews)
-            if path == dispatch.PREFIX + '/issues/101':
-                return {'number': 101, 'state': 'open', 'labels': [
+            if path == dispatch.PREFIX + '/issues/166':
+                return {'number': 166, 'state': 'open', 'labels': [
                     {'name': 'agent-approved'}, {'name': 'skycar-task:' + SECOND}]}
         return super().request(method, path, body)
 
@@ -47,7 +47,7 @@ class HourlyUITrialTests(unittest.TestCase):
     def test_committed_queue_and_real_observers(self):
         queue = dispatch.read_config(ROOT, subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip())
         batch = [row for row in queue['tasks'] if row['task_id'] in hourly_ui_tasks.TASKS]
-        self.assertEqual([(r['task_id'], r['issue'], r['budget_cents']) for r in batch], [(FIRST, 90, 100), (SECOND, 101, 100)])
+        self.assertEqual([(r['task_id'], r['issue'], r['budget_cents']) for r in batch], [(FIRST, 165, 100), (SECOND, 166, 100)])
         for task_id in (FIRST, SECOND):
             task, probe, command = executor_tasks.acceptance(task_id)
             self.assertEqual(executor_tasks.select(task_id).write_paths, (task.path,))
@@ -86,7 +86,7 @@ class HourlyUITrialTests(unittest.TestCase):
 
     def test_scheduled_selection_waits_for_accepted_first_and_idles_after_second(self):
         config = {'version':1, 'enabled': True, 'integrations':[], 'tasks':[
-            {'task_id':FIRST, 'issue':90, 'budget_cents':100}, {'task_id':SECOND, 'issue':101, 'budget_cents':100}]}
+            {'task_id':FIRST, 'issue':165, 'budget_cents':100}, {'task_id':SECOND, 'issue':166, 'budget_cents':100}]}
         history = state(published(FIRST))
         gh = TrialGitHub()
         env = {'GITHUB_EVENT_NAME':'schedule','GITHUB_REPOSITORY':dispatch.REPOSITORY,
