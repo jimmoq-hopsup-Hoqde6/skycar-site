@@ -52,6 +52,32 @@ def _decimal(value):
 
 def validate_release(entry):
     release = entry.get('release')
+    if type(release) is dict and release.get('kind') == 'reviewed_pre_session_failure':
+        fields = {'kind', 'released_by_run_id', 'failed_run_conclusion', 'observed_spend_cents',
+                  'limit_cents', 'verified_at_utc', 'proof'}
+        proof = release.get('proof')
+        proof_fields = {'manifest_sha256', 'artifact_id', 'artifact_digest', 'approval_sha256',
+                        'log_sha256', 'failed_source_sha', 'no_session_create_requested'}
+        if (set(release) != fields or type(proof) is not dict or set(proof) != proof_fields
+                or not isinstance(release['released_by_run_id'], str)
+                or not re.fullmatch(r'[1-9][0-9]*', release['released_by_run_id'])
+                or release['released_by_run_id'] == entry['run_id']
+                or release['failed_run_conclusion'] != 'failure'
+                or type(release['observed_spend_cents']) is not int
+                or type(release['limit_cents']) is not int
+                or not 0 <= release['observed_spend_cents'] < release['limit_cents'] <= MAX_CENTS
+                or not isinstance(release['verified_at_utc'], str)
+                or any(type(proof[k]) is not str or not re.fullmatch(r'[a-f0-9]{64}', proof[k])
+                       for k in ('manifest_sha256', 'approval_sha256', 'log_sha256'))
+                or type(proof['failed_source_sha']) is not str
+                or not re.fullmatch(r'[a-f0-9]{40}', proof['failed_source_sha'])
+                or type(proof['artifact_id']) is not int or proof['artifact_id'] <= 0
+                or type(proof['artifact_digest']) is not str
+                or not re.fullmatch(r'sha256:[a-f0-9]{64}', proof['artifact_digest'])
+                or proof['no_session_create_requested'] is not True
+                or 'artifact_sha256' in entry or 'session_id' in entry):
+            raise PilotError('Invalid reviewed pre-session release evidence')
+        return  # Distinct proof of no creation request; never fabricate a session ID/404.
     # Two shapes: the session was seen then confirmed 404 (automatic), or, after the
     # reservation month closed, owner dashboard reconciliation backed by final
     # provider costs and a provider session listing (session_absent_confirmed False).
