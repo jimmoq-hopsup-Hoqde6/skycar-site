@@ -16,7 +16,7 @@ import bounded_coding_pilot as pilot
 from executor_diagnostics import diagnostic_gate, safe_failure
 from executor_billing import ProviderBilling
 from executor_github import GitHub, GitHubError, PREFIX
-from executor_ledger import Ledger, SETTLE_AFTER_HOURS, month_now
+from executor_ledger import Ledger, SETTLE_AFTER_HOURS, SETTLE_STABLE_HOURS, month_capacity_used, month_now, settle
 from executor_build_guard import policy_digest, require_build_attestation, owner_acceptance_marker
 from executor_unattended import require_execution_environment
 from executor_validation import read_json, validate, validate_run, verify_validation
@@ -430,14 +430,17 @@ def settleable_runs(github, state, month, cutoff):
             except Exception:
                 continue
             task, sha = key.split('@')
-            if (pr.get('number') != number or not str(pr.get('head', {}).get('ref', '')).startswith(f'agent/{task}/')
+            if (pr.get('number') != number or pr.get('base', {}).get('ref') != 'main'
+                    or pr.get('head', {}).get('ref') != f'agent/{task}/{sha[:12]}'
+                    or pr['head'].get('sha') != entry['candidate_commit']
+                    or (pr['head'].get('repo') or {}).get('full_name') != pilot.REPOSITORY
                     or created.utcoffset() != timedelta(0) or created > cutoff):
                 continue
             keys.append(key)
         return keys
 
 
-def settlement_reading(github, billing, project, state, read_at_utc):
+def settlement_reading(github, billing, project, state, read_at_utc, *, clock=None):
     """Fixed-window spend reading for runs eligible to settle, or None.
 
     The window ends at today's UTC midnight, so runs after it cannot change the
@@ -445,17 +448,59 @@ def settlement_reading(github, billing, project, state, read_at_utc):
     readings of the same window, SETTLE_STABLE_HOURS apart, are identical."""
     now = datetime.fromisoformat(read_at_utc)
     month = now.strftime('%Y-%m')
-    window_end = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    month_start = window_end.replace(day=1)
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    month_start = today.replace(day=1)
+    candidate = state.get('settlement_candidates', {}).get(month)
+    window_end = datetime.fromisoformat(candidate['window_end_utc']) if candidate else today
+    if window_end > today:
+        raise pilot.PilotError('Settlement window is in the future')
     if window_end <= month_start:
         return None
     tasks = settleable_runs(github, state, month, window_end - timedelta(hours=SETTLE_AFTER_HOURS))
+    if candidate and not set(candidate['tasks']) <= set(tasks):
+        raise pilot.PilotError('Cannot reverify the pending settlement tasks')
     if not tasks:
+        return None
+    utc_now = clock or (lambda: datetime.now(timezone.utc))
+    started = utc_now()
+    if candidate and started < datetime.fromisoformat(candidate['first_read_at_utc']) + timedelta(hours=SETTLE_STABLE_HOURS):
         return None
     with diagnostic_gate('billing_verification'):
         spend = billing.window_spend_cents(project, month_start, window_end)
+    finished = utc_now()
+    if (not now <= started <= finished or finished.strftime('%Y-%m') != month):
+        raise pilot.PilotError('Settlement clock or UTC billing month changed')
+    # The next confirming read must START six hours after this read FINISHED.
     return {'observed_spend_cents': spend, 'window_end_utc': window_end.isoformat(),
-            'read_at_utc': read_at_utc, 'tasks': tasks}
+            'read_at_utc': finished.isoformat(), 'tasks': tasks}
+
+
+def checkpoint_budget(sha, project, github, billing):
+    """Collect a provider observation without reserving work or invoking a model."""
+    run_id = workflow_context(sha, enabled=False)
+    if (os.environ.get('GITHUB_EVENT_NAME') != 'workflow_dispatch'
+            or os.environ.get('GITHUB_WORKFLOW_REF') != pilot.REPOSITORY
+                + '/.github/workflows/skycar-technician-executor.yml@refs/heads/main'
+            or os.environ.get('SKYCAR_EXECUTOR_ENABLED') != 'false' or github.main() != sha):
+        raise pilot.PilotError('Checkpoint requires manual dispatch on stopped protected main')
+    github.environment()
+    ledger = Ledger(github, project)
+    parent, state = ledger.load()
+    if state['active'] is not None:
+        raise pilot.PilotError('Active reservation blocks settlement')
+    now = datetime.now(timezone.utc)
+    month = now.strftime('%Y-%m')
+    reading = settlement_reading(github, billing, project, state, now.isoformat())
+    updated = settle(state, month, reading, run_id)
+    if updated != state:
+        if github.main() != sha or month_now() != month:
+            raise pilot.PilotError('Checkpoint source or month changed')
+        ledger.save(parent, updated)
+    return {'status': 'budget_checkpoint_NO_CODING', 'changed': updated != state,
+            'month': month, 'reservation_history_cents': updated['months'].get(month, 0),
+            'capacity_used_cents': month_capacity_used(updated, month),
+            'pending_observation': updated.get('settlement_candidates', {}).get(month),
+            'confirmed_settlement': updated.get('settlements', {}).get(month)}
 
 
 def coding_run(root, sha, task_id, project, cents, token, output, github, coding_client, billing):
@@ -607,7 +652,7 @@ def publish(root, sha, task_id, project, cents, token, evidence, validation, git
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation',choices=('preflight','control-preflight','initialize-ledger','verify-billing','release-reservation',
+    parser.add_argument('operation',choices=('preflight','control-preflight','initialize-ledger','verify-billing','checkpoint-budget','release-reservation',
                                              'reconcile-reservation','execute','validate','publish'))
     parser.add_argument('--release-run-id',default='')
     parser.add_argument('--root',type=Path,default=Path.cwd())
@@ -635,7 +680,9 @@ def main():
                     'project_id':args.project_id,'budget_cents':args.budget_cents,'request_fingerprint':token,
                     'read_paths':spec.read_paths,'write_paths':spec.write_paths,
                     'build_policy_sha256':policy_digest(args.root,args.sha),
-                    'publication':('Requires current independent security attestation or one-run owner risk acceptance '
+                    'publication':('Requires current D-011 standing authorization naming this assignment'
+                                   if args.task == 'technician-dated-hours-guidance-v1' else
+                                   'Requires current independent security attestation or one-run owner risk acceptance '
                                    '(D-010, maximum 300 cents, unverified external build risk acknowledged); '
                                    'D-009 is not valid for this task'
                                    if args.task == 'auth-workspace-landing-v1' else
@@ -652,11 +699,11 @@ def main():
             if gh.main()!=args.sha:raise pilot.PilotError('Main advanced')
             Ledger(gh,args.project_id).initialize()
             result={'status':'ledger_initialized_NOT_ACTIVE'}
-        elif args.operation=='verify-billing':
+        elif args.operation in ('verify-billing', 'checkpoint-budget'):
             workflow_context(args.sha, enabled=False)
             with diagnostic_gate('coding_key'):
                 # The documented check is billing AND coding key; never report success without both.
-                if not os.environ.get('SKYCAR_OPENAI_CODING_KEY'):
+                if args.operation == 'verify-billing' and not os.environ.get('SKYCAR_OPENAI_CODING_KEY'):
                     raise pilot.PilotError('Coding credential required for the billing-and-key check')
             with diagnostic_gate('credentials'):
                 from openai import OpenAI
@@ -666,12 +713,16 @@ def main():
                     raise pilot.PilotError('Selected organization and billing-read credential required')
                 with OpenAI(admin_api_key=key, organization=org, base_url='https://api.openai.com/v1',
                             max_retries=BILLING_READ_RETRIES, timeout=20) as admin:
-                    result = verify_billing_only(args.sha, args.project_id, args.budget_cents,
-                        GitHub(os.environ.get('GH_TOKEN')), ProviderBilling(admin))
-                with OpenAI(api_key=os.environ['SKYCAR_OPENAI_CODING_KEY'], project=args.project_id,
-                            organization=org, base_url='https://api.openai.com/v1',
-                            max_retries=2, timeout=20) as coder:
-                    result['coding_key'] = verify_coding_key(coder)
+                    gh, billing = GitHub(os.environ.get('GH_TOKEN')), ProviderBilling(admin)
+                    if args.operation == 'checkpoint-budget':
+                        result = checkpoint_budget(args.sha, args.project_id, gh, billing)
+                    else:
+                        result = verify_billing_only(args.sha, args.project_id, args.budget_cents, gh, billing)
+                if args.operation == 'verify-billing':
+                    with OpenAI(api_key=os.environ['SKYCAR_OPENAI_CODING_KEY'], project=args.project_id,
+                                organization=org, base_url='https://api.openai.com/v1',
+                                max_retries=2, timeout=20) as coder:
+                        result['coding_key'] = verify_coding_key(coder)
         elif args.operation=='release-reservation':
             with diagnostic_gate('credentials'):
                 from openai import OpenAI

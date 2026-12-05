@@ -3,9 +3,9 @@
   "enabled": true,
   "tasks": [
     {
-      "task_id": "month-one-handoff-v1",
-      "budget_cents": 10,
-      "issue": 151
+      "task_id": "technician-dated-hours-guidance-v1",
+      "budget_cents": 100,
+      "issue": 101
     }
   ],
   "integrations": [

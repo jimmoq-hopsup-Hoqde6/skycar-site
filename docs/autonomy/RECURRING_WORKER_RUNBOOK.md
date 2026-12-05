@@ -135,3 +135,47 @@ This is a reviewed explicit exception, not general patch-equivalence inference.
 The updated153 head still needs its own exact-head formal human review, passing
 core checks and merged ancestry. This control correction also requires review
 and final integration before owner standing authorization is prepared.
+
+## December 5 handoff for issue #101
+
+Recovery run [47452852840](https://github.com/jimmoq-hopsup-Hoqde6/skycar-site/actions/runs/47452852840)
+released the active lock. The old canary is permanently consumed.
+The ledger retained 497 cents of December reservations. Of that amount, 487 cents
+belong to two published drafts, #136 and #146. The remaining 10 cents stay
+reserved for the released canary. The recovery observed 149 cents of project
+spend at 00:17 UTC on December 5. Provider charges can arrive later.
+
+The proposed next assignment is `technician-dated-hours-guidance-v1` on #101.
+It corrects the Dated exceptions paragraph on the technician availability form.
+The form already preserves all saved windows when their first window is left
+alone. Editing that window replaces the list. The trusted validator checks the
+visible paragraph in source and the digest of the entire file. Review the
+rendered form and normal application checks on the eventual draft. This one
+assignment proposes a 100 US cent internal reservation, subject to the existing
+500-cent aggregate ledger ceiling and the dedicated provider project limit.
+Actual charges can exceed the internal reservation.
+
+1. Independently review this controller and all required checks, then merge the
+   accepted source through normal branch protection. Keep the master switch off
+   and the existing required environment reviewer for budget checkpoints.
+2. On current protected main, dispatch **Skycar protected coding job** with
+   operation **checkpoint-budget** and its exact approved SHA. The task, budget
+   and fingerprint inputs do not determine any checkpoint amount. The protected
+   job reads provider costs for the dedicated project and writes observations to
+   the existing ledger. The run output reports the UTC window, first observation,
+   history and effective capacity. An active run or a moved ledger parent blocks
+   the update. It uses only the billing-read provider credential.
+3. Repeat the protected checkpoint at least six hours after a persisted first
+   observation. The next observation reuses the same UTC window across midnight
+   within the month. Changed costs restart the six-hour wait. A confirmed
+   settlement counts the observed window spend plus one cent and keeps released
+   tasks at full reservation. Check the actual capacity and fresh provider
+   headroom before admission. Two identical observations are an estimate, subject
+   to the existing late-charge policy.
+4. After independent acceptance and sufficient capacity, apply only the task
+   label `skycar-task:technician-dated-hours-guidance-v1` to #101 alongside
+   `agent-approved`. The owner can then record D-011 for this single task and
+   the final merged policy digest, with maximum run reservation 100 cents and
+   current project-cap confirmation. The existing canary authorization cannot
+   start this task. Use the reviewed no-tap settings and observe one draft and
+   the next idle wake-up. Independent product review precedes merge.

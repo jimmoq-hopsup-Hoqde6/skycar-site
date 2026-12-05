@@ -108,3 +108,29 @@ class RecurringCanaryDockerTests(unittest.TestCase):
             self.assertEqual(receipt['acceptance_cases'],list(canary_acceptance.CASES))
             self.assertEqual(receipt['network'],'none')
             self.assertEqual(receipt['credentials'],'none')
+
+
+@unittest.skipUnless(os.environ.get('SKYCAR_DOCKER_TESTS') == '1', 'Requires isolated Docker CI')
+class TechnicianGuidanceDockerTests(unittest.TestCase):
+    def test_trusted_observer_reads_the_correct_paragraph_in_isolation(self):
+        import subprocess
+        import tempfile
+        import availability_guidance as task
+        from executor_validation import IMAGE, run_container
+
+        root = Path(__file__).resolve().parents[2]
+        base = (root / task.PATH).read_text()
+        content = base.replace(task.OLD, task.NEW, 1)
+        challenges = task.challenges()
+        subprocess.run(['docker', 'pull', IMAGE], check=True, capture_output=True, timeout=180)
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp) / 'candidate'
+            target = work / task.PATH
+            target.parent.mkdir(parents=True)
+            target.write_text(content)
+            log = Path(tmp) / 'observer.json'
+            acceptance = root / 'scripts/autonomy/acceptance'
+            run_container(work, acceptance, log, task.TEST_COMMAND)
+            run_container(work, acceptance, log, task.TEST_COMMAND[:-1], json.dumps(challenges).encode())
+            self.assertEqual(task.verify_responses(challenges, json.loads(log.read_text()))['cases_passed'],
+                             list(task.CASES))
