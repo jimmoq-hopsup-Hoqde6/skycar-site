@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readTechnicianCommand,readTechnicianCommandResult,readOwnTechnicianQuotes,quotePriceCents,quoteInstant} from '../../src/domain/technician/commands.mjs';
+import {readTechnicianCommand,readTechnicianCommandResult,readOwnTechnicianQuotes,quotePriceCents,quoteInstant,quoteTimeOptions} from '../../src/domain/technician/commands.mjs';
 import {readTechnicianDetail} from '../../src/domain/technician/inbox.mjs';
 import {createTechnicianHandlers,technicianFault,requireTechnicianAccount} from '../../src/server/technician/http.mjs';
 const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',account='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',quoteId='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -11,6 +11,35 @@ function request(body=command,headers={},path=`/api/v1/technician/jobs/${id}`){r
 test('technician command accepts documented commands and server-owned identity is not client input',()=>{
  assert.equal(readTechnicianCommand(command),command);assert.deepEqual(readTechnicianCommand({action:'decline',payload:{}}),{action:'decline',payload:{}});
  for(const v of [{...command,actor:account},{...command,id},{action:'confirm',payload:{}},{action:'decline',payload:{reason:'x'}},{...command,payload:{...payload,expert_id:account}}])assert.throws(()=>readTechnicianCommand(v));
+});
+test('quote entry resolves only real device-local times, including half-hour clock changes',()=>{
+ const originalZone=process.env.TZ;
+ try {
+  process.env.TZ='Australia/Adelaide';
+  assert.deepEqual(quoteTimeOptions('2027-10-03T02:30'),[]);
+  assert.throws(()=>quoteInstant('2027-10-03T02:30'),/skipped/);
+  assert.equal(quoteInstant('2027-10-03T03:30'),'2027-10-02T17:00:00.000Z');
+
+  const repeated='2027-04-04T02:30';
+  const first='2027-04-03T16:00:00.000Z',second='2027-04-03T17:00:00.000Z';
+  assert.deepEqual(quoteTimeOptions(repeated),[first,second]);
+  assert.throws(()=>quoteInstant(repeated),/Choose/);
+  assert.throws(()=>quoteInstant(repeated,'2027-04-03T18:00:00.000Z'),/Choose/);
+  assert.equal(quoteInstant(repeated,first),first);
+  assert.equal(quoteInstant(repeated,second),second);
+  assert.equal(quoteInstant('2027-04-04T02:30:00+09:30'),second);
+
+  process.env.TZ='Australia/Lord_Howe';
+  assert.deepEqual(quoteTimeOptions('2027-04-04T01:45'),['2027-04-03T14:45:00.000Z','2027-04-03T15:15:00.000Z']);
+  assert.deepEqual(quoteTimeOptions('2027-10-03T02:15'),[]);
+  process.env.TZ='UTC';
+  assert.equal(quoteInstant(repeated),'2027-04-04T02:30:00.000Z');
+  assert.equal(quoteInstant('2027-04-04T02:30:45.125'),'2027-04-04T02:30:45.125Z');
+  assert.deepEqual(quoteTimeOptions('2027-02-30T10:00'),[]);
+ } finally {
+  if(originalZone===undefined)delete process.env.TZ;
+  else process.env.TZ=originalZone;
+ }
 });
 test('technician proposal validates cents and bounded exact appointment instants',()=>{
  for(const change of [{scope_summary:'short'},{scope_summary:null},{total_price_cents:1.5},{total_price_cents:0},{total_price_cents:100000001},{total_price_cents:'49500'},{expires_at:'2030-01-03T00:00:00Z'},{starts_at:'2030-01-02T00:00'},{ends_at:payload.starts_at},{ends_at:'2030-01-10T00:00:00Z'},{ends_at:'infinity'}])assert.throws(()=>readTechnicianCommand({...command,payload:{...payload,...change}}));

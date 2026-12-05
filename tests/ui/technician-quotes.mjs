@@ -8,7 +8,7 @@ const server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','
 try{
  let ready=false;for(let i=0;i<150;i++){try{if((await fetch(origin)).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,100));}assert.ok(ready);
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
- const tech=await browser.newPage({viewport:{width:390,height:844},timezoneId:'Australia/Adelaide'}),customer=await browser.newPage({viewport:{width:390,height:844},timezoneId:'Australia/Adelaide'});
+ const tech=await browser.newPage({viewport:{width:390,height:844},timezoneId:'Australia/Adelaide'}),customer=await browser.newPage({viewport:{width:390,height:844},timezoneId:'Australia/Brisbane'});
  const errors=[];for(const page of [tech,customer]){page.setDefaultTimeout(10000);page.on('pageerror',e=>errors.push(e.message));}
  let account=accountA,state='review',invited=true,quotes=[],failAfterSave=false,denial=0,changedWrite=false,sequence=0;const commands=[],stored=new Map();
  const profile=()=>({expert_id:account,business_name:account===accountA?'Synthetic Quote Expert':'Other Scoped Expert',description:'Synthetic mobile repair specialist.',services:['repair'],postcodes:['5000'],insurance_valid_until:'2030-12-31'});
@@ -37,8 +37,11 @@ try{
   if(route.request().method()==='POST'){const body=route.request().postDataJSON();assert.equal(body.action,'select_quote');assert.equal(body.payload.quote_id,quotes.find(q=>q.status==='issued').id);state='booking_requested';quotes=quotes.map(q=>({...q,status:q.id===body.payload.quote_id?'selected':q.status==='issued'?'withdrawn':q.status}));return route.fulfill({json:{data:{id,state,replayed:false}},headers:{'X-Skycar-Account':'guest:'+id}});}
   return route.fulfill({json:{data:{id,kind:'guest',state,revision:1,request:{vehicle:'Toyota Corolla 2020',service:'repair',description:'Private bumper scratch',created_at:now},details:{name:'Private Owner',phone:'0400000000',suburb:'Adelaide',postcode:'5000',...(!['review','quotes_ready'].includes(state)?{address:'1 Test Street'}:{})},quotes,selected_quote_id:quotes.find(q=>q.status==='selected')?.id||null,appointment:['review','quotes_ready'].includes(state)?null:{starts_at:appointmentStart,ends_at:end},events:!invited?[{id:1,type:'quote_withdrawn',occurred_at:now}]:[],photos:[],completion_photos:[],completion_review:{state:state==='completed'?'awaiting_review':null}}},headers:{'X-Skycar-Account':'guest:'+id}});
  });
- const local=value=>new Date(new Date(value).getTime()+630*60000).toISOString().slice(0,16);
- async function fill(){await tech.getByLabel('Work and inspection scope').fill('Inspect and repair the visible bumper scratch.');await tech.getByLabel('Total quote price (AUD)').fill('495.00');await tech.getByLabel('Quote valid until').fill(local(expiry));await tech.getByLabel('Proposed appointment start').fill(local(start));await tech.getByLabel('Proposed appointment end').fill(local(end));}
+ const local=value=>tech.evaluate(instant=>{
+  const date=new Date(instant);
+  return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
+ },value);
+ async function fill(){await tech.getByLabel('Work and inspection scope').fill('Inspect and repair the visible bumper scratch.');await tech.getByLabel('Total quote price (AUD)').fill('495.00');await tech.getByLabel('Quote valid until').fill(await local(expiry));await tech.getByLabel('Proposed appointment start').fill(await local(start));await tech.getByLabel('Proposed appointment end').fill(await local(end));}
  await tech.goto(`${origin}/technician/jobs/${id}`);await tech.getByRole('heading',{name:'Propose your work and appointment'}).waitFor();await fill();failAfterSave=true;await tech.getByRole('button',{name:'Send proposal to customer'}).click();await tech.getByRole('button',{name:'Retry same action'}).waitFor();
  assert.equal(await tech.getByRole('button',{name:'Send proposal to customer'}).isDisabled(),true);await tech.evaluate(()=>window.dispatchEvent(new Event('focus')));await tech.getByRole('button',{name:'Retry same action'}).waitFor();await tech.getByRole('button',{name:'Retry same action'}).click();await tech.getByRole('heading',{name:'Your saved proposals'}).waitFor();assert.equal(commands.length,2);assert.deepEqual(commands[0],commands[1]);assert.equal(quotes.length,1);
  await customer.goto(`${origin}/care/journey/${id}`);await customer.getByRole('heading',{name:'Choose the care that suits you.'}).waitFor();assert.equal(await customer.getByText('$495.00',{exact:true}).count(),1);await customer.getByRole('button',{name:'Review this quote ↗'}).click();await customer.getByLabel('Service street address').fill('1 Test Street');await customer.getByRole('button',{name:'Request this appointment'}).click();await customer.getByRole('heading',{name:'Your appointment is requested'}).waitFor();
@@ -60,6 +63,54 @@ try{
  }
  denial=0;changedWrite=false;account=accountA;await tech.reload();await fill();account=accountB;await tech.evaluate(()=>window.dispatchEvent(new Event('focus')));await tech.getByRole('heading',{name:'Other Scoped Expert'}).waitFor();assert.equal(await tech.getByLabel('Work and inspection scope').inputValue(),'','account switch drops private draft');
  for(const width of [320,390,1440]){await tech.setViewportSize({width,height:900});assert.equal(await tech.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
+
+ // Quote entry uses the device timezone. Never silently shift or guess a clock-change time.
+ account=accountA;state='review';quotes=[];await tech.reload();await fill();
+ await tech.clock.setFixedTime(new Date('2027-03-01T00:00:00Z'));
+ await customer.clock.setFixedTime(new Date('2027-03-01T00:00:00Z'));
+ const expires=tech.getByLabel('Quote valid until',{exact:true});
+ const starts=tech.getByLabel('Proposed appointment start',{exact:true});
+ const ends=tech.getByLabel('Proposed appointment end',{exact:true});
+ const submit=tech.getByRole('button',{name:'Send proposal to customer'});
+ const beforeClockChange=commands.length;
+ await expires.fill('2027-10-03T01:30');
+ await starts.fill('2027-10-03T02:30');
+ await ends.fill('2027-10-03T04:30');
+ await submit.click();
+ await tech.getByText(/This time is skipped/).waitFor({timeout:3000});
+ assert.equal(commands.length,beforeClockChange,'a skipped time cannot send a proposal');
+ assert.equal(await starts.evaluate(input=>input.validity.customError),true);
+
+ await expires.fill('2027-04-04T01:45');
+ await starts.fill('2027-04-04T02:30');
+ await ends.fill('2027-04-04T03:30');
+ const occurrence=tech.getByRole('combobox',{name:'Proposed appointment start occurrence'});
+ await tech.setViewportSize({width:320,height:844});
+ assert.equal(await tech.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await submit.click();
+ assert.equal(await occurrence.evaluate(select=>select.validity.valueMissing),true);
+ assert.equal(commands.length,beforeClockChange,'a repeated time needs an explicit choice');
+
+ for(const [choice,expected,offset] of [
+  ['First','2027-04-03T16:00:00.000Z','GMT+10:30'],
+  ['Second','2027-04-03T17:00:00.000Z','GMT+09:30'],
+ ]){
+  await occurrence.selectOption({label:`${choice} occurrence (${offset})`});
+  const posted=tech.waitForRequest(req=>req.method()==='POST'&&req.url().endsWith('/'+id));
+  await submit.click();
+  assert.equal((await posted).postDataJSON().payload.starts_at,expected);
+  await tech.getByText('Your proposal is saved for the customer to review. The appointment is not confirmed.').waitFor();
+  await tech.getByRole('heading',{name:'Your saved proposals'}).waitFor();
+  const display=`2:30 am ${offset}`;
+  await tech.locator('.technician-saved-quote').first().getByText(display,{exact:false}).waitFor();
+  await customer.goto(`${origin}/care/journey/${id}`);
+  await customer.getByRole('article').getByText(display,{exact:false}).waitFor();
+ }
+
+ await starts.fill('2027-04-04T03:15');
+ assert.equal(await occurrence.count(),0);
+ await starts.fill('2027-04-04T02:30');
+ assert.equal(await occurrence.inputValue(),'','changing the time clears the previous occurrence');
  await tech.setViewportSize({width:390,height:844});await mkdir('.garage-qa',{recursive:true});await tech.screenshot({path:'.garage-qa/technician-quote-mobile.png',fullPage:true});assert.deepEqual(errors,[]);
- console.log('PASS: technician quote/exact retry → same customer proposal/selection → shared requested/confirmed/in-progress state and exact start retry, decline withdrawal, denied writes/account-switch clearing, responsive forms (mock API).');
+ console.log('PASS: technician quote/exact retry → same customer proposal/selection → shared job state and exact start retry, decline withdrawal, account-switch clearing, skipped and repeated quote times, cross-zone Adelaide display and responsive forms (mock API).');
 }finally{await browser?.close();server.kill('SIGTERM');}

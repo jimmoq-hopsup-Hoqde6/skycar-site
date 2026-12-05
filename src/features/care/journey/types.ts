@@ -19,7 +19,11 @@ export function readJourney(value:unknown,id:string):Journey {
  return d;
 }
 export const money=(cents:number)=>new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD'}).format(cents/100);
-export const date=(value:string)=>new Date(value).toLocaleString('en-AU',{dateStyle:'medium',timeStyle:'short',timeZone:'Australia/Adelaide'});
+const adelaideDateTime=new Intl.DateTimeFormat('en-AU',{
+ day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',
+ timeZone:'Australia/Adelaide',timeZoneName:'longOffset',
+});
+export const date=(value:string)=>adelaideDateTime.format(new Date(value));
 export class JourneyApiError extends Error {constructor(message:string,public status:number,public retryable:boolean){super(message);}}
 export async function api(path:string,options:RequestInit={}) {
  let response:Response;
