@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlencode
 import re
 import sys
 
@@ -136,16 +137,49 @@ def _required_checks(github, head):
                 'Accepted head has a pending, skipped or failed GitHub Actions check')
 
 
-def _published_integration(github, entry, main, adopted):
+# These trial tasks may use a companion PR so the full checks can run on the
+# independently reviewed commit. All earlier adoptions retain their explicit pins.
+TRIAL_COMPANION_TASKS = frozenset({'technician-dated-hours-guidance-v1',
+                                  'customer-refresh-status-v1', 'technician-completion-photo-hint-v1'})
+
+
+def _trial_integration(github, original, candidate):
+    number = original['number']
+    branch = f'integration/agent-pr-{number}'
+    query = urlencode({'state': 'closed', 'base': 'main',
+                       'head': REPOSITORY.split('/')[0] + ':' + branch, 'per_page': 2})
+    matches = github.request('GET', PREFIX + '/pulls?' + query)
+    require(type(matches) is list and len(matches) <= 1, 'Ambiguous trial integration')
+    if not matches:
+        return original
+    item = matches[0]
+    require(type(item) is dict and type(item.get('number')) is int and item['number'] > 0
+            and item['number'] != number, 'Invalid trial integration number')
+    pull = github.request('GET', PREFIX + '/pulls/' + str(item['number']))
+    require(type(pull) is dict and pull.get('number') == item['number']
+            and pull.get('head', {}).get('ref') == branch
+            and pull['head'].get('sha') == candidate
+            and pull['head'].get('repo', {}).get('full_name') == REPOSITORY
+            and pull.get('base', {}).get('repo', {}).get('full_name') == REPOSITORY,
+            'Trial integration must preserve the exact published commit')
+    _formal_review(github, original, candidate)
+    return pull
+
+
+def _published_integration(github, entry, main, adopted, *, task_id=None):
     original_number, candidate = entry['draft_pr'], entry['candidate_commit']
     original = github.request('GET', PREFIX + '/pulls/' + str(original_number))
     require(type(original) is dict and original.get('number') == original_number
             and original.get('head', {}).get('sha') == candidate,
             'Published draft identity differs from durable evidence')
     record = adopted.get(original_number, {})
-    accepted_number = record.get('integration_pr', original_number)
-    pull = (original if accepted_number == original_number else
-            github.request('GET', PREFIX + '/pulls/' + str(accepted_number)))
+    if not record and task_id in TRIAL_COMPANION_TASKS:
+        pull = _trial_integration(github, original, candidate)
+        accepted_number = pull['number']
+    else:
+        accepted_number = record.get('integration_pr', original_number)
+        pull = (original if accepted_number == original_number else
+                github.request('GET', PREFIX + '/pulls/' + str(accepted_number)))
     require(type(pull) is dict and pull.get('number') == accepted_number
             and pull.get('merged') is True and pull.get('state') == 'closed'
             and pull.get('draft') is False and pull.get('base', {}).get('ref') == 'main'
@@ -200,9 +234,9 @@ def require_recurring_admission(github, project, task_id, *, integrations=None):
     main = github.main()
     require(type(main) is str and re.fullmatch(SHA, main), 'Invalid current main')
     adopted = integrations_map(HISTORICAL_INTEGRATIONS if integrations is None else integrations)
-    for entry in state['tasks'].values():
+    for key, entry in state['tasks'].items():
         if entry['phase'] == 'published':
-            _published_integration(github, entry, main, adopted)
+            _published_integration(github, entry, main, adopted, task_id=key.partition('@')[0])
         elif entry['phase'] != 'released':
             raise PilotError('Unresolved execution blocks recurring work')
     return state

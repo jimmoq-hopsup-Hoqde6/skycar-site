@@ -6,6 +6,16 @@
       "task_id": "technician-dated-hours-guidance-v1",
       "budget_cents": 100,
       "issue": 101
+    },
+    {
+      "task_id": "customer-refresh-status-v1",
+      "budget_cents": 100,
+      "issue": 90
+    },
+    {
+      "task_id": "technician-completion-photo-hint-v1",
+      "budget_cents": 100,
+      "issue": 101
     }
   ],
   "integrations": [
