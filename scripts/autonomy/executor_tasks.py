@@ -6,6 +6,7 @@ import executor_acceptance as technician_acceptance
 import workspace_acceptance
 import canary_task as canary
 import canary_acceptance
+import availability_guidance as guidance
 
 
 def select(task_id):
@@ -13,6 +14,8 @@ def select(task_id):
         return technician.TECHNICIAN
     if task_id == workspace.TASK_ID:
         return workspace.WORKSPACE
+    if task_id == guidance.TASK_ID:
+        return guidance.SPEC
     if task_id == canary.TASK_ID:
         return canary.CANARY
     raise PilotError('Task is not in the reviewed registry')
@@ -20,6 +23,8 @@ def select(task_id):
 
 def module(task_id):
     select(task_id)
+    if task_id == guidance.TASK_ID:
+        return guidance
     if task_id == canary.TASK_ID:
         return canary
     return workspace if task_id == workspace.TASK_ID else technician
@@ -27,7 +32,7 @@ def module(task_id):
 
 def issue_number(task_id):
     selected = module(task_id)
-    return canary.ISSUE if selected is canary else 140 if selected is workspace else 101
+    return 101 if selected is technician else selected.ISSUE
 
 
 def approved_issue(issue, task_id=technician.TASK_ID):
@@ -53,6 +58,8 @@ def require_production_change(original, files, task_id=technician.TASK_ID):
 
 def acceptance(task_id):
     selected = module(task_id)
+    if selected is guidance:
+        return guidance, 'availability-guidance.mjs', guidance.TEST_COMMAND
     if selected is canary:
         return canary_acceptance, 'canary-probe.mjs', canary.TEST_COMMAND
     if selected is workspace:
@@ -61,6 +68,8 @@ def acceptance(task_id):
 
 
 def title(task_id):
+    if module(task_id) is guidance:
+        return 'Clarify how dated technician hours are saved'
     if module(task_id) is canary:
         return 'Record month-one draft-only canary handoff'
     return ('Route signed-in accounts to their workspace' if module(task_id) is workspace

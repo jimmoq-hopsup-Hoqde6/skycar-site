@@ -5,7 +5,7 @@ from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import Mock
 from test_protected_executor import FakeGitHub, PREFIX
-from bounded_coding_pilot import PilotError
+from bounded_coding_pilot import PilotError, REPOSITORY
 from executor_ledger import MAX_CENTS, SETTLE_MARGIN_CENTS, Ledger, month_capacity_used, reserve, validate_state
 from executor_pipeline import settleable_runs, settlement_reading
 
@@ -169,14 +169,18 @@ class PipelineReadingTests(unittest.TestCase):
             return super().request(method, path, body)
 
     def pr(self, number, task, created):
-        return {'number': number, 'created_at': created, 'head': {'ref': f'agent/{task}/abc'}}
+        sha = 'a' if number == 136 else 'b'
+        return {'number': number, 'created_at': created, 'base': {'ref': 'main'},
+                'head': {'ref': f'agent/{task}/{sha * 12}', 'sha': 'c' * 40,
+                         'repo': {'full_name': REPOSITORY}}}
 
     def test_window_ends_at_utc_midnight_and_cutoff_is_24h_before(self):
         state, keys = published_state()
         gh = self.PullsGitHub({'136': self.pr(136, T1, '2099-01-19T00:00:00Z'),
                                '146': self.pr(146, T2, '2099-01-19T00:00:01Z')})
         billing = NS(window_spend_cents=Mock(return_value=33))
-        result = settlement_reading(gh, billing, PROJECT, state, '2099-01-20T09:30:00+00:00')
+        at = '2099-01-20T09:30:00+00:00'
+        result = settlement_reading(gh, billing, PROJECT, state, at, clock=lambda: datetime.fromisoformat(at))
         self.assertEqual(result, {'observed_spend_cents': 33, 'window_end_utc': WINDOW,
                                   'read_at_utc': '2099-01-20T09:30:00+00:00', 'tasks': [keys[0]]})
         start, end = billing.window_spend_cents.call_args.args[1:]

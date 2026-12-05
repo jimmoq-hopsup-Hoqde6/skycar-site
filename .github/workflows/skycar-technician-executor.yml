@@ -5,7 +5,7 @@ on:
     inputs:
       operation:
         type: choice
-        options: [preflight, initialize-ledger, verify-billing, release-reservation, release-pre-session, reconcile-reservation, run]
+        options: [preflight, initialize-ledger, verify-billing, checkpoint-budget, release-reservation, release-pre-session, reconcile-reservation, run]
         default: preflight
         required: true
       task:
@@ -106,6 +106,31 @@ jobs:
           SKYCAR_OPENAI_CODING_KEY: ${{ secrets.SKYCAR_OPENAI_CODING_KEY }}
         run: >-
           python3 scripts/autonomy/executor_pipeline.py verify-billing
+          --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
+  checkpoint-budget:
+    needs: preflight
+    if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (inputs.operation == 'checkpoint-budget' && vars.SKYCAR_EXECUTOR_ENABLED == 'false')"
+    environment: skycar-agent-pilot
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned controller dependencies before credential injection
+        run: python3 -m pip install -r scripts/autonomy/requirements-pilot.txt
+      - name: Record fixed-window costs in the existing ledger
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKYCAR_OPENAI_ORGANIZATION_ID: ${{ vars.SKYCAR_OPENAI_ORGANIZATION_ID }}
+          SKYCAR_OPENAI_BILLING_READ_KEY: ${{ secrets.SKYCAR_OPENAI_BILLING_READ_KEY }}
+        run: >-
+          python3 scripts/autonomy/executor_pipeline.py checkpoint-budget
           --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
   release:
     needs: preflight
