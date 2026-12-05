@@ -20,6 +20,7 @@ from executor_ledger import Ledger, SETTLE_AFTER_HOURS, SETTLE_STABLE_HOURS, mon
 from executor_build_guard import policy_digest, require_build_attestation, owner_acceptance_marker
 from executor_unattended import require_execution_environment
 from executor_validation import read_json, validate, validate_run, verify_validation
+from hourly_ui_tasks import TASKS as HOURLY_UI_TASKS
 from executor_tasks import select, approved_issue, require_production_baseline, issue_number, title
 
 
@@ -681,7 +682,7 @@ def main():
                     'read_paths':spec.read_paths,'write_paths':spec.write_paths,
                     'build_policy_sha256':policy_digest(args.root,args.sha),
                     'publication':('Requires current D-011 standing authorization naming this assignment'
-                                   if args.task == 'technician-dated-hours-guidance-v1' else
+                                   if args.task == 'technician-dated-hours-guidance-v1' or args.task in HOURLY_UI_TASKS else
                                    'Requires current independent security attestation or one-run owner risk acceptance '
                                    '(D-010, maximum 300 cents, unverified external build risk acknowledged); '
                                    'D-009 is not valid for this task'

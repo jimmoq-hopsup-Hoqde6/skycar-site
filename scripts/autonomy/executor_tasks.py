@@ -7,9 +7,12 @@ import workspace_acceptance
 import canary_task as canary
 import canary_acceptance
 import availability_guidance as guidance
+import hourly_ui_tasks
 
 
 def select(task_id):
+    if task_id in hourly_ui_tasks.TASKS:
+        return hourly_ui_tasks.TASKS[task_id].SPEC
     if task_id == technician.TASK_ID:
         return technician.TECHNICIAN
     if task_id == workspace.TASK_ID:
@@ -23,6 +26,8 @@ def select(task_id):
 
 def module(task_id):
     select(task_id)
+    if task_id in hourly_ui_tasks.TASKS:
+        return hourly_ui_tasks.TASKS[task_id]
     if task_id == guidance.TASK_ID:
         return guidance
     if task_id == canary.TASK_ID:
@@ -58,6 +63,8 @@ def require_production_change(original, files, task_id=technician.TASK_ID):
 
 def acceptance(task_id):
     selected = module(task_id)
+    if task_id in hourly_ui_tasks.TASKS:
+        return selected, hourly_ui_tasks.PROBE, selected.TEST_COMMAND
     if selected is guidance:
         return guidance, 'availability-guidance.mjs', guidance.TEST_COMMAND
     if selected is canary:
@@ -68,6 +75,8 @@ def acceptance(task_id):
 
 
 def title(task_id):
+    if task_id in hourly_ui_tasks.TASKS:
+        return hourly_ui_tasks.TASKS[task_id].title
     if module(task_id) is guidance:
         return 'Clarify how dated technician hours are saved'
     if module(task_id) is canary:

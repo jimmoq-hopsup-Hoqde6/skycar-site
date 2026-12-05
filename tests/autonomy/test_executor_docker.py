@@ -134,3 +134,35 @@ class TechnicianGuidanceDockerTests(unittest.TestCase):
             run_container(work, acceptance, log, task.TEST_COMMAND[:-1], json.dumps(challenges).encode())
             self.assertEqual(task.verify_responses(challenges, json.loads(log.read_text()))['cases_passed'],
                              list(task.CASES))
+
+
+@unittest.skipUnless(os.environ.get('SKYCAR_DOCKER_TESTS') == '1', 'Requires isolated Docker CI')
+class HourlyUITrialDockerTests(unittest.TestCase):
+    def test_hourly_assignments_load_their_manifest_inside_the_isolated_runner(self):
+        import subprocess
+        import tempfile
+        import hourly_ui_tasks
+        from executor_validation import IMAGE, run_container
+
+        root = Path(__file__).resolve().parents[2]
+        acceptance = root / 'scripts/autonomy/acceptance'
+        subprocess.run(['docker', 'pull', IMAGE], check=True, capture_output=True, timeout=180)
+        for task in hourly_ui_tasks.TASKS.values():
+            with self.subTest(task=task.task_id), tempfile.TemporaryDirectory() as tmp:
+                source = (root / task.path).read_bytes()
+                digest = hashlib.sha256(source).hexdigest()
+                if digest == task.baseline:
+                    source = source.replace(task.before.encode(), task.after.encode(), 1)
+                elif digest != task.candidate:
+                    self.skipTest(f'{task.task_id} source has moved beyond its reviewed trial')
+                workspace = Path(tmp) / 'workspace'
+                target = workspace / task.path
+                target.parent.mkdir(parents=True)
+                target.write_bytes(source)
+                output = Path(tmp) / 'probe.json'
+                run_container(workspace, acceptance, output, task.TEST_COMMAND)
+                challenges = task.challenges()
+                run_container(workspace, acceptance, output, ('node', '/acceptance/' + hourly_ui_tasks.PROBE),
+                              json.dumps(challenges).encode())
+                observed = task.verify_responses(challenges, json.loads(output.read_text()))
+                self.assertEqual(observed['cases_passed'], [task.task_id])

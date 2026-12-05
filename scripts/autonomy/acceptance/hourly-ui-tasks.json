@@ -1,0 +1,20 @@
+{
+  "customer-refresh-status-v1": {
+    "issue": 165,
+    "title": "Announce customer request refresh results",
+    "path": "src/features/care/journey/customer.tsx",
+    "before": "<span>{loading?'Checking your request\u2026':visible?'Latest recorded status':'Request unavailable'}</span>",
+    "after": "<span role=\"status\">{loading?'Checking your request\u2026':visible?'Latest recorded status':'Request unavailable'}</span>",
+    "baseline_sha256": "a71afaef18d293d64d5627510a448fa052a502a9c61d87946526f56a2c0e195d",
+    "candidate_sha256": "fbd7b7f0ef8ccc4a9dd5b9821c4dc1cf53541d88604334bb3f41705f2c1162cd"
+  },
+  "technician-completion-photo-hint-v1": {
+    "issue": 166,
+    "title": "Explain how to enable Complete work",
+    "path": "src/features/technician/inbox.tsx",
+    "before": "          <form key={`${account}:${id}:complete`}",
+    "after": "          {!detail?.completion_photos?.length&&<p className=\"technician-note\">Save at least one completion photo to enable Complete work.</p>}\n          <form key={`${account}:${id}:complete`}",
+    "baseline_sha256": "f96e9d8f036b709ad20333347bbaa4a2839e989d2760286c03b9b90940fa70cf",
+    "candidate_sha256": "72dd64a79a7acdc8c3910501b8d9b0a310dd60c07d9ebead7bab6a90ce8f29d6"
+  }
+}

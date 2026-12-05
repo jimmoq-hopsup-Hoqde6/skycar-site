@@ -179,3 +179,36 @@ Actual charges can exceed the internal reservation.
    current project-cap confirmation. The existing canary authorization cannot
    start this task. Use the reviewed no-tap settings and observe one draft and
    the next idle wake-up. Independent product review precedes merge.
+
+## Two-job hourly trial after #162
+
+Run #13 published #162 at e828c889b5177a8c173ce17c013c2855d0b7c1b8. Its work is consumed. The executor was stopped and Moogly88's pilot-environment reviewer was restored. Start the next batch only on the reviewed, merged controller with its final D-011 record.
+
+| Order | Reviewed assignment | Issue | File | Internal USD reservation |
+| --- | --- | --- | --- | --- |
+| 1 | customer-refresh-status-v1 | #165 | src/features/care/journey/customer.tsx | 1.00 |
+| 2 | technician-completion-photo-hint-v1 | #166 | src/features/technician/inbox.tsx | 1.00 |
+
+The first change gives the customer refresh message a status role. The second shows why Complete work is disabled until a completion photo is saved. The two drafts touch different files. Each task binds its input and output hashes. The external observer checks the actual file in the isolated validation job.
+
+1. #162 was independently approved, passed all ten application and integration checks on its published commit, and merged directly through branch protection as 4a34cfc70c740292138f6fee004b7d643a3159f3. The same-head CI companion #164 closed with the same merge. The ordinary direct-merge proof uses #162's own approval, head, checks and merge ancestry.
+2. Review the batch controller, including the companion lookup, automated tests and CI. After integration, verify both task baselines on current main. Verify that each dedicated issue is open with its own task label and `agent-approved`. The owner saves one D-011 naming exactly the two task IDs under the final policy digest and dedicated project, with max_run_cents 100, a UTC expiry within the month, and the existing project-cap acknowledgements. Verify cumulative ledger capacity and fresh provider headroom before coding. US$2 is the sum of the two internal reservations. The existing US$5 project limit governs provider exposure.
+3. Enable the reviewed unattended environment and the executor for the two jobs. Keep the existing hourly workflow. Allow a scheduled event to claim task one. The worker runs one task at a time. While the first draft awaits review/integration, selection blocks before a new reservation or model call.
+4. Obtain independent review on the first published draft. If a companion is required for full CI, use `integration/agent-pr-<published PR number>` at exactly the ledger's candidate commit. Once the checks pass, merge the reviewed original through branch protection when possible. If only a companion can be merged, obtain its independent review first. For an original that remains unmerged the selector reads the unique closed PR at that exact branch, verifies the immutable commit, repository and branch, both formal reviews, full checks, actual merge and ancestry. It does not create a branch or perform a merge. A changed head needs a separately reviewed resolution.
+5. Leave the next wake-up to GitHub's hourly schedule. Report pickup only when the run event is `schedule` and the run/ledger identify **technician-completion-photo-hint-v1**. Record validation and draft publication separately. A manually dispatched run or a skipped cron is not evidence of automatic pickup. After the two drafts, verify the next wake-up is idle with no additional model call, then stop the executor and restore the required reviewer, prevent-self-review, main-only branches and disabled administrator bypass. Stop and reconcile on an uncertain outcome, expired authority or failed cost verification.
+
+### Nine-role morning handoff
+
+| Role | Assignment and evidence for the coordinator |
+| --- | --- |
+| Project manager | Deduplicate against #143 and #151. Track the two queue entries, dependencies and actual GitHub run IDs. |
+| Product designer | Check that the customer refresh message is announced and the technician sees the prerequisite beside Complete work. |
+| Customer developer | Own the one-file status-role draft for #165 and hand its exact commit to QA. |
+| Technician developer | Own the #166 completion-photo hint after the customer change is accepted. |
+| Backend developer | Verify saved completion-photo counts and existing API responses still drive the UI. Neither task changes the API. |
+| QA tester | Verify customer refresh states and the technician's empty/saved photo states in a browser, and record the full required CI results. |
+| Security reviewer | Check source scope, credential-free validation and single-use accounting. Send advisory findings to the human reviewer. |
+| Release engineer | Verify the two supervised integration steps and the scheduled second pickup, then record idle/stop and restoration. |
+| Code reviewer | Inspect each published diff and send findings to Moogly88 for formal independent review. |
+
+The nine roles share the existing coordinator. Only the protected coding worker claims paid jobs. A completed two-job trial is evidence of a sequential handoff; it does not establish nine concurrent coding sessions.
