@@ -44,6 +44,7 @@
     "scripts/autonomy/pre_session_recovery.py": "f7960c33c597b22ef98df84bda3e0fb9fa778e77aa77d464c5ae76063bf3018e",
     "scripts/autonomy/queue_dry_run.py": "0673129670db60fcc9c02de846b6502aecc048116547069c07ab8ff57fe9d952",
     "scripts/autonomy/recovery/pre-session-47437169685.json": "bc6df295c3a95293b3b9351169e05a41150f8be36f1b840077a10c502589659e",
+    "scripts/autonomy/recovery/pre-session-47601389467.json": "c2a7a1b62a174b60fc583f110b1325532c887cbb9e49a8b83c3a1085ee28a787",
     "scripts/autonomy/recovery/run-44838598662.json": "996beecee92ba848ebfc2ecb3b5af0fdbe0365ff17328e8a569f6313c725421b",
     "scripts/autonomy/recurring-tasks.json": "8f03aaec13f20c06a9fb323f1ae1a3dd7284310342434d85b661846974662384",
     "scripts/autonomy/recurring_dispatch.py": "a60ed6366e23f86dc7a80b88f1b55be3c986546b00e12844e1fd280318f79e17",
