@@ -18,7 +18,7 @@ import hourly_ui_tasks
 import recurring_dispatch as dispatch
 from test_recurring_dispatch import CANDIDATE, GitHub, MAIN, PROJECT, published, state
 
-FIRST, SECOND = 'customer-refresh-status-v1', 'technician-completion-photo-hint-v1'
+FIRST, SECOND = 'customer-refresh-status-v2', 'technician-completion-photo-hint-v1'
 READS = ROOT / 'scripts/autonomy/acceptance'
 
 
@@ -83,6 +83,28 @@ class HourlyUITrialTests(unittest.TestCase):
                     task.verify_responses(task.challenges(), result)
                 with self.assertRaises(PilotError):
                     executor_tasks.acceptance(SECOND if task_id == FIRST else FIRST)[0].verify_responses(challenge, result)
+
+    def test_continuation_requires_the_exact_release_and_native_schedule(self):
+        key = 'customer-refresh-status-v1@00c4eb1cdc52f859fe8ef2eecc62ae5c1c407b71'
+        original = {'phase': 'released', 'run_id': '47601389467', 'release': {
+            'kind': 'reviewed_pre_session_failure', 'released_by_run_id': '47604132109',
+            'proof': {'manifest_sha256': 'c2a7a1b62a174b60fc583f110b1325532c887cbb9e49a8b83c3a1085ee28a787'}}}
+        history = state()
+        gh = TrialGitHub()
+        with patch.object(dispatch.Ledger, 'load', return_value=('ref', history)), patch.dict(
+                os.environ, GITHUB_EVENT_NAME='schedule'):
+            with self.assertRaises(PilotError):
+                dispatch.require_recurring_admission(gh, PROJECT, FIRST)
+            history['tasks'][key] = original
+            dispatch.require_recurring_admission(gh, PROJECT, FIRST)
+            with patch.dict(os.environ, GITHUB_EVENT_NAME='workflow_dispatch'), self.assertRaises(PilotError):
+                dispatch.require_recurring_admission(gh, PROJECT, FIRST)
+            with patch.dict(original['release'], released_by_run_id='999'), self.assertRaises(PilotError):
+                dispatch.require_recurring_admission(gh, PROJECT, FIRST)
+            history['tasks'][FIRST + '@' + MAIN] = {'phase': 'released'}
+            for task in (FIRST, SECOND):
+                with self.assertRaises(PilotError):
+                    dispatch.require_recurring_admission(gh, PROJECT, task)
 
     def test_direct_merge_uses_the_reviewed_original_even_if_ci_companion_auto_closes(self):
         gh = TrialGitHub()

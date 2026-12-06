@@ -140,7 +140,7 @@ def _required_checks(github, head):
 # These trial tasks may use a companion PR so the full checks can run on the
 # independently reviewed commit. All earlier adoptions retain their explicit pins.
 TRIAL_COMPANION_TASKS = frozenset({'technician-dated-hours-guidance-v1',
-                                  'customer-refresh-status-v1', 'technician-completion-photo-hint-v1'})
+                                  'customer-refresh-status-v2', 'technician-completion-photo-hint-v1'})
 
 
 def _trial_integration(github, original, candidate):
@@ -235,6 +235,21 @@ def require_recurring_admission(github, project, task_id, *, integrations=None):
     require(state['active'] is None, 'An active or uncertain execution blocks recurring work')
     require(not any(key.split('@', 1)[0] == task_id for key in state['tasks']),
             'Logical task intent is permanently consumed; source or month changes do not permit replay')
+    if task_id == 'customer-refresh-status-v2':
+        original = state['tasks'].get(
+            'customer-refresh-status-v1@00c4eb1cdc52f859fe8ef2eecc62ae5c1c407b71', {})
+        release = original.get('release', {})
+        require(os.environ.get('GITHUB_EVENT_NAME') == 'schedule'
+                and original.get('phase') == 'released' and original.get('run_id') == '47601389467'
+                and release.get('kind') == 'reviewed_pre_session_failure'
+                and release.get('released_by_run_id') == '47604132109'
+                and release.get('proof', {}).get('manifest_sha256') ==
+                    'c2a7a1b62a174b60fc583f110b1325532c887cbb9e49a8b83c3a1085ee28a787',
+                'Customer continuation requires a scheduled start and the reviewed run 17 release')
+    if task_id == 'technician-completion-photo-hint-v1':
+        require(any(key.partition('@')[0] == 'customer-refresh-status-v2'
+                    and entry['phase'] == 'published' for key, entry in state['tasks'].items()),
+                'Technician handoff requires the published customer continuation')
     main = github.main()
     require(type(main) is str and re.fullmatch(SHA, main), 'Invalid current main')
     adopted = integrations_map(HISTORICAL_INTEGRATIONS if integrations is None else integrations)
