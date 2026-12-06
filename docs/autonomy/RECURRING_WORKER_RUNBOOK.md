@@ -212,3 +212,58 @@ The first change gives the customer refresh message a status role. The second sh
 | Code reviewer | Inspect each published diff and send findings to Moogly88 for formal independent review. |
 
 The nine roles share the existing coordinator. Only the protected coding worker claims paid jobs. A completed two-job trial is evidence of a sequential handoff; it does not establish nine concurrent coding sessions.
+
+## Customer refresh continuation after run 17
+
+Manual run 47601389467 claimed `customer-refresh-status-v1` and stopped before a
+model session. Recovery run 47604132109 released its lock at ledger revision
+`fce926fb28a1b0f04bd7e86ad582ba900863db1b`. The original 100-cent booking
+and consumed identity remain in the ledger.
+
+The proposed continuation for issue #165 is `customer-refresh-status-v2`. Its
+only edit adds `role="status"` to the existing refresh message in
+`src/features/care/journey/customer.tsx`. A native scheduled run may reserve
+100 cents once. Issue #166 needs separate authority and the reviewed integration
+of the customer draft. The shared project ceiling is US$5.
+
+### Proposed D-011 record
+
+Keep the executor stopped during review. After Moogly88 reviews the exact head,
+CI passes and the protected merge lands, verify the policy digest on current main.
+Apply the matching task label `skycar-task:customer-refresh-status-v2` to the
+open, agent-approved issue #165. The owner completes the timestamp and confirms
+the checklist against the dedicated project before saving the record. This
+template is intentionally invalid until completed. The expiry retains the
+original trial deadline. If that window closes, obtain fresh authority.
+
+```json
+{
+  "version": 1,
+  "attestation_type": "owner_standing_authorization",
+  "decision_id": "D-011",
+  "repository": "jimmoq-hopsup-Hoqde6/skycar-site",
+  "reviewer": "jimmoq-hopsup-Hoqde6",
+  "project_id": "proj_6X0oPYbwi6a70uC4NP5AXiso",
+  "policy_sha256": "35394e64ae10b7b91f8e538b99598752519cc9ca3bb72d039701fb9be05bc45e",
+  "month": "2026-12",
+  "allowed_tasks": ["customer-refresh-status-v2"],
+  "max_run_cents": 100,
+  "draft_only": true,
+  "independent_review": false,
+  "cost_control": "provider_project_cap_only",
+  "verified_at_utc": "<actual UTC time of owner verification>",
+  "expires_at_utc": "2026-12-06T23:00:00Z",
+  "checklist": {
+    "reviewed_task_registry_only": true,
+    "provider_hard_limit_confirmed": true,
+    "accepts_unverified_external_build_risk": true,
+    "draft_only_runs_understood": true,
+    "understands_reservation_is_not_a_charge_cap": true
+  }
+}
+```
+
+Use the existing hourly activation and restoration procedure. Verify fresh
+provider and ledger headroom at admission. Stop at publication, expiry or
+terminal failure, restore the reviewed environment, and verify the saved
+settings. For a published draft, obtain exact-head checks and Moogly88 review.

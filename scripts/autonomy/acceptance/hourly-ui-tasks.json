@@ -1,5 +1,5 @@
 {
-  "customer-refresh-status-v1": {
+  "customer-refresh-status-v2": {
     "issue": 165,
     "title": "Announce customer request refresh results",
     "path": "src/features/care/journey/customer.tsx",
