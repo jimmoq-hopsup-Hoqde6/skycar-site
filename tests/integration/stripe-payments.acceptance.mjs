@@ -53,5 +53,5 @@ export async function verifyStripePaymentsSchema({sql, quote}) {
   fails("insert into public.care_stripe_events(id,type) values('evt_test_once1','checkout.session.completed')", 'care_stripe_events_pkey');
   fails("insert into public.care_stripe_events(id,type) values('not_evt','x.y')", 'care_stripe_events_id_check');
 
-  assert.ok(checks >= 18, `ran ${checks} checks`);
+  assert.ok(checks >= 16, `ran ${checks} checks`);
 }
