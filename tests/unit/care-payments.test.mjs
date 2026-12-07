@@ -220,3 +220,23 @@ test('release: only after the job is completed AND the customer confirmed; once;
   assert.equal(stripe.calls.filter(c => c[0] === 'transfer').length, 1, 'never paid twice');
   assert.equal((await paymentStatus({ store, journeyId: J, config })).status, 'released');
 });
+
+test('fee built into the quote: technician gets their full price, customer pays exactly the quoted total', async () => {
+  const { customerTotalCents, technicianShareCents } = await import('../../src/domain/care/service-fee.mjs');
+  assert.equal(customerTotalCents(20000, 1500), 23000, '$200 technician price -> $230 customer quote');
+  assert.equal(technicianShareCents(23000, 1500), 20000);
+  for (let cents = 1; cents <= 200000; cents += 997) {
+    assert.equal(technicianShareCents(customerTotalCents(cents, 1500), 1500), cents, `round trip ${cents}`);
+  }
+  assert.deepEqual(priceFor(23000, { feeBps: 1500, mode: 'included' }), { amountCents: 23000, platformFeeCents: 3000, technicianCents: 20000, serviceFeeCents: 0 });
+  const store = memoryStore(), stripe = fakeStripe();
+  store.state.journey.quote = { id: Q, total_price_cents: 23000 };
+  await startCheckout({ store, stripe, journeyId: J, config: { feeBps: 1500, mode: 'included' }, returnUrl: 'https://skycar.au/r', now: 1_800_000_000_000 });
+  const row = store.state.payments[0];
+  assert.deepEqual([row.amount_cents, row.technician_cents, row.platform_fee_cents], [23000, 20000, 3000], 'no extra charge at payment time');
+  assert.deepEqual(await paymentStatus({ store: memoryStore({ journey: { ...store.state.journey } }), journeyId: J, config: { feeBps: 1500, mode: 'included' } }), { status: 'due', amount_cents: 23000, service_fee_cents: 0 }, 'no separate fee line shown');
+  assert.match(readFileSync('src/server/payments/config.ts', 'utf8'), /: 'included'/, 'included is the default');
+  const form = readFileSync('src/features/technician/inbox.tsx', 'utf8');
+  assert.match(form, /Your price, what you receive/);
+  assert.match(form, /feeIncluded\?customerTotalCents\(quotePriceCents/);
+});

@@ -13,7 +13,8 @@ export function paymentsEnabled() {
 
 export function paymentConfig() {
   const feeBps = Number(process.env.PAYMENTS_FEE_BPS ?? '1500');
-  const mode = process.env.PAYMENTS_FEE_MODE === 'customer_fee' ? 'customer_fee' : 'commission';
+  const configured = process.env.PAYMENTS_FEE_MODE;
+  const mode = configured === 'customer_fee' || configured === 'commission' ? configured : 'included';
   return { feeBps, mode } as const;
 }
 

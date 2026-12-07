@@ -1,5 +1,6 @@
 // Payment rules for a journey (#54). Database and Stripe are passed in, so the rules are unit tested.
 import { StripeError, platformFeeCents } from './stripe.mjs';
+import { technicianShareCents } from '../../domain/care/service-fee.mjs';
 
 export class PaymentError extends Error {
   constructor(code) { super(code); this.code = code; }
@@ -8,9 +9,16 @@ export class PaymentError extends Error {
 const PAYABLE_STATES = new Set(['scheduled', 'in_progress', 'completed']);
 const SERVICE = { repair: 'Scratch and dent repair', cleaning: 'Car cleaning' };
 
+// mode 'included' (default): the quote the customer saw already contains Skycar's fee, so they pay
+//   exactly that total; the technician gets the full price they entered (total / 1.15).
 // mode 'commission': the customer pays the quote; Skycar keeps feeBps of it.
 // mode 'customer_fee': the customer pays the quote plus feeBps on top; the technician gets the full quote.
 export function priceFor(quoteCents, { feeBps, mode }) {
+  if (mode === 'included') {
+    let technician;
+    try { technician = technicianShareCents(quoteCents, feeBps); } catch { throw new PaymentError('FEE_CONFIG_INVALID'); }
+    return { amountCents: quoteCents, platformFeeCents: quoteCents - technician, technicianCents: technician, serviceFeeCents: 0 };
+  }
   if (mode !== 'commission' && mode !== 'customer_fee') throw new PaymentError('FEE_CONFIG_INVALID');
   const fee = platformFeeCents(quoteCents, feeBps);
   return mode === 'commission'
