@@ -6,3 +6,18 @@ body .garage-header .primary-button{display:inline-flex;align-items:center;gap:8
 .vehicle-photo-preview{margin:0 0 24px;overflow:hidden;border:1px solid var(--border,#223847);border-radius:18px;background:#10212d}.vehicle-photo-preview img{display:block;width:100%;height:auto;max-height:340px;object-fit:contain}.vehicle-photo-preview figcaption{padding:12px 16px;color:#a4b3c0;font-size:13px}.photo-preview-placeholder{padding:28px 18px;min-height:110px;display:grid;place-content:center;text-align:center;color:#a4b3c0}.photo-preview-placeholder p{margin:0 0 10px}.vehicle-card .vehicle-photo-preview{margin-bottom:20px}.vehicle-card .vehicle-photo-preview img{height:210px;object-fit:cover}
 
 .garage-editor input[type=file]{display:block;width:100%;margin:12px 0 20px;padding:8px;border:1px solid var(--line);border-radius:12px;color:var(--muted);background:#0b1925;font-size:14px}.garage-editor input[type=file]::file-selector-button{min-height:44px;border:0;border-radius:8px;background:#284654;color:var(--text);font:inherit;padding:0 16px;margin-right:12px;cursor:pointer}.garage-editor input[type=file]:disabled::file-selector-button{cursor:wait;opacity:.6}
+
+/* Garage reminders (#170) */
+.garage-reminders { margin: 0 0 24px; padding: 20px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); display: grid; gap: 14px; }
+.garage-reminders-head { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: end; }
+.garage-reminders-head h2 { margin: 4px 0 0; font-size: 1.15rem; }
+.garage-reminders-pick { display: grid; gap: 4px; font-size: .85rem; }
+.garage-reminders-pick select, .garage-reminder-form input { min-height: 44px; border-radius: 10px; padding: 0 10px; font: inherit; }
+.garage-reminder-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.garage-reminder-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.05); }
+.garage-reminder-list li span { grid-column: 1; opacity: .8; font-size: .9rem; }
+.garage-reminder-list li em { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-style: normal; font-weight: 600; }
+.garage-reminder-list li[data-overdue="true"] em { color: #fca5a5; }
+.garage-reminder-form { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.garage-reminder-form label { display: grid; gap: 4px; font-size: .85rem; }
+.garage-reminder-actions { display: flex; gap: 12px; align-items: center; }

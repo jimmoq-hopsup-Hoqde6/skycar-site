@@ -28,6 +28,7 @@ import { verifyCrossLockStress } from "./week1-cross-lock-stress.acceptance.mjs"
 import { seedRequestPostcodeBackfill, verifyRequestPostcodeRecheck } from "./request-postcode-recheck.acceptance.mjs";
 import { verifyBookingAvailabilityEnforcement } from "./booking-availability-enforcement.acceptance.mjs";
 import { verifyStorageReadability } from "./storage-readability.acceptance.mjs";
+import { verifyGarageReminders } from "./garage-reminders.acceptance.mjs";
 import { verifyJourneyEmailOutbox } from "./journey-email-outbox.acceptance.mjs";
 
 const database = process.env.GARAGE_CARE_TEST_DATABASE_URL;
@@ -140,6 +141,7 @@ before(() => {
     '20261115100000_care_request_postcode_and_update_recheck.sql',
     '20261115110000_care_photo_storage_visibility.sql',
     '20261207090000_care_journey_email_outbox.sql',
+    '20261210090000_garage_vehicle_reminders.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -378,4 +380,8 @@ test('Photo heal reports unreadable Storage (RLS, USAGE, SELECT) on a local host
 
 test('Journey events queue one customer email each; claim, retry and give-up are safe (20261207090000)', async () => {
   await verifyJourneyEmailOutbox({ sql, quote });
+});
+
+test('Garage reminders: owner-only, partial updates, validated and audited (20261210090000)', async () => {
+  await verifyGarageReminders({ sql, quote, auth });
 });
