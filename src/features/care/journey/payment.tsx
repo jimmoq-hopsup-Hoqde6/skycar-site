@@ -39,8 +39,10 @@ export function JourneyPayment({ id, state }: { id: string; state: string }) {
     return body.data as Status;
   }, [id]);
 
+  // Inlined at build time: without a Stripe key payments are off, so the box never asks the server.
+  const configured = Boolean(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
   useEffect(() => {
-    if (!PAYABLE.includes(state)) return;
+    if (!configured || !PAYABLE.includes(state)) return;
     let stop = false, tries = 0;
     const tick = async () => {
       try {
@@ -51,7 +53,7 @@ export function JourneyPayment({ id, state }: { id: string; state: string }) {
     };
     void tick();
     return () => { stop = true; checkout.current?.destroy(); checkout.current = null; };
-  }, [state, refresh, returned]);
+  }, [configured, state, refresh, returned]);
 
   async function pay() {
     setError('');
