@@ -25,6 +25,7 @@ import { verifyRequestPhotoMarker } from "./request-photo-marker.acceptance.mjs"
 import { proveLegacyBypassThenSunset, verifyCoverageEnforcement } from "./coverage-enforcement.acceptance.mjs";
 import { verifyCrossLockOrder } from "./week1-cross-lock-order.acceptance.mjs";
 import { verifyCrossLockStress } from "./week1-cross-lock-stress.acceptance.mjs";
+import { seedRequestPostcodeBackfill, verifyRequestPostcodeRecheck } from "./request-postcode-recheck.acceptance.mjs";
 import { verifyBookingAvailabilityEnforcement } from "./booking-availability-enforcement.acceptance.mjs";
 import { verifyStorageReadability } from "./storage-readability.acceptance.mjs";
 
@@ -135,6 +136,7 @@ before(() => {
     '20261101160000_care_service_coverage_enforcement.sql',
     '20261108120000_care_legacy_create_sunset.sql',
     '20261115090000_care_booking_availability_enforcement.sql',
+    '20261115100000_care_request_postcode_and_update_recheck.sql',
     '20261115110000_care_photo_storage_visibility.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
@@ -146,6 +148,8 @@ before(() => {
   sql(`insert into auth.users(id) values (${quote(owner)}),(${quote(stranger)}); insert into public.care_response_policy values (true,60,30);`);
   // Show the pre-fix bypass on 20261101160000 alone, then apply the sunset before any later test.
   proveLegacyBypassThenSunset({ database, sql, auth, quote, garageCreate, file });
+  // Pre-migration rows for the 20261115100000 backfill.
+  seedRequestPostcodeBackfill({ sql, quote });
   for (const migration of migrations.filter(name => name > sunset)) file(`supabase/migrations/${migration}`);
 });
 
@@ -356,6 +360,10 @@ test('Journey RPCs share no lock inversion with care_submit_request, the photo-m
 });
 test('Concurrent sessions queued behind one journey lock never deadlock (real lock-order stress)', async () => {
   await verifyCrossLockStress({ database });
+});
+
+test('Request postcode is persisted and update_details re-checks coverage (20261115100000)', async () => {
+  await verifyRequestPostcodeRecheck({ sql, auth, quote, garageCreate, result });
 });
 
 test('Technician availability is enforced on quote, publish, selection and confirmation (20261115090000)', async () => {
