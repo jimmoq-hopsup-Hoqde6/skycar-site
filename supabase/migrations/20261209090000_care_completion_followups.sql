@@ -51,8 +51,10 @@ after insert on public.care_journey_events
 for each row execute function public.care_completion_followup_record();
 
 -- Operations marks a follow-up resolved, with a short note of what was agreed.
+-- Security invoker (like the other journey commands): it runs as the calling service role, so the
+-- current_user check is meaningful.
 create function public.care_completion_followup_resolve(p_actor uuid, p_id uuid, p_note text)
-returns text language plpgsql security definer set search_path = '' as $$
+returns text language plpgsql security invoker set search_path = '' as $$
 begin
   if current_user <> 'service_role' then raise exception using errcode = 'P0001', message = 'FORBIDDEN'; end if;
   if p_actor is null or not exists (select 1 from public.user_roles where user_id = p_actor and role = 'admin') then
