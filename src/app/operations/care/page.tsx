@@ -1,2 +1,3 @@
 import {CareOperations} from '@/features/care/journey/operations';
-export default function Page(){return <CareOperations/>;}
+import {OperationsFollowups} from '@/features/care/journey/followups';
+export default function Page(){return <><CareOperations/><OperationsFollowups/></>;}

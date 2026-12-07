@@ -1,6 +1,15 @@
 import {operationsAccess,journeyAccess,journeyCommand,journeySnapshot} from '@/server/care/journey/repository';
 import {journeyBoundary,journeyJson,commandBody,identifier,JourneyError} from '@/server/care/journey/http';
 export const runtime='nodejs';
+// Problems with completed work (#183), with any held payment. Empty if the lookup is unavailable.
+async function completionFollowups(db:Awaited<ReturnType<typeof operationsAccess>>['db']){
+ const rows=await db.from('care_completion_followups').select('id,journey_id,round,kind,status,issue_details,resolution_note,created_at,resolved_at').order('status',{ascending:true}).order('created_at',{ascending:false}).limit(100);
+ if(rows.error)return [];
+ const ids=[...new Set(rows.data.map(r=>r.journey_id))];
+ const payments=ids.length?await db.from('care_journey_payments').select('journey_id,status,amount_cents').in('journey_id',ids).in('status',['paid','released','refunded']):{data:[],error:null};
+ const held=new Map((payments.error?[]:payments.data??[]).map(p=>[p.journey_id,p]));
+ return rows.data.map(r=>({...r,payment:held.get(r.journey_id)??null}));
+}
 export async function GET(request:Request){return journeyBoundary(async()=>{
  const {db,actor}=await operationsAccess();const id=new URL(request.url).searchParams.get('id');
  if(id){
@@ -23,7 +32,8 @@ export async function GET(request:Request){return journeyBoundary(async()=>{
  const links=await db.from('care_technician_accounts').select('expert_id').eq('active',true);
  if(links.error)throw new JourneyError('UNAVAILABLE');
  const linked=new Set(links.data.map(link=>link.expert_id));
- return journeyJson({queue,experts:experts.data?.map(expert=>({...expert,technician_account_linked:linked.has(expert.id)})),integrations:{assessment:'Manual expert review — Ravin API not connected',payments:'Not connected — no customer payments taken',notifications:'In-app updates only'}},200,actor);
+ const followups=await completionFollowups(db);
+ return journeyJson({queue,followups,experts:experts.data?.map(expert=>({...expert,technician_account_linked:linked.has(expert.id)})),integrations:{assessment:'Manual expert review — Ravin API not connected',payments:'Not connected — no customer payments taken',notifications:'In-app updates only'}},200,actor);
 });}
 export async function POST(request:Request){return journeyBoundary(async()=>{
  const {db,actor}=await operationsAccess();const body=await commandBody(request);const action=String(body.action);
