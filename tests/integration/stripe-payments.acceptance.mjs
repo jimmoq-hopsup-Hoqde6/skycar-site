@@ -45,7 +45,7 @@ export async function verifyStripePaymentsSchema({sql, quote}) {
   fails(`update public.care_journey_payments set status='paid',paid_at=clock_timestamp(),stripe_payment_intent_id='pi_test_second' where stripe_checkout_session_id='cs_test_second'`,
     'care_journey_payments_one_paid_idx', 'a journey can never be paid twice');
   fails(`insert into public.care_journey_payments(journey_id,quote_id,expert_id,stripe_account_id,amount_cents,platform_fee_cents,stripe_checkout_session_id,session_expires_at,status)
-    values(${quote(journey)},${quote(quoteId)},${quote(expert)},'acct_1TestPayments',20000,20000,'cs_test_feeall','2030-01-01','expired')`, 'platform_fee_cents_check', 'Skycar fee is always less than the amount');
+    values(${quote(journey)},${quote(quoteId)},${quote(expert)},'acct_1TestPayments',20000,20000,'cs_test_feeall','2030-01-01','expired')`, 'violates check constraint "care_journey_payments', 'Skycar fee is always less than the amount');
   fails(payment('bad_session'), 'care_journey_payments_stripe_checkout_session_id_check');
 
   // ---- 5. Webhook events are recorded once. ----------------------------------------------------------
