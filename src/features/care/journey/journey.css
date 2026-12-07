@@ -489,3 +489,8 @@
   }
 }
 .journey-completion-review form+form{margin-top:24px;padding-top:22px;border-top:1px solid var(--line)}.journey-review-choice{display:flex;align-items:flex-start;gap:10px;line-height:1.5}.journey-review-choice input{flex:0 0 auto;width:20px;height:20px;margin-top:2px}.journey-completion-outcome blockquote,.journey-completion-review blockquote{margin:16px 0;padding:16px;border-left:4px solid var(--accent);background:rgba(255,255,255,.04);white-space:pre-wrap;overflow-wrap:anywhere}.journey-completion-review textarea{min-height:120px}
+
+/* Payment protection notice (#54) */
+.journey-payment-trust { border: 1px solid #c7d2fe; background: #eef2ff; border-radius: 12px; padding: 14px 16px; margin: 12px 0; }
+.journey-payment-trust h3 { margin: 0 0 6px; font-size: 1rem; }
+.journey-payment-trust ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 4px; }

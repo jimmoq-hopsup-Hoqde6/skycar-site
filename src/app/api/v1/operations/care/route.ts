@@ -1,5 +1,6 @@
 import {operationsAccess,journeyAccess,journeyCommand,journeySnapshot} from '@/server/care/journey/repository';
 import {journeyBoundary,journeyJson,commandBody,identifier,JourneyError} from '@/server/care/journey/http';
+import {kickJourneyNotifications} from '@/server/notifications/run';
 export const runtime='nodejs';
 // Problems with completed work (#183), with any held payment. Empty if the lookup is unavailable.
 async function completionFollowups(db:Awaited<ReturnType<typeof operationsAccess>>['db']){
@@ -51,5 +52,6 @@ export async function POST(request:Request){return journeyBoundary(async()=>{
   return journeyJson(result.data,201,actor);
  }
  const access=await journeyAccess(request,identifier(body.id),true);
- return journeyJson(await journeyCommand(access,action,key,body.payload),200,actor);
+ const result=await journeyCommand(access,action,key,body.payload);kickJourneyNotifications();
+ return journeyJson(result,200,actor);
 });}

@@ -86,7 +86,8 @@ export async function verifyCustomerCompletionReview({sql,auth,quote,result,wait
  equal(await run(`select count(*) from public.care_journey_events where journey_id=${quote(account.id)} and type='completion_confirmed'`),'1');
  equal(await run(`select count(*) from public.audit_events where resource_id=${quote(account.id)} and action='care.confirm_completion'`),'1');
  equal(await run(`select fulfilment_state from public.care_requests where id=${quote(account.id)}`),'completed');
- equal(await run(`select count(*) from information_schema.tables where table_schema='public' and table_name like '%payment%'`),'0','review introduces no money table');
+ // 20261208090000 adds the Stripe payment tables; the review step itself still adds none and writes no payment.
+ equal(await run(`select count(*) from information_schema.tables where table_schema='public' and table_name like '%payment%' and table_name not in ('care_journey_payments','care_expert_payout_accounts')`),'0','review introduces no money table');
 
  const guest=await fixture('guest');const issueKey=randomUUID(),details='  The repaired area still has a visible colour mismatch.  ';
  await fail(command(guest.id,null,randomUUID(),'report_completion_issue',{details}),'NOT_FOUND');
