@@ -28,6 +28,7 @@ import { verifyCrossLockStress } from "./week1-cross-lock-stress.acceptance.mjs"
 import { seedRequestPostcodeBackfill, verifyRequestPostcodeRecheck } from "./request-postcode-recheck.acceptance.mjs";
 import { verifyBookingAvailabilityEnforcement } from "./booking-availability-enforcement.acceptance.mjs";
 import { verifyStorageReadability } from "./storage-readability.acceptance.mjs";
+import { verifyJourneyEmailOutbox } from "./journey-email-outbox.acceptance.mjs";
 import { verifyStripePaymentsSchema } from "./stripe-payments.acceptance.mjs";
 
 const database = process.env.GARAGE_CARE_TEST_DATABASE_URL;
@@ -139,6 +140,7 @@ before(() => {
     '20261115090000_care_booking_availability_enforcement.sql',
     '20261115100000_care_request_postcode_and_update_recheck.sql',
     '20261115110000_care_photo_storage_visibility.sql',
+    '20261207090000_care_journey_email_outbox.sql',
     '20261208090000_care_stripe_payments.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
@@ -374,6 +376,10 @@ test('Technician availability is enforced on quote, publish, selection and confi
 
 test('Photo heal reports unreadable Storage (RLS, USAGE, SELECT) on a local hosted-Storage model (20261115110000)', async () => {
   await verifyStorageReadability({ sql, quote, database });
+});
+
+test('Journey events queue one customer email each; claim, retry and give-up are safe (20261207090000)', async () => {
+  await verifyJourneyEmailOutbox({ sql, quote });
 });
 
 test('Stripe payment tables: service role only, one open checkout, never paid twice (20261208090000)', async () => {

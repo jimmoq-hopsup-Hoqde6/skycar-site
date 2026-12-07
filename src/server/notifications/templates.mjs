@@ -1,0 +1,69 @@
+// Customer email wording for journey updates (#52). Plain, short, no prices or addresses: the
+// journey page shows the details after the customer signs in or opens it on their device.
+
+const SERVICE = { repair: 'scratch and dent repair', cleaning: 'car cleaning' };
+const TIME_ZONE = 'Australia/Adelaide';
+
+export function formatAppointment(startsAt, endsAt) {
+  if (!startsAt) return null;
+  const start = new Date(startsAt), end = endsAt ? new Date(endsAt) : null;
+  if (Number.isNaN(start.getTime()) || (end && Number.isNaN(end.getTime()))) return null;
+  const day = new Intl.DateTimeFormat('en-AU', { timeZone: TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long' }).format(start);
+  const time = date => new Intl.DateTimeFormat('en-AU', { timeZone: TIME_ZONE, hour: 'numeric', minute: '2-digit', hour12: true }).format(date).replace(' ', '').toLowerCase();
+  return end ? `${day}, ${time(start)}–${time(end)}` : `${day}, ${time(start)}`;
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+const copy = {
+  quote_ready: () => ({
+    subject: 'Your Skycar quote is ready',
+    heading: 'Your quote is ready',
+    lines: ['A technician has reviewed your request and sent a quote.', 'Open your booking to see the price and choose a time that suits you.'],
+    action: 'View your quote',
+  }),
+  booking_confirmed: ({ appointment }) => ({
+    subject: appointment ? `Booking confirmed: ${appointment}` : 'Your Skycar booking is confirmed',
+    heading: 'Your booking is confirmed',
+    lines: [appointment ? `We’ll see you on ${appointment}.` : 'Your appointment is confirmed.', 'You can check the details or ask to change it from your booking page.'],
+    action: 'View your booking',
+  }),
+  job_completed: () => ({
+    subject: 'Your Skycar job is done',
+    heading: 'Your job is done',
+    lines: ['Your technician has finished and added photos of the completed work.', 'Please take a look and confirm everything is right, or let us know if something isn’t.'],
+    action: 'Review the work',
+  }),
+  booking_cancelled: () => ({
+    subject: 'Your Skycar booking was cancelled',
+    heading: 'Your booking was cancelled',
+    lines: ['Your booking has been cancelled. No further action is needed.', 'If this wasn’t expected, reply to this email and we’ll help.'],
+    action: 'View your booking',
+  }),
+};
+
+export const NOTIFICATION_KINDS = Object.freeze(Object.keys(copy));
+
+export function renderJourneyEmail({ kind, journeyId, service, startsAt, endsAt }, { baseUrl }) {
+  if (!Object.hasOwn(copy, kind)) throw new Error('UNKNOWN_KIND');
+  if (!/^[0-9a-f-]{36}$/i.test(journeyId)) throw new Error('INVALID_JOURNEY');
+  const base = new URL(baseUrl);
+  if (base.protocol !== 'https:' && base.hostname !== 'localhost') throw new Error('INVALID_BASE_URL');
+  const link = new URL(`/care/journey/${journeyId.toLowerCase()}`, base).toString();
+  const message = copy[kind]({ appointment: formatAppointment(startsAt, endsAt) });
+  const serviceLine = SERVICE[service] ? `Service: ${SERVICE[service]}` : null;
+  const body = [...message.lines, ...(serviceLine ? [serviceLine] : [])];
+  const text = [`${message.heading}`, '', ...body, '', `${message.action}: ${link}`, '', '— Skycar car care'].join('\n');
+  const html = `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;padding:28px">
+<tr><td style="font-size:14px;font-weight:700;letter-spacing:.08em;color:#4f46e5">SKYCAR</td></tr>
+<tr><td style="padding-top:16px;font-size:22px;font-weight:700">${escapeHtml(message.heading)}</td></tr>
+${body.map(line => `<tr><td style="padding-top:12px;font-size:16px;line-height:1.5">${escapeHtml(line)}</td></tr>`).join('\n')}
+<tr><td style="padding-top:24px"><a href="${escapeHtml(link)}" style="display:inline-block;background:#4f46e5;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">${escapeHtml(message.action)}</a></td></tr>
+<tr><td style="padding-top:28px;font-size:13px;color:#6b7280">Skycar car care · You’re receiving this because you booked a service with Skycar.</td></tr>
+</table></td></tr></table></body></html>`;
+  return { subject: message.subject, text, html };
+}
