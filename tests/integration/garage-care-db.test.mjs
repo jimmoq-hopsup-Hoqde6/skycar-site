@@ -30,6 +30,7 @@ import { verifyBookingAvailabilityEnforcement } from "./booking-availability-enf
 import { verifyStorageReadability } from "./storage-readability.acceptance.mjs";
 import { verifyJourneyEmailOutbox } from "./journey-email-outbox.acceptance.mjs";
 import { verifyStripePaymentsSchema } from "./stripe-payments.acceptance.mjs";
+import { verifyCompletionFollowups } from "./completion-followups.acceptance.mjs";
 
 const database = process.env.GARAGE_CARE_TEST_DATABASE_URL;
 if (!database) {
@@ -142,6 +143,7 @@ before(() => {
     '20261115110000_care_photo_storage_visibility.sql',
     '20261207090000_care_journey_email_outbox.sql',
     '20261208090000_care_stripe_payments.sql',
+    '20261209090000_care_completion_followups.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -384,4 +386,8 @@ test('Journey events queue one customer email each; claim, retry and give-up are
 
 test('Stripe payment tables: service role only, one open checkout, never paid twice (20261208090000)', async () => {
   await verifyStripePaymentsSchema({ sql, quote });
+});
+
+test('Problems with completed work: 1st report is a fix visit, then support tickets; only operations resolves (20261209090000)', async () => {
+  await verifyCompletionFollowups({ sql, quote });
 });
