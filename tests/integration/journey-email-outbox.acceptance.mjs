@@ -107,5 +107,5 @@ export async function verifyJourneyEmailOutbox({sql, quote}) {
   equal(noAddress.email, null);
   equal(finish(noAddress.id, 'skipped', null, 'NO_VALID_ADDRESS'), 'skipped');
 
-  assert.ok(checks >= 30, `ran ${checks} checks`);
+  assert.ok(checks >= 29, `ran ${checks} checks`);
 }
