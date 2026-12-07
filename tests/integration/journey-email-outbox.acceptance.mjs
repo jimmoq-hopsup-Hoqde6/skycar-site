@@ -17,7 +17,7 @@ export async function verifyJourneyEmailOutbox({sql, quote}) {
   const finish = (id, outcome, message = null, error = null) =>
     sql(asService(`select public.care_finish_journey_notification(${quote(id)}::uuid,${quote(outcome)},${message ? quote(message) : 'null'},${error ? quote(error) : 'null'})`)).split('\n').filter(Boolean).at(-1);
   const event = (journey, type) => sql(`insert into public.care_journey_events(journey_id,type) values(${quote(journey)},${quote(type)})`);
-  const rows = journey => sql(`select coalesce(string_agg(kind||':'||status,',' order by id),'') from public.care_journey_notifications where journey_id=${quote(journey)}::uuid`);
+  const rows = journey => sql(`select coalesce(string_agg(kind||':'||status,',' order by created_at,id),'') from public.care_journey_notifications where journey_id=${quote(journey)}::uuid`);
 
   // The local auth shim has no email column; hosted Supabase does.
   sql('alter table auth.users add column if not exists email text');
