@@ -26,6 +26,7 @@ import { proveLegacyBypassThenSunset, verifyCoverageEnforcement } from "./covera
 import { verifyCrossLockOrder } from "./week1-cross-lock-order.acceptance.mjs";
 import { verifyCrossLockStress } from "./week1-cross-lock-stress.acceptance.mjs";
 import { verifyBookingAvailabilityEnforcement } from "./booking-availability-enforcement.acceptance.mjs";
+import { verifyStorageReadability } from "./storage-readability.acceptance.mjs";
 
 const database = process.env.GARAGE_CARE_TEST_DATABASE_URL;
 if (!database) {
@@ -134,6 +135,7 @@ before(() => {
     '20261101160000_care_service_coverage_enforcement.sql',
     '20261108120000_care_legacy_create_sunset.sql',
     '20261115090000_care_booking_availability_enforcement.sql',
+    '20261115110000_care_photo_storage_visibility.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -358,4 +360,8 @@ test('Concurrent sessions queued behind one journey lock never deadlock (real lo
 
 test('Technician availability is enforced on quote, publish, selection and confirmation (20261115090000)', async () => {
   await verifyBookingAvailabilityEnforcement({ sql, quote, result });
+});
+
+test('Photo heal reports unreadable Storage (RLS, USAGE, SELECT) on a local hosted-Storage model (20261115110000)', async () => {
+  await verifyStorageReadability({ sql, quote, database });
 });
