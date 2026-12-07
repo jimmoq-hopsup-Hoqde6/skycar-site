@@ -8,10 +8,10 @@ type Payout = { status: 'disabled' | 'not_started' | 'incomplete' | 'in_review' 
 
 const copy: Record<Payout['status'], { title: string; body: string; action?: string }> = {
   disabled: { title: 'Payouts aren’t switched on yet', body: 'Skycar will let you know when online payments start.' },
-  not_started: { title: 'Set up your payouts', body: 'Customers pay through Skycar and your share goes straight to your bank account. Setup takes about five minutes on Stripe’s secure form: you’ll need your ABN, bank account and photo ID.', action: 'Set up payouts' },
+  not_started: { title: 'Set up your payouts', body: 'Customers pay through Skycar when they book. Skycar holds the payment and releases your share once the job is done and the customer has confirmed the work. Setup takes about five minutes on Stripe’s secure form: you’ll need your ABN, bank account and photo ID.', action: 'Set up payouts' },
   incomplete: { title: 'Finish your payout setup', body: 'Stripe still needs a few details before customers can pay you.', action: 'Continue setup' },
   in_review: { title: 'Stripe is checking your details', body: 'This usually takes a few minutes, sometimes a day or two. You can check or update what you entered.', action: 'Check details' },
-  ready: { title: 'Payouts are ready', body: 'Customer payments for your jobs go to your bank account automatically, minus Skycar’s service fee.', action: 'View payouts on Stripe' },
+  ready: { title: 'Payouts are ready', body: 'Your share of each job (minus Skycar’s service fee) is released once the customer confirms the work, then Stripe pays it into your bank account. If a customer reports a problem, Skycar reviews it before anything is released.', action: 'View payouts on Stripe' },
 };
 
 export function TechnicianPayouts() {

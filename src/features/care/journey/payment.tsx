@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { money } from './types';
 
-type Status = { status: 'disabled' | 'not_due' | 'unavailable' | 'due' | 'paid'; amount_cents?: number; service_fee_cents?: number; paid_at?: string; publishable_key?: string };
+type Status = { status: 'disabled' | 'not_due' | 'unavailable' | 'due' | 'paid' | 'released' | 'refunded'; amount_cents?: number; service_fee_cents?: number; paid_at?: string; publishable_key?: string };
 type EmbeddedCheckout = { mount: (el: HTMLElement) => void; destroy: () => void };
 type StripeJs = { initEmbeddedCheckout: (options: { fetchClientSecret: () => Promise<string> }) => Promise<EmbeddedCheckout> };
 declare global { interface Window { Stripe?: (key: string) => StripeJs } }
@@ -48,7 +48,7 @@ export function JourneyPayment({ id, state }: { id: string; state: string }) {
       try {
         const next = await refresh();
         // After returning from checkout, the webhook may take a few seconds to confirm.
-        if (!stop && returned && next.status !== 'paid' && tries++ < 10) setTimeout(tick, 2000);
+        if (!stop && returned && next.status === 'due' && tries++ < 10) setTimeout(tick, 2000);
       } catch { if (!stop) setError('We couldn’t load the payment details. Refresh to try again.'); }
     };
     void tick();
@@ -86,21 +86,34 @@ export function JourneyPayment({ id, state }: { id: string; state: string }) {
   return (
     <section className="journey-panel journey-payment" aria-live="polite">
       <p className="eyebrow">PAYMENT</p>
-      {status.status === 'paid' ? (
+      {status.status === 'paid' || status.status === 'released' || status.status === 'refunded' ? (
         <>
-          <h2>Paid — thank you</h2>
-          <p>{money(status.amount_cents ?? 0)} received{status.paid_at ? ` on ${new Date(status.paid_at).toLocaleDateString('en-AU', { timeZone: 'Australia/Adelaide', day: 'numeric', month: 'long' })}` : ''}.</p>
+          <h2>{status.status === 'released' ? 'Paid — released to your technician' : status.status === 'refunded' ? 'Payment refunded' : 'Paid — held securely by Skycar'}</h2>
+          <p>
+            {money(status.amount_cents ?? 0)} received{status.paid_at ? ` on ${new Date(status.paid_at).toLocaleDateString('en-AU', { timeZone: 'Australia/Adelaide', day: 'numeric', month: 'long' })}` : ''}.{' '}
+            {status.status === 'paid' && 'We release it to your technician only after the job is done and you’ve checked and confirmed the work.'}
+            {status.status === 'released' && 'You confirmed the work, so the payment has gone to your technician.'}
+            {status.status === 'refunded' && 'The payment has been returned to your card.'}
+          </p>
         </>
       ) : (
         <>
           <h2>{returned ? 'Confirming your payment…' : `Pay ${money(status.amount_cents ?? 0)}`}</h2>
           {!!status.service_fee_cents && <p className="care-help">Includes a {money(status.service_fee_cents)} Skycar service fee.</p>}
+          <div className="journey-payment-trust">
+            <h3>Your payment is protected</h3>
+            <ul>
+              <li>Skycar holds your payment securely. Your technician isn’t paid yet.</li>
+              <li>The money is released only after the job is done and you’ve checked and confirmed the work.</li>
+              <li>If something isn’t right, report it on this page and nothing is released until Skycar has sorted it out with you.</li>
+            </ul>
+          </div>
           {status.status === 'unavailable' && <p>Online payment for this booking isn’t ready yet. We’ll let you know when you can pay.</p>}
-          {status.status === 'due' && !open && !returned && <button className="care-entry-button" type="button" onClick={() => void pay()}>Pay now</button>}
-          <p className="care-help">Secure card payment by Stripe. Skycar never sees your card details.</p>
+          {status.status === 'due' && !open && !returned && <button className="care-entry-button" type="button" onClick={() => void pay()}>Pay securely</button>}
+          <p className="care-help">Card payment by Stripe. Skycar never sees your card details.</p>
         </>
       )}
-      <div ref={mountRef} hidden={!open || status.status === 'paid'} />
+      <div ref={mountRef} hidden={!open || status.status !== 'due'} />
       {error && <p role="alert">{error}</p>}
     </section>
   );

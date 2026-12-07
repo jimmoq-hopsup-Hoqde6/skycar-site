@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { formEncode, createStripeClient, verifyStripeWebhook, platformFeeCents, StripeError } from '../../src/server/payments/stripe.mjs';
-import { priceFor, paymentStatus, startCheckout, handleStripeEvent, payoutOnboardingLink, payoutStatus, PaymentError } from '../../src/server/payments/payment-service.mjs';
+import { priceFor, paymentStatus, startCheckout, handleStripeEvent, payoutOnboardingLink, payoutStatus, releasePayment, PaymentError } from '../../src/server/payments/payment-service.mjs';
 
 const J = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 const Q = '9b2c1a7e-3d4f-4e5a-8b6c-7d8e9f0a1b2c';
@@ -24,7 +24,7 @@ test('Stripe form encoding nests objects and arrays', () => {
   assert.equal(decodeURIComponent(formEncode({ a: 1, b: { c: 'x', d: [{ e: true }] }, skip: undefined }).toString()), 'a=1&b[c]=x&b[d][0][e]=true');
 });
 
-test('client sends the destination charge with Skycar fee and idempotency key', async () => {
+test('checkout holds the money in Skycar’s balance (no transfer at payment time)', async () => {
   const calls = [];
   const fetchImpl = async (url, init) => { calls.push({ url, init }); return { ok: true, status: 200, json: async () => ({ id: 'cs_test_abcdef', client_secret: 'cs_test_abcdef_secret_x' }) }; };
   const stripe = createStripeClient({ secretKey: 'sk_test_1234567890abc', fetchImpl });
@@ -35,8 +35,9 @@ test('client sends the destination charge with Skycar fee and idempotency key', 
   assert.equal(body.get('ui_mode'), 'embedded');
   assert.equal(body.get('line_items[0][price_data][unit_amount]'), '20000');
   assert.equal(body.get('line_items[0][price_data][currency]'), 'aud');
-  assert.equal(body.get('payment_intent_data[application_fee_amount]'), '3000');
-  assert.equal(body.get('payment_intent_data[transfer_data][destination]'), 'acct_1234567');
+  assert.equal(body.get('payment_intent_data[transfer_group]'), `journey_${J}`);
+  assert.equal(body.get('payment_intent_data[transfer_data][destination]'), null, 'no automatic transfer to the technician');
+  assert.equal(body.get('payment_intent_data[application_fee_amount]'), null);
   assert.equal(body.get('metadata[skycar_journey_id]'), J);
   assert.throws(() => createStripeClient({ secretKey: 'pk_live_nope' }), /STRIPE_CONFIG_INVALID/);
   const failing = createStripeClient({ secretKey: 'sk_test_1234567890abc', fetchImpl: async () => ({ ok: false, status: 402, json: async () => ({ error: { message: 'card secret text' } }) }) });
@@ -63,20 +64,21 @@ test('webhook signature is verified on the raw body', () => {
 
 function memoryStore(overrides = {}) {
   const state = {
-    journey: { id: J, state: 'scheduled', expert_id: E, quote: { id: Q, total_price_cents: 20000 }, service: 'cleaning' },
+    journey: { id: J, state: 'scheduled', completion_review_state: null, expert_id: E, quote: { id: Q, total_price_cents: 20000 }, service: 'cleaning' },
     account: { expert_id: E, stripe_account_id: 'acct_1234567', details_submitted: true, charges_enabled: true, payouts_enabled: true },
     payments: [], events: new Set(), ...overrides,
   };
   const store = {
     state,
     journey: async () => state.journey,
-    paidPayment: async () => state.payments.find(p => ['paid', 'refunded'].includes(p.status)) ?? null,
+    paidPayment: async () => state.payments.find(p => ['paid', 'released', 'refunded'].includes(p.status)) ?? null,
     openPayment: async () => state.payments.find(p => p.status === 'open') ?? null,
     paymentCount: async () => state.payments.length,
     insertPayment: async row => { state.payments.push({ id: `p${state.payments.length + 1}`, status: 'open', paid_at: null, ...row }); },
     expirePayment: async id => { const p = state.payments.find(x => x.id === id); if (p?.status === 'open') p.status = 'expired'; },
     paymentBySession: async id => state.payments.find(p => p.stripe_checkout_session_id === id) ?? null,
     markPaid: async (id, pi) => { const p = state.payments.find(x => x.id === id); p.status = 'paid'; p.paid_at = 'now'; p.stripe_payment_intent_id = pi; },
+    markReleased: async (id, tr, ch) => { const p = state.payments.find(x => x.id === id); if (p.status !== 'paid') return; p.status = 'released'; p.stripe_transfer_id = tr; p.stripe_charge_id = ch; },
     markRefunded: async pi => { const p = state.payments.find(x => x.stripe_payment_intent_id === pi && x.status === 'paid'); if (!p) return false; p.status = 'refunded'; return true; },
     seenEvent: async id => state.events.has(id),
     recordEvent: async id => { state.events.add(id); },
@@ -97,6 +99,8 @@ function fakeStripe(overrides = {}) {
     createExpressAccount: async (p, key) => { calls.push(['account', p, key]); return { id: 'acct_new12345' }; },
     createAccountLink: async p => { calls.push(['link', p]); return { url: 'https://connect.stripe.com/setup/x' }; },
     createLoginLink: async a => { calls.push(['login', a]); return { url: 'https://connect.stripe.com/express/x' }; },
+    retrievePaymentIntent: async id => { calls.push(['intent', id]); return { id, latest_charge: 'ch_test_123456' }; },
+    createTransfer: async (p, key) => { calls.push(['transfer', p, key]); return { id: 'tr_test_123456' }; },
     retrieveAccount: async id => { calls.push(['getAccount', id]); return { id, details_submitted: true, charges_enabled: true, payouts_enabled: true }; },
     ...overrides,
   };
@@ -107,7 +111,7 @@ const start = (store, stripe, now = 1_800_000_000_000) => startCheckout({ store,
 test('status: not due before booking, due after, paid once paid', async () => {
   assert.deepEqual(await paymentStatus({ store: memoryStore({ journey: { id: J, state: 'quotes_ready', expert_id: null, quote: null } }), journeyId: J, config }), { status: 'not_due' });
   assert.deepEqual(await paymentStatus({ store: memoryStore(), journeyId: J, config }), { status: 'due', amount_cents: 20000, service_fee_cents: 0 });
-  assert.equal((await paymentStatus({ store: memoryStore({ account: { charges_enabled: false } }), journeyId: J, config })).status, 'unavailable');
+  assert.equal((await paymentStatus({ store: memoryStore({ account: { payouts_enabled: false } }), journeyId: J, config })).status, 'unavailable');
   const paid = memoryStore(); paid.state.payments.push({ status: 'paid', amount_cents: 20000, paid_at: '2026-12-08' });
   assert.equal((await paymentStatus({ store: paid, journeyId: J, config })).status, 'paid');
 });
@@ -190,4 +194,29 @@ test('wiring: off by default; card data never touches Skycar', () => {
   const ui = readFileSync('src/features/care/journey/payment.tsx', 'utf8');
   assert.match(ui, /https:\/\/js\.stripe\.com\/v3\//);
   assert.doesNotMatch(ui, /card(Number|_number)|cvc/i);
+});
+
+test('release: only after the job is completed AND the customer confirmed; once; technician share only', async () => {
+  const store = memoryStore(), stripe = fakeStripe();
+  await start(store, stripe);
+  const p = store.state.payments[0];
+  assert.equal(p.technician_cents, 17000, 'technician share stored at checkout (85%)');
+  assert.equal(await releasePayment({ store, stripe, journeyId: J }), 'nothing_held', 'nothing to release before payment');
+  Object.assign(p, { status: 'paid', paid_at: 'now', stripe_payment_intent_id: 'pi_test_123456' });
+
+  store.state.journey.state = 'completed';
+  store.state.journey.completion_review_state = 'awaiting_review';
+  assert.equal(await releasePayment({ store, stripe, journeyId: J }), 'awaiting_customer_review', 'technician marking it done is not enough');
+  store.state.journey.completion_review_state = 'issue_reported';
+  assert.equal(await releasePayment({ store, stripe, journeyId: J }), 'awaiting_customer_review', 'a reported issue keeps the money held');
+  assert.equal(stripe.calls.filter(c => c[0] === 'transfer').length, 0);
+
+  store.state.journey.completion_review_state = 'confirmed';
+  assert.equal(await releasePayment({ store, stripe, journeyId: J }), 'released');
+  const [, transfer, key] = stripe.calls.find(c => c[0] === 'transfer');
+  assert.deepEqual([transfer.amountCents, transfer.destination, transfer.sourceCharge, key], [17000, 'acct_1234567', 'ch_test_123456', `skycar-release-${p.id}`]);
+  assert.deepEqual([p.status, p.stripe_transfer_id], ['released', 'tr_test_123456']);
+  assert.equal(await releasePayment({ store, stripe, journeyId: J }), 'already_released');
+  assert.equal(stripe.calls.filter(c => c[0] === 'transfer').length, 1, 'never paid twice');
+  assert.equal((await paymentStatus({ store, journeyId: J, config })).status, 'released');
 });

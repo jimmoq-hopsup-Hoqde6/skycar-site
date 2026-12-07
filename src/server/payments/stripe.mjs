@@ -58,9 +58,9 @@ export function createStripeClient({ secretKey, fetchImpl = fetch, timeoutMs = 1
       mode: 'payment', ui_mode: 'embedded', return_url: params.returnUrl,
       ...(params.customerEmail ? { customer_email: params.customerEmail } : {}),
       line_items: [{ quantity: 1, price_data: { currency: 'aud', unit_amount: params.amountCents, product_data: { name: params.description } } }],
+      // Separate charge: the money stays in Skycar's balance until the work is confirmed.
       payment_intent_data: {
-        application_fee_amount: params.platformFeeCents,
-        transfer_data: { destination: params.destination },
+        transfer_group: `journey_${params.journeyId}`,
         description: params.description,
         metadata: { skycar_journey_id: params.journeyId, skycar_quote_id: params.quoteId },
       },
@@ -68,6 +68,14 @@ export function createStripeClient({ secretKey, fetchImpl = fetch, timeoutMs = 1
       expires_at: params.expiresAt,
     } }),
     retrieveCheckoutSession: id => call('GET', `/checkout/sessions/${encodeURIComponent(id)}`),
+    retrievePaymentIntent: id => call('GET', `/payment_intents/${encodeURIComponent(id)}`),
+    // Pay the technician's share from the original charge (source_transaction), so it cannot fail for
+    // lack of balance and cannot be sent twice (idempotency key per payment).
+    createTransfer: ({ amountCents, destination, sourceCharge, journeyId, paymentId }, idempotencyKey) => call('POST', '/transfers', { idempotencyKey, body: {
+      amount: amountCents, currency: 'aud', destination, source_transaction: sourceCharge,
+      transfer_group: `journey_${journeyId}`, description: 'Skycar job payout',
+      metadata: { skycar_journey_id: journeyId, skycar_payment_id: paymentId },
+    } }),
     expireCheckoutSession: id => call('POST', `/checkout/sessions/${encodeURIComponent(id)}/expire`, { body: {} }),
   };
 }

@@ -23,11 +23,11 @@ export async function paymentStatus({ store, journeyId, config }) {
   const journey = await store.journey(journeyId);
   if (!journey) throw new PaymentError('NOT_FOUND');
   const paid = await store.paidPayment(journeyId);
-  if (paid) return { status: 'paid', amount_cents: paid.amount_cents, paid_at: paid.paid_at };
+  if (paid) return { status: paid.status === 'released' ? 'released' : paid.status === 'refunded' ? 'refunded' : 'paid', amount_cents: paid.amount_cents, paid_at: paid.paid_at };
   if (!PAYABLE_STATES.has(journey.state) || !journey.quote) return { status: 'not_due' };
   const price = priceFor(journey.quote.total_price_cents, config);
   const account = journey.expert_id ? await store.payoutAccount(journey.expert_id) : null;
-  if (!account?.charges_enabled) return { status: 'unavailable', amount_cents: price.amountCents, service_fee_cents: price.serviceFeeCents };
+  if (!account?.payouts_enabled) return { status: 'unavailable', amount_cents: price.amountCents, service_fee_cents: price.serviceFeeCents };
   return { status: 'due', amount_cents: price.amountCents, service_fee_cents: price.serviceFeeCents };
 }
 
@@ -38,7 +38,7 @@ export async function startCheckout({ store, stripe, journeyId, config, returnUr
   if (await store.paidPayment(journeyId)) throw new PaymentError('ALREADY_PAID');
   if (!PAYABLE_STATES.has(journey.state) || !journey.quote || !journey.expert_id) throw new PaymentError('NOT_DUE');
   const account = await store.payoutAccount(journey.expert_id);
-  if (!account?.charges_enabled) throw new PaymentError('PAYOUTS_NOT_READY');
+  if (!account?.payouts_enabled) throw new PaymentError('PAYOUTS_NOT_READY');
   const price = priceFor(journey.quote.total_price_cents, config);
 
   const open = await store.openPayment(journeyId);
@@ -67,7 +67,7 @@ export async function startCheckout({ store, stripe, journeyId, config, returnUr
   if (typeof session.id !== 'string' || typeof session.client_secret !== 'string') throw new PaymentError('UNAVAILABLE');
   await store.insertPayment({
     journey_id: journeyId, quote_id: journey.quote.id, expert_id: journey.expert_id, stripe_account_id: account.stripe_account_id,
-    amount_cents: price.amountCents, platform_fee_cents: price.platformFeeCents, stripe_checkout_session_id: session.id,
+    amount_cents: price.amountCents, platform_fee_cents: price.platformFeeCents, technician_cents: price.technicianCents, stripe_checkout_session_id: session.id,
     session_expires_at: new Date(expiresAt * 1000).toISOString(),
   });
   return { clientSecret: session.client_secret };
@@ -101,6 +101,7 @@ async function applyStripeEvent(store, event) {
   }
   if (event.type === 'charge.refunded') {
     if (object.refunded !== true || typeof object.payment_intent !== 'string') return 'partial_refund_ignored';
+    // A refund after release also needs the transfer reversed in Stripe; operations does that by hand.
     return (await store.markRefunded(object.payment_intent)) ? 'refunded' : 'ignored';
   }
   if (event.type === 'account.updated') {
@@ -142,4 +143,27 @@ export async function payoutStatus({ store, stripe, expertId }) {
   }
   if (account.charges_enabled && account.payouts_enabled) return { status: 'ready' };
   return { status: account.details_submitted ? 'in_review' : 'incomplete' };
+}
+
+// Release the technician's share once the job is done AND the customer has reviewed and confirmed the
+// work. Safe to call repeatedly: it does nothing unless the money is still held and the review is
+// confirmed, and the transfer carries an idempotency key per payment.
+export async function releasePayment({ store, stripe, journeyId }) {
+  const journey = await store.journey(journeyId);
+  if (!journey) return 'not_found';
+  const payment = await store.paidPayment(journeyId);
+  if (!payment || payment.status !== 'paid') return payment?.status === 'released' ? 'already_released' : 'nothing_held';
+  if (journey.state !== 'completed' || journey.completion_review_state !== 'confirmed') return 'awaiting_customer_review';
+  let charge = payment.stripe_charge_id;
+  if (!charge) {
+    const intent = await stripe.retrievePaymentIntent(payment.stripe_payment_intent_id);
+    charge = typeof intent.latest_charge === 'string' ? intent.latest_charge : intent.latest_charge?.id;
+    if (typeof charge !== 'string') throw new PaymentError('UNAVAILABLE');
+  }
+  const transfer = await stripe.createTransfer({
+    amountCents: payment.technician_cents, destination: payment.stripe_account_id, sourceCharge: charge, journeyId, paymentId: payment.id,
+  }, `skycar-release-${payment.id}`);
+  if (typeof transfer.id !== 'string') throw new PaymentError('UNAVAILABLE');
+  await store.markReleased(payment.id, transfer.id, charge);
+  return 'released';
 }

@@ -35,8 +35,8 @@ export async function verifyStripePaymentsSchema({sql, quote}) {
   fails(`insert into public.care_expert_payout_accounts(expert_id,stripe_account_id) values(${quote(expert)},'acct_2TestPayments')`, 'care_expert_payout_accounts_pkey', 'one connected account per expert');
 
   // ---- 4. Payments: one open checkout, one paid payment, consistent states. --------------------------
-  const payment = session => `insert into public.care_journey_payments(journey_id,quote_id,expert_id,stripe_account_id,amount_cents,platform_fee_cents,stripe_checkout_session_id,session_expires_at)
-    values(${quote(journey)},${quote(quoteId)},${quote(expert)},'acct_1TestPayments',20000,3000,${quote(session)},clock_timestamp()+interval '1 hour')`;
+  const payment = session => `insert into public.care_journey_payments(journey_id,quote_id,expert_id,stripe_account_id,amount_cents,platform_fee_cents,technician_cents,stripe_checkout_session_id,session_expires_at)
+    values(${quote(journey)},${quote(quoteId)},${quote(expert)},'acct_1TestPayments',20000,3000,17000,${quote(session)},clock_timestamp()+interval '1 hour')`;
   sql(payment('cs_test_first1'));
   fails(payment('cs_test_second'), 'care_journey_payments_one_open_idx', 'only one open checkout per journey');
   fails(`update public.care_journey_payments set status='paid' where stripe_checkout_session_id='cs_test_first1'`, 'care_journey_payments_check', 'paid needs paid_at and a payment intent');
@@ -44,14 +44,20 @@ export async function verifyStripePaymentsSchema({sql, quote}) {
   sql(payment('cs_test_second'));
   fails(`update public.care_journey_payments set status='paid',paid_at=clock_timestamp(),stripe_payment_intent_id='pi_test_second' where stripe_checkout_session_id='cs_test_second'`,
     'care_journey_payments_one_paid_idx', 'a journey can never be paid twice');
-  fails(`insert into public.care_journey_payments(journey_id,quote_id,expert_id,stripe_account_id,amount_cents,platform_fee_cents,stripe_checkout_session_id,session_expires_at,status)
-    values(${quote(journey)},${quote(quoteId)},${quote(expert)},'acct_1TestPayments',20000,20000,'cs_test_feeall','2030-01-01','expired')`, 'violates check constraint "care_journey_payments', 'Skycar fee is always less than the amount');
+  fails(`insert into public.care_journey_payments(journey_id,quote_id,expert_id,stripe_account_id,amount_cents,platform_fee_cents,technician_cents,stripe_checkout_session_id,session_expires_at,status)
+    values(${quote(journey)},${quote(quoteId)},${quote(expert)},'acct_1TestPayments',20000,20000,1,'cs_test_feeall','2030-01-01','expired')`, 'violates check constraint "care_journey_payments', 'Skycar fee is always less than the amount');
   fails(payment('bad_session'), 'care_journey_payments_stripe_checkout_session_id_check');
+  // Released needs a transfer; the paid payment can then be released (money held until the customer confirms).
+  fails(`update public.care_journey_payments set status='released' where stripe_checkout_session_id='cs_test_first1'`, 'violates check constraint "care_journey_payments', 'release needs a transfer');
+  sql(`update public.care_journey_payments set status='released',released_at=clock_timestamp(),stripe_transfer_id='tr_test_first1',stripe_charge_id='ch_test_first1' where stripe_checkout_session_id='cs_test_first1'`);
+  equal(sql(`select status from public.care_journey_payments where stripe_checkout_session_id='cs_test_first1'`), 'released');
+  fails(`update public.care_journey_payments set status='paid',paid_at=clock_timestamp(),stripe_payment_intent_id='pi_test_second' where stripe_checkout_session_id='cs_test_second'`,
+    'care_journey_payments_one_paid_idx', 'a released journey cannot be paid again');
 
   // ---- 5. Webhook events are recorded once. ----------------------------------------------------------
   sql("insert into public.care_stripe_events(id,type) values('evt_test_once1','checkout.session.completed')");
   fails("insert into public.care_stripe_events(id,type) values('evt_test_once1','checkout.session.completed')", 'care_stripe_events_pkey');
   fails("insert into public.care_stripe_events(id,type) values('not_evt','x.y')", 'care_stripe_events_id_check');
 
-  assert.ok(checks >= 16, `ran ${checks} checks`);
+  assert.ok(checks >= 19, `ran ${checks} checks`);
 }

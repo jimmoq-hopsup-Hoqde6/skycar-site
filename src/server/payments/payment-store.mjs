@@ -4,21 +4,21 @@ import { PaymentError } from './payment-service.mjs';
 
 const fail = () => { throw new PaymentError('UNAVAILABLE'); };
 const check = result => { if (result.error) fail(); return result.data; };
-const PAYMENT_COLUMNS = 'id,journey_id,quote_id,expert_id,stripe_account_id,amount_cents,platform_fee_cents,status,stripe_checkout_session_id,stripe_payment_intent_id,session_expires_at,paid_at';
+const PAYMENT_COLUMNS = 'id,journey_id,quote_id,expert_id,stripe_account_id,amount_cents,platform_fee_cents,technician_cents,stripe_charge_id,stripe_transfer_id,status,stripe_checkout_session_id,stripe_payment_intent_id,session_expires_at,paid_at';
 
 export function supabasePaymentStore(db) {
   return {
     async journey(id) {
-      const journey = check(await db.from('care_journeys').select('id,state,selected_quote_id,expert_id,account_request_id,guest_request_id').eq('id', id).maybeSingle());
+      const journey = check(await db.from('care_journeys').select('id,state,completion_review_state,selected_quote_id,expert_id,account_request_id,guest_request_id').eq('id', id).maybeSingle());
       if (!journey) return null;
       let quote = null;
       if (journey.selected_quote_id) quote = check(await db.from('care_reviewed_quotes').select('id,total_price_cents').eq('id', journey.selected_quote_id).maybeSingle());
       let service = null;
       if (journey.account_request_id) service = check(await db.from('care_requests').select('service').eq('id', journey.account_request_id).maybeSingle())?.service ?? null;
       else if (journey.guest_request_id) service = check(await db.from('care_guest_requests').select('payload').eq('id', journey.guest_request_id).maybeSingle())?.payload?.service ?? null;
-      return { id: journey.id, state: journey.state, expert_id: journey.expert_id, quote, service };
+      return { id: journey.id, state: journey.state, completion_review_state: journey.completion_review_state, expert_id: journey.expert_id, quote, service };
     },
-    paidPayment: async journeyId => check(await db.from('care_journey_payments').select(PAYMENT_COLUMNS).eq('journey_id', journeyId).in('status', ['paid', 'refunded']).maybeSingle()),
+    paidPayment: async journeyId => check(await db.from('care_journey_payments').select(PAYMENT_COLUMNS).eq('journey_id', journeyId).in('status', ['paid', 'released', 'refunded']).maybeSingle()),
     openPayment: async journeyId => check(await db.from('care_journey_payments').select(PAYMENT_COLUMNS).eq('journey_id', journeyId).eq('status', 'open').maybeSingle()),
     async paymentCount(journeyId) {
       const result = await db.from('care_journey_payments').select('id', { count: 'exact', head: true }).eq('journey_id', journeyId);
@@ -33,6 +33,18 @@ export function supabasePaymentStore(db) {
       const now = new Date().toISOString();
       check(await db.from('care_journey_payments').update({ status: 'paid', paid_at: now, updated_at: now, stripe_payment_intent_id: paymentIntent })
         .eq('id', id).in('status', ['open', 'expired']).select('id'));
+    },
+    async markReleased(id, transferId, chargeId) {
+      const now = new Date().toISOString();
+      check(await db.from('care_journey_payments').update({ status: 'released', released_at: now, updated_at: now, stripe_transfer_id: transferId, stripe_charge_id: chargeId })
+        .eq('id', id).eq('status', 'paid').select('id'));
+    },
+    // Held payments whose customer has confirmed the work (for the release sweep).
+    async releasableJourneys(limit = 25) {
+      const held = check(await db.from('care_journey_payments').select('journey_id').eq('status', 'paid').order('paid_at').limit(200));
+      if (!held.length) return [];
+      const ready = check(await db.from('care_journeys').select('id').in('id', held.map(p => p.journey_id)).eq('state', 'completed').eq('completion_review_state', 'confirmed').limit(limit));
+      return ready.map(j => j.id);
     },
     async markRefunded(paymentIntent) {
       const rows = check(await db.from('care_journey_payments').update({ status: 'refunded', updated_at: new Date().toISOString() })
