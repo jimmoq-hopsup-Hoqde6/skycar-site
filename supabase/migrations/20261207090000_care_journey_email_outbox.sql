@@ -7,12 +7,13 @@
 -- Privacy: the outbox stores no address, name or message text. The recipient address is resolved
 -- only at claim time (auth.users for account requests, the guest payload for guest requests), so a
 -- changed or removed address is never sent from a stale copy.
+-- Random ids, so no new sequence (and no sequence grants) is added.
 -- Duplicates: one row per (event, channel); a burst of quotes for one journey queues one email per
 -- 30 minutes; the provider call carries the row id as its idempotency key.
 -- Nothing here changes booking, quote or payment state. care_journey_command is not re-created.
 
 create table public.care_journey_notifications (
-  id bigint generated always as identity primary key,
+  id uuid primary key default gen_random_uuid(),
   event_id bigint not null references public.care_journey_events(id),
   journey_id uuid not null references public.care_journeys(id),
   kind text not null check (kind in ('quote_ready','booking_confirmed','job_completed','booking_cancelled')),
@@ -69,7 +70,7 @@ for each row execute function public.care_journey_queue_notification();
 -- becomes due again. Returns only what the email needs.
 create function public.care_claim_journey_notifications(p_limit integer)
 returns table (
-  id bigint, kind text, journey_id uuid, attempts integer, email text,
+  id uuid, kind text, journey_id uuid, attempts integer, email text,
   service text, starts_at timestamptz, ends_at timestamptz
 )
 language plpgsql security definer set search_path = '' as $$
@@ -88,7 +89,7 @@ begin
     update public.care_journey_notifications n
     set status = 'sending', claimed_at = clock_timestamp(), attempts = least(n.attempts + 1, 20)
     from due where n.id = due.id
-    returning n.id, n.kind, n.journey_id, n.attempts
+    returning n.id, n.kind, n.journey_id, n.attempts, n.created_at
   )
   select c.id, c.kind, c.journey_id, c.attempts,
     coalesce(u.email::text, g.payload->>'email') as email,
@@ -99,7 +100,7 @@ begin
   left join public.care_requests r on r.id = j.account_request_id
   left join auth.users u on u.id = r.customer_id
   left join public.care_guest_requests g on g.id = j.guest_request_id
-  order by c.id;
+  order by c.created_at, c.id;
 end $$;
 revoke all on function public.care_claim_journey_notifications(integer) from public, anon, authenticated;
 grant execute on function public.care_claim_journey_notifications(integer) to service_role;
@@ -107,7 +108,7 @@ grant execute on function public.care_claim_journey_notifications(integer) to se
 -- Record the outcome of one claimed row. p_outcome: 'sent', 'retry' (back off), 'failed' (give up)
 -- or 'skipped' (nothing to send, e.g. no address). Error codes only, never provider text or PII.
 create function public.care_finish_journey_notification(
-  p_id bigint, p_outcome text, p_provider_message_id text, p_error text
+  p_id uuid, p_outcome text, p_provider_message_id text, p_error text
 ) returns text language plpgsql security definer set search_path = '' as $$
 declare
   row_attempts integer;
@@ -136,5 +137,5 @@ begin
   where n.id = p_id;
   return final_status;
 end $$;
-revoke all on function public.care_finish_journey_notification(bigint,text,text,text) from public, anon, authenticated;
-grant execute on function public.care_finish_journey_notification(bigint,text,text,text) to service_role;
+revoke all on function public.care_finish_journey_notification(uuid,text,text,text) from public, anon, authenticated;
+grant execute on function public.care_finish_journey_notification(uuid,text,text,text) to service_role;

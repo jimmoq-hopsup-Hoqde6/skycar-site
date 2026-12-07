@@ -19,7 +19,7 @@ export async function runJourneyNotifications(limit = 10) {
   const store = supabaseNotificationStore(createSupabaseTrustedServerClient());
   return dispatchJourneyNotifications({
     ...store, send, limit, baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '',
-    log: (event, fields) => console.warn(JSON.stringify({ event, ...fields })),
+    log: (event: string, fields?: Record<string, unknown>) => console.warn(JSON.stringify({ event, ...fields })),
   });
 }
 

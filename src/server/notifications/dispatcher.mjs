@@ -3,6 +3,15 @@
 
 import { renderJourneyEmail } from './templates.mjs';
 
+/**
+ * @param {{
+ *   claim: (limit: number) => Promise<any[]>,
+ *   finish: (id: string, outcome: string, messageId: string | null, error: string | null) => Promise<string>,
+ *   send: (message: any) => Promise<{ outcome: string, messageId?: string | null, error?: string | null }>,
+ *   baseUrl: string, limit?: number,
+ *   log?: (event: string, fields?: Record<string, unknown>) => void,
+ * }} options
+ */
 export async function dispatchJourneyNotifications({ claim, finish, send, baseUrl, limit = 10, log = () => {} }) {
   const summary = { claimed: 0, sent: 0, retry: 0, failed: 0, skipped: 0 };
   const rows = await claim(limit);
@@ -12,7 +21,7 @@ export async function dispatchJourneyNotifications({ claim, finish, send, baseUr
     try {
       const email = renderJourneyEmail({ kind: row.kind, journeyId: row.journey_id, service: row.service, startsAt: row.starts_at, endsAt: row.ends_at }, { baseUrl });
       const result = await send({ to: row.email, ...email, idempotencyKey: `skycar-journey-notification-${row.id}` });
-      outcome = result.outcome; messageId = result.messageId; error = result.error;
+      outcome = result.outcome; messageId = result.messageId ?? null; error = result.error ?? null;
     } catch {
       outcome = 'failed'; error = 'RENDER_FAILED';
     }

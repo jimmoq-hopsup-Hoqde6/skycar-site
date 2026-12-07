@@ -11,11 +11,11 @@ export async function verifyJourneyEmailOutbox({sql, quote}) {
   };
   const asService = statement => `begin;set local role service_role;${statement};commit;`;
   const claim = limit => {
-    const out = sql(asService(`select coalesce(json_agg(c order by c.id),'[]') from public.care_claim_journey_notifications(${limit}) c`));
+    const out = sql(asService(`select coalesce(jsonb_agg(to_jsonb(c)),'[]'::jsonb)::text from public.care_claim_journey_notifications(${limit}) c`));
     return JSON.parse(out.split('\n').filter(Boolean).at(-1));
   };
   const finish = (id, outcome, message = null, error = null) =>
-    sql(asService(`select public.care_finish_journey_notification(${id},${quote(outcome)},${message ? quote(message) : 'null'},${error ? quote(error) : 'null'})`)).split('\n').filter(Boolean).at(-1);
+    sql(asService(`select public.care_finish_journey_notification(${quote(id)}::uuid,${quote(outcome)},${message ? quote(message) : 'null'},${error ? quote(error) : 'null'})`)).split('\n').filter(Boolean).at(-1);
   const event = (journey, type) => sql(`insert into public.care_journey_events(journey_id,type) values(${quote(journey)},${quote(type)})`);
   const rows = journey => sql(`select coalesce(string_agg(kind||':'||status,',' order by id),'') from public.care_journey_notifications where journey_id=${quote(journey)}::uuid`);
 
@@ -28,7 +28,7 @@ export async function verifyJourneyEmailOutbox({sql, quote}) {
   // ---- 1. Access: no API role reads the table; only service_role runs claim/finish. ------------------
   equal(sql("select string_agg(r||':'||has_table_privilege(r,'public.care_journey_notifications','select')::text,',' order by r) from unnest(array['anon','authenticated']) r"),
     'anon:false,authenticated:false');
-  for (const fn of ['care_claim_journey_notifications(integer)', 'care_finish_journey_notification(bigint,text,text,text)']) {
+  for (const fn of ['care_claim_journey_notifications(integer)', 'care_finish_journey_notification(uuid,text,text,text)']) {
     equal(sql(`select string_agg(r||':'||has_function_privilege(r,'public.${fn}','execute')::text,',' order by r) from unnest(array['anon','authenticated','service_role']) r`),
       'anon:false,authenticated:false,service_role:true', fn);
   }
@@ -53,6 +53,7 @@ export async function verifyJourneyEmailOutbox({sql, quote}) {
   event(account, 'work_completed');
   event(account, 'booking_cancelled');
   equal(rows(account), 'quote_ready:pending,booking_confirmed:pending,job_completed:pending,booking_cancelled:pending');
+  equal(sql("select count(*) from pg_class where relkind='S' and relname like 'care_journey_notifications%'"), '0', 'no new sequence');
   equal(sql(`select count(*) from information_schema.columns where table_schema='public' and table_name='care_journey_notifications' and column_name ~ 'email|name|phone|subject|body'`), '0',
     'the outbox stores no address or message text');
 
@@ -70,20 +71,20 @@ export async function verifyJourneyEmailOutbox({sql, quote}) {
   // ---- 4. Finish: sent, retry with back-off, give up after five tries, skipped. ----------------------
   const [quoteRow, confirmRow] = claimed;
   equal(finish(quoteRow.id, 'sent', 'msg_1'), 'sent');
-  equal(sql(`select status||'|'||(sent_at is not null)||'|'||provider_message_id||'|'||coalesce(last_error,'-') from public.care_journey_notifications where id=${quoteRow.id}`), 'sent|true|msg_1|-');
-  fails(asService(`select public.care_finish_journey_notification(${quoteRow.id},'sent',null,null)`), 'INVALID_TRANSITION', 'a finished row cannot be finished again');
+  equal(sql(`select status||'|'||(sent_at is not null)||'|'||provider_message_id||'|'||coalesce(last_error,'-') from public.care_journey_notifications where id=${quote(quoteRow.id)}::uuid`), 'sent|true|msg_1|-');
+  fails(asService(`select public.care_finish_journey_notification(${quote(quoteRow.id)}::uuid,'sent',null,null)`), 'INVALID_TRANSITION', 'a finished row cannot be finished again');
   equal(finish(confirmRow.id, 'retry', null, 'PROVIDER_HTTP_503'), 'pending');
-  equal(sql(`select (available_at > clock_timestamp())::text||'|'||last_error from public.care_journey_notifications where id=${confirmRow.id}`), 'true|PROVIDER_HTTP_503', 'retry waits');
+  equal(sql(`select (available_at > clock_timestamp())::text||'|'||last_error from public.care_journey_notifications where id=${quote(confirmRow.id)}::uuid`), 'true|PROVIDER_HTTP_503', 'retry waits');
   equal(claim(5), [], 'a backed-off row is not due yet');
-  sql(`update public.care_journey_notifications set attempts=4,available_at=clock_timestamp() where id=${confirmRow.id}`);
+  sql(`update public.care_journey_notifications set attempts=4,available_at=clock_timestamp() where id=${quote(confirmRow.id)}::uuid`);
   equal(claim(5).map(r => [r.id, r.attempts]), [[confirmRow.id, 5]]);
   equal(finish(confirmRow.id, 'retry', null, 'PROVIDER_TIMEOUT'), 'failed', 'the fifth failed try gives up');
-  fails(asService(`select public.care_finish_journey_notification(${confirmRow.id},'retry',null,'has spaces')`), 'VALIDATION_FAILED', 'error codes only');
-  fails(asService(`select public.care_finish_journey_notification(${confirmRow.id},'delivered',null,null)`), 'VALIDATION_FAILED');
+  fails(asService(`select public.care_finish_journey_notification(${quote(confirmRow.id)}::uuid,'retry',null,'has spaces')`), 'VALIDATION_FAILED', 'error codes only');
+  fails(asService(`select public.care_finish_journey_notification(${quote(confirmRow.id)}::uuid,'delivered',null,null)`), 'VALIDATION_FAILED');
 
   // A worker that died mid-send: the row becomes due again after 10 minutes.
   const stuck = sql(`select id from public.care_journey_notifications where journey_id=${quote(account)}::uuid and kind='job_completed'`);
-  sql(`update public.care_journey_notifications set claimed_at=clock_timestamp()-interval '11 minutes' where id=${stuck}`);
+  sql(`update public.care_journey_notifications set claimed_at=clock_timestamp()-interval '11 minutes' where id=${quote(stuck)}::uuid`);
   equal(claim(5).map(r => [String(r.id), r.attempts]), [[stuck, 2]], 'a stale claim is reclaimed');
 
   // ---- 5. Guest journey: address from the guest request. ---------------------------------------------
