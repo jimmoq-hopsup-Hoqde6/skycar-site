@@ -24,7 +24,7 @@ create table public.care_journey_notifications (
   claimed_at timestamptz,
   sent_at timestamptz,
   provider_message_id text check (provider_message_id is null or length(provider_message_id) <= 200),
-  last_error text check (last_error is null or last_error ~ '^[A-Z_]{1,64}$'),
+  last_error text check (last_error is null or last_error ~ '^[A-Z0-9_]{1,64}$'),
   created_at timestamptz not null default clock_timestamp(),
   unique (event_id, channel),
   check ((status = 'sent') = (sent_at is not null)),
@@ -115,7 +115,7 @@ declare
   final_status text;
 begin
   if p_outcome is null or p_outcome not in ('sent','retry','failed','skipped')
-    or (p_error is not null and p_error !~ '^[A-Z_]{1,64}$')
+    or (p_error is not null and p_error !~ '^[A-Z0-9_]{1,64}$')
     or (p_provider_message_id is not null and length(p_provider_message_id) > 200)
   then raise exception 'VALIDATION_FAILED'; end if;
   select n.attempts into row_attempts from public.care_journey_notifications n
