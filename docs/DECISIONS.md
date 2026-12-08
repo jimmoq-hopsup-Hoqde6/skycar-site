@@ -228,3 +228,28 @@ run-bound acceptance and approve the waiting stages. See
 `docs/autonomy/WORKSPACE_OWNER_APPROVAL.md` for evidence, residual risk and the
 unsigned operational template. Future owner exceptions require a new decision
 and reviewed implementation; this one does not reset an earlier exception.
+
+## D-011 — Care job pricing, GST and the Skycar service fee
+Date: 2026-12-08
+Status: Accepted by the owner (Marcel) on 8 December 2026.
+
+Skycar sells the service to the customer (it is the principal, not an agent) and is
+registered for GST. Technicians quote their own price **before GST**. Skycar adds a
+**15% service fee** on that price, and GST (10%) is charged on the whole supply.
+The customer always sees **one total price** up front; the breakdown appears on the
+Skycar tax invoice, never as fees added during checkout.
+
+Example: technician $200.00 + service fee $30.00 = $230.00, + GST $23.00 =
+**$253.00** shown to the customer.
+
+Once both sides confirm the job, Skycar pays the technician their full quoted price,
+plus GST on it when the technician is GST-registered (Skycar normally claims that GST
+back as a credit). Either way Skycar keeps the 15% fee.
+
+All amounts are integer cents and each step rounds half up. The calculation lives in
+`src/domain/care/pricing.mjs` and is server authoritative. Technician prices are
+capped at $790,000 so the customer total stays within the existing quote limit.
+
+Impact: quotes, checkout, receipts and payouts must use `careJobPrice` and
+`careTechnicianPayout`; no other code may compute fees or GST. The owner's accountant
+is to confirm the GST treatment before live payments.
