@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { GarageReminders } from './reminders';
 import { AppIcon } from '@/components/app-icon';
 import { ApiError, garageApi, garageAccountPage, type Vehicle, type Page, type HistoryEvent } from './types';
 import './garage.css';
@@ -212,6 +213,7 @@ export function Garage() {
       {!error && !loading && !archived && !editor && <button className="primary-button" disabled={locked} onClick={() => { setNotice(''); setMutation(null); setEditor('new'); }}><AppIcon name="plus"/><span>Add a vehicle</span></button>}
     </header>
     {notice && <p className="garage-notice" role="status">{notice}</p>}
+    {!error && !loading && !archived && !editor && <GarageReminders vehicles={page.items}/>}
     {editor && accountId && !loading && !error ? <VehicleEditor vehicle={editor === 'new' ? null : editor} attempt={visibleMutation?.command} saving={visibleMutation?.status === 'pending' || visibleMutation?.status === 'success'} error={visibleMutation?.error ?? null} onClose={() => { setEditor(null); setMutation(null); refresh(); }} onSave={save} /> : <>
       <div className="garage-toolbar"><div className="garage-tabs" aria-label="Vehicle filter">
         <button aria-pressed={!archived} disabled={locked} onClick={() => { changeFilter(false); }}>My vehicles</button>
