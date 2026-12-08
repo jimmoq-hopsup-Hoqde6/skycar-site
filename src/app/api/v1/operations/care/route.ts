@@ -1,5 +1,6 @@
 import {operationsAccess,journeyAccess,journeyCommand,journeySnapshot} from '@/server/care/journey/repository';
 import {journeyBoundary,journeyJson,commandBody,identifier,JourneyError} from '@/server/care/journey/http';
+import {kickJourneyNotifications} from '@/server/notifications/run';
 export const runtime='nodejs';
 export async function GET(request:Request){return journeyBoundary(async()=>{
  const {db,actor}=await operationsAccess();const id=new URL(request.url).searchParams.get('id');
@@ -41,5 +42,6 @@ export async function POST(request:Request){return journeyBoundary(async()=>{
   return journeyJson(result.data,201,actor);
  }
  const access=await journeyAccess(request,identifier(body.id),true);
- return journeyJson(await journeyCommand(access,action,key,body.payload),200,actor);
+ const result=await journeyCommand(access,action,key,body.payload);kickJourneyNotifications();
+ return journeyJson(result,200,actor);
 });}
