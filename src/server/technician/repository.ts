@@ -33,7 +33,7 @@ export async function readTechnician(id?:string) {
   if(!id){const result=await access();return {account:result.actor,data:result.data};}
   const result=await detailAccess(id);let photos;
   try{photos=await photoManifest(result.media);}catch{throw technicianFault('UNAVAILABLE');}
-  const quotes=await result.db.from('care_reviewed_quotes').select('id,scope_summary,total_price_cents,currency,status,expires_at,starts_at,ends_at').eq('journey_id',id).eq('expert_id',result.data.profile.expert_id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(20);
+  const quotes=await result.db.from('care_reviewed_quotes').select('id,scope_summary,technician_price_cents,total_price_cents,currency,status,expires_at,starts_at,ends_at').eq('journey_id',id).eq('expert_id',result.data.profile.expert_id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(20);
   if(quotes.error)throw technicianFault('UNAVAILABLE');
   let completion=result.data.job.access==='selected'&&['in_progress','completed'].includes(result.data.job.state)?await photoManifest(result.media,true):[];
   if(completion.length){try{await verifyCompletionEvidence(completion,(slot:number)=>journeyPhoto(result.media,slot,true));}catch{if(result.data.job.state==='in_progress')completion=[];else throw technicianFault('UNAVAILABLE');}}

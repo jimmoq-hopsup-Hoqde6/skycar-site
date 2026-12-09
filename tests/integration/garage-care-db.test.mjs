@@ -29,6 +29,7 @@ import { seedRequestPostcodeBackfill, verifyRequestPostcodeRecheck } from "./req
 import { verifyBookingAvailabilityEnforcement } from "./booking-availability-enforcement.acceptance.mjs";
 import { verifyStorageReadability } from "./storage-readability.acceptance.mjs";
 import { verifyJourneyEmailOutbox } from "./journey-email-outbox.acceptance.mjs";
+import { verifyCareQuotePricing } from "./care-quote-pricing.acceptance.mjs";
 
 const database = process.env.GARAGE_CARE_TEST_DATABASE_URL;
 if (!database) {
@@ -140,6 +141,7 @@ before(() => {
     '20261115100000_care_request_postcode_and_update_recheck.sql',
     '20261115110000_care_photo_storage_visibility.sql',
     '20261207090000_care_journey_email_outbox.sql',
+    '20261209090000_care_quote_pricing.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -378,4 +380,8 @@ test('Photo heal reports unreadable Storage (RLS, USAGE, SELECT) on a local host
 
 test('Journey events queue one customer email each; claim, retry and give-up are safe (20261207090000)', async () => {
   await verifyJourneyEmailOutbox({ sql, quote });
+});
+
+test('Quotes store the technician price, 15% service fee, GST and one customer total (20261209090000, D-011)', async () => {
+  await verifyCareQuotePricing({ sql, quote });
 });

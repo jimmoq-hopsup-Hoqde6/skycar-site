@@ -489,3 +489,26 @@
   }
 }
 .journey-completion-review form+form{margin-top:24px;padding-top:22px;border-top:1px solid var(--line)}.journey-review-choice{display:flex;align-items:flex-start;gap:10px;line-height:1.5}.journey-review-choice input{flex:0 0 auto;width:20px;height:20px;margin-top:2px}.journey-completion-outcome blockquote,.journey-completion-review blockquote{margin:16px 0;padding:16px;border-left:4px solid var(--accent);background:rgba(255,255,255,.04);white-space:pre-wrap;overflow-wrap:anywhere}.journey-completion-review textarea{min-height:120px}
+
+/* Quote as a booking card (owner design, 8 Dec 2026): what is being fixed, the single total, then what happens next. */
+.journey-booking-card { display: grid; gap: 16px; }
+.journey-booking-title { font-size: clamp(24px, 4vw, 30px); line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.journey-booking-meta { margin: 0; color: var(--muted); line-height: 1.6; }
+.journey-booking-place::before { content: "● "; color: var(--accent); }
+.journey-booking-scope { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; align-items: start; padding-top: 16px; border-top: 1px solid var(--line); }
+.journey-booking-scope:not(:has(figure)) { grid-template-columns: 1fr; }
+.journey-booking-scope figure { margin: 0; }
+.journey-booking-scope img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; display: block; }
+.journey-booking-scope h4, .journey-booking-change h4 { margin: 0 0 6px; font-size: 17px; }
+.journey-booking-scope p, .journey-booking-change p { margin: 0; line-height: 1.6; }
+.journey-booking-total { display: grid; gap: 4px; padding-top: 16px; border-top: 1px solid var(--line); }
+.journey-booking-total .journey-price { font-size: clamp(32px, 6vw, 44px); letter-spacing: -0.03em; }
+.journey-booking-change { padding-top: 16px; border-top: 1px solid var(--line); }
+.journey-booking-button { width: 100%; }
+.journey-review-callout { display: grid; gap: 10px; margin: 24px 0; }
+.journey-review-callout-badge { display: flex; gap: 14px; align-items: flex-start; padding: 20px; border-radius: 16px; border: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.journey-review-callout-badge svg { flex: none; margin-top: 2px; color: var(--accent); }
+.journey-review-callout h2 { margin: 0 0 4px; font-size: 22px; }
+.journey-review-callout h3 { margin: 8px 0 0; font-size: 18px; }
+.journey-review-callout p { margin: 0; line-height: 1.6; color: var(--muted); }
+@media (max-width: 480px) { .journey-booking-scope { grid-template-columns: 1fr; } }

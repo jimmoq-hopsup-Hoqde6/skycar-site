@@ -111,9 +111,9 @@ try {
   assert.equal(await page.getByText('Update overdue', { exact: true }).count(), 0);
   await page.getByRole('link', { name: /Review quotes/ }).click();
   await page.getByRole('heading', { name: 'Review your quotes' }).waitFor();
-  const offer = name => page.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) });
+  const offer = name => page.getByRole('article', { name: `Quote from ${name}`, exact: true });
   const address = page.getByLabel('Service street address');
-  await offer(expiresSoon.expert_name).getByRole('button', { name: /Review this quote/ }).click();
+  await offer(expiresSoon.expert_name).getByRole('button', { name: /Choose a time/ }).click();
   await address.fill('2 First Draft Street');
   await page.clock.fastForward(60001);
   await address.waitFor({ state: 'detached', timeout: 3000 });
@@ -126,7 +126,7 @@ try {
   await offer(unopenedOffer.expert_name).waitFor({ state: 'detached' });
   assert.equal(await address.count(), 0);
 
-  await offer(secondOffer.expert_name).getByRole('button', { name: /Review this quote/ }).click();
+  await offer(secondOffer.expert_name).getByRole('button', { name: /Choose a time/ }).click();
   assert.equal(await address.inputValue(), '');
   await address.fill('3 Second Draft Street');
   await page.clock.setSystemTime(new Date(secondOffer.expires_at));
@@ -135,14 +135,14 @@ try {
   assert.deepEqual(commands, [], 'an expired selection must not send an appointment request');
 
   // A refreshed projection withdraws the chosen quote and supplies its replacement.
-  await offer(withdrawnOffer.expert_name).getByRole('button', { name: /Review this quote/ }).click();
+  await offer(withdrawnOffer.expert_name).getByRole('button', { name: /Choose a time/ }).click();
   await address.fill('4 Withdrawn Draft Street');
   offeredQuotes = [{ ...withdrawnOffer, status: 'withdrawn' }, quote];
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow')));
   await offer(quote.expert_name).waitFor();
   assert.equal(await offer(withdrawnOffer.expert_name).count(), 0);
   assert.equal(await address.count(), 0);
-  await offer(quote.expert_name).getByRole('button', { name: /Review this quote/ }).click();
+  await offer(quote.expert_name).getByRole('button', { name: /Choose a time/ }).click();
   assert.equal(await address.inputValue(), '');
   await address.fill('1 Test Street');
   await page.getByRole('button', { name: 'Request this appointment' }).click();
