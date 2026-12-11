@@ -1,0 +1,74 @@
+// Stripe helpers with no network access, so they can be unit tested (#54).
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+export class StripeConfigurationError extends Error {
+  constructor(name) { super(`${name} is missing or invalid`); }
+}
+
+const clean = value => {
+  if (typeof value !== 'string') return '';
+  let key = value.trim();
+  if ((key.startsWith('"') && key.endsWith('"')) || (key.startsWith("'") && key.endsWith("'"))) key = key.slice(1, -1).trim();
+  return key;
+};
+
+// Test keys only outside production, live keys only in production, so test and live never mix.
+export function stripeSecretKey(value, environment) {
+  const key = clean(value);
+  const live = /^(sk|rk)_live_[A-Za-z0-9]{10,}$/.test(key), test = /^(sk|rk)_test_[A-Za-z0-9]{10,}$/.test(key);
+  if (environment === 'production' ? !live : !test) throw new StripeConfigurationError('STRIPE_SECRET_KEY');
+  return key;
+}
+
+export function stripeWebhookSecret(value) {
+  const key = clean(value);
+  if (!/^whsec_[A-Za-z0-9+/=]{10,}$/.test(key)) throw new StripeConfigurationError('STRIPE_WEBHOOK_SECRET');
+  return key;
+}
+
+// Verifies a Stripe-Signature header (scheme v1) over the exact raw request body.
+// Returns the parsed event, or null when the signature, timestamp or body is not acceptable.
+export function verifyStripeEvent(rawBody, header, secret, { nowSeconds = Math.floor(Date.now() / 1000), toleranceSeconds = 300 } = {}) {
+  if (typeof rawBody !== 'string' || typeof header !== 'string' || header.length > 2048) return null;
+  let timestamp = null; const signatures = [];
+  for (const part of header.split(',')) {
+    const at = part.indexOf('=');
+    if (at < 1) continue;
+    const name = part.slice(0, at).trim(), value = part.slice(at + 1).trim();
+    if (name === 't' && /^\d{1,12}$/.test(value)) timestamp = Number(value);
+    if (name === 'v1' && /^[0-9a-f]{64}$/.test(value)) signatures.push(Buffer.from(value, 'hex'));
+  }
+  if (timestamp === null || !signatures.length || Math.abs(nowSeconds - timestamp) > toleranceSeconds) return null;
+  const expected = createHmac('sha256', secret).update(`${timestamp}.${rawBody}`, 'utf8').digest();
+  if (!signatures.some(signature => timingSafeEqual(signature, expected))) return null;
+  try {
+    const event = JSON.parse(rawBody);
+    return event && typeof event === 'object' && typeof event.type === 'string' && event.data && typeof event.data.object === 'object' ? event : null;
+  } catch { return null; }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+// Reads a paid Checkout Session that Skycar created for a Care payment, or returns null.
+export function paidCareCheckout(session) {
+  if (!session || typeof session !== 'object' || session.object !== 'checkout.session') return null;
+  const paymentId = session.metadata?.skycar_payment_id, journeyId = session.metadata?.skycar_journey_id;
+  if (session.mode !== 'payment' || session.payment_status !== 'paid' || !UUID.test(paymentId ?? '') || !UUID.test(journeyId ?? '')) return null;
+  const intent = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
+  if (!/^cs_(test|live)_[A-Za-z0-9]{1,250}$/.test(session.id ?? '') || !/^pi_[A-Za-z0-9]{1,250}$/.test(intent ?? '')) return null;
+  if (!Number.isSafeInteger(session.amount_total) || session.amount_total < 1 || typeof session.currency !== 'string') return null;
+  return { paymentId, journeyId, sessionId: session.id, paymentIntentId: intent, amountCents: session.amount_total, currency: session.currency };
+}
+
+// Form-encodes nested Stripe parameters: {a:{b:1}} -> "a[b]=1".
+export function stripeForm(params) {
+  const out = new URLSearchParams();
+  const add = (prefix, value) => {
+    if (value === undefined || value === null) return;
+    if (Array.isArray(value)) value.forEach((item, index) => add(`${prefix}[${index}]`, item));
+    else if (typeof value === 'object') for (const [key, item] of Object.entries(value)) add(prefix ? `${prefix}[${key}]` : key, item);
+    else out.append(prefix, String(value));
+  };
+  add('', params);
+  return out.toString();
+}

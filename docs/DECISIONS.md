@@ -253,3 +253,27 @@ capped at $790,000 so the customer total stays within the existing quote limit.
 Impact: quotes, checkout, receipts and payouts must use `careJobPrice` and
 `careTechnicianPayout`; no other code may compute fees or GST. The owner's accountant
 is to confirm the GST treatment before live payments.
+
+## D-012 — Care checkout: pay after confirmation, held by Skycar
+Date: 2026-12-11
+Status: Accepted by the owner (Marcel) on 9 December 2026.
+
+The customer pays only after Skycar confirms the booking (journey state `scheduled`), so
+declined or rescheduled requests never need a refund. Payment uses Stripe embedded
+Checkout on Skycar's own page; card, Apple Pay and Google Pay come from the payment
+methods enabled in the Stripe dashboard. The amount is always the selected quote's
+customer total from D-011.
+
+The money is collected into Skycar's Stripe account and stays **held**. It is released
+to the technician (Stripe Connect transfer) only after the job is done, the customer has
+reviewed the work and both sides agree — built in a later change; there is no automatic
+release. Refunds are made only by Skycar.
+
+A payment is marked held by either a signed Stripe webhook
+(`/api/v1/stripe/webhook`, `STRIPE_WEBHOOK_SECRET`) or the customer's return from
+Checkout, which the server confirms with Stripe directly; both are idempotent. A
+second paid session, or a paid amount that differs from the payment, is never held: it
+is logged as `care_payment_needs_refund` for Skycar to refund in Stripe.
+
+Stripe keys are environment specific: test keys outside production and live keys only
+in production; the server refuses a mismatched secret key.
