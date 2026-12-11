@@ -42,6 +42,14 @@ export async function verifyCarePayouts({sql, quote}) {
   equal(prepare(), 'not_paid,-,-,-,-', 'unpaid job is not paid out');
   sql(`insert into public.care_payments(journey_id,quote_id,amount_cents,status,stripe_checkout_session_id,stripe_payment_intent_id,held_at)
        values(${quote(journey)},${quote(quoteId)},25300,'held','cs_test_payout','pi_testpayout',clock_timestamp())`);
+  // Review of #196: the journey being completed by operations is not the technician's confirmation.
+  const audit = (action, expertId) => sql(`insert into public.audit_events(action,resource_type,resource_id,metadata)
+    values(${quote(action)},'care_journey',${quote(journey)},jsonb_build_object('expert_id',${quote(expertId)}::text))`);
+  audit('care.journey_complete', expert);
+  equal(prepare(), 'not_technician_completed,-,-,-,-', 'staff-only completion plus customer confirmation is not enough');
+  audit('care.technician_complete', randomUUID());
+  equal(prepare(), 'not_technician_completed,-,-,-,-', 'a different technician completing does not count');
+  audit('care.technician_complete', expert);
   equal(prepare(), 'payouts_not_ready,-,-,-,-', 'technician without a payout account');
 
   // ---- 3. Payout accounts keep their Stripe id and record GST status and readiness. --------------------
@@ -81,9 +89,31 @@ export async function verifyCarePayouts({sql, quote}) {
   sql(`update public.care_journeys set selected_quote_id=${quote(quote2)}::uuid where id=${quote(journey2)}::uuid;
      insert into public.care_payments(journey_id,quote_id,amount_cents,status,stripe_checkout_session_id,stripe_payment_intent_id,held_at)
        select ${quote(journey2)},${quote(quote2)},total_price_cents,'held','cs_test_payout2','pi_testpayouttwo',clock_timestamp() from public.care_reviewed_quotes where id=${quote(quote2)}::uuid;
+     insert into public.audit_events(action,resource_type,resource_id,metadata) values('care.technician_complete','care_journey',${quote(journey2)},jsonb_build_object('expert_id',${quote(expert2)}::text));
      select * from public.care_payout_account_save(${quote(expert2)}::uuid,'acct_test789',false);
      select public.care_payout_account_set_enabled('acct_test789',true);`);
   equal(sql(`select amount_cents from public.care_payout_prepare(${quote(journey2)}::uuid)`), String(careTechnicianPayout(12345, {gstRegistered: false}).total_cents), 'not GST-registered: price only');
+
+  // ---- 7. An open customer issue blocks the payout even after the technician completed. -------------
+  const expert3 = randomUUID(), journey3 = randomUUID();
+  sql(`insert into public.care_experts(id,business_name,description,services,postcodes,insurance_valid_until)
+       values(${quote(expert3)},'Payout expert three','Synthetic payout specialist',array['repair'],array['5000'],'2030-12-31');
+     insert into public.care_guest_requests(id,idempotency_key,fingerprint,payload) values(${quote(journey3)},gen_random_uuid(),${quote('9'.repeat(64))},
+       ${quote(JSON.stringify({name:'Payout Owner',phone:'0400000000',postcode:'5000',suburb:'Adelaide',vehicle:'Synthetic Corolla',service:'repair',description:'A synthetic payout scratch'}))}::jsonb);
+     insert into public.care_journeys(id,guest_request_id,state) values(${quote(journey3)},${quote(journey3)},'scheduled');`);
+  const quote3 = sql(`insert into public.care_reviewed_quotes(journey_id,expert_id,expert_name,expert_description,scope_summary,total_price_cents,expires_at,starts_at,ends_at,status)
+    values(${quote(journey3)},${quote(expert3)},'Payout expert three','Synthetic','Synthetic payout quote',20000,clock_timestamp()+interval '1 hour',clock_timestamp()+interval '2 hours',clock_timestamp()+interval '3 hours','selected') returning id`).split('\n')[0];
+  sql(`update public.care_journeys set selected_quote_id=${quote(quote3)}::uuid where id=${quote(journey3)}::uuid;
+     insert into public.care_payments(journey_id,quote_id,amount_cents,status,stripe_checkout_session_id,stripe_payment_intent_id,held_at)
+       values(${quote(journey3)},${quote(quote3)},25300,'held','cs_test_payout3','pi_testpayoutthree',clock_timestamp());
+     insert into public.audit_events(action,resource_type,resource_id,metadata) values('care.technician_complete','care_journey',${quote(journey3)},jsonb_build_object('expert_id',${quote(expert3)}::text));
+     select * from public.care_payout_account_save(${quote(expert3)}::uuid,'acct_testthree',false);
+     select public.care_payout_account_set_enabled('acct_testthree',true);
+     update public.care_journeys set state='completed' where id=${quote(journey3)}::uuid;
+     update public.care_journeys set completion_review_state='issue_reported',completion_issue_details='Synthetic issue: the paint does not match near the scratch' where id=${quote(journey3)}::uuid;`);
+  equal(sql(`select blocked from public.care_payout_prepare(${quote(journey3)}::uuid)`), 'not_confirmed', 'an open issue blocks the payout');
+  equal(sql(`select count(*) from public.care_payouts where journey_id=${quote(journey3)}::uuid`), '0', 'no payout is created while blocked');
+  equal(sql(`select has_function_privilege('service_role','public.care_payout_technician_completed(uuid,uuid)','execute')::text`), 'false', 'completion check is internal');
 
   assert.ok(checks >= 30, `expected the payouts acceptance checks to run (${checks})`);
   return checks;

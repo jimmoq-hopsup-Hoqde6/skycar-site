@@ -7,6 +7,7 @@ import {
   createTechnicianAccount, createAccountOnboardingLink, retrieveAccount, retrievePaymentIntent, createTechnicianTransfer,
 } from '@/server/payments/stripe';
 import { accountReadyForPayouts } from '@/server/payments/stripe-core.mjs';
+import { releasePayout } from './payout-release.mjs';
 
 type Db = ReturnType<typeof createSupabaseTrustedServerClient>;
 export class PayoutError extends Error { constructor(readonly code: string) { super(code); } }
@@ -68,37 +69,32 @@ export async function startTechnicianPayoutSetup(userId: string, email: string |
   } catch { throw new PayoutError('UNAVAILABLE'); }
 }
 
-type Prepared = { blocked: string | null; payout_id: string | null; status: 'pending' | 'transferred' | null; amount_cents: number | null;
-  stripe_account_id: string | null; stripe_payment_intent_id: string | null; stripe_transfer_id: string | null };
-export type PayoutOutcome = 'transferred' | 'pending' | 'not_confirmed' | 'not_paid' | 'no_technician_price' | 'payouts_not_ready';
+export type PayoutOutcome = 'transferred' | 'pending' | 'not_confirmed' | 'not_paid' | 'not_technician_completed' | 'no_technician_price' | 'payouts_not_ready';
 
 // Pays the technician once both sides have confirmed. Safe to call repeatedly: the database creates one
-// payout per journey and Stripe's idempotency key is fixed per payout.
+// payout per journey, re-checks eligibility before a retry, and Stripe's idempotency key is fixed per payout.
 export async function releaseCarePayout(db: Db, journeyId: string): Promise<PayoutOutcome> {
-  const prepared = await db.rpc('care_payout_prepare', { p_journey: journeyId });
-  if (prepared.error) fail(prepared.error);
-  const row = ((prepared.data as Prepared[] | null) ?? [])[0];
-  if (!row) throw new PayoutError('UNAVAILABLE');
-  if (row.blocked) return row.blocked as PayoutOutcome;
-  if (row.status === 'transferred') return 'transferred';
-  const payoutId = row.payout_id!;
-  let transferId: string | null = null;
   try {
-    const intent = await retrievePaymentIntent(row.stripe_payment_intent_id!);
-    const charge = typeof intent.latest_charge === 'string' ? intent.latest_charge : intent.latest_charge?.id;
-    if (intent.status !== 'succeeded' || !charge) throw new Error('payment not settled');
-    transferId = (await createTechnicianTransfer({
-      payoutId, journeyId, amountCents: row.amount_cents!, destination: row.stripe_account_id!, sourceCharge: charge,
-    })).id;
-    if (!/^tr_[A-Za-z0-9]{1,250}$/.test(transferId)) transferId = null;
-  } catch { transferId = null; }
-  const recorded = await db.rpc('care_payout_record_attempt', { p_payout: payoutId, p_transfer: transferId });
-  if (recorded.error) fail(recorded.error);
-  if (recorded.data !== 'transferred') {
-    console.error(JSON.stringify({ event: 'care_payout_pending', journey_id: journeyId, payout_id: payoutId }));
-    return 'pending';
+    const outcome = await releasePayout({
+      prepare: async (id: string) => {
+        const prepared = await db.rpc('care_payout_prepare', { p_journey: id });
+        if (prepared.error) fail(prepared.error);
+        return ((prepared.data as unknown[] | null) ?? [])[0];
+      },
+      retrievePaymentIntent,
+      createTransfer: createTechnicianTransfer,
+      recordAttempt: async (payoutId: string, transferId: string | null) => {
+        const recorded = await db.rpc('care_payout_record_attempt', { p_payout: payoutId, p_transfer: transferId });
+        if (recorded.error) fail(recorded.error);
+        return recorded.data as string;
+      },
+    }, journeyId) as PayoutOutcome;
+    if (outcome === 'pending') console.error(JSON.stringify({ event: 'care_payout_pending', journey_id: journeyId }));
+    return outcome;
+  } catch (error) {
+    if (error instanceof PayoutError) throw error;
+    throw new PayoutError('UNAVAILABLE');
   }
-  return 'transferred';
 }
 
 export async function payoutSummary(db: Db, journeyId: string) {
