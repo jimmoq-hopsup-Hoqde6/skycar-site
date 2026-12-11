@@ -60,6 +60,22 @@ export function paidCareCheckout(session) {
   return { paymentId, journeyId, sessionId: session.id, paymentIntentId: intent, amountCents: session.amount_total, currency: session.currency };
 }
 
+export function careCheckoutParams(input) {
+  return {
+    mode: 'payment',
+    ui_mode: 'embedded_page',
+    return_url: input.returnUrl,
+    client_reference_id: input.journeyId,
+    customer_email: input.customerEmail,
+    line_items: [{
+      quantity: 1,
+      price_data: { currency: 'aud', unit_amount: input.amountCents, product_data: { name: input.description.slice(0, 250) } },
+    }],
+    metadata: { skycar_payment_id: input.paymentId, skycar_journey_id: input.journeyId },
+    payment_intent_data: { metadata: { skycar_payment_id: input.paymentId, skycar_journey_id: input.journeyId } },
+  };
+}
+
 // Form-encodes nested Stripe parameters: {a:{b:1}} -> "a[b]=1".
 export function stripeForm(params) {
   const out = new URLSearchParams();
