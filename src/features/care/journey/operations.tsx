@@ -3,7 +3,7 @@ import Link from 'next/link';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {DamagePhotos} from '../damage-photos';
 import {PrivateJourneyPhoto} from './private-photo';
-import {api,date,events,JourneyApiError,money,readJourney,states,type Journey} from './types';
+import {api,date,events,JourneyApiError,money,readJourney,states,type Journey,type JourneyPayment,type JourneyPayout} from './types';
 import '../request-form.css';
 import '../guest-request-form.css';
 import './journey.css';
@@ -85,6 +85,7 @@ export function CareOperations(){
     {data.state==='booking_requested'&&<section className="journey-panel operations-confirm"><p className="eyebrow">CAPACITY CHECK REQUIRED</p><h2>Requested, not confirmed</h2><p>Contact or check the expert’s real availability outside this test version. The database will also reject overlapping confirmed work.</p><label><input type="checkbox" checked={availability} onChange={event=>setAvailability(event.target.checked)} disabled={busy||uncertain}/> I checked this expert and window, and availability is confirmed.</label><button className="care-entry-button" type="button" disabled={!availability||busy||uncertain} onClick={()=>void command('confirm',{availability_confirmed:true})}>Confirm appointment</button></section>}
     {data.state==='scheduled'&&<section className="journey-panel"><h2>Confirmed appointment</h2><p>Only record work as started when the vehicle is with the expert and the appointment time has begun.</p><button className="care-entry-button" type="button" disabled={busy||uncertain} onClick={()=>void command('start',{})}>Record work started</button></section>}
     {data.state==='in_progress'&&<section className="journey-panel"><p className="eyebrow">COMPLETION EVIDENCE</p><h2>Record the result</h2>{data.completion_photos.length?<><div className="journey-private-photos">{data.completion_photos.map(slot=><PrivateJourneyPhoto key={`${account}:${data.id}:complete:${slot}`} id={data.id} slot={slot} account={account} completion/>)}</div><button className="care-entry-button" type="button" disabled={busy||uncertain} onClick={()=>void command('complete',{})}>Complete job with this evidence</button></>:<><DamagePhotos files={files} disabled={busy||uncertain} onChange={setFiles} onProcessing={setPreparing}/><button className="care-entry-button" type="button" disabled={!files.length||preparing||busy||uncertain} onClick={()=>void run(`/api/v1/care/journey/${data.id}/photos?kind=completion`,undefined,files)}>Save completion evidence</button></>}</section>}
+    <OperationsRefund payment={data.payment} payout={data.payout} busy={busy||uncertain} onRefund={reason=>void command('refund_payment',{reason})}/>
     {data.state==='completed'&&data.completion_review.state==='confirmed'&&data.payout&&<section className="journey-panel" aria-label="Technician payout"><p className="eyebrow">TECHNICIAN PAYOUT</p>{data.payout.status==='transferred'?<><h2>Technician paid {money(data.payout.amount_cents)}</h2><p>{data.payout.gst_cents>0?`Includes ${money(data.payout.gst_cents)} GST. `:''}Sent automatically after both sides confirmed{data.payout.transferred_at?` on ${date(data.payout.transferred_at)}`:''}.</p></>:<><h2>{data.payout.status==='pending'?`Payout of ${money(data.payout.amount_cents)} pending`:data.payout.status==='unavailable'?'Payout status unavailable':'Payout not sent yet'}</h2><p>{data.payout.status==='pending'?`The automatic transfer has not gone through yet (${data.payout.attempts} attempt${data.payout.attempts===1?'':'s'}). Retrying never pays twice.`:'Both sides have confirmed. If the technician has finished Stripe payout setup, retry to send their payout.'}</p><button className="care-entry-button" type="button" disabled={busy||uncertain} onClick={()=>void command('release_payout',{})}>Retry technician payout</button></>}</section>}
     {data.state==='completed'&&<section className="journey-panel"><p className="eyebrow">CUSTOMER COMPLETION REVIEW</p><h2>{data.completion_review.state==='confirmed'?'Customer confirmed the completed work':data.completion_review.state==='issue_reported'?'Customer reported an issue':'Waiting for customer review'}</h2>{data.completion_review.state==='issue_reported'&&<><p>Private customer report:</p><blockquote>{data.completion_review.issue_details}</blockquote><p className="care-help">Follow up manually. No refund, payout or external notification was created.</p></>}</section>}
     {!['completed','cancelled','in_progress'].includes(data.state)&&<div className="operations-actions"><button className="journey-text-button" type="button" disabled={busy||uncertain} onClick={()=>void command('cancel',{})}>Cancel request or booking</button></div>}
@@ -92,4 +93,19 @@ export function CareOperations(){
    </>}</section></div>
   </>}
  </main>;
+}
+
+// D-014: full refund by Skycar staff, with a reason; not once the technician has been paid.
+function OperationsRefund({payment,payout,busy,onRefund}:{payment:JourneyPayment;payout?:JourneyPayout;busy:boolean;onRefund:(reason:string)=>void}){
+ const [reason,setReason]=useState('');const [sure,setSure]=useState(false);
+ if(payment.status==='refunded')return <section className="journey-panel" aria-label="Customer refund"><p className="eyebrow">CUSTOMER REFUND</p><h2>Refunded {money(payment.amount_cents)}</h2><p>{payment.refunded_at?`Refunded on ${date(payment.refunded_at)}.`:'Refund recorded.'}</p></section>;
+ if(payment.status!=='held')return null;
+ if(payout?.status==='transferred')return <section className="journey-panel" aria-label="Customer refund"><p className="eyebrow">CUSTOMER REFUND</p><p>The technician has already been paid, so this booking can’t be refunded here. Reverse their transfer in Stripe first.</p></section>;
+ return <section className="journey-panel" aria-label="Customer refund"><p className="eyebrow">CUSTOMER REFUND</p><h2>Refund {money(payment.amount_cents)} in full</h2>
+  <form onSubmit={event=>{event.preventDefault();onRefund(reason.trim());}}><fieldset disabled={busy}>
+   <label className="care-field">Reason (saved with the refund)<textarea value={reason} onChange={event=>setReason(event.target.value)} minLength={10} maxLength={500} required placeholder="Why Skycar is refunding this customer"/></label>
+   <label className="care-check"><input type="checkbox" checked={sure} onChange={event=>setSure(event.target.checked)} required/> I understand this refunds the customer in full and can’t be undone.</label>
+   <button className="care-entry-button" type="submit" disabled={!sure||reason.trim().length<10}>Refund customer</button>
+  </fieldset></form>
+  <p className="care-help">Only Skycar staff can refund. Your account and reason are recorded with the refund.</p></section>;
 }

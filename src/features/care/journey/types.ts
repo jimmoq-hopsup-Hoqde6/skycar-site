@@ -13,10 +13,11 @@ export const states:Record<string,{title:string;detail:string;step:number}>={
 export const events:Record<string,string>={details_updated:'Service details updated',quote_issued:'Expert quote issued',quote_withdrawn:'Expert proposal withdrawn',booking_requested:'Appointment requested',booking_confirmed:'Appointment confirmed',work_started:'Work started',work_completed:'Work completed',completion_confirmed:'Completion confirmed by customer',completion_issue_reported:'Completion issue reported',cancellation_requested:'Cancellation requested',booking_cancelled:'Request cancelled'};
 // #54: payment for a confirmed booking. Absent (older servers) reads as not requested; unrecognised values read as 'unavailable' so the
 // customer is never offered a second payment because of a response we could not verify.
-export type JourneyPayment={status:'not_requested'}|{status:'unavailable'}|{status:'awaiting_payment'|'held';amount_cents:number;held_at:string|null};
+export type JourneyPayment={status:'not_requested'}|{status:'unavailable'}|{status:'awaiting_payment'|'held';amount_cents:number;held_at:string|null}|{status:'refunded';amount_cents:number;refunded_at:string|null};
 function readPayment(value:unknown):JourneyPayment{if(value===undefined)return {status:'not_requested'};const p=value as Record<string,unknown>|null;
  if(p&&typeof p==='object'&&(p.status==='not_requested'||p.status==='unavailable'))return {status:p.status};
  if(p&&typeof p==='object'&&(p.status==='awaiting_payment'||p.status==='held')&&Number.isInteger(p.amount_cents)&&(p.amount_cents as number)>0&&(p.held_at===null||typeof p.held_at==='string'))return {status:p.status,amount_cents:p.amount_cents as number,held_at:p.held_at as string|null};
+ if(p&&typeof p==='object'&&p.status==='refunded'&&Number.isInteger(p.amount_cents)&&(p.refunded_at===null||typeof p.refunded_at==='string'))return {status:'refunded',amount_cents:p.amount_cents as number,refunded_at:p.refunded_at as string|null};
  return {status:'unavailable'};}
 // D-013: technician payout, present only in Skycar operations snapshots.
 export type JourneyPayout={status:'none'}|{status:'unavailable'}|{status:'pending'|'transferred';amount_cents:number;gst_cents:number;attempts:number;transferred_at:string|null};

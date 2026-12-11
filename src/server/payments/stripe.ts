@@ -68,3 +68,12 @@ export function retrievePaymentIntent(id: string) {
 export function createTechnicianTransfer(input: { payoutId: string; journeyId: string; amountCents: number; destination: string; sourceCharge: string }) {
   return stripe<{ id: string }>('POST', 'transfers', technicianTransferParams(input), `care-payout:${input.payoutId}`);
 }
+
+// D-014: full refund of a held Care payment. Fixed idempotency key per payment: never refunds twice.
+export function createFullRefund(input: { paymentId: string; journeyId: string; paymentIntent: string }) {
+  return stripe<{ id: string; status: string }>('POST', 'refunds', {
+    payment_intent: input.paymentIntent,
+    reason: 'requested_by_customer',
+    metadata: { skycar_payment_id: input.paymentId, skycar_journey_id: input.journeyId },
+  }, `care-refund:${input.paymentId}`);
+}

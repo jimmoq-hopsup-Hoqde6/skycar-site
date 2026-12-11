@@ -32,6 +32,7 @@ import { verifyJourneyEmailOutbox } from "./journey-email-outbox.acceptance.mjs"
 import { verifyCareQuotePricing } from "./care-quote-pricing.acceptance.mjs";
 import { verifyCarePayments } from "./care-payments.acceptance.mjs";
 import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
+import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
 
 const database = process.env.GARAGE_CARE_TEST_DATABASE_URL;
 if (!database) {
@@ -146,6 +147,7 @@ before(() => {
     '20261209090000_care_quote_pricing.sql',
     '20261211090000_care_payments.sql',
     '20261212090000_care_payouts.sql',
+    '20261213090000_care_refunds.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -396,4 +398,8 @@ test('Confirmed bookings are paid once and held by Skycar (20261211090000, #54)'
 
 test('Technicians are paid their price (plus GST if registered) once both sides confirm (20261212090000, #54)', async () => {
   await verifyCarePayouts({ sql, quote });
+});
+
+test('Skycar staff refund held payments with a recorded reason, never after the technician is paid (20261213090000, #54)', async () => {
+  await verifyCareRefunds({ sql, quote });
 });

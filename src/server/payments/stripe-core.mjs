@@ -119,3 +119,12 @@ export function technicianTransferParams({ payoutId, journeyId, amountCents, des
     metadata: { skycar_payout_id: payoutId, skycar_journey_id: journeyId },
   };
 }
+
+// A fully refunded charge from the charge.refunded webhook, or null.
+export function fullyRefundedCharge(charge) {
+  if (!charge || typeof charge !== 'object' || charge.object !== 'charge' || charge.refunded !== true) return null;
+  const intent = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
+  const refund = charge.refunds?.data?.[0]?.id;
+  if (!/^pi_[A-Za-z0-9]{1,250}$/.test(intent ?? '') || !Number.isSafeInteger(charge.amount_refunded)) return null;
+  return { paymentIntentId: intent, refundId: /^(re|pyr)_[A-Za-z0-9]{1,250}$/.test(refund ?? '') ? refund : null, amountRefunded: charge.amount_refunded };
+}

@@ -3,7 +3,7 @@ import 'server-only';
 // the money until the job is done and both sides confirm.
 import { JourneyError } from './http';
 import type { JourneyAccess } from './repository';
-import { createCareCheckoutSession, retrieveCheckoutSession, expireCheckoutSession } from '@/server/payments/stripe';
+import { createCareCheckoutSession, retrieveCheckoutSession, expireCheckoutSession, createFullRefund } from '@/server/payments/stripe';
 import { paidCareCheckout } from '@/server/payments/stripe-core.mjs';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
 
@@ -65,4 +65,34 @@ export async function confirmCheckoutReturn(access: JourneyAccess, sessionId: st
   if (paid.journeyId !== access.id) throw new JourneyError('NOT_FOUND');
   const result = await recordPaidCheckout(access.db, paid);
   return { status: result === 'held' ? 'held' as const : 'needs_review' as const };
+}
+
+// D-014: full refund by Skycar operations only, with the approver and reason recorded. Refused once the
+// technician has been paid. If Stripe refuses, the payment returns to held.
+export async function refundCarePayment(db: Db, journeyId: string, actor: string, reason: string) {
+  const begun = await db.rpc('care_refund_begin', { p_journey: journeyId, p_actor: actor, p_reason: reason });
+  if (begun.error) {
+    if (begun.error.message === 'TECHNICIAN_PAID') throw new JourneyError('TECHNICIAN_PAID');
+    rpcError(begun.error);
+  }
+  const row = (begun.data as { payment_id: string; stripe_payment_intent_id: string; amount_cents: number }[] | null)?.[0];
+  if (!row) throw new JourneyError('UNAVAILABLE');
+  let refundId: string | null = null;
+  try {
+    const refund = await createFullRefund({ paymentId: row.payment_id, journeyId, paymentIntent: row.stripe_payment_intent_id });
+    refundId = /^(re|pyr)_[A-Za-z0-9]{1,250}$/.test(refund.id) && refund.status !== 'failed' && refund.status !== 'canceled' ? refund.id : null;
+  } catch { refundId = null; }
+  const finished = await db.rpc('care_refund_finish', { p_payment: row.payment_id, p_refund: refundId });
+  if (finished.error) throw new JourneyError('UNAVAILABLE');
+  if (finished.data !== 'refunded') throw new JourneyError('REFUND_FAILED');
+  return { refunded_cents: row.amount_cents };
+}
+
+// A full refund made in the Stripe dashboard (charge.refunded webhook).
+export async function recordDashboardRefund(db: Db, charge: { paymentIntentId: string; refundId: string | null; amountRefunded: number }) {
+  if (!charge.refundId) return 'unknown';
+  const result = await db.rpc('care_refund_record_external', { p_payment_intent: charge.paymentIntentId, p_refund: charge.refundId, p_amount_refunded: charge.amountRefunded });
+  if (result.error) throw new JourneyError('UNAVAILABLE');
+  if (result.data === 'partial') console.error(JSON.stringify({ event: 'care_partial_refund_in_stripe', payment_intent: charge.paymentIntentId }));
+  return result.data as string;
 }

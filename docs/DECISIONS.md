@@ -298,3 +298,20 @@ idempotency key is fixed per payout, so a retry can never pay twice.
 A payout is blocked (not sent) when the quote predates D-011 pricing, the customer's
 payment is not held, or the technician has not finished Stripe setup. Customer issue
 reports never release money.
+
+## D-014 — Refunds by Skycar staff only
+Date: 2026-12-12
+Status: Accepted by the owner (Marcel) on 8 December 2026 ("refunds only Skycar").
+
+Only Skycar operations staff can refund, from the operations screen, in full, with a
+written reason (10–500 characters). The staff account and reason are stored with the
+refund. Technicians and customers can never trigger a refund.
+
+A refund is refused once the technician has been paid; Skycar must reverse that transfer
+in Stripe first. While a refund is being sent the payment is `refunding`, which blocks
+payouts, new checkouts and work starting; if Stripe refuses, the payment returns to
+`held`. A pending (unsent) payout stops when its payment is refunded. A payment made
+after a refund is never held again; it is flagged for Skycar to refund.
+
+Full refunds made directly in the Stripe dashboard are recorded from the
+`charge.refunded` webhook; partial dashboard refunds are logged for staff to handle.

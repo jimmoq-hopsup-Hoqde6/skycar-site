@@ -101,3 +101,14 @@ test("payout transfers come from the customer's charge in AUD", () => {
     metadata: { skycar_payout_id: "p1", skycar_journey_id: "j1" },
   });
 });
+
+import { fullyRefundedCharge } from "../../src/server/payments/stripe-core.mjs";
+
+test("only fully refunded charges are read from the refund webhook", () => {
+  const charge = { object: "charge", refunded: true, payment_intent: "pi_abc", amount_refunded: 25300, refunds: { data: [{ id: "re_abc" }] } };
+  assert.deepEqual(fullyRefundedCharge(charge), { paymentIntentId: "pi_abc", refundId: "re_abc", amountRefunded: 25300 });
+  assert.equal(fullyRefundedCharge({ ...charge, refunds: { data: [] } }).refundId, null);
+  for (const bad of [{ ...charge, refunded: false }, { ...charge, payment_intent: null }, { ...charge, object: "refund" }, { ...charge, amount_refunded: "25300" }, null]) {
+    assert.equal(fullyRefundedCharge(bad), null);
+  }
+});
