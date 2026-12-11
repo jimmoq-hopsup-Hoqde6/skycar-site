@@ -48,7 +48,7 @@ type StripeAccount = { id: string; object: string; [key: string]: unknown };
 
 // D-013: technician payouts through Stripe Connect.
 export function createTechnicianAccount(input: { expertId: string; email?: string }) {
-  return stripe<StripeAccount>('POST', 'accounts', technicianAccountParams(input), `care-payout-account:${input.expertId}`);
+  return stripe<StripeAccount>('POST', 'accounts', technicianAccountParams({ expertId: input.expertId, email: input.email }), `care-payout-account:${input.expertId}`);
 }
 
 export function createAccountOnboardingLink(input: { account: string; returnUrl: string; refreshUrl: string }) {
