@@ -7,7 +7,7 @@ import {verifyCompletionEvidence} from '@/server/care/completion-evidence.mjs';
 import {photoManifest,journeyPhoto} from '@/server/care/journey/repository';
 import {readTechnicianJob,readTechnicianProfile} from '@/domain/technician/inbox.mjs';
 
-async function sessionAccess() {
+export async function sessionAccess() {
   if(!featureEnabled('CARE'))throw technicianFault('UNAVAILABLE');
   const session=await createSupabaseServerClient();const auth=await session.auth.getUser();
   if(auth.error||!auth.data.user)throw technicianFault('UNAUTHENTICATED');
