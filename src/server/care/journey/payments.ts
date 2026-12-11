@@ -5,6 +5,7 @@ import { JourneyError } from './http';
 import type { JourneyAccess } from './repository';
 import { createCareCheckoutSession, retrieveCheckoutSession, expireCheckoutSession, createFullRefund } from '@/server/payments/stripe';
 import { paidCareCheckout } from '@/server/payments/stripe-core.mjs';
+import { paymentAllowsWorkStart } from '@/domain/care/payment-rules.mjs';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
 
 type Db = ReturnType<typeof createSupabaseTrustedServerClient>;
@@ -95,4 +96,12 @@ export async function recordDashboardRefund(db: Db, charge: { paymentIntentId: s
   if (result.error) throw new JourneyError('UNAVAILABLE');
   if (result.data === 'partial') console.error(JSON.stringify({ event: 'care_partial_refund_in_stripe', payment_intent: charge.paymentIntentId }));
   return result.data as string;
+}
+
+// Work can only start once the customer's payment is held (owner instruction, 11 Dec 2026). Payments only
+// move from awaiting to held, so checking before the start command cannot be undone by a race.
+export async function workStartPaymentHeld(db: Db, journeyId: string) {
+  const summary = await db.rpc('care_payment_summary', { p_journey: journeyId });
+  if (summary.error) return 'unavailable' as const;
+  return paymentAllowsWorkStart(summary.data) ? 'held' as const : 'not_paid' as const;
 }

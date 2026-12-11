@@ -295,9 +295,20 @@ customer's confirmation; a failure never affects that confirmation and leaves th
 pending for operations to retry. One payout exists per journey and the Stripe
 idempotency key is fixed per payout, so a retry can never pay twice.
 
+"Both sides" means the customer confirmed the work **and** the technician on the paid quote
+completed the job themselves (the `care.technician_complete` audit event written with
+their completion). A job completed by operations does not count. Eligibility is checked
+again before a pending payout is retried.
+
 A payout is blocked (not sent) when the quote predates D-011 pricing, the customer's
-payment is not held, or the technician has not finished Stripe setup. Customer issue
-reports never release money.
+payment is not held, the technician did not complete the job, or the technician has not
+finished Stripe setup. Customer issue reports never release money.
+
+Stripe webhooks use two endpoints with separate signing secrets: Skycar's own account
+(`/api/v1/stripe/webhook`, Checkout payments) and connected accounts
+(`/api/v1/stripe/connect-webhook`, only `account.updated` for that same account). An event
+from the other source, with a connected-account context on the platform endpoint, or in
+the wrong mode (test vs live) changes nothing.
 
 ## D-014 — Refunds by Skycar staff only
 Date: 2026-12-12

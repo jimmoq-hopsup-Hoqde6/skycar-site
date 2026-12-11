@@ -60,6 +60,7 @@ export async function verifyCareRefunds({sql, quote}) {
   // ---- 5. No refund once the technician has been paid; a pending payout stops when refunded. --------
   sql(`update public.care_journeys set state='completed' where id=${quote(b.journey)}::uuid;
      update public.care_journeys set completion_review_state='confirmed' where id=${quote(b.journey)}::uuid;
+     insert into public.audit_events(action,resource_type,resource_id,metadata) values('care.technician_complete','care_journey',${quote(b.journey)},jsonb_build_object('expert_id',${quote(b.expert)}::text));
      select * from public.care_payout_account_save(${quote(b.expert)}::uuid,'acct_testrefundb',false);
      select public.care_payout_account_set_enabled('acct_testrefundb',true);`);
   const payout = sql(`select payout_id from public.care_payout_prepare(${quote(b.journey)}::uuid)`);
@@ -69,6 +70,7 @@ export async function verifyCareRefunds({sql, quote}) {
   const c = setup('c');
   sql(`update public.care_journeys set state='completed' where id=${quote(c.journey)}::uuid;
      update public.care_journeys set completion_review_state='confirmed' where id=${quote(c.journey)}::uuid;
+     insert into public.audit_events(action,resource_type,resource_id,metadata) values('care.technician_complete','care_journey',${quote(c.journey)},jsonb_build_object('expert_id',${quote(c.expert)}::text));
      select * from public.care_payout_account_save(${quote(c.expert)}::uuid,'acct_testrefundc',false);
      select public.care_payout_account_set_enabled('acct_testrefundc',true);`);
   equal(sql(`select coalesce(blocked,status) from public.care_payout_prepare(${quote(c.journey)}::uuid)`), 'pending', 'payout prepared but not sent');

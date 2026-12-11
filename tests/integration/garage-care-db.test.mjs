@@ -147,6 +147,7 @@ before(() => {
     '20261209090000_care_quote_pricing.sql',
     '20261211090000_care_payments.sql',
     '20261212090000_care_payouts.sql',
+    '20261212100000_care_payout_requires_technician_completion.sql',
     '20261213090000_care_refunds.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';

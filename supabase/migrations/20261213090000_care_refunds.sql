@@ -91,57 +91,8 @@ begin
 end;
 $$;
 
--- An existing payout is only returned for sending while its payment is still held (replaces 20261212090000).
-create or replace function public.care_payout_prepare(p_journey uuid)
-returns table(blocked text, payout_id uuid, status text, amount_cents integer, stripe_account_id text,
-  stripe_payment_intent_id text, stripe_transfer_id text)
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  journey public.care_journeys;
-  payment public.care_payments;
-  quote public.care_reviewed_quotes;
-  account public.care_payout_accounts;
-  payout public.care_payouts;
-  gst integer;
-begin
-  select * into journey from public.care_journeys where id = p_journey for update;
-  if not found then raise exception 'NOT_FOUND' using errcode = 'P0001'; end if;
-  select * into payout from public.care_payouts p where p.journey_id = p_journey;
-  if found then
-    select * into payment from public.care_payments p where p.id = payout.payment_id;
-    if payout.status <> 'transferred' and payment.status <> 'held' then
-      return query select 'not_paid', null::uuid, null::text, null::integer, null::text, null::text, null::text; return;
-    end if;
-    return query select null::text, payout.id, payout.status, payout.amount_cents, payout.stripe_account_id,
-      payment.stripe_payment_intent_id, payout.stripe_transfer_id;
-    return;
-  end if;
-  if journey.state <> 'completed' or journey.completion_review_state is distinct from 'confirmed' then
-    return query select 'not_confirmed', null::uuid, null::text, null::integer, null::text, null::text, null::text; return;
-  end if;
-  select * into payment from public.care_payments p where p.journey_id = p_journey and p.status = 'held';
-  if not found then
-    return query select 'not_paid', null::uuid, null::text, null::integer, null::text, null::text, null::text; return;
-  end if;
-  select * into quote from public.care_reviewed_quotes q where q.id = payment.quote_id;
-  if quote.technician_price_cents is null then
-    return query select 'no_technician_price', null::uuid, null::text, null::integer, null::text, null::text, null::text; return;
-  end if;
-  select * into account from public.care_payout_accounts a where a.expert_id = quote.expert_id;
-  if not found or not account.payouts_enabled then
-    return query select 'payouts_not_ready', null::uuid, null::text, null::integer, null::text, null::text, null::text; return;
-  end if;
-  gst := case when account.gst_registered then ((quote.technician_price_cents::bigint * 10 + 50) / 100)::integer else 0 end;
-  insert into public.care_payouts(payment_id, journey_id, expert_id, stripe_account_id, technician_price_cents, gst_cents, amount_cents)
-    values (payment.id, p_journey, quote.expert_id, account.stripe_account_id, quote.technician_price_cents, gst, quote.technician_price_cents + gst)
-    returning * into payout;
-  return query select null::text, payout.id, payout.status, payout.amount_cents, payout.stripe_account_id,
-    payment.stripe_payment_intent_id, payout.stripe_transfer_id;
-end;
-$$;
+-- care_payout_prepare is not replaced here: the version from 20261212100000 already requires a 'held'
+-- payment (so 'refunding'/'refunded' stop a pending payout) and the technician's own completion.
 
 -- Begin a full refund. Refused once the technician has been paid (Skycar would have to reverse that
 -- transfer in Stripe first). Returns the payment to refund through Stripe.

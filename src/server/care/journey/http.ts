@@ -18,6 +18,7 @@ const errors: Record<string,[number,string]> = {
  EVIDENCE_REQUIRED:[409,'Upload completion evidence before marking the work complete.'],
  TECHNICIAN_PAID:[409,'The technician has already been paid. Reverse their transfer in Stripe before refunding the customer.'],
  REFUND_FAILED:[502,'Stripe did not complete the refund. The payment is still held; try again or refund in Stripe.'],
+ PAYMENT_REQUIRED:[409,'The customer has not paid yet. Work can be recorded as started once their payment is held by Skycar.'],
  LINK_CONFLICT:[409,'This technician account or expert already has a different link.'],
  // 20261115100000: update_details re-checks the service area with the same codes as submit.
  OUT_OF_AREA:[422,'Skycar does not cover that postcode yet. Your service details were not changed.'],
