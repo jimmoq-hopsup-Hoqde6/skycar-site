@@ -1,4 +1,5 @@
 import 'server-only';
+import { workStartPaymentHeld } from '@/server/care/journey/payments';
 import {createSupabaseServerClient,createSupabaseTrustedServerClient} from '@/server/supabase/server';
 import {featureEnabled} from '@/server/env';
 import {technicianFault,requireTechnicianAccount} from './http.mjs';
@@ -74,6 +75,7 @@ export async function technicianCommand(id:string,key:string,body:{action:string
    try{payload={evidence:await verifyCompletionEvidence(await photoManifest(media,true),(slot:number)=>journeyPhoto(media,slot,true))};}
    catch(error){throw technicianFault(error instanceof Error&&'code' in error?String(error.code):'UNAVAILABLE');}
   }
+  if(body.action==='start'){const paid=await workStartPaymentHeld(db,id);if(paid!=='held')throw technicianFault(paid==='not_paid'?'PAYMENT_REQUIRED':'UNAVAILABLE');}
   const result=await db.rpc(['start','complete'].includes(body.action)?'care_technician_work_command':'care_technician_job_command',{p_actor:actor,p_key:key,p_action:body.action,p_id:id,p_payload:payload});
   if(result.error)throw technicianFault(result.error.code==='P0001'?result.error.message:'UNAVAILABLE');
   return {account:actor,data:result.data};

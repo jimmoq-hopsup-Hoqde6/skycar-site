@@ -16,6 +16,7 @@ const errors: Record<string,[number,string]> = {
  AVAILABILITY_REQUIRED:[409,'This expert has not published availability yet. Choose another quote or ask operations.'],
  AVAILABILITY_SLOT_UNAVAILABLE:[409,'That appointment is outside the expert’s published availability. Choose another time.'],
  EVIDENCE_REQUIRED:[409,'Upload completion evidence before marking the work complete.'],
+ PAYMENT_REQUIRED:[409,'The customer has not paid yet. Work can be recorded as started once their payment is held by Skycar.'],
  LINK_CONFLICT:[409,'This technician account or expert already has a different link.'],
  // 20261115100000: update_details re-checks the service area with the same codes as submit.
  OUT_OF_AREA:[422,'Skycar does not cover that postcode yet. Your service details were not changed.'],
