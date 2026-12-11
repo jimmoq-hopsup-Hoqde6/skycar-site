@@ -29,7 +29,7 @@ export function JourneyPayment({id,account,payment,totalCents,onChanged}:{id:str
   const url=new URL(window.location.href);const session=url.searchParams.get('checkout_session');
   if(!session)return;
   url.searchParams.delete('checkout_session');window.history.replaceState(null,'',url.pathname+url.search+url.hash);
-  setPhase('confirming');
+  queueMicrotask(()=>setPhase('confirming'));
   void api(`/api/v1/care/journey/${id}/checkout?session=${encodeURIComponent(session)}`).then(({data,account:seen})=>{
    if(seen!==account)return;
    if(data?.status==='not_paid')setError('Your payment was not completed. You can try again below.');
