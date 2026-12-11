@@ -1,7 +1,7 @@
 import 'server-only';
 // Minimal Stripe REST client for Care checkout (#54). Server only: uses STRIPE_SECRET_KEY.
 import { getPublicEnvironment } from '@/server/env';
-import { stripeSecretKey, stripeForm } from './stripe-core.mjs';
+import { careCheckoutParams, stripeSecretKey, stripeForm } from './stripe-core.mjs';
 
 export class StripeRequestError extends Error {
   constructor(readonly status: number) { super(`Stripe request failed (${status})`); }
@@ -32,19 +32,7 @@ async function stripe<T>(method: 'GET' | 'POST', path: string, params?: Record<s
 export function createCareCheckoutSession(input: {
   paymentId: string; journeyId: string; amountCents: number; description: string; returnUrl: string; customerEmail?: string;
 }) {
-  return stripe<CheckoutSession>('POST', 'checkout/sessions', {
-    mode: 'payment',
-    ui_mode: 'embedded',
-    return_url: input.returnUrl,
-    client_reference_id: input.journeyId,
-    customer_email: input.customerEmail,
-    line_items: [{
-      quantity: 1,
-      price_data: { currency: 'aud', unit_amount: input.amountCents, product_data: { name: input.description.slice(0, 250) } },
-    }],
-    metadata: { skycar_payment_id: input.paymentId, skycar_journey_id: input.journeyId },
-    payment_intent_data: { metadata: { skycar_payment_id: input.paymentId, skycar_journey_id: input.journeyId } },
-  }, `care-checkout:${input.paymentId}:${crypto.randomUUID()}`);
+  return stripe<CheckoutSession>('POST', 'checkout/sessions', careCheckoutParams(input), `care-checkout:${input.paymentId}:${crypto.randomUUID()}`);
 }
 
 export function retrieveCheckoutSession(id: string) {

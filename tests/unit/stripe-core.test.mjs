@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { stripeSecretKey, stripeWebhookSecret, verifyStripeEvent, paidCareCheckout, stripeForm } from "../../src/server/payments/stripe-core.mjs";
+import { careCheckoutParams, stripeSecretKey, stripeWebhookSecret, verifyStripeEvent, paidCareCheckout, stripeForm } from "../../src/server/payments/stripe-core.mjs";
 
 const secret = "whsec_testsecretvalue123";
 const sign = (body, t, key = secret) => `t=${t},v1=${createHmac("sha256", key).update(`${t}.${body}`).digest("hex")}`;
@@ -59,4 +59,23 @@ test("only paid Skycar Care checkout sessions are read", () => {
 test("nested parameters are form encoded for Stripe", () => {
   assert.equal(decodeURIComponent(stripeForm({ mode: "payment", line_items: [{ price_data: { currency: "aud", unit_amount: 25300 }, quantity: 1 }], metadata: { a: "b" }, skip: undefined })),
     "mode=payment&line_items[0][price_data][currency]=aud&line_items[0][price_data][unit_amount]=25300&line_items[0][quantity]=1&metadata[a]=b");
+});
+
+test("a Care payment requests an embedded Checkout page for the confirmed quote", () => {
+  const returnUrl = "https://skycar.example/care/journey/test?checkout_session={CHECKOUT_SESSION_ID}";
+  const params = new URLSearchParams(stripeForm(careCheckoutParams({
+    paymentId: session.metadata.skycar_payment_id,
+    journeyId: session.metadata.skycar_journey_id,
+    amountCents: 25300,
+    description: "Mazda bumper repair",
+    returnUrl,
+  })));
+
+  assert.equal(params.get("ui_mode"), "embedded_page");
+  assert.equal(params.get("mode"), "payment");
+  assert.equal(params.get("line_items[0][price_data][currency]"), "aud");
+  assert.equal(params.get("line_items[0][price_data][unit_amount]"), "25300");
+  assert.equal(params.get("return_url"), returnUrl);
+  assert.equal(params.get("metadata[skycar_journey_id]"), session.metadata.skycar_journey_id);
+  assert.equal(params.get("payment_intent_data[metadata][skycar_payment_id]"), session.metadata.skycar_payment_id);
 });
