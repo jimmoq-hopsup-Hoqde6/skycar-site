@@ -4,6 +4,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {DamagePhotos} from '../damage-photos';
 import {forgetCheckedPostcode,readCheckedPostcode} from '../checked-postcode';
 import {PrivateJourneyPhoto} from './private-photo';
+import {JourneyPayment} from './payment';
 import {api,readJourney,states,events,money,date,JourneyApiError,type Journey,type Quote} from './types';
 import {readCustomerCompletionReviewResult} from '@/domain/care/completion-review.mjs';
 import '../request-form.css';
@@ -115,7 +116,8 @@ export function CustomerJourney({id}:{id:string}){
    </article>)}</div>}
    {availableQuotes.length>0&&data.quotes.some(q=>q.status==='issued'&&!canSelectQuote(q,quoteTime))&&<p role="status">An earlier quote has expired. You can choose a current quote or refresh for updates.</p>}
    {chosen&&<form key={chosen.id} className="journey-panel journey-choice" onSubmit={e=>{e.preventDefault();if(!checkCurrentQuote(chosen,Date.now()))return;const form=new FormData(e.currentTarget);void send('select_quote',{quote_id:chosen.id,address:form.get('address')});}}><h3>{chosen.expert_name} · {money(chosen.total_price_cents)} total, all fees included</h3><p className="journey-booking-meta">Proposed time: {date(chosen.starts_at)} to {date(chosen.ends_at)}</p><p>{chosen.scope_summary}</p><label className="care-field">Service street address<input name="address" minLength={5} maxLength={250} required autoComplete="street-address" placeholder="Street address for this appointment" disabled={busy||uncertain}/></label><p className="care-help">{data.details.suburb} {data.details.postcode}. Your selected window is a request until operations confirms availability. No payment is taken here.</p><button className="care-entry-button" disabled={busy||uncertain} type="submit">Request this appointment</button><button className="journey-text-button" disabled={busy||uncertain} onClick={()=>setChosen(null)} type="button">Back to quotes</button></form>}</section>}
-   {selected&&<section className="journey-panel"><p className="eyebrow">YOUR SELECTED EXPERT</p><h2>{selected.expert_name}</h2><strong className="journey-price">{money(selected.total_price_cents)}</strong><p>{selected.scope_summary}</p><p>{data.details.address} {data.details.suburb} {data.details.postcode}</p><p className="care-help">No payment has been taken through Skycar.</p></section>}
+   {selected&&<section className="journey-panel"><p className="eyebrow">YOUR SELECTED EXPERT</p><h2>{selected.expert_name}</h2><strong className="journey-price">{money(selected.total_price_cents)}</strong><p>{selected.scope_summary}</p><p>{data.details.address} {data.details.suburb} {data.details.postcode}</p>{data.payment.status!=='held'&&<p className="care-help">{data.state==='scheduled'?'Your booking is confirmed — pay below to secure it.':'No payment has been taken through Skycar.'}</p>}</section>}
+   {selected&&account&&(data.state==='scheduled'||data.payment.status!=='not_requested')&&<JourneyPayment id={id} account={account} payment={data.payment} totalCents={selected.total_price_cents} onChanged={load}/>}
    <div className="journey-columns"><section className="journey-panel"><p className="eyebrow">THE WORK</p><h2>Your request</h2><p className="journey-description">{data.request.description}</p><div className="journey-private-photos">{data.photos.map(slot=><PrivateJourneyPhoto key={`${account}:${slot}:${photoRevision}`} id={id} slot={slot} account={account}/>)}</div>
    {['review','quotes_ready'].includes(data.state)&&<>
     {!!data.photos.length&&!recoveringPhotos?<>

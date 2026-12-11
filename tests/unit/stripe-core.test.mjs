@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { stripeSecretKey, stripeWebhookSecret, verifyStripeEvent, paidCareCheckout, stripeForm } from "../../src/server/payments/stripe-core.mjs";
+
+const secret = "whsec_testsecretvalue123";
+const sign = (body, t, key = secret) => `t=${t},v1=${createHmac("sha256", key).update(`${t}.${body}`).digest("hex")}`;
+const event = { id: "evt_1", type: "checkout.session.completed", data: { object: { id: "cs_test_a" } } };
+
+test("test keys only outside production, live keys only in production", () => {
+  assert.equal(stripeSecretKey(" 'sk_test_abcdefghijkl' ", "staging"), "sk_test_abcdefghijkl");
+  assert.equal(stripeSecretKey("sk_live_abcdefghijkl", "production"), "sk_live_abcdefghijkl");
+  for (const [key, env] of [["sk_live_abcdefghijkl", "staging"], ["sk_test_abcdefghijkl", "production"], ["pk_test_abcdefghijkl", "demo"], ["", "demo"], [undefined, "demo"]]) {
+    assert.throws(() => stripeSecretKey(key, env), /STRIPE_SECRET_KEY/);
+  }
+  assert.equal(stripeWebhookSecret(secret), secret);
+  assert.throws(() => stripeWebhookSecret("sk_test_abcdefghijkl"), /STRIPE_WEBHOOK_SECRET/);
+});
+
+test("a correctly signed recent event is accepted", () => {
+  const body = JSON.stringify(event);
+  assert.deepEqual(verifyStripeEvent(body, sign(body, 1000), secret, { nowSeconds: 1100 }), event);
+  // Several v1 signatures (secret rotation): any match is enough.
+  assert.ok(verifyStripeEvent(body, `${sign(body, 1000, "whsec_oldsecretvalue99")},v1=${sign(body, 1000).split("v1=")[1]}`, secret, { nowSeconds: 1000 }));
+});
+
+test("tampered, stale, unsigned or malformed events are rejected", () => {
+  const body = JSON.stringify(event);
+  assert.equal(verifyStripeEvent(body.replace("cs_test_a", "cs_test_b"), sign(body, 1000), secret, { nowSeconds: 1000 }), null, "body changed");
+  assert.equal(verifyStripeEvent(body, sign(body, 1000, "whsec_wrongsecret12345"), secret, { nowSeconds: 1000 }), null, "wrong secret");
+  assert.equal(verifyStripeEvent(body, sign(body, 1000), secret, { nowSeconds: 1301 }), null, "older than five minutes");
+  assert.equal(verifyStripeEvent(body, sign(body, 1400), secret, { nowSeconds: 1000 }), null, "too far in the future");
+  assert.equal(verifyStripeEvent(body, "t=1000", secret, { nowSeconds: 1000 }), null, "no signature");
+  assert.equal(verifyStripeEvent(body, "garbage", secret, { nowSeconds: 1000 }), null);
+  assert.equal(verifyStripeEvent(body, null, secret, { nowSeconds: 1000 }), null);
+  const notJson = "not json";
+  assert.equal(verifyStripeEvent(notJson, sign(notJson, 1000), secret, { nowSeconds: 1000 }), null, "signed but not an event");
+});
+
+const session = {
+  object: "checkout.session", id: "cs_test_abc123", mode: "payment", payment_status: "paid", payment_intent: "pi_test123",
+  amount_total: 25300, currency: "aud",
+  metadata: { skycar_payment_id: "11111111-1111-4111-8111-111111111111", skycar_journey_id: "22222222-2222-4222-8222-222222222222" },
+};
+
+test("only paid Skycar Care checkout sessions are read", () => {
+  assert.deepEqual(paidCareCheckout(session), {
+    paymentId: "11111111-1111-4111-8111-111111111111", journeyId: "22222222-2222-4222-8222-222222222222",
+    sessionId: "cs_test_abc123", paymentIntentId: "pi_test123", amountCents: 25300, currency: "aud",
+  });
+  assert.equal(paidCareCheckout({ ...session, payment_intent: { id: "pi_test123" } }).paymentIntentId, "pi_test123");
+  for (const bad of [
+    { ...session, payment_status: "unpaid" }, { ...session, mode: "subscription" }, { ...session, metadata: {} },
+    { ...session, metadata: { ...session.metadata, skycar_payment_id: "x" } }, { ...session, payment_intent: null },
+    { ...session, amount_total: 0 }, { ...session, id: "cs_bad" }, { ...session, object: "payment_intent" }, null,
+  ]) assert.equal(paidCareCheckout(bad), null);
+});
+
+test("nested parameters are form encoded for Stripe", () => {
+  assert.equal(decodeURIComponent(stripeForm({ mode: "payment", line_items: [{ price_data: { currency: "aud", unit_amount: 25300 }, quantity: 1 }], metadata: { a: "b" }, skip: undefined })),
+    "mode=payment&line_items[0][price_data][currency]=aud&line_items[0][price_data][unit_amount]=25300&line_items[0][quantity]=1&metadata[a]=b");
+});
