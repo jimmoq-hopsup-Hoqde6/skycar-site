@@ -1,4 +1,5 @@
 // Mocked browser/API acceptance. PostgreSQL acceptance separately proves authority and concurrency.
+import {verifyTechnicianRating} from './technician-rating.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -37,4 +38,5 @@ try{
  postDenial=0;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.getByRole('heading',{name:'How does the completed work look?'}).waitFor();await issue.fill('  Paint edge needs a closer manual inspection.  ');await page.getByRole('button',{name:'Report completion issue'}).click();await page.getByRole('heading',{name:'Skycar operations review requested'}).waitFor();await page.getByText('Paint edge needs a closer manual inspection.',{exact:true}).waitFor();await page.locator('main').getByText(/No refund or payment change was made automatically/).waitFor();
  for(const width of [320,390,1440]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
  assert.deepEqual(errors,[]);console.log('PASS: customer confirms completed evidence with exact retry, or reports a private issue; account changes and denied writes clear private drafts; no payment implication; responsive UI.');
+ await verifyTechnicianRating(page,origin,id);
 }finally{await browser?.close();server.kill('SIGTERM');}

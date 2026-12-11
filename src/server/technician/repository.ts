@@ -39,6 +39,11 @@ export async function readTechnician(id?:string) {
   if(completion.length){try{await verifyCompletionEvidence(completion,(slot:number)=>journeyPhoto(result.media,slot,true));}catch{if(result.data.job.state==='in_progress')completion=[];else throw technicianFault('UNAVAILABLE');}}
   return {account:result.actor,data:{...result.data,completion_photos:completion.map(p=>p.slot),job:{...result.data.job,photos:photos.map(p=>p.slot)},own_quotes:quotes.data}};
 }
+export async function selectedTechnicianAccess(id:string) {
+ const result=await access(id);
+ if(result.data.job.access!=='selected'||result.data.job.state!=='completed')throw technicianFault('NOT_FOUND');
+ return result;
+}
 export async function readTechnicianPhoto(id:string,slot:number) {
   const result=await detailAccess(id);
   try{const photo=await journeyPhoto(result.media,slot);return {...photo,account:result.actor};}

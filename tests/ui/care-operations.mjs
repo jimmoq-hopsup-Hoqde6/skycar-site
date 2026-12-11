@@ -1,3 +1,4 @@
+import {verifyOperatorRelease} from './operator-release.mjs';
 // Mocked browser/API acceptance for the private operations workspace; not hosted authorization proof.
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
@@ -78,4 +79,5 @@ try{
  }
  assert.deepEqual(errors,[]);
  console.log('PASS: private review, manual quote, explicit confirmation, exact retry, account-switch and denied-write clearing, completion evidence, completion, responsive layout');
+ await verifyOperatorRelease(await browser.newPage(),origin);
 }finally{if(browser)await browser.close();server.kill('SIGTERM');}

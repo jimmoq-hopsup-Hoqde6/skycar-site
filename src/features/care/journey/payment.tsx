@@ -53,6 +53,7 @@ export function JourneyPayment({id,account,payment,totalCents,onChanged}:{id:str
   }catch(e){setPhase('idle');setError(e instanceof Error?e.message:'We could not start checkout. Please try again.');}
  }
 
+ if(payment.status==='released'||payment.status==='releasing')return <section className="journey-panel" aria-label="Payment"><h2>{payment.status==='released'?'Technician payment released':'Technician transfer pending'}</h2><p>You’ve paid {money(payment.amount_cents)}.</p></section>;
  if(payment.status==='held')return <section className="journey-panel journey-payment journey-payment-held" aria-label="Payment">
   <p className="eyebrow">PAYMENT HELD BY SKYCAR</p><h2>You’ve paid {money(payment.amount_cents)}</h2>
   <p>Skycar is holding your payment. It’s only released to your technician once the job is done, you’ve checked the work, and you both agree.</p>

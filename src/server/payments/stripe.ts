@@ -9,7 +9,7 @@ export class StripeRequestError extends Error {
 
 type CheckoutSession = { id: string; client_secret?: string | null; status?: string | null; [key: string]: unknown };
 
-async function stripe<T>(method: 'GET' | 'POST', path: string, params?: Record<string, unknown>, idempotencyKey?: string): Promise<T> {
+export async function stripe<T>(method: 'GET' | 'POST', path: string, params?: Record<string, unknown>, idempotencyKey?: string): Promise<T> {
   const key = stripeSecretKey(process.env.STRIPE_SECRET_KEY, getPublicEnvironment());
   const body = params ? stripeForm(params) : undefined;
   const response = await fetch(`https://api.stripe.com/v1/${path}${method === 'GET' && body ? `?${body}` : ''}`, {

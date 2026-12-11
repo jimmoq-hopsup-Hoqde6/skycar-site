@@ -521,3 +521,16 @@
 .journey-payment-checkout { min-height: 360px; border-radius: 12px; overflow: hidden; background: #fff; }
 .journey-payment-error { margin: 0; color: var(--text); padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
 .journey-payment-held { border-color: var(--accent); }
+
+.technician-review-page { max-width: 720px; padding-top: 28px; }
+.technician-review-page nav { margin-bottom: 24px; }
+.technician-review-page fieldset { border: 0; margin: 0; padding: 0; }
+.technician-review-page legend { font-weight: 600; margin-bottom: 12px; }
+.technician-review-page label { display: block; margin: 14px 0 6px; }
+.technician-review-page select, .technician-review-page textarea {
+  display: block; width: 100%; padding: 12px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--surface); color: inherit; font: inherit;
+}
+.technician-review-page textarea { min-height: 100px; margin-top: 6px; }
+.technician-review-page article { overflow-wrap: anywhere; }
+.technician-payment p { overflow-wrap: anywhere; }
