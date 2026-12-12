@@ -4,7 +4,7 @@ import 'server-only';
 import { JourneyError } from './http';
 import type { JourneyAccess } from './repository';
 import { createCareCheckoutSession, retrieveCheckoutSession, expireCheckoutSession, createFullRefund, retrieveRefund, listRefunds } from '@/server/payments/stripe';
-import { runRefund, refundsForPaymentIntent, isDefinitiveStripeFailure } from '@/server/care/refund-flow.mjs';
+import { runRefund, readRefunds, isDefinitiveStripeFailure } from '@/server/care/refund-flow.mjs';
 import { paidCareCheckout } from '@/server/payments/stripe-core.mjs';
 import { paymentAllowsWorkStart } from '@/domain/care/payment-rules.mjs';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
@@ -69,12 +69,22 @@ export async function confirmCheckoutReturn(access: JourneyAccess, sessionId: st
   return { status: result === 'held' ? 'held' as const : 'needs_review' as const };
 }
 
-// D-014: full refund by Skycar operations only, with the approver and reason recorded. Completes only when
-// Stripe reports the full refund succeeded; uncertain outcomes stay 'refunding' and can be re-checked by
-// running it again (same Stripe idempotency key). Refused once the technician has been paid or while a
-// payout is being sent.
+// D-014: full refund by Skycar operations only, with the approver and reason recorded. Each approval is
+// one attempt with its own Stripe idempotency key. Completes only when Stripe reports that attempt
+// succeeded (or the payment is fully refunded); uncertain outcomes stay 'refunding' and can be re-checked
+// by running it again. A refund started in the Stripe dashboard is only re-checked, never re-sent.
+// Refused once the technician has been paid or while a payout is being sent.
+type SyncRefund = { id: string; status: string; amount: number; attempt: string | null };
+async function syncRefunds(db: Db, paymentIntent: string, refunds: SyncRefund[], attemptNotCreated: boolean) {
+  const synced = await db.rpc('care_refund_sync', { p_payment_intent: paymentIntent, p_refunds: refunds, p_attempt_not_created: attemptNotCreated });
+  if (synced.error) throw new JourneyError('UNAVAILABLE');
+  if (synced.data === 'partial') console.error(JSON.stringify({ event: 'care_partial_refund_in_stripe', payment_intent: paymentIntent }));
+  return synced.data as string;
+}
+
 export async function refundCarePayment(db: Db, journeyId: string, actor: string, reason: string) {
-  let begun: { payment_id: string; stripe_payment_intent_id: string; amount_cents: number; stripe_refund_id: string | null; resumed: boolean } | undefined;
+  type Begun = { payment_id: string; stripe_payment_intent_id: string; amount_cents: number; requested_cents: number | null; stripe_refund_id: string | null; attempt_id: string | null; source: string; resumed: boolean };
+  let begun: Begun | undefined;
   const outcome = await runRefund({
     begin: async () => {
       const result = await db.rpc('care_refund_begin', { p_journey: journeyId, p_actor: actor, p_reason: reason });
@@ -82,33 +92,30 @@ export async function refundCarePayment(db: Db, journeyId: string, actor: string
         if (result.error.message === 'TECHNICIAN_PAID' || result.error.message === 'PAYOUT_IN_FLIGHT') throw new JourneyError(result.error.message);
         rpcError(result.error);
       }
-      begun = (result.data as typeof begun[] | null)?.[0];
+      begun = (result.data as Begun[] | null)?.[0];
       return begun;
     },
-    createRefund: ({ paymentId, paymentIntent }: { paymentId: string; paymentIntent: string }) => createFullRefund({ paymentId, journeyId, paymentIntent }),
+    createRefund: ({ paymentId, paymentIntent, attemptId }: { paymentId: string; paymentIntent: string; attemptId: string }) => createFullRefund({ paymentId, journeyId, paymentIntent, attemptId }),
     retrieveRefund,
     listRefunds,
-    apply: async (paymentId: string, refundId: string | null, status: string, amount: number | null) => {
-      const applied = await db.rpc('care_refund_apply', { p_payment: paymentId, p_refund: refundId, p_status: status, p_amount: amount });
+    apply: async (paymentId: string, attemptId: string, refundId: string, status: string, amount: number) => {
+      const applied = await db.rpc('care_refund_apply', { p_payment: paymentId, p_attempt: attemptId, p_refund: refundId, p_status: status, p_amount: amount });
       if (applied.error) throw new JourneyError('UNAVAILABLE');
       return applied.data as string;
     },
+    sync: (paymentIntent: string, refunds: SyncRefund[], attemptNotCreated: boolean) => syncRefunds(db, paymentIntent, refunds, attemptNotCreated),
     isDefinitiveFailure: isDefinitiveStripeFailure,
   }).catch((error: unknown) => { if (error instanceof JourneyError) throw error; throw new JourneyError('UNAVAILABLE'); });
-  if (outcome === 'held') throw new JourneyError('REFUND_FAILED');
-  return { status: outcome as 'refunded' | 'refunding', amount_cents: begun?.amount_cents ?? null };
+  if (outcome === 'held' || outcome === 'partial') throw new JourneyError('REFUND_FAILED');
+  if (outcome !== 'refunded' && outcome !== 'refunding') throw new JourneyError('UNAVAILABLE');
+  return { status: outcome, amount_cents: begun?.requested_cents ?? begun?.amount_cents ?? null };
 }
 
-// Refunds reported by Stripe for a payment intent (refund.* and charge.refunded webhooks, including
-// refunds made in the Stripe dashboard). Details come from Stripe's refund list, not the charge's optional
-// refunds field. Throws if anything cannot be read or saved, so Stripe retries the webhook.
+// Refund changes reported by Stripe for a payment intent (refund.* and charge.refunded webhooks, including
+// refunds made in the Stripe dashboard), reconciled from Stripe's full refund list. Throws if anything
+// cannot be read or saved, so Stripe retries the webhook.
 export async function recordStripeRefunds(db: Db, paymentIntent: string) {
-  const refunds = await refundsForPaymentIntent(listRefunds, paymentIntent);
-  for (const refund of refunds) {
-    const result = await db.rpc('care_refund_record_external', { p_payment_intent: paymentIntent, p_refund: refund.id, p_status: refund.status, p_total_refunded: refund.totalRefunded });
-    if (result.error) throw new JourneyError('UNAVAILABLE');
-    if (result.data === 'partial') console.error(JSON.stringify({ event: 'care_partial_refund_in_stripe', payment_intent: paymentIntent }));
-  }
+  await syncRefunds(db, paymentIntent, await readRefunds(listRefunds, paymentIntent), false);
 }
 
 // Work can only start once the customer's payment is held (owner instruction, 11 Dec 2026). This server

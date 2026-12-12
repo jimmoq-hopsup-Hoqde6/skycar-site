@@ -344,3 +344,19 @@ Hardening after review of #197 (migration 20261214090000):
 - Starting work is re-checked in the database inside the start transaction: a journey
   with a payment that isn't `held` can't move to `in_progress`, for technicians and
   operations alike.
+
+Second review of #197 (migration 20261215090000):
+- Each Skycar refund approval is one attempt with its own id, used in the Stripe
+  idempotency key and refund metadata. Only that attempt's result can settle it; older,
+  failed, partial or unrelated refunds never do. Failures are decided from Stripe's full
+  refund list for the payment.
+- Any pending refund that isn't Skycar's current attempt (for example one started in the
+  Stripe dashboard) moves the payment to `refunding`, blocking work start and payouts
+  until it resolves. The requested amount is kept apart from the amount that has
+  succeeded. Staff "Check refund status" on a dashboard refund only reads its status.
+- Payout claims carry a token and a 5-minute lease. Only the current claim holder can
+  release a payout, and only when no transfer exists. A payout already `sending` is
+  reconciled first by looking up its transfer in Stripe; until that succeeds it stays
+  `sending` and refunds stay blocked.
+- Rollout note: the start trigger allows a journey with no payment row. The server still
+  refuses that case before either start command runs, after #194's assignment check.

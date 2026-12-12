@@ -151,6 +151,7 @@ before(() => {
     '20261212100000_care_payout_requires_technician_completion.sql',
     '20261213090000_care_refunds.sql',
     '20261214090000_care_refund_hardening.sql',
+    '20261215090000_care_refund_reconciliation.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -407,6 +408,6 @@ test('Skycar staff refund held payments with a recorded reason, never after the 
   await verifyCareRefunds({ sql, quote });
 });
 
-test('Refunds stay pending until Stripe confirms them, dashboard refunds are recorded, payouts and refunds cannot both go through, and work start re-checks payment (20261214090000, #197 review)', async () => {
+test('Refunds stay pending until Stripe confirms them, dashboard refunds are recorded, payouts and refunds cannot both go through, and work start re-checks payment (20261214090000, 20261215090000, #197 reviews)', async () => {
   await verifyCareRefundHardening({ sql, quote });
 });

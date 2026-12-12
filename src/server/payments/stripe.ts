@@ -69,16 +69,17 @@ export function createTechnicianTransfer(input: { payoutId: string; journeyId: s
   return stripe<{ id: string }>('POST', 'transfers', technicianTransferParams(input), `care-payout:${input.payoutId}`);
 }
 
-// D-014: full refund of a held Care payment. Fixed idempotency key per payment: never refunds twice.
-export function createFullRefund(input: { paymentId: string; journeyId: string; paymentIntent: string }) {
-  return stripe<{ id: string; status: string }>('POST', 'refunds', {
+// D-014: full refund of a held Care payment. One idempotency key per approved attempt (review of #197):
+// retries of the same attempt never refund twice, and a new approval after a failure is a new request.
+export function createFullRefund(input: { paymentId: string; journeyId: string; paymentIntent: string; attemptId: string }) {
+  return stripe<StripeRefund>('POST', 'refunds', {
     payment_intent: input.paymentIntent,
     reason: 'requested_by_customer',
-    metadata: { skycar_payment_id: input.paymentId, skycar_journey_id: input.journeyId },
-  }, `care-refund:${input.paymentId}`);
+    metadata: { skycar_payment_id: input.paymentId, skycar_journey_id: input.journeyId, skycar_refund_attempt: input.attemptId },
+  }, `care-refund:${input.paymentId}:${input.attemptId}`);
 }
 
-type StripeRefund = { id: string; status: string; amount: number; payment_intent: string | null };
+type StripeRefund = { id: string; status: string; amount: number; payment_intent: string | null; metadata?: Record<string, string> };
 export function retrieveRefund(id: string) {
   return stripe<StripeRefund>('GET', `refunds/${encodeURIComponent(id)}`);
 }
@@ -87,4 +88,14 @@ export async function listRefunds(paymentIntent: string) {
   const page = await stripe<{ data: StripeRefund[] }>('GET', 'refunds', { payment_intent: paymentIntent, limit: 100 });
   if (!Array.isArray(page?.data)) throw new StripeRequestError(502);
   return page.data;
+}
+
+// The transfer already made for a payout, if any, for reconciling an unresolved dispatch (review of #197).
+// Throws when Stripe cannot be read, so the payout stays 'sending'.
+export async function findTechnicianTransfer(input: { payoutId: string; journeyId: string }) {
+  const page = await stripe<{ data: { id: string; metadata?: Record<string, string> }[]; has_more?: boolean }>('GET', 'transfers', {
+    transfer_group: `care-journey-${input.journeyId}`, limit: 100,
+  });
+  if (!Array.isArray(page?.data) || page.has_more) throw new StripeRequestError(502);
+  return page.data.find(transfer => transfer?.metadata?.skycar_payout_id === input.payoutId) ?? null;
 }

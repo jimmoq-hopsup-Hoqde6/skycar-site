@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 
-// 20261214090000_care_refund_hardening.sql (review of #197). Disposable database only.
+// 20261214090000_care_refund_hardening.sql and 20261215090000_care_refund_reconciliation.sql (reviews of #197).
+// Disposable database only.
 export async function verifyCareRefundHardening({sql, quote}) {
   let checks = 0;
   const equal = (actual, expected, label) => { assert.deepEqual(actual, expected, label); checks++; };
@@ -34,105 +35,143 @@ export async function verifyCareRefundHardening({sql, quote}) {
          values(${quote(id)},${quote(q)},25300,'held','cs_test_hard${run}${n}','pi_testhard${run}${n}',clock_timestamp())`);
     return { id, quote: q, payment: held ? sql(`select id from public.care_payments where journey_id=${quote(id)}::uuid`) : null, pi: `pi_testhard${run}${n}` };
   };
-  const status = b => sql(`select concat_ws(',',status,coalesce(stripe_refund_id,'-'),coalesce(refund_reason,'-'),(refunded_by is not null)::text) from public.care_payments where id=${quote(b.payment)}::uuid`).replaceAll(run, '');
+  const status = b => sql(`select concat_ws(',',status,coalesce(stripe_refund_id,'-'),coalesce(refund_reason,'-'),(refunded_by is not null)::text,coalesce(refund_source,'-')) from public.care_payments where id=${quote(b.payment)}::uuid`).replaceAll(run, '');
   const reason = 'Customer cancelled before the appointment.';
-  const begin = b => sql(`select concat_ws(',',amount_cents,coalesce(stripe_refund_id,'-'),resumed) from public.care_refund_begin(${quote(b.id)}::uuid,${quote(admin)}::uuid,${quote(reason)})`).replaceAll(run, '');
-  const apply = (b, refund, st, amount) => sql(`select public.care_refund_apply(${quote(b.payment)}::uuid,${refund ? quote(refund + run) : 'null'},${quote(st)},${amount ?? 'null'})`);
+  const beginRow = b => sql(`select concat_ws(',',requested_cents,coalesce(stripe_refund_id,'-'),source,resumed,coalesce(attempt_id::text,'-')) from public.care_refund_begin(${quote(b.id)}::uuid,${quote(admin)}::uuid,${quote(reason)})`).replaceAll(run, '');
+  const begin = b => { const [requested, refund, source, resumed, attempt] = beginRow(b).split(','); b.attempt = attempt === '-' ? null : attempt; return `${requested},${refund},${source},${resumed}`; };
+  const apply = (b, refund, st, amount, attempt = b.attempt) => sql(`select public.care_refund_apply(${quote(b.payment)}::uuid,${attempt ? `${quote(attempt)}::uuid` : 'null'},${quote(refund + run)},${quote(st)},${amount})`);
+  // Stripe's refund list for the payment: [id, status, amount, attempt('me' = the booking's current attempt, or an id, or null)]
+  const sync = (b, refunds, notCreated = false) => sql(`select public.care_refund_sync(${quote(b.pi)},${quote(JSON.stringify(refunds.map(([id, st, amount, attempt]) =>
+    ({ id: id + run, status: st, amount, attempt: attempt === 'me' ? b.attempt : attempt ?? null }))))}::jsonb,${notCreated})`);
+  const OLD = randomUUID();
 
-  // ---- 1. Refund outcomes: only a full succeeded refund completes; uncertainty keeps the audit details. --
+  // ---- 1. Skycar refunds complete only on the current attempt's full success. ----------------------------
   const a = booking();
-  equal(begin(a), '25300,-,f', 'refund begins');
+  equal(begin(a), '25300,-,skycar,f', 'refund begins with a new attempt');
+  assert.ok(a.attempt);
   equal(apply(a, 're_testa', 'pending', 25300), 'refunding', 'pending is not completed');
-  equal(status(a), `refunding,re_testa,${reason},true`, 'pending keeps the refund id, approver and reason');
+  equal(status(a), `refunding,re_testa,${reason},true,skycar`, 'pending keeps the refund id, approver and reason');
   equal(apply(a, 're_testa', 'requires_action', 25300), 'refunding', 'requires_action is not completed');
-  equal(apply(a, null, 'unknown', null), 'refunding', 'an unknown outcome (timeout) is not reverted');
-  equal(status(a), `refunding,re_testa,${reason},true`, 'timeout keeps approver and reason');
-  equal(begin(a), '25300,re_testa,t', 'retry resumes with the known refund id');
+  equal(begin(a), '25300,re_testa,skycar,t', 'retry resumes the same attempt and refund');
   equal(apply(a, 're_other', 'succeeded', 25300), 'refunding', 'a result for a different refund is ignored');
+  equal(apply(a, 're_testa', 'succeeded', 25300, OLD), 'refunding', 'a result for a different attempt is ignored');
   equal(apply(a, 're_testa', 'succeeded', 10000), 'refunding', 'a partial success does not complete');
-  equal(apply(a, 're_testa', 'succeeded', 25300), 'refunded', 'delayed success completes');
-  equal(apply(a, 're_testa', 'failed', 25300), 'refunded', 'replay after completion changes nothing');
+  equal(sync(a, [['re_testa', 'pending', 25300, 'me']]), 'refunding', 'pending in the list stays refunding');
+  equal(sync(a, [['re_testa', 'succeeded', 25300, 'me']]), 'refunded', 'delayed success completes');
+  equal(sync(a, [['re_testa', 'failed', 25300, 'me']]), 'refunded', 'replay after completion changes nothing');
+  fails(`select public.care_refund_apply(${quote(a.payment)}::uuid,${quote(a.attempt)}::uuid,'re_x','failed',1)`, 'VALIDATION_FAILED', 'failures go through the full list');
 
+  // ---- 2. Failures and timeouts are settled only by the current attempt (review 2). ---------------------
   const b = booking();
   begin(b);
-  equal(apply(b, null, 'not_created', null), 'held', 'Stripe refused and lists no refund: held again');
-  equal(status(b), 'held,-,-,false', 'reverting clears approver and reason');
-  begin(b); apply(b, 're_testb', 'pending', 25300);
-  equal(apply(b, null, 'not_created', null), 'refunding', 'not_created cannot override a known refund');
-  equal(apply(b, 're_testb', 'failed', 25300), 'held', 'delayed failure restores held');
-  begin(b); apply(b, 're_testb2', 'pending', 25300);
-  equal(apply(b, 're_testb2', 'canceled', 25300), 'held', 'cancellation restores held');
+  equal(sync(b, [['re_oldb', 'failed', 25300, OLD]]), 'refunding', 'timeout + an older failed refund: still refunding');
+  equal(sync(b, [['re_oldb', 'failed', 25300, null]]), 'refunding', 'an unrelated failed refund never settles the attempt');
+  equal(sync(b, [['re_partb', 'succeeded', 10000, null]]), 'refunding', 'an older partial refund never settles the attempt');
+  equal(sync(b, [['re_oldb', 'failed', 25300, OLD]], true), 'held', 'Stripe refused the create and lists nothing for this attempt');
+  equal(status(b), 'held,-,-,false,-', 'reverting clears the attempt, approver and reason');
+  begin(b); const firstAttempt = b.attempt;
+  apply(b, 're_newb', 'pending', 25300);
+  equal(sync(b, [['re_newb', 'pending', 25300, 'me']], true), 'refunding', 'not_created cannot override a known refund');
+  equal(sync(b, [['re_newb', 'failed', 25300, 'me']]), 'held', 'delayed failure of this attempt restores held');
+  begin(b);
+  assert.notEqual(b.attempt, firstAttempt, 'a new approval is a new attempt (new idempotency key)'); checks++;
+  equal(sync(b, [['re_newb', 'canceled', 25300, firstAttempt], ['re_newb2', 'pending', 25300, 'me']]), 'refunding', 'out of order: old attempt cancelled, new pending');
+  equal(sync(b, [['re_newb2', 'canceled', 25300, 'me'], ['re_dashb', 'pending', 25300, null]]), 'refunding', 'attempt cancelled but a dashboard refund is pending');
+  equal(status(b), 'refunding,re_dashb,Refund started directly in the Stripe dashboard,false,stripe_dashboard', 'tracked as a dashboard refund');
 
-  // ---- 2. Refunds reported by Stripe (events or the refund list), including dashboard refunds. ---------
-  const ext = (b, refund, st, total) => sql(`select public.care_refund_record_external(${quote(b.pi)},${quote(refund + run)},${quote(st)},${total})`);
+  // ---- 3. Refunds started in the Stripe dashboard block work and payouts while pending (review 3). -------
   const c = booking();
-  equal(ext(c, 're_dashp', 'succeeded', 10000), 'partial', 'partial dashboard refund is surfaced');
-  equal(sql(`select concat_ws(',',status,partial_refunded_cents,(partial_refund_noted_at is not null)::text) from public.care_payments where id=${quote(c.payment)}::uuid`), 'held,10000,true', 'partial is stored for staff');
-  equal(ext(c, 're_dashp', 'succeeded', 10000), 'partial', 'repeated partial event is idempotent');
-  equal(sql(`select partial_refunded_cents from public.care_payment_summary(${quote(c.id)}::uuid)`), '10000', 'summary shows the partial refund');
-  equal(ext(c, 're_dashpend', 'pending', 25300), 'held', 'a pending dashboard refund does not complete');
-  equal(ext(c, 're_dash2', 'succeeded', 25300), 'refunded', 'cumulative full refund completes');
-  equal(ext(c, 're_dash2', 'succeeded', 25300), 'refunded', 'repeated event is idempotent');
-  const d = booking();
-  begin(d);
-  equal(ext(d, 're_testd', 'pending', 0), 'refunding', 'event for Skycar\'s own pending refund keeps it refunding');
-  equal(ext(d, 're_testd', 'succeeded', 25300), 'refunded', 'event for Skycar\'s own refund completes it');
-  equal(sql(`select public.care_refund_record_external('pi_unknownpi','re_x','succeeded',100)`), 'unknown');
-  fails(`select public.care_refund_record_external(${quote(d.pi)},null,'succeeded',100)`, 'VALIDATION_FAILED', 'refund details are required');
+  equal(sync(c, [['re_dashc', 'pending', 25300, null]]), 'refunding', 'pending full dashboard refund');
+  equal(sql(`select concat_ws(',',status,amount_cents,refund_source,refund_requested_cents) from public.care_payment_summary(${quote(c.id)}::uuid)`), 'refunding,25300,stripe_dashboard,25300');
+  equal(begin(c), '25300,re_dashc,stripe_dashboard,t', 'staff re-check resumes it without a Skycar attempt');
+  equal(c.attempt, null, 'no attempt: the server only re-checks a dashboard refund');
+  equal(sync(c, [['re_dashc', 'requires_action', 25300, null]]), 'refunding');
+  equal(sync(c, [['re_dashc', 'failed', 25300, null]]), 'held', 'definitive failure restores held');
+  equal(sync(c, [['re_dashc', 'failed', 25300, null], ['re_dashc2', 'pending', 10000, null]]), 'refunding', 'a pending partial dashboard refund also blocks');
+  equal(sql(`select refund_requested_cents from public.care_payments where id=${quote(c.payment)}::uuid`), '10000', 'requested amount kept apart from succeeded totals');
+  equal(sync(c, [['re_dashc', 'failed', 25300, null], ['re_dashc2', 'succeeded', 10000, null]]), 'partial', 'partial success: held with a staff follow-up');
+  equal(sql(`select concat_ws(',',status,partial_refunded_cents) from public.care_payments where id=${quote(c.payment)}::uuid`), 'held,10000');
+  equal(sync(c, [['re_dashc2', 'succeeded', 10000, null]]), 'partial', 'repeated event is idempotent');
+  equal(begin(c), '15300,-,skycar,f', 'a staff full refund requests what is left');
+  equal(sync(c, [['re_dashc2', 'succeeded', 10000, null], ['re_restc', 'succeeded', 15300, 'me']]), 'refunded', 'cumulative full refund completes');
+  fails(`select public.care_refund_sync(${quote(c.pi)},'[{"id":"re_x","status":"odd","amount":1}]'::jsonb)`, 'VALIDATION_FAILED', 'refund details are validated');
+  equal(sql(`select public.care_refund_sync('pi_unknownpi','[]'::jsonb)`), 'unknown');
 
-  // ---- 3. Transfers and refunds are serialised by the payout claim. -----------------------------------
-  const payoutFor = b => {
-    sql(`update public.care_journeys set state='completed' where id=${quote(b.id)}::uuid;
-       update public.care_journeys set completion_review_state='confirmed' where id=${quote(b.id)}::uuid;
-       insert into public.audit_events(action,resource_type,resource_id,metadata) values('care.technician_complete','care_journey',${quote(b.id)},jsonb_build_object('expert_id',${quote(expert)}::text));
-`);
-    return sql(`select payout_id from public.care_payout_prepare(${quote(b.id)}::uuid)`);
-  };
-  // Transfer first: claimed, Stripe accepted, local record not yet saved -> refunds are blocked.
+  // ---- 4. Payout claims: tokens, leases and reconciliation (review 1). ----------------------------------
+  const completeFor = b => sql(`update public.care_journeys set state='completed' where id=${quote(b.id)}::uuid;
+     update public.care_journeys set completion_review_state='confirmed' where id=${quote(b.id)}::uuid;
+     insert into public.audit_events(action,resource_type,resource_id,metadata) values('care.technician_complete','care_journey',${quote(b.id)},jsonb_build_object('expert_id',${quote(expert)}::text));`);
+  const payoutFor = b => { completeFor(b); return sql(`select payout_id from public.care_payout_prepare(${quote(b.id)}::uuid)`); };
+  const claim = p => sql(`select concat_ws(',',outcome,coalesce(claim_token::text,'-'),reconcile,may_send) from public.care_payout_claim(${quote(p)}::uuid)`).split(',');
+  const record = (p, token, transfer, outcome) => sql(`select public.care_payout_record_attempt(${quote(p)}::uuid,${token && token !== '-' ? `${quote(token)}::uuid` : 'null'},${transfer ? quote(transfer + run) : 'null'},${quote(outcome)})`);
+  const refundBlocked = (b, code, label) => fails(`select * from public.care_refund_begin(${quote(b.id)}::uuid,${quote(admin)}::uuid,${quote(reason)})`, code, label);
+
+  // Transfer timed out, then the retry's lookup failed: refunds stay blocked throughout.
   const e = booking(); const pe = payoutFor(e);
-  equal(sql(`select public.care_payout_claim(${quote(pe)}::uuid)`), 'claimed', 'payout claimed for sending');
-  fails(`select * from public.care_refund_begin(${quote(e.id)}::uuid,${quote(admin)}::uuid,${quote(reason)})`, 'PAYOUT_IN_FLIGHT', 'no refund while a transfer is in flight');
-  equal(sql(`select public.care_payout_record_attempt(${quote(pe)}::uuid,null,false)`), 'sending', 'unknown transfer outcome stays sending');
-  fails(`select * from public.care_refund_begin(${quote(e.id)}::uuid,${quote(admin)}::uuid,${quote(reason)})`, 'PAYOUT_IN_FLIGHT', 'still blocked while unresolved');
-  equal(sql(`select coalesce(blocked,status) from public.care_payout_prepare(${quote(e.id)}::uuid)`), 'sending', 'unresolved payout is offered for retry');
-  equal(sql(`select public.care_payout_claim(${quote(pe)}::uuid)`), 'claimed', 'retry re-claims the same payout');
-  equal(sql(`select public.care_payout_record_attempt(${quote(pe)}::uuid,'tr_testhard${run}',false)`), 'transferred');
-  fails(`select * from public.care_refund_begin(${quote(e.id)}::uuid,${quote(admin)}::uuid,${quote(reason)})`, 'TECHNICIAN_PAID', 'no refund after the transfer');
-  equal(status(e), 'held,-,-,false', 'payment untouched');
-  // Definitive transfer refusal returns to pending, and a refund may then proceed.
-  const f = booking(); const pf = payoutFor(f);
-  sql(`select public.care_payout_claim(${quote(pf)}::uuid)`);
-  equal(sql(`select public.care_payout_record_attempt(${quote(pf)}::uuid,null,true)`), 'pending', 'definitive refusal returns to pending');
-  equal(begin(f), '25300,-,f', 'refund allowed once the payout is known unsent');
-  equal(sql(`select public.care_payout_claim(${quote(pf)}::uuid)`), 'blocked', 'refund first: the payout can no longer be claimed');
-  equal(sql(`select coalesce(blocked,status) from public.care_payout_prepare(${quote(f.id)}::uuid)`), 'not_paid', 'and is not offered for sending');
-  equal(sql(`select attempts from public.care_payouts where id=${quote(pe)}::uuid`), '2', 'claims are counted as attempts');
+  let [outcome, token, reconcile, maySend] = claim(pe);
+  equal([outcome, reconcile, maySend], ['claimed', 'f', 't'], 'fresh claim');
+  equal(claim(pe)[0], 'busy', 'a second worker cannot claim a live dispatch');
+  equal(record(pe, randomUUID(), null, 'not_sent'), 'sending', 'another worker cannot release the claim');
+  refundBlocked(e, 'PAYOUT_IN_FLIGHT', 'no refund while the transfer is in flight');
+  equal(record(pe, token, null, 'unknown'), 'sending', 'timeout: stays sending');
+  refundBlocked(e, 'PAYOUT_IN_FLIGHT', 'still blocked after the timeout');
+  equal(sql(`select coalesce(blocked,status) from public.care_payout_prepare(${quote(e.id)}::uuid)`), 'sending', 'unresolved payout is offered for reconciliation');
+  [outcome, token, reconcile] = claim(pe);
+  equal([outcome, reconcile], ['claimed', 't'], 'the retry is a reconcile claim');
+  equal(record(pe, token, null, 'unknown'), 'sending', 'failed lookup: still sending');
+  refundBlocked(e, 'PAYOUT_IN_FLIGHT', 'refund stays blocked until the transfer is known');
+  [outcome, token] = claim(pe);
+  equal(record(pe, token, 'tr_teste', 'transferred'), 'transferred', 'lookup finds the accepted transfer');
+  refundBlocked(e, 'TECHNICIAN_PAID', 'and the refund is refused for good');
 
-  // ---- 4. Work start re-checks the payment inside the start transaction, for both roles. -------------
+  // An expired lease is reconciled by a new worker; the stale worker can only record a real transfer.
+  const f = booking(); const pf = payoutFor(f);
+  const [, staleToken] = claim(pf);
+  sql(`update public.care_payouts set claimed_at=clock_timestamp()-interval '6 minutes' where id=${quote(pf)}::uuid`);
+  const [o2, newToken, r2] = claim(pf);
+  equal([o2, r2], ['claimed', 't'], 'expired lease: reconcile claim');
+  equal(record(pf, staleToken, null, 'not_sent'), 'sending', 'stale worker cannot release');
+  equal(record(pf, newToken, null, 'not_sent'), 'pending', 'reconcile confirmed no transfer: released');
+  equal(begin(f), '25300,-,skycar,f', 'a refund may proceed once no transfer exists');
+  equal(claim(pf)[0], 'blocked', 'refund first: the payout can no longer be claimed');
+  equal(sql(`select coalesce(blocked,status) from public.care_payout_prepare(${quote(f.id)}::uuid)`), 'not_paid');
+
+  // A dashboard refund while a dispatch is unresolved: the payout can still be reconciled, never re-sent.
+  const g = booking(); const pg = payoutFor(g);
+  const [, gToken] = claim(pg); record(pg, gToken, null, 'unknown');
+  equal(sync(g, [['re_dashg', 'pending', 25300, null]]), 'refunding');
+  equal(sql(`select coalesce(blocked,status) from public.care_payout_prepare(${quote(g.id)}::uuid)`), 'sending', 'still offered for reconciliation');
+  const [og, gToken2, rg, sendG] = claim(pg);
+  equal([og, rg, sendG], ['claimed', 't', 'f'], 'reconcile only: may not send');
+  equal(record(pg, gToken2, null, 'not_sent'), 'pending');
+  equal(claim(pg)[0], 'blocked', 'pending dashboard refund blocks a new payout claim');
+  fails(`select public.care_payout_record_attempt(${quote(pg)}::uuid,null,null,'transferred')`, 'VALIDATION_FAILED');
+  equal(sql(`select attempts from public.care_payouts where id=${quote(pe)}::uuid`), '3', 'each claim counts as an attempt');
+
+  // ---- 5. Work start re-checks the payment inside the start transaction, for both roles. -------------
   const startTech = (b, key = randomUUID()) => service(`select public.care_technician_work_command(${quote(tech)},${quote(key)},'start',${quote(b.id)},'{}'::jsonb)`);
   const startOps = (b, key = randomUUID()) => service(`select public.care_journey_command('start',${quote(b.id)}::uuid,${quote(admin)}::uuid,null,${quote(key)}::uuid,'{}'::jsonb)`);
   for (const [role, start] of [['technician', startTech], ['operations', startOps]]) {
-    const g = booking();
-    equal(sql(`select status from public.care_payment_summary(${quote(g.id)}::uuid)`), 'held', `${role}: the server's read sees held`);
-    begin(g); // a refund commits between the server's read and the start command
-    fails(start(g), 'PAYMENT_REQUIRED', `${role}: start refused after the refund began`);
-    equal(sql(`select state from public.care_journeys where id=${quote(g.id)}::uuid`), 'scheduled', `${role}: job not started`);
     const h = booking();
-    const key = randomUUID();
-    equal(JSON.parse(sql(start(h, key)).split('\n')[0]).state, 'in_progress', `${role}: starts with a held payment`);
-    sql(`update public.care_payments set status='refunding',refunded_by=${quote(admin)}::uuid,refund_reason=${quote(reason)} where id=${quote(h.payment)}::uuid`);
-    equal(JSON.parse(sql(start(h, key)).split('\n')[0]).replayed, true, `${role}: idempotent replay still returns the saved result`);
+    equal(sql(`select status from public.care_payment_summary(${quote(h.id)}::uuid)`), 'held', `${role}: the server's read sees held`);
+    begin(h); // a Skycar refund commits between the server's read and the start command
+    fails(start(h), 'PAYMENT_REQUIRED', `${role}: start refused after a Skycar refund began`);
+    const k = booking();
+    sync(k, [['re_dashk', 'pending', 25300, null]]); // a dashboard refund is reported in between
+    fails(start(k), 'PAYMENT_REQUIRED', `${role}: start refused while a dashboard refund is pending`);
+    sync(k, [['re_dashk', 'failed', 25300, null]]);
+    equal(JSON.parse(sql(start(k)).split('\n')[0]).state, 'in_progress', `${role}: starts once the dashboard refund failed`);
   }
   const noPayment = booking({ held: false });
   equal(JSON.parse(sql(startOps(noPayment)).split('\n')[0]).state, 'in_progress', 'journeys without a payment row are left to the server check (#194)');
 
-  // ---- 5. Server-only access. ---------------------------------------------------------------------------
-  for (const fn of ['care_refund_begin(uuid,uuid,text)', 'care_refund_apply(uuid,text,text,integer)', 'care_refund_record_external(text,text,text,integer)',
-    'care_payout_claim(uuid)', 'care_payout_record_attempt(uuid,text,boolean)']) {
+  // ---- 6. Server-only access. ---------------------------------------------------------------------------
+  for (const fn of ['care_refund_begin(uuid,uuid,text)', 'care_refund_apply(uuid,uuid,text,text,integer)', 'care_refund_sync(text,jsonb,boolean)',
+    'care_payout_claim(uuid)', 'care_payout_record_attempt(uuid,uuid,text,text)', 'care_payout_prepare(uuid)', 'care_payment_summary(uuid)']) {
     equal(sql(`select string_agg(r||':'||has_function_privilege(r,'public.${fn}','execute')::text,',' order by r)
       from unnest(array['anon','authenticated','service_role']) r`), 'anon:false,authenticated:false,service_role:true', `${fn} is server only`);
   }
 
-  assert.ok(checks >= 55, `expected the refund hardening checks to run (${checks})`);
+  assert.ok(checks >= 75, `expected the refund hardening checks to run (${checks})`);
   return checks;
 }

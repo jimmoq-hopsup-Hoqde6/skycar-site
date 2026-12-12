@@ -1,47 +1,61 @@
-// Refund flow (#54, D-014, review of #197), with storage and Stripe injected so every outcome is tested.
-// A refund only completes when Stripe reports it succeeded for the full amount. Anything uncertain keeps
-// the payment 'refunding' (still blocking payouts and work) with the original approver and reason.
-//   deps.begin()                         -> {payment_id, stripe_payment_intent_id, amount_cents, stripe_refund_id, resumed}
-//   deps.createRefund({paymentId, paymentIntent}) -> Stripe Refund (fixed idempotency key per payment)
-//   deps.retrieveRefund(id)              -> Stripe Refund
-//   deps.listRefunds(paymentIntent)      -> Stripe Refund[] for that payment intent
-//   deps.apply(paymentId, refundId, status, amount) -> 'refunded' | 'refunding' | 'held'
-//   deps.isDefinitiveFailure(error)      -> true when Stripe definitely refused the request
+// Refund flow (#54, D-014, reviews of #197), with storage and Stripe injected so every outcome is tested.
+// Each Skycar approval is one attempt with a stable id (idempotency key and refund metadata). A refund only
+// completes when Stripe reports the current attempt succeeded for the requested amount, or the payment is
+// fully refunded overall. Anything uncertain keeps the payment 'refunding'. Failures are reconciled against
+// Stripe's full refund list, so another refund in progress (for example from the Stripe dashboard) keeps
+// work and payouts blocked.
+//   deps.begin()                       -> {payment_id, stripe_payment_intent_id, amount_cents, stripe_refund_id, attempt_id, source, resumed}
+//   deps.createRefund({paymentId, paymentIntent, attemptId}) -> Stripe Refund
+//   deps.retrieveRefund(id)            -> Stripe Refund
+//   deps.listRefunds(paymentIntent)    -> Stripe Refund[] for that payment intent
+//   deps.apply(paymentId, attemptId, refundId, status, amount) -> 'refunded' | 'refunding' | ...
+//   deps.sync(paymentIntent, refunds, attemptNotCreated)       -> 'refunded' | 'refunding' | 'held' | 'partial' | 'unknown'
+//   deps.isDefinitiveFailure(error)    -> true when Stripe definitely refused the request
 
 const REFUND_ID = /^(re|pyr)_[A-Za-z0-9]{1,250}$/;
+const ATTEMPT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const STATUSES = new Set(['pending', 'requires_action', 'succeeded', 'failed', 'canceled']);
-const readRefund = refund => refund && REFUND_ID.test(refund.id ?? '') && STATUSES.has(refund.status) && Number.isSafeInteger(refund.amount)
-  ? { id: refund.id, status: refund.status, amount: refund.amount } : null;
+
+// A refund as the database sees it. Throws on anything unreadable: guessing could hide a refund in progress.
+export function readRefund(refund) {
+  if (!refund || !REFUND_ID.test(refund.id ?? '') || !STATUSES.has(refund.status) || !Number.isSafeInteger(refund.amount) || refund.amount < 0) {
+    throw new Error('UNREADABLE_REFUND');
+  }
+  const attempt = refund.metadata?.skycar_refund_attempt;
+  return { id: refund.id, status: refund.status, amount: refund.amount, attempt: ATTEMPT_ID.test(attempt ?? '') ? attempt : null };
+}
+
+// All refunds for a payment intent, read for reconciliation. Throws when Stripe cannot be read.
+export async function readRefunds(listRefunds, paymentIntent) {
+  return (await listRefunds(paymentIntent)).map(readRefund);
+}
 
 export async function runRefund(deps) {
   const row = await deps.begin();
   if (!row?.payment_id || !row.stripe_payment_intent_id || !Number.isSafeInteger(row.amount_cents)) throw new Error('UNAVAILABLE');
-  const apply = refund => deps.apply(row.payment_id, refund.id, refund.status, refund.amount);
-  let createError = null;
-  try {
-    const refund = readRefund(row.stripe_refund_id
-      ? await deps.retrieveRefund(row.stripe_refund_id)
-      : await deps.createRefund({ paymentId: row.payment_id, paymentIntent: row.stripe_payment_intent_id }));
-    if (refund) return await apply(refund);
-  } catch (error) { createError = error; }
-  // Unclear outcome: ask Stripe which refunds exist for this payment before changing anything.
-  let refunds;
-  try { refunds = (await deps.listRefunds(row.stripe_payment_intent_id)).map(readRefund).filter(Boolean); }
-  catch { return 'refunding'; }
-  const mine = refunds.find(r => r.id === row.stripe_refund_id) ?? refunds.find(r => r.status === 'succeeded') ?? refunds[0];
-  if (mine) return await apply(mine);
-  if (createError && !row.stripe_refund_id && deps.isDefinitiveFailure(createError)) {
-    return await deps.apply(row.payment_id, null, 'not_created', null);
-  }
-  return 'refunding';
-}
+  const pi = row.stripe_payment_intent_id;
+  const reconcile = async (attemptNotCreated = false) => {
+    let refunds;
+    try { refunds = await readRefunds(deps.listRefunds, pi); }
+    catch { return 'refunding'; }
+    return deps.sync(pi, refunds, attemptNotCreated);
+  };
+  // A refund started outside Skycar: staff can only re-check it.
+  if (row.source !== 'skycar') return reconcile();
+  if (!row.attempt_id) throw new Error('UNAVAILABLE');
 
-// Refund details for a payment intent from Stripe, for webhooks: each refund with the cumulative amount
-// that has succeeded. Throws when Stripe cannot be read, so the webhook is retried.
-export async function refundsForPaymentIntent(listRefunds, paymentIntent) {
-  const refunds = (await listRefunds(paymentIntent)).map(readRefund).filter(Boolean);
-  const total = refunds.filter(r => r.status === 'succeeded').reduce((sum, r) => sum + r.amount, 0);
-  return refunds.map(r => ({ ...r, totalRefunded: total }));
+  let refund = null, error = null;
+  try {
+    refund = readRefund(row.stripe_refund_id
+      ? await deps.retrieveRefund(row.stripe_refund_id)
+      : await deps.createRefund({ paymentId: row.payment_id, paymentIntent: pi, attemptId: row.attempt_id }));
+  } catch (caught) { error = caught; }
+  if (refund && refund.attempt === row.attempt_id && ['pending', 'requires_action', 'succeeded'].includes(refund.status)) {
+    return deps.apply(row.payment_id, row.attempt_id, refund.id, refund.status, refund.amount);
+  }
+  // Failed, cancelled, unrelated or unknown: decide from Stripe's full list for this payment.
+  const refused = !refund && !row.stripe_refund_id && error !== null && deps.isDefinitiveFailure(error);
+  return reconcile(refused);
 }
 
 // Stripe definitely refused a request: a 4xx response other than idempotency conflicts and rate limits.

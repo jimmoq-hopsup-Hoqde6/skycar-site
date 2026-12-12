@@ -5,6 +5,7 @@ import 'server-only';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import {
   createTechnicianAccount, createAccountOnboardingLink, retrieveAccount, retrievePaymentIntent, createTechnicianTransfer,
+  findTechnicianTransfer,
 } from '@/server/payments/stripe';
 import { accountReadyForPayouts } from '@/server/payments/stripe-core.mjs';
 import { releasePayout } from './payout-release.mjs';
@@ -85,12 +86,13 @@ export async function releaseCarePayout(db: Db, journeyId: string): Promise<Payo
       claim: async (payoutId: string) => {
         const claimed = await db.rpc('care_payout_claim', { p_payout: payoutId });
         if (claimed.error) fail(claimed.error);
-        return claimed.data as string;
+        return ((claimed.data as unknown[] | null) ?? [])[0];
       },
+      findTransfer: findTechnicianTransfer,
       retrievePaymentIntent,
       createTransfer: createTechnicianTransfer,
-      recordAttempt: async (payoutId: string, transferId: string | null, definitiveFailure: boolean) => {
-        const recorded = await db.rpc('care_payout_record_attempt', { p_payout: payoutId, p_transfer: transferId, p_definitive_failure: definitiveFailure });
+      recordAttempt: async (payoutId: string, token: string, transferId: string | null, outcome: string) => {
+        const recorded = await db.rpc('care_payout_record_attempt', { p_payout: payoutId, p_token: token, p_transfer: transferId, p_outcome: outcome });
         if (recorded.error) fail(recorded.error);
         return recorded.data as string;
       },

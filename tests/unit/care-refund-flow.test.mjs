@@ -1,106 +1,112 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runRefund, refundsForPaymentIntent, isDefinitiveStripeFailure } from "../../src/server/care/refund-flow.mjs";
+import { runRefund, readRefund, readRefunds, isDefinitiveStripeFailure } from "../../src/server/care/refund-flow.mjs";
 
-const row = { payment_id: "pay1", stripe_payment_intent_id: "pi_1", amount_cents: 25300, stripe_refund_id: null, resumed: false };
-const refund = (status, extra = {}) => ({ id: "re_1", status, amount: 25300, ...extra });
-const timeout = Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
-const refused = Object.assign(new Error("Stripe request failed (400)"), { status: 400 });
+const A1 = "11111111-1111-4111-8111-111111111111";
+const A0 = "00000000-0000-4000-8000-000000000000";
+const begun = (extra = {}) => ({ payment_id: "pay-1", stripe_payment_intent_id: "pi_1", amount_cents: 25300, stripe_refund_id: null, attempt_id: A1, source: "skycar", resumed: false, ...extra });
+const refund = (id, status, amount = 25300, attempt = A1) => ({ id, status, amount, metadata: attempt ? { skycar_refund_attempt: attempt } : {} });
+const timeout = new Error("timeout");
+const refused = Object.assign(new Error("refused"), { status: 400 });
 
-function harness({ begin = row, create, retrieve, list = [] } = {}) {
+function deps(overrides = {}) {
   const calls = [];
-  // Simulated database: only a full succeeded refund completes; failed/canceled/not_created restore held.
-  const apply = async (paymentId, id, status, amount) => {
-    calls.push(["apply", id, status, amount]);
-    if (status === "succeeded" && id && amount === 25300) return "refunded";
-    if ((status === "failed" || status === "canceled") && id) return "held";
-    if (status === "not_created" && !id) return "held";
-    return "refunding";
+  return {
+    calls,
+    begin: async () => begun(),
+    createRefund: async input => { calls.push(["create", input.attemptId]); return refund("re_new", "succeeded"); },
+    retrieveRefund: async id => { calls.push(["retrieve", id]); return refund(id, "succeeded"); },
+    listRefunds: async () => { calls.push(["list"]); return []; },
+    apply: async (...args) => { calls.push(["apply", ...args]); return args[3] === "succeeded" ? "refunded" : "refunding"; },
+    sync: async (...args) => { calls.push(["sync", ...args]); return "refunding"; },
+    isDefinitiveFailure: isDefinitiveStripeFailure,
+    ...overrides,
   };
-  const deps = {
-    begin: async () => begin,
-    createRefund: async input => { calls.push(["create", input.paymentIntent]); if (create instanceof Error) throw create; return create; },
-    retrieveRefund: async id => { calls.push(["retrieve", id]); if (retrieve instanceof Error) throw retrieve; return retrieve; },
-    listRefunds: async pi => { calls.push(["list", pi]); if (list instanceof Error) throw list; return list; },
-    apply, isDefinitiveFailure: isDefinitiveStripeFailure,
-  };
-  return { deps, calls };
 }
 
-test("only a succeeded full refund completes", async () => {
-  const h = harness({ create: refund("succeeded") });
-  assert.equal(await runRefund(h.deps), "refunded");
-  assert.deepEqual(h.calls.at(-1), ["apply", "re_1", "succeeded", 25300]);
+test("the refund is created with the current attempt and only that attempt's result is applied", async () => {
+  const d = deps();
+  assert.equal(await runRefund(d), "refunded");
+  assert.deepEqual(d.calls, [["create", A1], ["apply", "pay-1", A1, "re_new", "succeeded", 25300]]);
+  const pending = deps({ createRefund: async () => refund("re_new", "pending") });
+  assert.equal(await runRefund(pending), "refunding");
+  const action = deps({ createRefund: async () => refund("re_new", "requires_action") });
+  assert.equal(await runRefund(action), "refunding");
 });
 
-test("pending and requires_action stay refunding with the refund id recorded", async () => {
-  for (const status of ["pending", "requires_action"]) {
-    const h = harness({ create: refund(status) });
-    assert.equal(await runRefund(h.deps), "refunding", status);
-    assert.deepEqual(h.calls.at(-1), ["apply", "re_1", status, 25300]);
-  }
+test("a resumed attempt retrieves its known refund", async () => {
+  const d = deps({ begin: async () => begun({ stripe_refund_id: "re_known", resumed: true }) });
+  assert.equal(await runRefund(d), "refunded");
+  assert.deepEqual(d.calls[0], ["retrieve", "re_known"]);
 });
 
-test("a succeeded refund for less than the full amount does not complete", async () => {
-  const h = harness({ create: refund("succeeded", { amount: 10000 }) });
-  assert.equal(await runRefund(h.deps), "refunding");
-});
-
-test("a timeout after Stripe accepted the refund reconciles from Stripe's list, never restoring held", async () => {
-  const accepted = harness({ create: timeout, list: [refund("pending")] });
-  assert.equal(await runRefund(accepted.deps), "refunding");
-  assert.deepEqual(accepted.calls.map(c => c[0]), ["create", "list", "apply"]);
-  const done = harness({ create: timeout, list: [refund("succeeded")] });
-  assert.equal(await runRefund(done.deps), "refunded");
-});
-
-test("an unknown outcome with nothing listed, or an unreadable list, stays refunding", async () => {
-  const nothing = harness({ create: timeout, list: [] });
-  assert.equal(await runRefund(nothing.deps), "refunding");
-  assert.ok(!nothing.calls.some(c => c[0] === "apply"));
-  const unreadable = harness({ create: timeout, list: new Error("down") });
-  assert.equal(await runRefund(unreadable.deps), "refunding");
-  assert.ok(!unreadable.calls.some(c => c[0] === "apply"));
-});
-
-test("held is restored only on a definitive negative outcome", async () => {
-  // Stripe refused the request and lists no refund for the payment.
-  const refusedNone = harness({ create: refused, list: [] });
-  assert.equal(await runRefund(refusedNone.deps), "held");
-  assert.deepEqual(refusedNone.calls.at(-1), ["apply", null, "not_created", null]);
-  // Refused because a refund already exists (e.g. made in the dashboard): use that refund instead.
-  const refusedExisting = harness({ create: refused, list: [refund("succeeded", { id: "re_dash" })] });
-  assert.equal(await runRefund(refusedExisting.deps), "refunded");
-  // Stripe reported the refund failed or was cancelled.
+test("a failed or cancelled attempt is reconciled against the full list, not reverted directly", async () => {
   for (const status of ["failed", "canceled"]) {
-    assert.equal(await runRefund(harness({ create: refund(status) }).deps), "held", status);
+    const list = [refund("re_new", status), refund("re_dash", "pending", 25300, null)];
+    const d = deps({ createRefund: async () => refund("re_new", status), listRefunds: async () => list });
+    assert.equal(await runRefund(d), "refunding");
+    assert.deepEqual(d.calls.at(-1), ["sync", "pi_1", list.map(readRefund), false]);
+    assert.ok(!d.calls.some(c => c[0] === "apply"));
   }
 });
 
-test("resuming retrieves the known refund instead of creating another", async () => {
-  for (const [status, expected] of [["pending", "refunding"], ["succeeded", "refunded"], ["failed", "held"]]) {
-    const h = harness({ begin: { ...row, stripe_refund_id: "re_1", resumed: true }, retrieve: refund(status) });
-    assert.equal(await runRefund(h.deps), expected, status);
-    assert.ok(!h.calls.some(c => c[0] === "create"), "no new refund");
-  }
-  // Replay when the known refund cannot be retrieved: stays refunding.
-  const h = harness({ begin: { ...row, stripe_refund_id: "re_1", resumed: true }, retrieve: timeout, list: new Error("down") });
-  assert.equal(await runRefund(h.deps), "refunding");
+test("timeout with no saved refund id and an older failed refund: the old refund never settles this attempt (review of #197)", async () => {
+  const older = refund("re_old", "failed", 25300, A0);
+  const d = deps({ createRefund: async () => { throw timeout; }, listRefunds: async () => [older] });
+  assert.equal(await runRefund(d), "refunding");
+  assert.ok(!d.calls.some(c => c[0] === "apply"), "nothing applied for another attempt");
+  assert.deepEqual(d.calls.at(-1), ["sync", "pi_1", [readRefund(older)], false], "not reported as not created after a timeout");
 });
 
-test("Stripe failures are definitive only for real refusals", () => {
-  assert.equal(isDefinitiveStripeFailure(refused), true);
-  for (const error of [timeout, { status: 409 }, { status: 429 }, { status: 500 }, { status: 503 }, null, {}]) {
-    assert.equal(isDefinitiveStripeFailure(error), false);
-  }
+test("an older partial refund plus a new timeout stays refunding", async () => {
+  const list = [refund("re_part", "succeeded", 10000, null)];
+  const d = deps({ createRefund: async () => { throw timeout; }, listRefunds: async () => list });
+  assert.equal(await runRefund(d), "refunding");
+  assert.equal(d.calls.at(-1)[3], false);
 });
 
-test("refund details for webhooks carry the cumulative succeeded amount", async () => {
-  const list = async () => [refund("succeeded", { id: "re_a", amount: 10000 }), refund("succeeded", { id: "re_b", amount: 5000 }), refund("failed", { id: "re_c", amount: 3000 }), { id: "bad" }];
-  assert.deepEqual(await refundsForPaymentIntent(list, "pi_1"), [
-    { id: "re_a", status: "succeeded", amount: 10000, totalRefunded: 15000 },
-    { id: "re_b", status: "succeeded", amount: 5000, totalRefunded: 15000 },
-    { id: "re_c", status: "failed", amount: 3000, totalRefunded: 15000 },
-  ]);
-  await assert.rejects(refundsForPaymentIntent(async () => { throw new Error("down"); }, "pi_1"), /down/);
+test("a response for a different attempt is treated as unclear", async () => {
+  const d = deps({ createRefund: async () => refund("re_other", "succeeded", 25300, A0) });
+  assert.equal(await runRefund(d), "refunding");
+  assert.ok(!d.calls.some(c => c[0] === "apply"));
+});
+
+test("Stripe refusing the create is reported as not created only when no refund id is known", async () => {
+  const d = deps({ createRefund: async () => { throw refused; } });
+  await runRefund(d);
+  assert.deepEqual(d.calls.at(-1), ["sync", "pi_1", [], true]);
+  const known = deps({ begin: async () => begun({ stripe_refund_id: "re_known" }), retrieveRefund: async () => { throw refused; } });
+  await runRefund(known);
+  assert.equal(known.calls.at(-1)[3], false);
+});
+
+test("if Stripe's list cannot be read, the refund stays refunding", async () => {
+  const d = deps({ createRefund: async () => { throw refused; }, listRefunds: async () => { throw timeout; } });
+  assert.equal(await runRefund(d), "refunding");
+  assert.ok(!d.calls.some(c => c[0] === "sync"));
+  const unreadable = deps({ createRefund: async () => { throw timeout; }, listRefunds: async () => [{ id: "re_x", status: "weird", amount: 1 }] });
+  assert.equal(await runRefund(unreadable), "refunding");
+});
+
+test("a dashboard refund is only re-checked, never re-sent", async () => {
+  const list = [refund("re_dash", "pending", 25300, null)];
+  const d = deps({ begin: async () => begun({ attempt_id: null, source: "stripe_dashboard", stripe_refund_id: "re_dash", resumed: true }), listRefunds: async () => list });
+  assert.equal(await runRefund(d), "refunding");
+  assert.deepEqual(d.calls.map(c => c[0]), ["sync"], "no create, retrieve or apply");
+});
+
+test("refund details are read strictly, with the Skycar attempt from metadata", async () => {
+  assert.deepEqual(readRefund(refund("re_1", "pending")), { id: "re_1", status: "pending", amount: 25300, attempt: A1 });
+  assert.deepEqual(readRefund({ id: "re_2", status: "succeeded", amount: 100, metadata: { skycar_refund_attempt: "nope" } }).attempt, null);
+  for (const bad of [null, { id: "x", status: "pending", amount: 1 }, { id: "re_1", status: "unknown", amount: 1 }, { id: "re_1", status: "pending", amount: -1 }]) {
+    assert.throws(() => readRefund(bad), /UNREADABLE_REFUND/);
+  }
+  assert.deepEqual(await readRefunds(async () => [refund("re_1", "failed", 5, null)], "pi_1"), [{ id: "re_1", status: "failed", amount: 5, attempt: null }]);
+  await assert.rejects(readRefunds(async () => { throw new Error("down"); }, "pi_1"), /down/);
+});
+
+test("only definite 4xx refusals count as failures", () => {
+  for (const status of [400, 402, 403, 404]) assert.equal(isDefinitiveStripeFailure({ status }), true);
+  for (const status of [409, 429, 500, 502, undefined]) assert.equal(isDefinitiveStripeFailure({ status }), false);
+  assert.equal(isDefinitiveStripeFailure(new Error("timeout")), false);
 });
