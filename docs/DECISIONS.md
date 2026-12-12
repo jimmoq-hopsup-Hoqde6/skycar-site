@@ -309,3 +309,33 @@ Stripe webhooks use two endpoints with separate signing secrets: Skycar's own ac
 (`/api/v1/stripe/connect-webhook`, only `account.updated` for that same account). An event
 from the other source, with a connected-account context on the platform endpoint, or in
 the wrong mode (test vs live) changes nothing.
+
+## D-014 — Review by risk: AI review for everything, a person for high-risk changes
+Date: 2026-12-12
+Status: Accepted by the owner (Marcel) on 12 December 2026. Takes effect once the
+`main` branch settings below are changed by an admin.
+
+Every pull request gets an independent AI code review. The reviewer did not write the
+code; it posts the commit status `skycar/ai-review` (success or failure) on the latest
+commit and leaves its findings as a PR comment.
+
+The `risk-gate` check (`.github/workflows/risk-gate.yml`) sorts each pull request:
+
+- **Low risk:** only docs, tests, static assets and screen/UI code (`docs/`, `tests/`,
+  `public/`, `src/components/`, `src/features/`, `src/app/` outside `src/app/api/`),
+  with no path mentioning payments, Stripe, payouts, checkout, refunds, sign-in,
+  permissions, roles, secrets or migrations. Merges on its own once every required
+  check and the AI review pass.
+- **High risk:** anything else, including server code, APIs, the database, configuration,
+  CI and this gate itself. Also needs an approving review on the latest commit from a
+  person other than the author (Moogly88).
+
+Approvals are only ever given by the person whose account gives them; no one approves
+under another person's account.
+
+Branch settings for `main` that put this into effect:
+
+1. Required status checks: keep the existing ten, add `risk-gate` and `skycar/ai-review`.
+2. Required approving reviews: 0 (the risk gate now enforces human approval for
+   high-risk changes).
+3. Repository setting "Allow auto-merge": on.
