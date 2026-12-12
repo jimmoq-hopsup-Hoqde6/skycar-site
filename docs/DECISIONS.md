@@ -309,3 +309,38 @@ Stripe webhooks use two endpoints with separate signing secrets: Skycar's own ac
 (`/api/v1/stripe/connect-webhook`, only `account.updated` for that same account). An event
 from the other source, with a connected-account context on the platform endpoint, or in
 the wrong mode (test vs live) changes nothing.
+
+## D-015 — Review by risk: AI review for everything, a person for high-risk changes
+Date: 2026-12-12
+Status: Accepted by the owner (Marcel) on 12 December 2026. Takes effect once the
+`main` branch settings below are changed by an admin. (D-014 is staff-only refunds, #197.)
+
+Every pull request gets an independent AI code review. The reviewer did not write the
+code; it posts the commit status `skycar/ai-review` (success or failure) on the latest
+commit and leaves its findings as a PR comment. Only the AI reviewer sets that status
+or turns on auto-merge.
+
+Risk is decided by `.github/CODEOWNERS`, which GitHub enforces itself:
+
+- **High risk (default):** every file is owned by Moogly88 unless listed as low risk.
+  This includes server code, APIs and any `route.ts`, sign-in, anything whose path
+  mentions Stripe, payments, payouts, checkout, refunds, auth, permissions, roles,
+  migrations or secrets, SQL, configuration, CI, CODEOWNERS itself, this file and the
+  roadmap. A change to any of them needs Moogly88's approval on the latest commit.
+- **Low risk:** docs, tests, static assets and screen/UI code (`docs/`, `tests/`,
+  `public/`, `src/components/`, `src/features/`, `src/app/` pages). No code owner, so
+  these merge on their own once every required check and the AI review pass.
+
+The AI reviewer also treats as high risk (and leaves for a person) any change that adds
+server actions (`"use server"`), reads environment variables or secrets, or calls the
+database from a low-risk path.
+
+Approvals are only ever given by the person whose account gives them; no one approves
+under another person's account.
+
+Branch settings for `main` that put this into effect:
+
+1. Required status checks: keep the existing ten, add `skycar/ai-review`.
+2. Require review from Code Owners: on. Required approving reviews: 0. Keep "dismiss
+   stale approvals" and "require approval of the most recent push".
+3. Repository setting "Allow auto-merge": on.
