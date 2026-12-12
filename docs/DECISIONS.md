@@ -277,3 +277,35 @@ is logged as `care_payment_needs_refund` for Skycar to refund in Stripe.
 
 Stripe keys are environment specific: test keys outside production and live keys only
 in production; the server refuses a mismatched secret key.
+
+## D-013 — Technician payouts: automatic once both sides confirm
+Date: 2026-12-12
+Status: Accepted by the owner (Marcel) on 11 December 2026.
+
+Each technician (expert) connects a Stripe Express account from **Technician →
+Payouts**, telling Skycar whether they are GST-registered; Stripe collects their ID and
+bank details directly. Skycar pays Stripe's fees and carries losses; the technician's
+account only receives transfers.
+
+When the technician has completed the job **and** the customer has confirmed the work,
+Skycar **automatically** transfers the technician's payout from the held customer
+charge: their full pre-GST price, plus GST on it when GST-registered (D-011,
+`careTechnicianPayout`). Skycar keeps the service fee. The payout is triggered by the
+customer's confirmation; a failure never affects that confirmation and leaves the payout
+pending for operations to retry. One payout exists per journey and the Stripe
+idempotency key is fixed per payout, so a retry can never pay twice.
+
+"Both sides" means the customer confirmed the work **and** the technician on the paid quote
+completed the job themselves (the `care.technician_complete` audit event written with
+their completion). A job completed by operations does not count. Eligibility is checked
+again before a pending payout is retried.
+
+A payout is blocked (not sent) when the quote predates D-011 pricing, the customer's
+payment is not held, the technician did not complete the job, or the technician has not
+finished Stripe setup. Customer issue reports never release money.
+
+Stripe webhooks use two endpoints with separate signing secrets: Skycar's own account
+(`/api/v1/stripe/webhook`, Checkout payments) and connected accounts
+(`/api/v1/stripe/connect-webhook`, only `account.updated` for that same account). An event
+from the other source, with a connected-account context on the platform endpoint, or in
+the wrong mode (test vs live) changes nothing.

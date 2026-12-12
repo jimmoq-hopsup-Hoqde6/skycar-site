@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { stripeSecretKey, stripeWebhookSecret, verifyStripeEvent, paidCareCheckout, stripeForm } from "../../src/server/payments/stripe-core.mjs";
+import { careCheckoutParams, stripeSecretKey, stripeWebhookSecret, verifyStripeEvent, paidCareCheckout, stripeForm } from "../../src/server/payments/stripe-core.mjs";
 
 const secret = "whsec_testsecretvalue123";
 const sign = (body, t, key = secret) => `t=${t},v1=${createHmac("sha256", key).update(`${t}.${body}`).digest("hex")}`;
@@ -59,4 +59,45 @@ test("only paid Skycar Care checkout sessions are read", () => {
 test("nested parameters are form encoded for Stripe", () => {
   assert.equal(decodeURIComponent(stripeForm({ mode: "payment", line_items: [{ price_data: { currency: "aud", unit_amount: 25300 }, quantity: 1 }], metadata: { a: "b" }, skip: undefined })),
     "mode=payment&line_items[0][price_data][currency]=aud&line_items[0][price_data][unit_amount]=25300&line_items[0][quantity]=1&metadata[a]=b");
+});
+
+test("a Care payment requests an embedded Checkout page for the confirmed quote", () => {
+  const returnUrl = "https://skycar.example/care/journey/test?checkout_session={CHECKOUT_SESSION_ID}";
+  const params = new URLSearchParams(stripeForm(careCheckoutParams({
+    paymentId: session.metadata.skycar_payment_id,
+    journeyId: session.metadata.skycar_journey_id,
+    amountCents: 25300,
+    description: "Mazda bumper repair",
+    returnUrl,
+  })));
+
+  assert.equal(params.get("ui_mode"), "embedded_page");
+  assert.equal(params.get("mode"), "payment");
+  assert.equal(params.get("line_items[0][price_data][currency]"), "aud");
+  assert.equal(params.get("line_items[0][price_data][unit_amount]"), "25300");
+  assert.equal(params.get("return_url"), returnUrl);
+  assert.equal(params.get("metadata[skycar_journey_id]"), session.metadata.skycar_journey_id);
+  assert.equal(params.get("payment_intent_data[metadata][skycar_payment_id]"), session.metadata.skycar_payment_id);
+});
+
+import { accountReadyForPayouts, technicianAccountParams, technicianTransferParams } from "../../src/server/payments/stripe-core.mjs";
+
+test("a technician account is ready only when transfers are active and payouts are enabled", () => {
+  const ready = { object: "account", id: "acct_123abc", capabilities: { transfers: "active" }, payouts_enabled: true };
+  assert.equal(accountReadyForPayouts(ready), true);
+  for (const bad of [{ ...ready, capabilities: { transfers: "pending" } }, { ...ready, payouts_enabled: false }, { ...ready, id: "x" }, { ...ready, object: "customer" }, null, {}]) {
+    assert.equal(accountReadyForPayouts(bad), false);
+  }
+});
+
+test("technician accounts are Australian Express accounts that only receive transfers", () => {
+  assert.equal(decodeURIComponent(stripeForm(technicianAccountParams({ expertId: "e1", email: undefined }))),
+    "country=AU&controller[fees][payer]=application&controller[losses][payments]=application&controller[stripe_dashboard][type]=express&capabilities[transfers][requested]=true&metadata[skycar_expert_id]=e1");
+});
+
+test("payout transfers come from the customer's charge in AUD", () => {
+  assert.deepEqual(technicianTransferParams({ payoutId: "p1", journeyId: "j1", amountCents: 22000, destination: "acct_1", sourceCharge: "ch_1" }), {
+    amount: 22000, currency: "aud", destination: "acct_1", source_transaction: "ch_1", transfer_group: "care-journey-j1",
+    metadata: { skycar_payout_id: "p1", skycar_journey_id: "j1" },
+  });
 });

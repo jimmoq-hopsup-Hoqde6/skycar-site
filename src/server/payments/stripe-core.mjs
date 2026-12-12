@@ -60,6 +60,22 @@ export function paidCareCheckout(session) {
   return { paymentId, journeyId, sessionId: session.id, paymentIntentId: intent, amountCents: session.amount_total, currency: session.currency };
 }
 
+export function careCheckoutParams(input) {
+  return {
+    mode: 'payment',
+    ui_mode: 'embedded_page',
+    return_url: input.returnUrl,
+    client_reference_id: input.journeyId,
+    customer_email: input.customerEmail,
+    line_items: [{
+      quantity: 1,
+      price_data: { currency: 'aud', unit_amount: input.amountCents, product_data: { name: input.description.slice(0, 250) } },
+    }],
+    metadata: { skycar_payment_id: input.paymentId, skycar_journey_id: input.journeyId },
+    payment_intent_data: { metadata: { skycar_payment_id: input.paymentId, skycar_journey_id: input.journeyId } },
+  };
+}
+
 // Form-encodes nested Stripe parameters: {a:{b:1}} -> "a[b]=1".
 export function stripeForm(params) {
   const out = new URLSearchParams();
@@ -71,4 +87,35 @@ export function stripeForm(params) {
   };
   add('', params);
   return out.toString();
+}
+
+// A technician's connected account can receive Skycar transfers and pay out to their bank.
+export function accountReadyForPayouts(account) {
+  return !!account && typeof account === 'object' && account.object === 'account' &&
+    /^acct_[A-Za-z0-9]{1,250}$/.test(account.id ?? '') && account.capabilities?.transfers === 'active' && account.payouts_enabled === true;
+}
+
+// Express connected account for an Australian technician: Skycar pays Stripe's fees and carries
+// losses; the technician only receives transfers (D-013).
+export function technicianAccountParams({ expertId, email }) {
+  return {
+    country: 'AU',
+    email,
+    controller: { fees: { payer: 'application' }, losses: { payments: 'application' }, stripe_dashboard: { type: 'express' } },
+    capabilities: { transfers: { requested: true } },
+    metadata: { skycar_expert_id: expertId },
+  };
+}
+
+// Transfer of a technician's payout from the held customer charge. The idempotency key is stable per
+// payout, so retries can never pay the technician twice.
+export function technicianTransferParams({ payoutId, journeyId, amountCents, destination, sourceCharge }) {
+  return {
+    amount: amountCents,
+    currency: 'aud',
+    destination,
+    source_transaction: sourceCharge,
+    transfer_group: `care-journey-${journeyId}`,
+    metadata: { skycar_payout_id: payoutId, skycar_journey_id: journeyId },
+  };
 }

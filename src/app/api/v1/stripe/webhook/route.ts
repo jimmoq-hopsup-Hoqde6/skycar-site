@@ -1,20 +1,18 @@
-// Stripe webhook (#54). Marks a Care payment held when its Checkout Session is paid. Stripe signs every
-// event with STRIPE_WEBHOOK_SECRET; unsigned, stale or tampered requests are rejected.
+// Stripe webhook for Skycar's own account (#54). Marks a Care payment held when its Checkout Session is
+// paid. Signed with STRIPE_WEBHOOK_SECRET; connected-account events go to /api/v1/stripe/connect-webhook.
 import {createSupabaseTrustedServerClient} from '@/server/supabase/server';
 import {recordPaidCheckout} from '@/server/care/journey/payments';
-import {stripeWebhookSecret,verifyStripeEvent,paidCareCheckout} from '@/server/payments/stripe-core.mjs';
+import {stripeWebhookSecret} from '@/server/payments/stripe-core.mjs';
+import {handleStripeWebhook} from '@/server/payments/stripe-webhook.mjs';
+import {getPublicEnvironment} from '@/server/env';
 export const runtime='nodejs';
-const HANDLED=new Set(['checkout.session.completed','checkout.session.async_payment_succeeded']);
 const reply=(status:number)=>new Response(null,{status,headers:{'Cache-Control':'no-store'}});
 export async function POST(request:Request){
- let secret:string;try{secret=stripeWebhookSecret(process.env.STRIPE_WEBHOOK_SECRET);}catch{return reply(503);}
+ let secret:string|null;try{secret=stripeWebhookSecret(process.env.STRIPE_WEBHOOK_SECRET);}catch{secret=null;}
  const length=Number(request.headers.get('content-length')??'0');if(length>262144)return reply(413);
  const raw=await request.text();if(raw.length>262144)return reply(413);
- const event=verifyStripeEvent(raw,request.headers.get('stripe-signature'),secret);
- if(!event)return reply(400);
- if(!HANDLED.has(event.type))return reply(200);
- const paid=paidCareCheckout(event.data.object);
- if(!paid)return reply(200);
- try{await recordPaidCheckout(createSupabaseTrustedServerClient(),paid);}catch{return reply(500);}
- return reply(200);
+ try{
+  return reply(await handleStripeWebhook({raw,signature:request.headers.get('stripe-signature'),source:'platform',secret,expectLive:getPublicEnvironment()==='production',
+   handlers:{checkoutPaid:(paid:Parameters<typeof recordPaidCheckout>[1])=>recordPaidCheckout(createSupabaseTrustedServerClient(),paid)}}));
+ }catch{return reply(500);}
 }

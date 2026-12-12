@@ -1,7 +1,7 @@
 import 'server-only';
 // Minimal Stripe REST client for Care checkout (#54). Server only: uses STRIPE_SECRET_KEY.
 import { getPublicEnvironment } from '@/server/env';
-import { stripeSecretKey, stripeForm } from './stripe-core.mjs';
+import { careCheckoutParams, stripeSecretKey, stripeForm, technicianAccountParams, technicianTransferParams } from './stripe-core.mjs';
 
 export class StripeRequestError extends Error {
   constructor(readonly status: number) { super(`Stripe request failed (${status})`); }
@@ -32,19 +32,7 @@ async function stripe<T>(method: 'GET' | 'POST', path: string, params?: Record<s
 export function createCareCheckoutSession(input: {
   paymentId: string; journeyId: string; amountCents: number; description: string; returnUrl: string; customerEmail?: string;
 }) {
-  return stripe<CheckoutSession>('POST', 'checkout/sessions', {
-    mode: 'payment',
-    ui_mode: 'embedded',
-    return_url: input.returnUrl,
-    client_reference_id: input.journeyId,
-    customer_email: input.customerEmail,
-    line_items: [{
-      quantity: 1,
-      price_data: { currency: 'aud', unit_amount: input.amountCents, product_data: { name: input.description.slice(0, 250) } },
-    }],
-    metadata: { skycar_payment_id: input.paymentId, skycar_journey_id: input.journeyId },
-    payment_intent_data: { metadata: { skycar_payment_id: input.paymentId, skycar_journey_id: input.journeyId } },
-  }, `care-checkout:${input.paymentId}:${crypto.randomUUID()}`);
+  return stripe<CheckoutSession>('POST', 'checkout/sessions', careCheckoutParams(input), `care-checkout:${input.paymentId}:${crypto.randomUUID()}`);
 }
 
 export function retrieveCheckoutSession(id: string) {
@@ -54,4 +42,29 @@ export function retrieveCheckoutSession(id: string) {
 // Best effort: an open session the customer abandoned should not be payable alongside a new one.
 export async function expireCheckoutSession(id: string) {
   try { await stripe<CheckoutSession>('POST', `checkout/sessions/${encodeURIComponent(id)}/expire`); } catch { /* already complete or expired */ }
+}
+
+type StripeAccount = { id: string; object: string; [key: string]: unknown };
+
+// D-013: technician payouts through Stripe Connect.
+export function createTechnicianAccount(input: { expertId: string; email?: string }) {
+  return stripe<StripeAccount>('POST', 'accounts', technicianAccountParams({ expertId: input.expertId, email: input.email }), `care-payout-account:${input.expertId}`);
+}
+
+export function createAccountOnboardingLink(input: { account: string; returnUrl: string; refreshUrl: string }) {
+  return stripe<{ url: string }>('POST', 'account_links', {
+    account: input.account, return_url: input.returnUrl, refresh_url: input.refreshUrl, type: 'account_onboarding',
+  });
+}
+
+export function retrieveAccount(id: string) {
+  return stripe<StripeAccount>('GET', `accounts/${encodeURIComponent(id)}`);
+}
+
+export function retrievePaymentIntent(id: string) {
+  return stripe<{ id: string; status: string; latest_charge: string | { id: string } | null }>('GET', `payment_intents/${encodeURIComponent(id)}`);
+}
+
+export function createTechnicianTransfer(input: { payoutId: string; journeyId: string; amountCents: number; destination: string; sourceCharge: string }) {
+  return stripe<{ id: string }>('POST', 'transfers', technicianTransferParams(input), `care-payout:${input.payoutId}`);
 }
