@@ -79,3 +79,25 @@ test("a Care payment requests an embedded Checkout page for the confirmed quote"
   assert.equal(params.get("metadata[skycar_journey_id]"), session.metadata.skycar_journey_id);
   assert.equal(params.get("payment_intent_data[metadata][skycar_payment_id]"), session.metadata.skycar_payment_id);
 });
+
+import { accountReadyForPayouts, technicianAccountParams, technicianTransferParams } from "../../src/server/payments/stripe-core.mjs";
+
+test("a technician account is ready only when transfers are active and payouts are enabled", () => {
+  const ready = { object: "account", id: "acct_123abc", capabilities: { transfers: "active" }, payouts_enabled: true };
+  assert.equal(accountReadyForPayouts(ready), true);
+  for (const bad of [{ ...ready, capabilities: { transfers: "pending" } }, { ...ready, payouts_enabled: false }, { ...ready, id: "x" }, { ...ready, object: "customer" }, null, {}]) {
+    assert.equal(accountReadyForPayouts(bad), false);
+  }
+});
+
+test("technician accounts are Australian Express accounts that only receive transfers", () => {
+  assert.equal(decodeURIComponent(stripeForm(technicianAccountParams({ expertId: "e1", email: undefined }))),
+    "country=AU&controller[fees][payer]=application&controller[losses][payments]=application&controller[stripe_dashboard][type]=express&capabilities[transfers][requested]=true&metadata[skycar_expert_id]=e1");
+});
+
+test("payout transfers come from the customer's charge in AUD", () => {
+  assert.deepEqual(technicianTransferParams({ payoutId: "p1", journeyId: "j1", amountCents: 22000, destination: "acct_1", sourceCharge: "ch_1" }), {
+    amount: 22000, currency: "aud", destination: "acct_1", source_transaction: "ch_1", transfer_group: "care-journey-j1",
+    metadata: { skycar_payout_id: "p1", skycar_journey_id: "j1" },
+  });
+});
