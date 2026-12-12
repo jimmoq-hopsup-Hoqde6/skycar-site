@@ -5,6 +5,7 @@ import { JourneyError } from './http';
 import type { JourneyAccess } from './repository';
 import { createCareCheckoutSession, retrieveCheckoutSession, expireCheckoutSession } from '@/server/payments/stripe';
 import { paidCareCheckout } from '@/server/payments/stripe-core.mjs';
+import { paymentAllowsWorkStart } from '@/domain/care/payment-rules.mjs';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
 
 type Db = ReturnType<typeof createSupabaseTrustedServerClient>;
@@ -65,4 +66,12 @@ export async function confirmCheckoutReturn(access: JourneyAccess, sessionId: st
   if (paid.journeyId !== access.id) throw new JourneyError('NOT_FOUND');
   const result = await recordPaidCheckout(access.db, paid);
   return { status: result === 'held' ? 'held' as const : 'needs_review' as const };
+}
+
+// Work can only start once the customer's payment is held (owner instruction, 11 Dec 2026). Payments only
+// move from awaiting to held, so checking before the start command cannot be undone by a race.
+export async function workStartPaymentHeld(db: Db, journeyId: string) {
+  const summary = await db.rpc('care_payment_summary', { p_journey: journeyId });
+  if (summary.error) return 'unavailable' as const;
+  return paymentAllowsWorkStart(summary.data) ? 'held' as const : 'not_paid' as const;
 }

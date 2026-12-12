@@ -18,6 +18,7 @@ export const API_ROUTE_TEMPLATES = Object.freeze({
   technicianCompletionPhotos: '/api/v1/technician/jobs/[jobId]/completion-photos',
   technicianCompletionPhoto: '/api/v1/technician/jobs/[jobId]/completion-photos/[slot]',
   technicianJobPhoto: '/api/v1/technician/jobs/[jobId]/photos/[slot]',
+  technicianPayouts: '/api/v1/technician/payouts',
 });
 
 const REGISTERED_ROUTE_TEMPLATES = new Set(Object.values(API_ROUTE_TEMPLATES));

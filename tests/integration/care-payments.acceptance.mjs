@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
-import {verifyReleaseAndReviews} from './care-release-reviews.acceptance.mjs';
 import {randomUUID} from 'node:crypto';
 
 // 20261211090000_care_payments.sql (#54, D-012). Disposable database only.
-export async function verifyCarePayments({sql, quote, run}) {
+export async function verifyCarePayments({sql, quote}) {
   let checks = 0;
   const equal = (actual, expected, label) => { assert.deepEqual(actual, expected, label); checks++; };
   const fails = (statement, code, label = code) => {
@@ -67,6 +66,5 @@ export async function verifyCarePayments({sql, quote, run}) {
   fails(`update public.care_payments set held_at=null where id=${quote(paymentId())}::uuid`, 'care_payments_check', 'held state stays consistent');
 
   assert.ok(checks >= 24, `expected the payments acceptance checks to run (${checks})`);
-  await verifyReleaseAndReviews({sql,quote,run,journey,expert,payment:paymentId()});
   return checks;
 }

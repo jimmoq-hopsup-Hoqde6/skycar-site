@@ -31,6 +31,8 @@ import { verifyStorageReadability } from "./storage-readability.acceptance.mjs";
 import { verifyJourneyEmailOutbox } from "./journey-email-outbox.acceptance.mjs";
 import { verifyCareQuotePricing } from "./care-quote-pricing.acceptance.mjs";
 import { verifyCarePayments } from "./care-payments.acceptance.mjs";
+import { verifyTechnicianReviews } from "./technician-reviews.acceptance.mjs";
+import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 
 const database = process.env.GARAGE_CARE_TEST_DATABASE_URL;
 if (!database) {
@@ -144,8 +146,9 @@ before(() => {
     '20261207090000_care_journey_email_outbox.sql',
     '20261209090000_care_quote_pricing.sql',
     '20261211090000_care_payments.sql',
-    '20261211140000_care_payment_release.sql',
-    '20261211141000_care_technician_reviews.sql',
+    '20261212090000_care_payouts.sql',
+    '20261212100000_care_payout_requires_technician_completion.sql',
+    '20261212115751_care_technician_reviews.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -391,5 +394,13 @@ test('Quotes store the technician price, 15% service fee, GST and one customer t
 });
 
 test('Confirmed bookings are paid once and held by Skycar (20261211090000, #54)', async () => {
-  await verifyCarePayments({ sql, quote, run });
+  await verifyCarePayments({ sql, quote });
+});
+
+test('Only the booking customer can rate a confirmed repair, independently of payouts', async () => {
+  await verifyTechnicianReviews({ sql, quote, run });
+});
+
+test('Technicians are paid their price (plus GST if registered) once both sides confirm (20261212090000, #54)', async () => {
+  await verifyCarePayouts({ sql, quote });
 });

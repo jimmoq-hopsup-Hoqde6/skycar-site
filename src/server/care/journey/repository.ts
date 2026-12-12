@@ -80,31 +80,38 @@ export async function journeyRecordedPhotoSet(access:JourneyAccess){return recor
 export async function healJourneyPhotoMarker(access:JourneyAccess){return healPhotoMarker(access.db,access.id,access.kind);}
 export {PhotoError};
 // #54: the customer's payment for this journey; 'not_requested' until checkout starts.
-function paymentSummary(rows:unknown){const p=Array.isArray(rows)?rows[0]:null;return p&&(p.status==='awaiting_payment'||p.status==='held'||p.status==='releasing'||p.status==='released')?{status:p.status as 'awaiting_payment'|'held'|'releasing'|'released',amount_cents:p.amount_cents as number,held_at:(p.held_at??null) as string|null}:{status:'not_requested' as const};}
+function paymentSummary(rows:unknown){const p=Array.isArray(rows)?rows[0]:null;return p&&(p.status==='awaiting_payment'||p.status==='held')?{status:p.status as 'awaiting_payment'|'held',amount_cents:p.amount_cents as number,held_at:(p.held_at??null) as string|null}:{status:'not_requested' as const};}
+// D-013: technician payout, shown to Skycar operations only.
+function payoutRow(rows:unknown){const p=Array.isArray(rows)?rows[0]:null;return p&&(p.status==='pending'||p.status==='transferred')?{status:p.status as 'pending'|'transferred',amount_cents:p.amount_cents as number,gst_cents:p.gst_cents as number,attempts:p.attempts as number,transferred_at:(p.transferred_at??null) as string|null}:{status:'none' as const};}
 export async function journeySnapshot(access:JourneyAccess) {
  const results=await Promise.all([
   access.db.from('care_journeys').select('state,customer_details,selected_quote_id,starts_at,ends_at,completion_review_state,completion_issue_details,revision,updated_at').eq('id',access.id).maybeSingle(),
   access.db.from('care_reviewed_quotes').select('id,expert_id,expert_name,expert_description,scope_summary,total_price_cents,currency,status,expires_at,starts_at,ends_at,created_at').eq('journey_id',access.id).order('total_price_cents').limit(50),
   access.db.from('care_journey_events').select('id,type,occurred_at').eq('journey_id',access.id).order('id').limit(100),
   access.db.rpc('care_payment_summary',{p_journey:access.id}),
+  access.admin?access.db.rpc('care_payout_summary',{p_journey:access.id}):Promise.resolve({data:null,error:null}),
  ]);
  if(results.slice(0,3).some(r=>r.error))throw new JourneyError('UNAVAILABLE');
  const j=results[0].data; const quotes=results[1].data || [];const now=Date.now();
- let ratingEligible=false;
+ // A rating is optional. Never break the booking or imply the payout failed if ratings are unavailable.
+ let technicianReview:'available'|'submitted'|'unavailable'|undefined;
  if(j?.state==='completed' && j.completion_review_state==='confirmed' && !access.privilegedReviewer){
   const rating=await access.db.rpc('care_rating_state',{p_journey:access.id});
-  ratingEligible=rating.data?.eligible===true;
+  if(rating.error)technicianReview='unavailable';
+  else if(rating.data?.submitted===true)technicianReview='submitted';
+  else if(rating.data?.eligible===true)technicianReview='available';
  }
  const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await photoManifest(access,true):[];
- return {id:access.id,kind:access.kind,rating_eligible:ratingEligible,request:access.source,state:j?.state||'review',details:j?.customer_details||access.initialDetails,revision:j?.revision||0,
+ return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details:j?.customer_details||access.initialDetails,revision:j?.revision||0,
+  ...(technicianReview?{technician_review:technicianReview}:{}),
   quotes:quotes.filter(q=>q.status==='selected'||(q.status==='issued'&&Date.parse(q.expires_at)>now&&Date.parse(q.starts_at)>now)),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
   events:results[2].data||[],photos:photos.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),
   completion_review:{state:j?.completion_review_state||null,...(j?.completion_review_state==='issue_reported'?{issue_details:j.completion_issue_details}: {})},
-  assessment:{mode:'expert_review'},payment:results[3].error?{status:'unavailable' as const}:paymentSummary(results[3].data)};
+  assessment:{mode:'expert_review'},payment:results[3].error?{status:'unavailable' as const}:paymentSummary(results[3].data),
+  ...(access.admin?{payout:results[4].error?{status:'unavailable' as const}:payoutRow(results[4].data)}:{})};
 }
 export async function journeyCommand(access:JourneyAccess,action:string,key:string,payload:unknown) {
- if(action==='confirm_completion'&&access.privilegedReviewer)throw new JourneyError('NOT_FOUND');
  if(['confirm_completion','report_completion_issue'].includes(action)){
   const {data,error}=await access.db.rpc('care_customer_completion_review_command',{p_actor:access.actor,p_guest_key:access.guestKey,p_key:key,p_action:action,p_id:access.id,p_payload:payload});
   if(error)throw new JourneyError(error.code==='P0001' ? error.message : 'UNAVAILABLE');

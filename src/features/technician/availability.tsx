@@ -256,7 +256,7 @@ export function TechnicianAvailability() {
   }
 
   return <main className="technician-shell">
-    <nav className="technician-nav" aria-label="Technician navigation"><Link className="technician-wordmark" href="/technician/jobs">skycar<span>●</span></Link><Link href="/technician/jobs">My work</Link><Link href="/technician/availability" aria-current="page">Availability</Link><Link href="/auth/sign-out">Sign out</Link></nav>
+    <nav className="technician-nav" aria-label="Technician navigation"><Link className="technician-wordmark" href="/technician/jobs">skycar<span>●</span></Link><Link href="/technician/jobs">My work</Link><Link href="/technician/availability" aria-current="page">Availability</Link><Link href="/technician/payouts">Payouts</Link><Link href="/auth/sign-out">Sign out</Link></nav>
     <header><p className="technician-eyebrow">TECHNICIAN AVAILABILITY</p><h1>Hours Skycar can propose</h1><p>These are Adelaide working hours. They do not confirm a job. A confirmed, in-progress or cancellation-requested booking stays on its journey until Skycar changes that booking.</p></header>
     <div className="technician-toolbar"><span role="status">{loading ? "Checking your saved hours…" : verified ? `Saved revision ${revision}` : "Access not verified"}</span><button type="button" disabled={loading || busy} onClick={refresh}>Refresh</button></div>
     {message && <section className="technician-error" role="alert"><h2>{status === 401 ? "Sign in required" : status === 403 ? "Technician access required" : status === 404 ? "No linked profile" : "Hours not saved"}</h2><p>{message}</p>{[401, 403].includes(status) && <Link href="/auth/sign-in?next=%2Ftechnician%2Favailability">Sign in as a technician</Link>}</section>}

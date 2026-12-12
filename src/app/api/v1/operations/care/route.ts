@@ -1,6 +1,8 @@
 import {operationsAccess,journeyAccess,journeyCommand,journeySnapshot} from '@/server/care/journey/repository';
 import {journeyBoundary,journeyJson,commandBody,identifier,JourneyError} from '@/server/care/journey/http';
 import {kickJourneyNotifications} from '@/server/notifications/run';
+import {releaseCarePayout} from '@/server/care/payouts';
+import {workStartPaymentHeld} from '@/server/care/journey/payments';
 export const runtime='nodejs';
 export async function GET(request:Request){return journeyBoundary(async()=>{
  const {db,actor}=await operationsAccess();const id=new URL(request.url).searchParams.get('id');
@@ -24,11 +26,11 @@ export async function GET(request:Request){return journeyBoundary(async()=>{
  const links=await db.from('care_technician_accounts').select('expert_id').eq('active',true);
  if(links.error)throw new JourneyError('UNAVAILABLE');
  const linked=new Set(links.data.map(link=>link.expert_id));
- return journeyJson({queue,experts:experts.data?.map(expert=>({...expert,technician_account_linked:linked.has(expert.id)})),integrations:{assessment:'Manual expert review — Ravin API not connected',payments:'Stripe checkout and operator-reviewed test transfers',notifications:'In-app updates only'}},200,actor);
+ return journeyJson({queue,experts:experts.data?.map(expert=>({...expert,technician_account_linked:linked.has(expert.id)})),integrations:{assessment:'Manual expert review — Ravin API not connected',payments:'Stripe checkout (test mode) — customers pay after confirmation; Skycar holds the money',notifications:'In-app updates only'}},200,actor);
 });}
 export async function POST(request:Request){return journeyBoundary(async()=>{
  const {db,actor}=await operationsAccess();const body=await commandBody(request);const action=String(body.action);
- if(Object.keys(body).some(k=>!['action','id','payload'].includes(k))||!['create_expert','publish_quote','confirm','start','complete','cancel','bind_technician','invite_technician','revoke_technician_invitation'].includes(action))throw new JourneyError('VALIDATION_FAILED');
+ if(Object.keys(body).some(k=>!['action','id','payload'].includes(k))||!['create_expert','publish_quote','confirm','start','complete','cancel','bind_technician','invite_technician','revoke_technician_invitation','release_payout'].includes(action))throw new JourneyError('VALIDATION_FAILED');
  const key=identifier(request.headers.get('idempotency-key'));
  if(['bind_technician','invite_technician','revoke_technician_invitation'].includes(action)){
   if(action==='bind_technician'&&Object.hasOwn(body,'id'))throw new JourneyError('VALIDATION_FAILED');
@@ -42,6 +44,8 @@ export async function POST(request:Request){return journeyBoundary(async()=>{
   return journeyJson(result.data,201,actor);
  }
  const access=await journeyAccess(request,identifier(body.id),true);
+ if(action==='release_payout'){if(Object.hasOwn(body,'payload')&&JSON.stringify(body.payload)!=='{}')throw new JourneyError('VALIDATION_FAILED');let outcome;try{outcome=await releaseCarePayout(access.db,access.id);}catch{throw new JourneyError('UNAVAILABLE');}return journeyJson({payout:outcome},200,actor);}
+ if(action==='start'){const paid=await workStartPaymentHeld(access.db,access.id);if(paid!=='held')throw new JourneyError(paid==='not_paid'?'PAYMENT_REQUIRED':'UNAVAILABLE');}
  const result=await journeyCommand(access,action,key,body.payload);kickJourneyNotifications();
  return journeyJson(result,200,actor);
 });}

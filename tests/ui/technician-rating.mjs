@@ -20,14 +20,24 @@ export async function verifyTechnicianRating(page, origin, id) {
       headers: { 'X-Skycar-Account': 'guest:' + id },
     });
   });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(origin + '/care/journey/' + id + '/review');
   await page.getByText('Reviews open once you and the technician have confirmed the work.').waitFor();
   assert.equal(await page.getByRole('button', { name: 'Publish review' }).count(), 0);
   eligible = true;
   await page.reload();
-  await page.getByLabel('Rating', { exact: true }).selectOption('4');
+  const publish = page.getByRole('button', { name: 'Publish review' });
+  await publish.waitFor();
+  assert.equal(await publish.isDisabled(), true);
+  await page.getByRole('radio', { name: '4 stars' }).check();
+  await page.getByText('Very good', { exact: true }).waitFor();
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel('Public review (optional)').fill('Careful paint match.');
-  await page.getByRole('button', { name: 'Publish review' }).click();
+  await publish.click();
   await page.getByText('Your verified booking review is published.').waitFor();
   assert.equal(
     await page.getByRole('link', { name: 'View technician reviews' }).getAttribute('href'),
