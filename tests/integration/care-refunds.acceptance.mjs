@@ -11,7 +11,7 @@ export async function verifyCareRefunds({sql, quote}) {
   };
 
   // ---- 1. Only the trusted server can refund. ------------------------------------------------------------
-  for (const fn of ['care_refund_begin(uuid,uuid,text)', 'care_refund_finish(uuid,text)', 'care_refund_record_external(text,text,integer)', 'care_payment_summary(uuid)']) {
+  for (const fn of ['care_refund_begin(uuid,uuid,text)', 'care_refund_apply(uuid,text,text,integer)', 'care_refund_record_external(text,text,text,integer)', 'care_payment_summary(uuid)']) {
     equal(sql(`select string_agg(r||':'||has_function_privilege(r,'public.${fn}','execute')::text,',' order by r)
       from unnest(array['anon','authenticated','service_role']) r`), 'anon:false,authenticated:false,service_role:true', `${fn} is server only`);
   }
@@ -42,11 +42,11 @@ export async function verifyCareRefunds({sql, quote}) {
 
   // ---- 3. Begin -> refunding blocks payouts, checkout and work start; finish records the refund. -----
   equal(sql(`select concat_ws(',',stripe_payment_intent_id,amount_cents) from public.care_refund_begin(${quote(a.journey)}::uuid,${quote(a.staff)}::uuid,${quote(reason)})`), 'pi_testrefunda,25300');
-  fails(`select * from public.care_refund_begin(${quote(a.journey)}::uuid,${quote(a.staff)}::uuid,${quote(reason)})`, 'INVALID_TRANSITION', 'one refund at a time');
+  equal(sql(`select resumed from public.care_refund_begin(${quote(a.journey)}::uuid,${quote(a.staff)}::uuid,${quote(reason)})`), 't', 'a second request resumes the same refund (20261214090000)');
   fails(`select * from public.care_payment_start(${quote(a.journey)}::uuid)`, 'INVALID_TRANSITION', 'no new checkout while refunding');
   equal(sql(`select public.care_payment_mark_held(${quote(a.payment)}::uuid,'cs_test_late','pi_testlate',25300,'aud')`), 'duplicate', 'a late paid session is not held');
-  equal(sql(`select public.care_refund_finish(${quote(a.payment)}::uuid,'re_testa')`), 'refunded');
-  equal(sql(`select public.care_refund_finish(${quote(a.payment)}::uuid,'re_testa')`), 'refunded', 'finish is idempotent');
+  equal(sql(`select public.care_refund_apply(${quote(a.payment)}::uuid,'re_testa','succeeded',25300)`), 'refunded');
+  equal(sql(`select public.care_refund_apply(${quote(a.payment)}::uuid,'re_testa','succeeded',25300)`), 'refunded', 'apply is idempotent');
   equal(summary(a.journey), `refunded,25300,true,${reason}`, 'refund is recorded with its reason');
   equal(sql(`select refunded_by from public.care_payments where id=${quote(a.payment)}::uuid`), a.staff, 'who approved it is recorded');
   fails(`select * from public.care_payment_start(${quote(a.journey)}::uuid)`, 'INVALID_TRANSITION', 'a refunded booking cannot be paid again');
@@ -54,7 +54,7 @@ export async function verifyCareRefunds({sql, quote}) {
   // ---- 4. If Stripe refuses, the payment is held again. ------------------------------------------------
   const b = setup('b');
   sql(`select * from public.care_refund_begin(${quote(b.journey)}::uuid,${quote(b.staff)}::uuid,${quote(reason)})`);
-  equal(sql(`select public.care_refund_finish(${quote(b.payment)}::uuid,null)`), 'held', 'refused refund reverts to held');
+  equal(sql(`select public.care_refund_apply(${quote(b.payment)}::uuid,null,'not_created',null)`), 'held', 'refused refund reverts to held');
   equal(summary(b.journey), 'held,25300,false,-', 'reverted payment has no refund details');
 
   // ---- 5. No refund once the technician has been paid; a pending payout stops when refunded. --------
@@ -64,7 +64,8 @@ export async function verifyCareRefunds({sql, quote}) {
      select * from public.care_payout_account_save(${quote(b.expert)}::uuid,'acct_testrefundb',false);
      select public.care_payout_account_set_enabled('acct_testrefundb',true);`);
   const payout = sql(`select payout_id from public.care_payout_prepare(${quote(b.journey)}::uuid)`);
-  sql(`select public.care_payout_record_attempt(${quote(payout)}::uuid,'tr_testrefundb')`);
+  sql(`select public.care_payout_claim(${quote(payout)}::uuid)`);
+  sql(`select public.care_payout_record_attempt(${quote(payout)}::uuid,'tr_testrefundb',false)`);
   fails(`select * from public.care_refund_begin(${quote(b.journey)}::uuid,${quote(b.staff)}::uuid,${quote(reason)})`, 'TECHNICIAN_PAID', 'technician already paid');
 
   const c = setup('c');
@@ -77,12 +78,12 @@ export async function verifyCareRefunds({sql, quote}) {
   sql(`select * from public.care_refund_begin(${quote(c.journey)}::uuid,${quote(c.staff)}::uuid,${quote(reason)})`);
   equal(sql(`select coalesce(blocked,status) from public.care_payout_prepare(${quote(c.journey)}::uuid)`), 'not_paid', 'a refunding payment stops the pending payout');
 
-  // ---- 6. Full refunds made in the Stripe dashboard are recorded; partial ones are not. ---------------
+  // ---- 6. Full refunds made in the Stripe dashboard are recorded; partial ones are flagged for staff. ---------------
   const d = setup('d');
-  equal(sql(`select public.care_refund_record_external('pi_testrefundd','re_testd1',10000)`), 'partial', 'partial refund is left for staff');
-  equal(sql(`select public.care_refund_record_external('pi_testrefundd','re_testd2',25300)`), 'refunded');
+  equal(sql(`select public.care_refund_record_external('pi_testrefundd','re_testd1','succeeded',10000)`), 'partial', 'partial refund is left for staff');
+  equal(sql(`select public.care_refund_record_external('pi_testrefundd','re_testd2','succeeded',25300)`), 'refunded');
   equal(summary(d.journey), 'refunded,25300,true,Refunded directly in the Stripe dashboard');
-  equal(sql(`select public.care_refund_record_external('pi_unknownpi','re_testd3',25300)`), 'unknown');
+  equal(sql(`select public.care_refund_record_external('pi_unknownpi','re_testd3','succeeded',25300)`), 'unknown');
 
   assert.ok(checks >= 24, `expected the refunds acceptance checks to run (${checks})`);
   return checks;

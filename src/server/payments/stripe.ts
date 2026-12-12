@@ -77,3 +77,14 @@ export function createFullRefund(input: { paymentId: string; journeyId: string; 
     metadata: { skycar_payment_id: input.paymentId, skycar_journey_id: input.journeyId },
   }, `care-refund:${input.paymentId}`);
 }
+
+type StripeRefund = { id: string; status: string; amount: number; payment_intent: string | null };
+export function retrieveRefund(id: string) {
+  return stripe<StripeRefund>('GET', `refunds/${encodeURIComponent(id)}`);
+}
+// All refunds for a payment intent (Care payments have at most a handful).
+export async function listRefunds(paymentIntent: string) {
+  const page = await stripe<{ data: StripeRefund[] }>('GET', 'refunds', { payment_intent: paymentIntent, limit: 100 });
+  if (!Array.isArray(page?.data)) throw new StripeRequestError(502);
+  return page.data;
+}

@@ -17,7 +17,7 @@ async function deliver({ body, source, signedWith, expectLive = false, secret })
   const writes = [];
   const status = await handleStripeWebhook({
     raw: body, signature: sign(body, signedWith), source, secret: secret === undefined ? (source === "platform" ? platformSecret : connectSecret) : secret, expectLive,
-    handlers: { checkoutPaid: async p => writes.push(["checkoutPaid", p.sessionId]), accountUpdated: async a => writes.push(["accountUpdated", a.id]), chargeRefunded: async c => writes.push(["chargeRefunded", c.id]) },
+    handlers: { checkoutPaid: async p => writes.push(["checkoutPaid", p.sessionId]), accountUpdated: async a => writes.push(["accountUpdated", a.id]), refundActivity: async pi => writes.push(["refundActivity", pi]) },
   });
   return { status, writes };
 }
@@ -63,10 +63,24 @@ test("missing secrets, bad signatures and unpaid sessions do not write", async (
   assert.deepEqual(await deliver({ body: evt("payment_intent.succeeded", { object: "payment_intent" }), source: "platform", signedWith: platformSecret }), { status: 200, writes: [] });
 });
 
-test("dashboard refunds are recorded only from the platform endpoint in the right mode", async () => {
-  const charge = { object: "charge", id: "ch_1", refunded: true, payment_intent: "pi_test123", amount_refunded: 25300, livemode: false, refunds: { data: [{ id: "re_1" }] } };
-  assert.deepEqual(await deliver({ body: evt("charge.refunded", charge), source: "platform", signedWith: platformSecret }), { status: 200, writes: [["chargeRefunded", "ch_1"]] });
+test("refund activity is recorded only from the platform endpoint in the right mode", async () => {
+  // charge.refunded without the (unexpanded) refunds list still reaches the handler, which reads Stripe's refund list.
+  const charge = { object: "charge", id: "ch_1", refunded: true, payment_intent: "pi_test123", amount_refunded: 25300, livemode: false };
+  assert.deepEqual(await deliver({ body: evt("charge.refunded", charge), source: "platform", signedWith: platformSecret }), { status: 200, writes: [["refundActivity", "pi_test123"]] });
+  // Partial refunds are passed on too (refunded is false), for the durable staff follow-up.
+  assert.deepEqual(await deliver({ body: evt("charge.refunded", { ...charge, refunded: false, amount_refunded: 10000 }), source: "platform", signedWith: platformSecret }), { status: 200, writes: [["refundActivity", "pi_test123"]] });
+  for (const type of ["refund.created", "refund.updated", "refund.failed"]) {
+    const refund = { object: "refund", id: "re_1", payment_intent: "pi_test123", status: "pending", amount: 25300 };
+    assert.deepEqual(await deliver({ body: evt(type, refund), source: "platform", signedWith: platformSecret }), { status: 200, writes: [["refundActivity", "pi_test123"]] }, type);
+  }
   assert.deepEqual(await deliver({ body: evt("charge.refunded", charge, { account: "acct_tech1" }), source: "platform", signedWith: platformSecret }), { status: 200, writes: [] });
   assert.deepEqual(await deliver({ body: evt("charge.refunded", charge, { account: "acct_tech1" }), source: "connect", signedWith: connectSecret }), { status: 200, writes: [] });
   assert.deepEqual(await deliver({ body: evt("charge.refunded", charge), source: "platform", signedWith: platformSecret, expectLive: true }), { status: 200, writes: [] });
+  assert.deepEqual(await deliver({ body: evt("charge.refunded", { ...charge, livemode: true }), source: "platform", signedWith: platformSecret }), { status: 200, writes: [] });
+});
+
+test("a failure while recording refunds returns 500 so Stripe retries", async () => {
+  const body = evt("refund.updated", { object: "refund", id: "re_1", payment_intent: "pi_test123", status: "succeeded", amount: 25300 });
+  await assert.rejects(handleStripeWebhook({ raw: body, signature: sign(body, platformSecret), source: "platform", secret: platformSecret, expectLive: false,
+    handlers: { checkoutPaid: async () => {}, refundActivity: async () => { throw new Error("Stripe unreadable"); } } }), /Stripe unreadable/);
 });

@@ -120,11 +120,12 @@ export function technicianTransferParams({ payoutId, journeyId, amountCents, des
   };
 }
 
-// A fully refunded charge from the charge.refunded webhook, or null.
-export function fullyRefundedCharge(charge) {
-  if (!charge || typeof charge !== 'object' || charge.object !== 'charge' || charge.refunded !== true) return null;
-  const intent = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
-  const refund = charge.refunds?.data?.[0]?.id;
-  if (!/^pi_[A-Za-z0-9]{1,250}$/.test(intent ?? '') || !Number.isSafeInteger(charge.amount_refunded)) return null;
-  return { paymentIntentId: intent, refundId: /^(re|pyr)_[A-Za-z0-9]{1,250}$/.test(refund ?? '') ? refund : null, amountRefunded: charge.amount_refunded };
+// The payment intent whose refunds changed, from a charge.refunded charge or a refund.* refund object.
+// The refund details themselves are always read from Stripe's refund list (review of #197): the charge's
+// refunds field is not included by default.
+export function refundActivityPaymentIntent(object) {
+  if (!object || typeof object !== 'object') return null;
+  if (object.object !== 'charge' && object.object !== 'refund') return null;
+  const intent = typeof object.payment_intent === 'string' ? object.payment_intent : object.payment_intent?.id;
+  return /^pi_[A-Za-z0-9]{1,250}$/.test(intent ?? '') ? intent : null;
 }

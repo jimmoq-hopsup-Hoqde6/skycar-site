@@ -102,13 +102,13 @@ test("payout transfers come from the customer's charge in AUD", () => {
   });
 });
 
-import { fullyRefundedCharge } from "../../src/server/payments/stripe-core.mjs";
+import { refundActivityPaymentIntent } from "../../src/server/payments/stripe-core.mjs";
 
-test("only fully refunded charges are read from the refund webhook", () => {
-  const charge = { object: "charge", refunded: true, payment_intent: "pi_abc", amount_refunded: 25300, refunds: { data: [{ id: "re_abc" }] } };
-  assert.deepEqual(fullyRefundedCharge(charge), { paymentIntentId: "pi_abc", refundId: "re_abc", amountRefunded: 25300 });
-  assert.equal(fullyRefundedCharge({ ...charge, refunds: { data: [] } }).refundId, null);
-  for (const bad of [{ ...charge, refunded: false }, { ...charge, payment_intent: null }, { ...charge, object: "refund" }, { ...charge, amount_refunded: "25300" }, null]) {
-    assert.equal(fullyRefundedCharge(bad), null);
+test("refund activity is read from charges and refunds without relying on the charge's refunds list", () => {
+  assert.equal(refundActivityPaymentIntent({ object: "charge", payment_intent: "pi_abc", refunded: true }), "pi_abc");
+  assert.equal(refundActivityPaymentIntent({ object: "charge", payment_intent: { id: "pi_abc" }, refunded: false, amount_refunded: 100 }), "pi_abc");
+  assert.equal(refundActivityPaymentIntent({ object: "refund", id: "re_1", payment_intent: "pi_abc", status: "pending" }), "pi_abc");
+  for (const bad of [{ object: "charge", payment_intent: null }, { object: "payment_intent", id: "pi_abc" }, { object: "refund", payment_intent: "x" }, null]) {
+    assert.equal(refundActivityPaymentIntent(bad), null);
   }
 });

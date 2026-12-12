@@ -1,9 +1,9 @@
 // Stripe webhook for Skycar's own account (#54). Marks a Care payment held when its Checkout Session is
-// paid, and records full refunds made in the Stripe dashboard (D-014). Signed with STRIPE_WEBHOOK_SECRET;
+// paid, and records refund changes, including refunds made in the Stripe dashboard (D-014). Signed with STRIPE_WEBHOOK_SECRET;
 // connected-account events go to /api/v1/stripe/connect-webhook.
 import {createSupabaseTrustedServerClient} from '@/server/supabase/server';
-import {recordPaidCheckout,recordDashboardRefund} from '@/server/care/journey/payments';
-import {stripeWebhookSecret,fullyRefundedCharge} from '@/server/payments/stripe-core.mjs';
+import {recordPaidCheckout,recordStripeRefunds} from '@/server/care/journey/payments';
+import {stripeWebhookSecret} from '@/server/payments/stripe-core.mjs';
 import {handleStripeWebhook} from '@/server/payments/stripe-webhook.mjs';
 import {getPublicEnvironment} from '@/server/env';
 export const runtime='nodejs';
@@ -16,7 +16,7 @@ export async function POST(request:Request){
   return reply(await handleStripeWebhook({raw,signature:request.headers.get('stripe-signature'),source:'platform',secret,expectLive:getPublicEnvironment()==='production',
    handlers:{
     checkoutPaid:(paid:Parameters<typeof recordPaidCheckout>[1])=>recordPaidCheckout(createSupabaseTrustedServerClient(),paid),
-    chargeRefunded:async(object:unknown)=>{const charge=fullyRefundedCharge(object);if(charge)await recordDashboardRefund(createSupabaseTrustedServerClient(),charge);},
+    refundActivity:(paymentIntent:string)=>recordStripeRefunds(createSupabaseTrustedServerClient(),paymentIntent),
    }}));
  }catch{return reply(500);}
 }

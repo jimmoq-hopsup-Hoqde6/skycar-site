@@ -324,5 +324,23 @@ payouts, new checkouts and work starting; if Stripe refuses, the payment returns
 `held`. A pending (unsent) payout stops when its payment is refunded. A payment made
 after a refund is never held again; it is flagged for Skycar to refund.
 
-Full refunds made directly in the Stripe dashboard are recorded from the
-`charge.refunded` webhook; partial dashboard refunds are logged for staff to handle.
+Refunds made directly in the Stripe dashboard are recorded from the platform
+webhook (`charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`). The
+details always come from Stripe's refund list for the payment intent, never from the
+charge's optional `refunds` field. Partial dashboard refunds are stored on the payment and
+shown to staff as a follow-up. If they can't be read or saved, the webhook returns an
+error so Stripe retries.
+
+Hardening after review of #197 (migration 20261214090000):
+- A refund completes only when Stripe reports it `succeeded` for the full amount.
+  `pending`, `requires_action` and unknown outcomes (timeouts) stay `refunding` with the
+  approver, reason and refund id kept; staff can re-check, which reuses the same Stripe
+  idempotency key and never refunds twice. Only a definite failure (`failed`, `canceled`,
+  or Stripe refusing with no refund created) returns the payment to `held`.
+- A payout is claimed (`sending`) in the database before its transfer is sent, under the
+  same journey and payment locks a refund takes. A refund is refused while a payout is
+  `sending` or `transferred`, and a payout can't be claimed once a refund has begun. An
+  unknown transfer outcome stays `sending` until a retry resolves it.
+- Starting work is re-checked in the database inside the start transaction: a journey
+  with a payment that isn't `held` can't move to `in_progress`, for technicians and
+  operations alike.
