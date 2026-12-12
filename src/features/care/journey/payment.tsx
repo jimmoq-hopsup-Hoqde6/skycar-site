@@ -17,7 +17,7 @@ function loadStripe(){
 }
 const publishableKey=process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 
-export function JourneyPayment({id,account,payment,totalCents,onChanged}:{id:string;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
+export function JourneyPayment({id,account,payment,confirmed,totalCents,onChanged}:{id:string;confirmed:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
  const [phase,setPhase]=useState<'idle'|'starting'|'open'|'confirming'>('idle');
  const [error,setError]=useState<string|null>(null);
  const mountRef=useRef<HTMLDivElement>(null);const checkoutRef=useRef<EmbeddedCheckout|null>(null);
@@ -54,8 +54,8 @@ export function JourneyPayment({id,account,payment,totalCents,onChanged}:{id:str
  }
 
  if(payment.status==='held')return <section className="journey-panel journey-payment journey-payment-held" aria-label="Payment">
-  <p className="eyebrow">PAYMENT HELD BY SKYCAR</p><h2>You’ve paid {money(payment.amount_cents)}</h2>
-  <p>Skycar is holding your payment. It’s only released to your technician once the job is done, you’ve checked the work, and you both agree.</p>
+  <p className="eyebrow">{confirmed?'PAYMENT RECEIVED':'PAYMENT HELD BY SKYCAR'}</p><h2>You’ve paid {money(payment.amount_cents)}</h2>
+  <p>{confirmed?'You’ve confirmed the work. No further payment is needed.':'Skycar holds your payment until you and your technician confirm the work and there are no open issues.'}</p>
  </section>;
  if(payment.status==='unavailable')return <section className="journey-panel journey-payment" aria-label="Payment"><p className="eyebrow">PAYMENT</p><p role="status">We couldn’t check your payment right now. Refresh in a moment — please don’t pay again until it shows.</p></section>;
 

@@ -51,6 +51,13 @@ test("built Next.js Care routes publish the catalogue and fail closed without ac
         assert.equal(coverageBody.error, undefined);
       }
 
+      for (const method of ["GET", "POST"]) {
+        const response = await fetch(base + "/api/v1/care/journey/11111111-1111-4111-8111-111111111111/review", { method });
+        assert.equal(response.status, 503);
+        assert.equal(response.headers.get("cache-control"), "private, no-store");
+        assert.equal((await response.json()).data, undefined);
+      }
+
       for (const [path, method] of [
         ["/api/v1/care/requests", "GET"],
         ["/api/v1/care/requests", "POST"],

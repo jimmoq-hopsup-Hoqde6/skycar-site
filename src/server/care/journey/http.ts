@@ -8,6 +8,8 @@ const errors: Record<string,[number,string]> = {
  VALIDATION_FAILED:[400,'Check the details, price and appointment times.'],
  CSRF_FAILED:[403,'Submit this action from Skycar.'],
  INVALID_TRANSITION:[409,'This request has changed. Refresh its latest status.'],
+ REVIEW_EXISTS:[409,'You’ve already published a review for this booking.'],
+ INVALID_RATING:[400,'Choose 1 to 5 stars and keep your comment to 500 characters.'],
  IDEMPOTENCY_CONFLICT:[409,'This command key was used with different details.'],
  QUOTE_EXPIRED:[409,'That quote has expired. Refresh to see current options.'],
  SLOT_UNAVAILABLE:[409,'This expert already has work in that time window. Choose another appointment.'],

@@ -24,13 +24,14 @@ export async function journeyAccess(request:Request,idValue:string,adminOnly=fal
  const db=createSupabaseTrustedServerClient();
  const account=await db.from('care_requests').select('id,customer_id,vehicle_id,service,description,preferred_window,created_at').eq('id',id).maybeSingle();
  if(account.error)throw new JourneyError('UNAVAILABLE');
- let actor:string|null=null;let admin=false;
+ let actor:string|null=null;let admin=false;let privilegedReviewer=false;
  const session=await createSupabaseServerClient();const auth=await session.auth.getUser();
  if(!auth.error && auth.data.user) {
    actor=auth.data.user.id;
    const roles=await session.from('user_roles').select('role').eq('user_id',actor);
    if(roles.error)throw new JourneyError('UNAVAILABLE');
    admin=roles.data.some(role=>role.role==='admin');
+   privilegedReviewer=admin||roles.data.some(role=>role.role==='technician');
    if(account.data && !admin && (account.data.customer_id!==actor || !roles.data.some(role=>role.role==='customer')))throw new JourneyError('NOT_FOUND');
  }
  if(adminOnly && !admin)throw new JourneyError(actor ? 'FORBIDDEN' : 'UNAUTHENTICATED');
@@ -38,14 +39,14 @@ export async function journeyAccess(request:Request,idValue:string,adminOnly=fal
    if(!actor)throw new JourneyError('UNAUTHENTICATED');
    const vehicle=await db.from('vehicles').select('make,model,year,owner_id').eq('id',account.data.vehicle_id).single();
    if(vehicle.error || vehicle.data.owner_id!==account.data.customer_id)throw new JourneyError('NOT_FOUND');
-   return {db,id,actor,admin,guestKey:null,account:actor,kind:'account' as const,source:{service:account.data.service,description:account.data.description,vehicle:`${vehicle.data.make} ${vehicle.data.model} ${vehicle.data.year||''}`.trim(),created_at:account.data.created_at},initialDetails:{} as Record<string,string>};
+   return {db,id,actor,admin,privilegedReviewer,guestKey:null,account:actor,kind:'account' as const,source:{service:account.data.service,description:account.data.description,vehicle:`${vehicle.data.make} ${vehicle.data.model} ${vehicle.data.year||''}`.trim(),created_at:account.data.created_at},initialDetails:{} as Record<string,string>};
  }
  const guest=await db.from('care_guest_requests').select('id,idempotency_key,payload,created_at').eq('id',id).maybeSingle();
  if(guest.error)throw new JourneyError('UNAVAILABLE');
  if(!guest.data)throw new JourneyError('NOT_FOUND');
  if(!admin && !verifyGuestCookie(request.headers.get('cookie'),requireSupabaseSecretConfig().secretKey,id,guest.data.idempotency_key))throw new JourneyError('NOT_FOUND');
  const p=guest.data.payload;
- return {db,id,actor:admin ? actor : null,admin,guestKey:admin ? null : guest.data.idempotency_key,account:admin ? actor! : `guest:${id}`,kind:'guest' as const,source:{service:p.service,description:p.description,vehicle:p.vehicle,created_at:guest.data.created_at},initialDetails:{name:p.name,phone:p.phone,suburb:p.suburb,postcode:p.postcode} as Record<string,string>};
+ return {db,id,actor:admin ? actor : null,admin,privilegedReviewer,guestKey:admin ? null : guest.data.idempotency_key,account:admin ? actor! : `guest:${id}`,kind:'guest' as const,source:{service:p.service,description:p.description,vehicle:p.vehicle,created_at:guest.data.created_at},initialDetails:{name:p.name,phone:p.phone,suburb:p.suburb,postcode:p.postcode} as Record<string,string>};
 }
 export type JourneyAccess = Awaited<ReturnType<typeof journeyAccess>>;
 type MediaAccess = Pick<JourneyAccess,'db'|'kind'|'id'>;
@@ -85,15 +86,24 @@ function payoutRow(rows:unknown){const p=Array.isArray(rows)?rows[0]:null;return
 export async function journeySnapshot(access:JourneyAccess) {
  const results=await Promise.all([
   access.db.from('care_journeys').select('state,customer_details,selected_quote_id,starts_at,ends_at,completion_review_state,completion_issue_details,revision,updated_at').eq('id',access.id).maybeSingle(),
-  access.db.from('care_reviewed_quotes').select('id,expert_name,expert_description,scope_summary,total_price_cents,currency,status,expires_at,starts_at,ends_at,created_at').eq('journey_id',access.id).order('total_price_cents').limit(50),
+  access.db.from('care_reviewed_quotes').select('id,expert_id,expert_name,expert_description,scope_summary,total_price_cents,currency,status,expires_at,starts_at,ends_at,created_at').eq('journey_id',access.id).order('total_price_cents').limit(50),
   access.db.from('care_journey_events').select('id,type,occurred_at').eq('journey_id',access.id).order('id').limit(100),
   access.db.rpc('care_payment_summary',{p_journey:access.id}),
   access.admin?access.db.rpc('care_payout_summary',{p_journey:access.id}):Promise.resolve({data:null,error:null}),
  ]);
  if(results.slice(0,3).some(r=>r.error))throw new JourneyError('UNAVAILABLE');
  const j=results[0].data; const quotes=results[1].data || [];const now=Date.now();
+ // A rating is optional. Never break the booking or imply the payout failed if ratings are unavailable.
+ let technicianReview:'available'|'submitted'|'unavailable'|undefined;
+ if(j?.state==='completed' && j.completion_review_state==='confirmed' && !access.privilegedReviewer){
+  const rating=await access.db.rpc('care_rating_state',{p_journey:access.id});
+  if(rating.error)technicianReview='unavailable';
+  else if(rating.data?.submitted===true)technicianReview='submitted';
+  else if(rating.data?.eligible===true)technicianReview='available';
+ }
  const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await photoManifest(access,true):[];
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details:j?.customer_details||access.initialDetails,revision:j?.revision||0,
+  ...(technicianReview?{technician_review:technicianReview}:{}),
   quotes:quotes.filter(q=>q.status==='selected'||(q.status==='issued'&&Date.parse(q.expires_at)>now&&Date.parse(q.starts_at)>now)),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
   events:results[2].data||[],photos:photos.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),
