@@ -1,32 +1,32 @@
 begin;
 
 -- A review is separate from customer confirmation. No payment or payout writes.
-create schema care_feedback;
-revoke all on schema care_feedback from public, anon, authenticated;
-grant usage on schema care_feedback to service_role;
-
-create table care_feedback.technician_reviews (
+create table public.care_technician_reviews (
   journey_id uuid primary key references public.care_journeys(id),
   expert_id uuid not null references public.care_experts(id),
   stars smallint not null check (stars between 1 and 5),
   comment text not null check (length(comment) <= 500),
   created_at timestamptz not null default clock_timestamp()
 );
-create index technician_reviews_profile on care_feedback.technician_reviews (expert_id, created_at desc, journey_id);
-alter table care_feedback.technician_reviews enable row level security;
-revoke all on care_feedback.technician_reviews from public, anon, authenticated, service_role;
-grant select, insert on care_feedback.technician_reviews to service_role;
+create index technician_reviews_profile on public.care_technician_reviews (expert_id, created_at desc, journey_id);
+alter table public.care_technician_reviews enable row level security;
+revoke all on public.care_technician_reviews from public, anon, authenticated, service_role;
+grant select, insert on public.care_technician_reviews to service_role;
 
--- Only this private predicate needs owner rights to call D-013's internal
--- completion check. Never grant direct access to that check or the audit log.
-create function care_feedback.can_review(p_journey uuid) returns boolean
-language sql stable security definer set search_path = '' as $$
+-- Match D-013's completion event using the server's existing read access.
+-- Keep the payout helper private and all review functions SECURITY INVOKER.
+create function public.care_can_review_technician(p_journey uuid) returns boolean
+language sql stable security invoker set search_path = '' as $$
   select exists (
     select 1 from public.care_journeys j
     join public.care_reviewed_quotes q on q.id = j.selected_quote_id and q.journey_id = j.id
       and q.expert_id = j.expert_id and q.status = 'selected'
     where j.id = p_journey and j.state = 'completed' and j.completion_review_state = 'confirmed'
-      and public.care_payout_technician_completed(j.id, q.expert_id)
+      and exists (
+        select 1 from public.audit_events e
+        where e.action = 'care.technician_complete' and e.resource_type = 'care_journey'
+          and e.resource_id = j.id::text and e.metadata ->> 'expert_id' = q.expert_id::text
+      )
   )
 $$;
 
@@ -36,11 +36,11 @@ create function public.care_rating_state(p_journey uuid) returns jsonb
 language sql stable security invoker set search_path = '' as $$
   select jsonb_build_object(
     'expert', q.expert_name, 'expert_id', q.expert_id,
-    'eligible', care_feedback.can_review(j.id),
+    'eligible', public.care_can_review_technician(j.id),
     'submitted', r.journey_id is not null)
   from public.care_journeys j
   join public.care_reviewed_quotes q on q.id = j.selected_quote_id and q.journey_id = j.id
-  left join care_feedback.technician_reviews r on r.journey_id = j.id
+  left join public.care_technician_reviews r on r.journey_id = j.id
   where j.id = p_journey
 $$;
 
@@ -74,14 +74,14 @@ begin
     not exists (select 1 from public.user_roles where user_id = p_actor and role = 'customer')
     or exists (select 1 from public.user_roles where user_id = p_actor and role in ('admin','technician'))
   ) then raise exception 'NOT_FOUND'; end if;
-  if not care_feedback.can_review(p_journey) then raise exception 'INVALID_TRANSITION'; end if;
+  if not public.care_can_review_technician(p_journey) then raise exception 'INVALID_TRANSITION'; end if;
   if p_stars is null or p_stars not between 1 and 5 or p_comment is null or length(p_comment) > 500
     then raise exception 'VALIDATION_FAILED'; end if;
 
-  insert into care_feedback.technician_reviews(journey_id, expert_id, stars, comment)
+  insert into public.care_technician_reviews(journey_id, expert_id, stars, comment)
     values (p_journey, assigned, p_stars, btrim(p_comment)) on conflict (journey_id) do nothing;
   if not found and not exists (
-    select 1 from care_feedback.technician_reviews where journey_id = p_journey
+    select 1 from public.care_technician_reviews where journey_id = p_journey
       and expert_id = assigned and stars = p_stars and comment = btrim(p_comment)
   ) then raise exception 'REVIEW_EXISTS'; end if;
 end $$;
@@ -93,20 +93,20 @@ language sql stable security invoker set search_path = '' as $$
     'reviews', coalesce((
       select jsonb_agg(jsonb_build_object('stars', r.stars, 'comment', r.comment,
         'date', (r.created_at at time zone 'Australia/Adelaide')::date) order by r.created_at desc, r.journey_id)
-      from (select * from care_feedback.technician_reviews where expert_id = e.id
+      from (select * from public.care_technician_reviews where expert_id = e.id
             order by created_at desc, journey_id limit 20) r
     ), '[]'::jsonb))
   from public.care_experts e cross join lateral (
     select count(*) as total, round(avg(stars), 1) as average
-    from care_feedback.technician_reviews where expert_id = e.id
+    from public.care_technician_reviews where expert_id = e.id
   ) stats
   where e.id = p_expert and e.active
 $$;
 
-revoke all on function care_feedback.can_review(uuid), public.care_rating_state(uuid),
+revoke all on function public.care_can_review_technician(uuid), public.care_rating_state(uuid),
   public.care_write_technician_review(uuid,uuid,uuid,integer,text), public.care_review_profile(uuid)
   from public, anon, authenticated;
-grant execute on function care_feedback.can_review(uuid), public.care_rating_state(uuid),
+grant execute on function public.care_can_review_technician(uuid), public.care_rating_state(uuid),
   public.care_write_technician_review(uuid,uuid,uuid,integer,text), public.care_review_profile(uuid)
   to service_role;
 

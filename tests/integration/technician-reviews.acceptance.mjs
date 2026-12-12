@@ -9,12 +9,14 @@ export async function verifyTechnicianReviews({ sql, quote, run }) {
   const reject = (statement, code) => assert.throws(() => sql(statement), e => e.message.includes(code), code);
   const evidence = quote(JSON.stringify({ evidence: [{ slot: 1, mime_type: 'image/jpeg', size_bytes: 256, sha256: 'd'.repeat(64) }] }));
   for (const fn of ['public.care_rating_state(uuid)', 'public.care_review_profile(uuid)',
-    'public.care_write_technician_review(uuid,uuid,uuid,integer,text)', 'care_feedback.can_review(uuid)']) {
+    'public.care_write_technician_review(uuid,uuid,uuid,integer,text)', 'public.care_can_review_technician(uuid)']) {
     assert.equal(sql(`select string_agg(has_function_privilege(r, ${quote(fn)}, 'execute')::text, ',' order by r)
       from unnest(array['anon','authenticated','service_role']) r`), 'false,false,true');
   }
   for (const role of ['anon', 'authenticated']) {
-    assert.equal(sql(`select has_schema_privilege('${role}', 'care_feedback', 'usage')`), 'f');
+    for (const action of ['select', 'insert', 'update', 'delete']) {
+      assert.equal(sql(`select has_table_privilege('${role}', 'public.care_technician_reviews', '${action}')`), 'f');
+    }
   }
   sql(`insert into auth.users(id) values(${tech}),(${customer}),(${other});
     insert into public.user_roles(user_id,role) values(${tech},'technician'),(${customer},'customer'),(${other},'customer') on conflict do nothing;
