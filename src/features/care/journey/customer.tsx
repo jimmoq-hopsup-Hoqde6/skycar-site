@@ -97,7 +97,7 @@ export function CustomerJourney({id}:{id:string}){
  return <main className="journey-shell">
   <nav className="journey-nav"><Link className="care-entry-wordmark" href="/">skycar<span>●</span></Link><Link href="/garage/jobs">My Jobs ↗</Link></nav>
   <header className="journey-header"><p className="eyebrow">YOUR CAR CARE, CONNECTED</p><h1>{visible?data.request.vehicle:'Your service journey'}</h1><p>Photos, expert quotes and every confirmed update. Together.</p></header>
-  <div className="journey-toolbar"><span>{loading?'Checking your request…':visible?'Latest recorded status':'Request unavailable'}</span><button type="button" disabled={loading||busy} onClick={()=>void load()}>Refresh</button></div>
+  <div className="journey-toolbar"><span role="status">{loading?'Checking your request…':visible?'Latest recorded status':'Request unavailable'}</span><button type="button" disabled={loading||busy} onClick={()=>void load()}>Refresh</button></div>
   {error&&<div className="care-entry-warning" role="alert"><p>{error}</p>{!visible&&<Link href={`/auth/sign-in?next=${encodeURIComponent(`/care/journey/${id}`)}`}>Sign in for a Garage request</Link>}</div>}
   {uncertain&&<div className="care-entry-warning" role="status"><p>The previous action has not been confirmed. Its original details are kept for a safe retry.</p><button disabled={busy||!visible||!account} onClick={()=>void send()}>Check same action</button></div>}
   {data&&state&&<div key={`${data.id}:${account}`} hidden={!visible} inert={!visible}>
