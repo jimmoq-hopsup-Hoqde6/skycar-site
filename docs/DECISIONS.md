@@ -64,6 +64,20 @@ Issue #1 is the blocking foundation. Issue #2 and Issues #3/#4 are unblocked onl
 Reference:
 docs/FOUNDATION_ARCHITECTURE.md
 
+## Approved implementation reference — Issue #14
+Date: 2026-09-20
+Status: APPROVED REQUIREMENTS (implementation acceptance remains separate)
+
+Issue #14 records the approved end-to-end Care journey, server-owned customer
+status projection, durable acknowledgement/deadlines, offers and repeat care.
+It preserves D-006's separate quote/assignment/fulfilment/money boundaries.
+The first API increment is documented in docs/CARE_API.md. Provider, commercial
+and production release gates remain in force.
+
+Source boundary: this public repository implements its approved specifications.
+The separate private pilot is not synchronized or imported. Its source,
+identifiers, infrastructure and validation records are not public-repository
+implementation evidence. This work does not migrate or deploy that pilot.
 
 ## D-007 — Services acquire customers; Garage retains them
 Date: 2026-09-20
@@ -91,3 +105,207 @@ Impact:
 - Prioritise a short service request path and manual/operational fulfilment before advanced automation.
 - Do not broaden V1 into mechanical repairs, roadside, insurance, nationwide coverage or a full vehicle marketplace.
 - Sale-Ready becomes the next acquisition extension after the core service flow, without replacing Garage.
+
+## D-GARAGE-001 — Garage mutation boundary
+Date: 2026-09-20
+Status: IMPLEMENTATION OF ACCEPTED #2 / D-006
+
+Decision:
+Own-vehicle create/edit/archive goes through one authenticated, atomic database RPC.
+The RPC derives ownership from auth.uid(), rejects unknown fields, checks the expected
+vehicle revision, and records mutation history, audit metadata and idempotent results
+in the same transaction. Direct authenticated writes to public.vehicles and its
+system-created vehicle_history are revoked; owner-entered events require a future
+validated Garage event API rather than direct database inserts.
+Vehicle identity, existing read policies and Care references remain unchanged.
+
+Reason:
+An HTTP-only check can be bypassed by clients of the exposed database API. The same
+ownership, retry and stale-edit rules must hold at both boundaries.
+
+Impact:
+Garage UI consumes docs/GARAGE_API.md. Other workstreams must not write vehicles
+directly or introduce another ownership model. New migration remains subject to
+isolated database and release verification under #1/#8. No live migration is authorised
+or performed by committing the implementation.
+
+## D-008 — Connected service journey in isolated staging
+Date: 2026-10-02
+Status: AUTHORISED TEST BUILD
+
+Implement the complete reviewed-quote path requested by the owner: guest or Garage intake, private damage photos, operations review, named expert quote and proposed appointment, customer selection, capacity-checked operations confirmation, work progress and completion evidence. Guest access uses a request-specific HttpOnly capability cookie; an account is not required. The shared Garage vehicle remains the account request's source of ownership.
+
+A new journey projection references either the existing guest intake or existing Care request. It owns reviewed-quote/booking/progress state without reinterpreting receipt acknowledgement as a booking. The old isolated offer experiment remains separate. Once the connected journey issues a quote, its account request's quote state stops the acknowledgement worker. Existing receipt pages link to the authoritative journey.
+
+Operations require the existing server-granted admin role. No existing customer is silently promoted. Expert identity, service coverage and insurance validity are entered and reviewed by operations; availability is only confirmed after atomic overlap checks. Customer selection is a booking request until operations confirms it. Repeated commands reuse their keys and never create duplicate bookings.
+
+Money remains a separate lifecycle: there is no charge, payout, refund, paid badge or live Stripe checkout without a configured provider. Ravin trial links are not APIs. Manual review supports the working service path while official Ravin credentials/contracts remain a setup dependency. No external notifications are sent by this build.
+
+## D-009 — Owner risk acceptance for one supervised coding pilot
+Date: 2026-11-19
+Status: ACCEPTED OWNER POLICY DECISION; implementation pending owner review/merge;
+individual run acceptance NOT SIGNED
+
+Decision:
+Marcel (@jimmoq-hopsup-Hoqde6), repository owner, accepts responsibility for the
+remaining external-build security risk for one supervised technician coding pilot
+only, instead of requiring an independent human attestation for that pilot. He has
+no trusted independent reviewer available and does not authorize granting access
+to an unknown reviewer. This decision authorizes preparing the alternative gate;
+it is not an attestation that the checklist is complete or authorization to run.
+
+The existing independent-reviewer attestation remains available unchanged. The
+alternative is explicitly `attestation_type=owner_risk_acceptance` and
+`independent_review=false`, signed by Marcel through the protected environment
+only after his checklist. It binds current main SHA, build policy, exact budget
+(1–500 US cents), project, task, request fingerprint and one GitHub Actions run ID,
+expires within 24 hours, and permits a draft PR only. A durable atomic reservation
+consumes this exception before session creation. Failure, uncertainty, a later
+month, a changed SHA or renewed timestamps cannot authorize a second owner pilot.
+Publication in that same run must present the identical acceptance. Future owner
+exceptions require a new decision and reviewed implementation, preferably with a
+vetted independent reviewer.
+
+Before signing, Marcel must confirm unused GitHub apps (Netlify, ChatGPT Codex
+Connector, Cursor, Grok and Lovable if installed) are suspended or uninstalled;
+Vercel skycar-v2-staging Preview cannot read Supabase secret/service-role keys or
+other server secrets and preview branch tracking is off; and all three pilot
+credentials are dedicated and least privilege. See the executor runbook for the
+complete owner checklist and unsigned template.
+
+Required owner Actions approval, administrator bypass disabled, main-only pilot
+environment, runtime provider hard-limit verification that fails closed,
+network-disabled validation, two-file allowlist and separate draft-only publisher
+remain unchanged. No automatic merge, deployment, hosted migration, live payment
+or unattended/repeated execution is authorized. Previous AI reviews through
+Moogly88 are not independent and must not be cited as independent approval.
+
+Marcel will review and merge the gate PR himself, create/save any individual
+acceptance himself, and separately approve the single run in GitHub Actions.
+No AI may sign or install an owner acceptance on his behalf.
+
+## D-010 — Proposed owner acceptance for one workspace-routing run
+Date: 2026-12-03
+Status: PROPOSED; implementation prepared for owner review; not accepted or active
+
+Marcel requested a different approval arrangement because a separate technical
+security reviewer is unavailable. Prepare an explicit owner-risk alternative for
+exactly one supervised `auth-workspace-landing-v1` invocation (issue #140), with
+an approved request of at most 300 US cents. This proposal does not activate it.
+
+The owner would acknowledge the assistant's evidence and personally accept the
+remaining unverified external build/integration risk. This is recorded as
+`attestation_type=owner_risk_acceptance`, `decision_id=D-010`,
+`independent_review=false` and `external_integrations_audited=false`.
+No independent audit is asserted. In particular, an unexpected third-party build
+could access credentials available to that integration; the US$3 request ceiling
+does not bound that credential or data exposure risk.
+
+The acceptance must bind exact current main, policy digest, workspace task,
+project, exact requested budget, request fingerprint and one numeric Actions run
+ID; validity is at most 24 hours. The owner must acknowledge the evidence,
+unverified external build risk, supervised draft-only scope and actual provider
+hard-limit verification. No assistant may sign or save the acceptance for him.
+
+An atomic ledger reservation consumes D-010 before session creation, permanently
+across source changes, run IDs and months. A failed, uncertain or released attempt
+still consumes it; D-010 has no supersession/retry path. Original D-009 records,
+its historical bounded recovery rules and the independent-attestation path remain
+unchanged. Global lease, cumulative monthly reservations of at most US$5, live
+provider headroom checks, no paid-client retry, cleanup, credential/network
+isolation, exact production transformation, trusted acceptance and draft-only
+publishing remain required.
+
+Required owner environment approvals, main-only execution and disabled admin
+bypass remain in place. This proposal does not remove branch protection, submit
+a review through another account, merge, deploy, enable unattended/repeated paid
+work, change secrets, run a migration or contact customers. Existing protected
+merge rules still apply. Owner risk acceptance is distinct from technical review.
+
+The owner must personally accept this concrete policy after inspecting the tested
+proposal, integrate it through the protected process, then create the separate
+run-bound acceptance and approve the waiting stages. See
+`docs/autonomy/WORKSPACE_OWNER_APPROVAL.md` for evidence, residual risk and the
+unsigned operational template. Future owner exceptions require a new decision
+and reviewed implementation; this one does not reset an earlier exception.
+
+## D-011 — Care job pricing, GST and the Skycar service fee
+Date: 2026-12-08
+Status: Accepted by the owner (Marcel) on 8 December 2026.
+
+Skycar sells the service to the customer (it is the principal, not an agent) and is
+registered for GST. Technicians quote their own price **before GST**. Skycar adds a
+**15% service fee** on that price, and GST (10%) is charged on the whole supply.
+The customer always sees **one total price** up front; the breakdown appears on the
+Skycar tax invoice, never as fees added during checkout.
+
+Example: technician $200.00 + service fee $30.00 = $230.00, + GST $23.00 =
+**$253.00** shown to the customer.
+
+Once both sides confirm the job, Skycar pays the technician their full quoted price,
+plus GST on it when the technician is GST-registered (Skycar normally claims that GST
+back as a credit). Either way Skycar keeps the 15% fee.
+
+All amounts are integer cents and each step rounds half up. The calculation lives in
+`src/domain/care/pricing.mjs` and is server authoritative. Technician prices are
+capped at $790,000 so the customer total stays within the existing quote limit.
+
+Impact: quotes, checkout, receipts and payouts must use `careJobPrice` and
+`careTechnicianPayout`; no other code may compute fees or GST. The owner's accountant
+is to confirm the GST treatment before live payments.
+
+## D-012 — Care checkout: pay after confirmation, held by Skycar
+Date: 2026-12-11
+Status: Accepted by the owner (Marcel) on 9 December 2026.
+
+The customer pays only after Skycar confirms the booking (journey state `scheduled`), so
+declined or rescheduled requests never need a refund. Payment uses Stripe embedded
+Checkout on Skycar's own page; card, Apple Pay and Google Pay come from the payment
+methods enabled in the Stripe dashboard. The amount is always the selected quote's
+customer total from D-011.
+
+The money is collected into Skycar's Stripe account and stays **held**. It is released
+to the technician (Stripe Connect transfer) only after the job is done, the customer has
+reviewed the work and both sides agree — built in a later change; there is no automatic
+release. Refunds are made only by Skycar.
+
+A payment is marked held by either a signed Stripe webhook
+(`/api/v1/stripe/webhook`, `STRIPE_WEBHOOK_SECRET`) or the customer's return from
+Checkout, which the server confirms with Stripe directly; both are idempotent. A
+second paid session, or a paid amount that differs from the payment, is never held: it
+is logged as `care_payment_needs_refund` for Skycar to refund in Stripe.
+
+Stripe keys are environment specific: test keys outside production and live keys only
+in production; the server refuses a mismatched secret key.
+
+## D-013 — Technician payouts: automatic once both sides confirm
+Date: 2026-12-12
+Status: Accepted by the owner (Marcel) on 11 December 2026.
+
+Each technician (expert) connects a Stripe Express account from **Technician →
+Payouts**, telling Skycar whether they are GST-registered; Stripe collects their ID and
+bank details directly. Skycar pays Stripe's fees and carries losses; the technician's
+account only receives transfers.
+
+When the technician has completed the job **and** the customer has confirmed the work,
+Skycar **automatically** transfers the technician's payout from the held customer
+charge: their full pre-GST price, plus GST on it when GST-registered (D-011,
+`careTechnicianPayout`). Skycar keeps the service fee. The payout is triggered by the
+customer's confirmation; a failure never affects that confirmation and leaves the payout
+pending for operations to retry. One payout exists per journey and the Stripe
+idempotency key is fixed per payout, so a retry can never pay twice.
+
+"Both sides" means the customer confirmed the work **and** the technician on the paid quote
+completed the job themselves (the `care.technician_complete` audit event written with
+their completion). A job completed by operations does not count. Eligibility is checked
+again before a pending payout is retried.
+
+A payout is blocked (not sent) when the quote predates D-011 pricing, the customer's
+payment is not held, the technician did not complete the job, or the technician has not
+finished Stripe setup. Customer issue reports never release money.
+
+Stripe webhooks use two endpoints with separate signing secrets: Skycar's own account
+(`/api/v1/stripe/webhook`, Checkout payments) and connected accounts
+(`/api/v1/stripe/connect-webhook`, only `account.updated` for that same account). An event
+from the other source, with a connected-account context on the platform endpoint, or in
+the wrong mode (test vs live) changes nothing.

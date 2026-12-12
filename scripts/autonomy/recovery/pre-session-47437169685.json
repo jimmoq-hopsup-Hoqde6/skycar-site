@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "kind": "reviewed_billing_failure_before_session_create",
+  "repository": "jimmoq-hopsup-Hoqde6/skycar-site",
+  "failed_run_id": "47437169685",
+  "failed_job_id": 145405440347,
+  "source_sha": "4a35de6263618cba94863c76447cceb8b536b989",
+  "source_tree": "4a60291595adcb9e5a8d51a981e995267dd865d3",
+  "source_files": {
+    "scripts/autonomy/executor_pipeline.py": "68041f46c2414a53e591335bb238eb3402cbccbe422a49af1058c21a8fef7720",
+    "scripts/autonomy/bounded_coding_pilot.py": "f2ac1444def91489b0ea325571b954f9bfba74ed1050db348692498523529a93",
+    ".github/workflows/skycar-recurring-worker.yml": "91fea82a4edb901c7ed12a39a0c93cba6391c01f0d4c9f8f013cdcc05ab210a5"
+  },
+  "project_id": "proj_6X0oPYbwi6a70uC4NP5AXiso",
+  "task_id": "month-one-handoff-v1",
+  "fingerprint": "06eaa6432eb4080d9daf34a5fb4411b3c5a29608e888666b2ef59037ad294104",
+  "budget_cents": 10,
+  "ledger_parent": "179e9f30fa7f4da65fc7f893db3b164f539dc215",
+  "owner_acceptance_sha256": "e44607cc7e793f6cdfb38c83cf7c02b199dbdaf464fb8fdc7ccdc5a70be267a9",
+  "artifact_id": 15894628891,
+  "artifact_digest": "sha256:a251b5b2562d8d77be41019bdae03142f03f4c82f20fce85c14d8a8a4721f75a",
+  "approval_sha256": "dc44050f4c3a3f93b7724851772bf6346c0c7e36248ee27883afc72ef9ab82ab",
+  "log_sha256": "4be1570fd326c0c6461403cc002545200027125a5bb9193f95c342a921356286"
+}

@@ -1,0 +1,360 @@
+name: Skycar protected coding job
+# One supervised task. No schedule, issue trigger, merge, release or automatic approval.
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [preflight, initialize-ledger, verify-billing, checkpoint-budget, release-reservation, release-pre-session, reconcile-reservation, run]
+        default: preflight
+        required: true
+      task:
+        description: Independently reviewed fixed task
+        type: choice
+        options: [technician-command-account-v1, auth-workspace-landing-v1]
+        default: technician-command-account-v1
+        required: true
+      approved_sha:
+        description: Exact reviewed current main commit
+        type: string
+        required: true
+      approved_fingerprint:
+        description: Exact technician preflight fingerprint approved for this invocation
+        type: string
+        required: false
+      release_run_id:
+        description: release-reservation / reconcile-reservation only - the exact failed executor run whose pre-artifact reservation to release
+        type: string
+        required: false
+      budget_cents:
+        description: Approved project ceiling in US cents, maximum 500
+        type: string
+        default: '500'
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: skycar-protected-technician-executor
+  cancel-in-progress: false
+env:
+  TASK_ID: ${{ inputs.task }}
+  APPROVED_SHA: ${{ inputs.approved_sha }}
+  APPROVED_FINGERPRINT: ${{ inputs.approved_fingerprint }}
+  RELEASE_RUN_ID: ${{ inputs.release_run_id }}
+  BUDGET_CENTS: ${{ inputs.budget_cents }}
+  PROJECT_ID: ${{ vars.SKYCAR_CODING_PROJECT_ID }}
+  SKYCAR_EXECUTOR_ENABLED: ${{ vars.SKYCAR_EXECUTOR_ENABLED }}
+  PYTHONDONTWRITEBYTECODE: '1'
+jobs:
+  preflight:
+    if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (github.repository == 'jimmoq-hopsup-Hoqde6/skycar-site' && github.ref == 'refs/heads/main' && github.run_attempt == 1)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify reviewed source and generate new technician request
+        env:
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          test "$APPROVED_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
+          case "$OPERATION" in
+            preflight|run) preflight_operation=preflight ;;
+            *) preflight_operation=control-preflight ;;
+          esac
+          python3 scripts/autonomy/executor_pipeline.py "$preflight_operation" \
+            --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS" \
+            > "$RUNNER_TEMP/technician-preflight.json"
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          value=json.loads((Path(os.environ['RUNNER_TEMP'])/'technician-preflight.json').read_text())
+          if os.environ['OPERATION']=='run':
+              assert os.environ.get('SKYCAR_EXECUTOR_ENABLED')=='true', 'Executor is stopped'
+              assert value['request_fingerprint']==os.environ.get('APPROVED_FINGERPRINT'), 'Approval mismatch'
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: technician-preflight
+          path: ${{ runner.temp }}/technician-preflight.json
+          retention-days: 7
+  billing:
+    needs: preflight
+    if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (inputs.operation == 'verify-billing')"
+    environment: skycar-agent-pilot
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned controller dependencies before credential injection
+        run: python3 -m pip install -r scripts/autonomy/requirements-pilot.txt
+      - name: Verify provider billing without coding or ledger writes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKYCAR_OPENAI_ORGANIZATION_ID: ${{ vars.SKYCAR_OPENAI_ORGANIZATION_ID }}
+          SKYCAR_OPENAI_BILLING_READ_KEY: ${{ secrets.SKYCAR_OPENAI_BILLING_READ_KEY }}
+          # Free authenticated model read only; no model input or spend.
+          SKYCAR_OPENAI_CODING_KEY: ${{ secrets.SKYCAR_OPENAI_CODING_KEY }}
+        run: >-
+          python3 scripts/autonomy/executor_pipeline.py verify-billing
+          --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
+  checkpoint-budget:
+    needs: preflight
+    if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (inputs.operation == 'checkpoint-budget' && vars.SKYCAR_EXECUTOR_ENABLED == 'false')"
+    environment: skycar-agent-pilot
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned controller dependencies before credential injection
+        run: python3 -m pip install -r scripts/autonomy/requirements-pilot.txt
+      - name: Record fixed-window costs in the existing ledger
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKYCAR_OPENAI_ORGANIZATION_ID: ${{ vars.SKYCAR_OPENAI_ORGANIZATION_ID }}
+          SKYCAR_OPENAI_BILLING_READ_KEY: ${{ secrets.SKYCAR_OPENAI_BILLING_READ_KEY }}
+        run: >-
+          python3 scripts/autonomy/executor_pipeline.py checkpoint-budget
+          --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
+  release:
+    needs: preflight
+    if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (inputs.operation == 'release-reservation')"
+    environment: skycar-agent-pilot
+    permissions:
+      contents: write # Trusted controller writes only its durable ledger Git ref.
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned controller dependencies before credential injection
+        run: python3 -m pip install -r scripts/autonomy/requirements-pilot.txt
+      - name: Fetch the failed run's own bounded evidence (session id source)
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: technician-coding-evidence
+          run-id: ${{ inputs.release_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/failed-evidence
+      - name: Confirm provider session is gone, then release, keeping record and budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKYCAR_OPENAI_ORGANIZATION_ID: ${{ vars.SKYCAR_OPENAI_ORGANIZATION_ID }}
+          SKYCAR_OPENAI_BILLING_READ_KEY: ${{ secrets.SKYCAR_OPENAI_BILLING_READ_KEY }}
+          # Session retrieve/cancel/delete only; no session creation or model input.
+          SKYCAR_OPENAI_CODING_KEY: ${{ secrets.SKYCAR_OPENAI_CODING_KEY }}
+        run: >-
+          python3 scripts/autonomy/executor_pipeline.py release-reservation
+          --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
+          --release-run-id "$RELEASE_RUN_ID" --evidence "$RUNNER_TEMP/failed-evidence"
+  release-pre-session:
+    needs: preflight
+    if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (inputs.operation == 'release-pre-session')"
+    environment: skycar-agent-pilot
+    permissions:
+      contents: write # Reviewed manual recovery writes only the existing ledger ref.
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Read immutable reviewed recovery manifest
+        id: manifest
+        run: >-
+          python3 scripts/autonomy/pre_session_recovery.py manifest --sha "$APPROVED_SHA"
+          --failed-run-id "$RELEASE_RUN_ID" --github-output "$GITHUB_OUTPUT"
+      - name: Download only the reviewed failed run artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: ${{ steps.manifest.outputs.artifact_id }}
+          run-id: ${{ inputs.release_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/pre-session-evidence
+          merge-multiple: true
+      - name: Read the exact failed coding job log without printing it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED_JOB_ID: ${{ steps.manifest.outputs.job_id }}
+        run: gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$FAILED_JOB_ID/logs" > "$RUNNER_TEMP/pre-session-coding.log"
+      - name: Install pinned controller before billing credential injection
+        run: python3 -m pip install -r scripts/autonomy/requirements-pilot.txt
+      - name: Release reviewed pre-session hold; retain budget and permanent task history
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKYCAR_OPENAI_ORGANIZATION_ID: ${{ vars.SKYCAR_OPENAI_ORGANIZATION_ID }}
+          SKYCAR_OPENAI_BILLING_READ_KEY: ${{ secrets.SKYCAR_OPENAI_BILLING_READ_KEY }}
+        run: >-
+          python3 scripts/autonomy/pre_session_recovery.py release --sha "$APPROVED_SHA"
+          --failed-run-id "$RELEASE_RUN_ID" --project-id "$PROJECT_ID"
+          --evidence "$RUNNER_TEMP/pre-session-evidence" --log "$RUNNER_TEMP/pre-session-coding.log"
+  reconcile:
+    needs: preflight
+    if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (inputs.operation == 'reconcile-reservation')"
+    environment: skycar-agent-pilot
+    permissions:
+      contents: write # Trusted controller writes only its durable ledger Git ref.
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned controller dependencies before credential injection
+        run: python3 -m pip install -r scripts/autonomy/requirements-pilot.txt
+      - name: Reconcile a failed reservation from a closed month, keeping record and budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKYCAR_OPENAI_ORGANIZATION_ID: ${{ vars.SKYCAR_OPENAI_ORGANIZATION_ID }}
+          SKYCAR_OPENAI_BILLING_READ_KEY: ${{ secrets.SKYCAR_OPENAI_BILLING_READ_KEY }}
+          # Session listing only; no session creation or model input.
+          SKYCAR_OPENAI_CODING_KEY: ${{ secrets.SKYCAR_OPENAI_CODING_KEY }}
+          # Owner's dated dashboard check (no secrets), bound to run/session/project/month.
+          SKYCAR_OWNER_RECONCILIATION: ${{ vars.SKYCAR_OWNER_RECONCILIATION }}
+        run: >-
+          python3 scripts/autonomy/executor_pipeline.py reconcile-reservation
+          --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
+          --release-run-id "$RELEASE_RUN_ID"
+  coding:
+    needs: preflight
+    if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (inputs.operation == 'initialize-ledger' || inputs.operation == 'run')"
+    environment: skycar-agent-pilot
+    permissions:
+      contents: write # Trusted controller writes only its durable ledger Git ref.
+      issues: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      artifact_id: ${{ steps.evidence.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned controller dependencies before credential injection
+        run: python3 -m pip install -r scripts/autonomy/requirements-pilot.txt
+      - name: Initialize durable ledger once, without inference
+        if: inputs.operation == 'initialize-ledger'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKYCAR_GENERATED_BUILD_ATTESTATION: ${{ vars.SKYCAR_GENERATED_BUILD_ATTESTATION }}
+          SKYCAR_STANDING_AUTHORIZATION: ${{ vars.SKYCAR_STANDING_AUTHORIZATION }}
+        run: >-
+          python3 scripts/autonomy/executor_pipeline.py initialize-ledger
+          --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
+      - name: Execute exactly one approved technician task
+        if: inputs.operation == 'run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKYCAR_GENERATED_BUILD_ATTESTATION: ${{ vars.SKYCAR_GENERATED_BUILD_ATTESTATION }}
+          SKYCAR_STANDING_AUTHORIZATION: ${{ vars.SKYCAR_STANDING_AUTHORIZATION }}
+          SKYCAR_OPENAI_ORGANIZATION_ID: ${{ vars.SKYCAR_OPENAI_ORGANIZATION_ID }}
+          SKYCAR_OPENAI_CODING_KEY: ${{ secrets.SKYCAR_OPENAI_CODING_KEY }}
+          SKYCAR_OPENAI_BILLING_READ_KEY: ${{ secrets.SKYCAR_OPENAI_BILLING_READ_KEY }}
+        run: >-
+          python3 scripts/autonomy/executor_pipeline.py execute
+          --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
+          --approved-fingerprint "$APPROVED_FINGERPRINT" --output "$RUNNER_TEMP/technician-evidence"
+      - name: Preserve bounded evidence even on failure
+        id: evidence
+        if: always() && inputs.operation == 'run'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: technician-coding-evidence
+          path: |
+            ${{ runner.temp }}/technician-evidence/approval.json
+            ${{ runner.temp }}/technician-evidence/run/state.json
+            ${{ runner.temp }}/technician-evidence/run/changes.json
+          retention-days: 7
+          if-no-files-found: warn
+  validation:
+    needs: coding
+    if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (inputs.operation == 'run')"
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      artifact_id: ${{ steps.validation.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.coding.outputs.artifact_id }}
+          path: ${{ runner.temp }}/coding-download
+          merge-multiple: true
+      - name: Run candidate and fixed acceptance without credentials or network
+        run: >-
+          python3 scripts/autonomy/executor_pipeline.py validate
+          --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
+          --approved-fingerprint "$APPROVED_FINGERPRINT" --evidence "$RUNNER_TEMP/coding-download"
+          --output "$RUNNER_TEMP/technician-validation"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        id: validation
+        with:
+          name: technician-isolated-validation
+          path: ${{ runner.temp }}/technician-validation/
+          retention-days: 7
+  publisher:
+    needs: [coding, validation]
+    if: "!startsWith(github.head_ref || github.ref_name, 'agent/') && (inputs.operation == 'run')"
+    environment: skycar-agent-pilot
+    permissions:
+      contents: write # Durable ledger only; separate credential publishes the draft.
+      actions: read
+      issues: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.coding.outputs.artifact_id }}
+          path: ${{ runner.temp }}/coding-download
+          merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.validation.outputs.artifact_id }}
+          path: ${{ runner.temp }}/validation-download
+          merge-multiple: true
+      - name: Publish a validated draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKYCAR_GENERATED_BUILD_ATTESTATION: ${{ vars.SKYCAR_GENERATED_BUILD_ATTESTATION }}
+          SKYCAR_STANDING_AUTHORIZATION: ${{ vars.SKYCAR_STANDING_AUTHORIZATION }}
+          SKYCAR_PR_PUBLISHER_TOKEN: ${{ secrets.SKYCAR_PR_PUBLISHER_TOKEN }}
+        run: >-
+          python3 scripts/autonomy/executor_pipeline.py publish
+          --task "$TASK_ID" --sha "$APPROVED_SHA" --project-id "$PROJECT_ID" --budget-cents "$BUDGET_CENTS"
+          --approved-fingerprint "$APPROVED_FINGERPRINT" --evidence "$RUNNER_TEMP/coding-download"
+          --validation "$RUNNER_TEMP/validation-download"
