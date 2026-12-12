@@ -63,7 +63,7 @@ export async function verifyCarePayments({sql, quote}) {
   equal(start(), 'held,25300,AUD,-', 'held payment is reported, not restarted');
   fails(`select public.care_payment_attach_session(${quote(paymentId())}::uuid,'cs_test_third')`, 'INVALID_TRANSITION', 'held payment keeps its session');
   equal(sql(`select concat_ws(',',status,amount_cents,currency) from public.care_payment_summary(${quote(journey)}::uuid)`), 'held,25300,AUD', 'summary for the journey snapshot');
-  fails(`update public.care_payments set held_at=null where id=${quote(paymentId())}::uuid`, 'care_payments_check', 'held state stays consistent');
+  fails(`update public.care_payments set held_at=null where id=${quote(paymentId())}::uuid`, 'care_payments_held_check', 'held state stays consistent');
 
   assert.ok(checks >= 24, `expected the payments acceptance checks to run (${checks})`);
   return checks;

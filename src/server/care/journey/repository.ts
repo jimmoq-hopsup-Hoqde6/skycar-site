@@ -79,9 +79,14 @@ export async function journeyRecordedPhotoSet(access:JourneyAccess){return recor
 export async function healJourneyPhotoMarker(access:JourneyAccess){return healPhotoMarker(access.db,access.id,access.kind);}
 export {PhotoError};
 // #54: the customer's payment for this journey; 'not_requested' until checkout starts.
-function paymentSummary(rows:unknown){const p=Array.isArray(rows)?rows[0]:null;return p&&(p.status==='awaiting_payment'||p.status==='held')?{status:p.status as 'awaiting_payment'|'held',amount_cents:p.amount_cents as number,held_at:(p.held_at??null) as string|null}:{status:'not_requested' as const};}
+function paymentSummary(rows:unknown){const p=Array.isArray(rows)?rows[0]:null;
+ const partial=p&&Number.isInteger(p.partial_refunded_cents)?{partial_refunded_cents:p.partial_refunded_cents as number}:{};
+ if(p&&p.status==='refunded')return {status:'refunded' as const,amount_cents:p.amount_cents as number,refunded_at:(p.refunded_at??null) as string|null};
+ // A refund in progress is neither paid nor payable (review of #197).
+ if(p&&p.status==='refunding')return {status:'refunding' as const,amount_cents:(Number.isInteger(p.refund_requested_cents)?p.refund_requested_cents:p.amount_cents) as number,source:(p.refund_source==='stripe_dashboard'?'stripe_dashboard':'skycar') as 'skycar'|'stripe_dashboard'};
+ return p&&(p.status==='awaiting_payment'||p.status==='held')?{status:p.status as 'awaiting_payment'|'held',amount_cents:p.amount_cents as number,held_at:(p.held_at??null) as string|null,...partial}:{status:'not_requested' as const};}
 // D-013: technician payout, shown to Skycar operations only.
-function payoutRow(rows:unknown){const p=Array.isArray(rows)?rows[0]:null;return p&&(p.status==='pending'||p.status==='transferred')?{status:p.status as 'pending'|'transferred',amount_cents:p.amount_cents as number,gst_cents:p.gst_cents as number,attempts:p.attempts as number,transferred_at:(p.transferred_at??null) as string|null}:{status:'none' as const};}
+function payoutRow(rows:unknown){const p=Array.isArray(rows)?rows[0]:null;return p&&(p.status==='pending'||p.status==='sending'||p.status==='transferred')?{status:p.status as 'pending'|'sending'|'transferred',amount_cents:p.amount_cents as number,gst_cents:p.gst_cents as number,attempts:p.attempts as number,transferred_at:(p.transferred_at??null) as string|null}:{status:'none' as const};}
 export async function journeySnapshot(access:JourneyAccess) {
  const results=await Promise.all([
   access.db.from('care_journeys').select('state,customer_details,selected_quote_id,starts_at,ends_at,completion_review_state,completion_issue_details,revision,updated_at').eq('id',access.id).maybeSingle(),
