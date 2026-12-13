@@ -1,0 +1,111 @@
+name: Skycar independent review
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Open Skycar pull request number
+        type: number
+        required: true
+
+# No write-capable GITHUB_TOKEN. The required check belongs to the dedicated App.
+permissions: {}
+concurrency:
+  group: skycar-review-${{ github.event.pull_request.number || inputs.pr_number }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    if: >-
+      github.repository == 'jimmoq-hopsup-Hoqde6/skycar-site' &&
+      github.ref == 'refs/heads/main' &&
+      github.workflow_ref == 'jimmoq-hopsup-Hoqde6/skycar-site/.github/workflows/skycar-review.yml@refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' &&
+        (vars.SKYCAR_REVIEW_MODE == 'manual' || vars.SKYCAR_REVIEW_MODE == 'active')) ||
+       (github.event_name == 'pull_request_target' && vars.SKYCAR_REVIEW_MODE == 'active' &&
+        github.event.pull_request.base.ref == 'main' && !github.event.pull_request.draft &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        (github.event.action != 'edited' || github.event.changes.base.ref.from != null)))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: skycar-review-model
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    outputs:
+      head: ${{ steps.inspect.outputs.head }}
+      verdict: ${{ steps.inspect.outputs.verdict }}
+    steps:
+      - name: Load only the reviewer and policy from the triggering main commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/skycar-review/
+            /.github/CODEOWNERS
+            /docs/DECISIONS.md
+            /docs/ROADMAP.md
+      - name: Validate the target and collect the complete diff as data
+        id: collect
+        env:
+          READ_TOKEN: ${{ github.token }}
+          REVIEW_APP_ID: ${{ vars.SKYCAR_REVIEW_APP_ID }}
+        run: python3 -I .github/skycar-review/review.py collect
+      - name: Install the pinned Claude CLI outside the checkout
+        if: steps.collect.outputs.head != ''
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/reviewer" --no-audit --no-fund --include=optional --save-exact @anthropic-ai/claude-code@2.1.346
+      - name: Review text with no tools or GitHub credential
+        id: inspect
+        if: steps.collect.outputs.head != ''
+        env:
+          REVIEW_HEAD: ${{ steps.collect.outputs.head }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: python3 -I .github/skycar-review/review.py inspect
+
+  publish:
+    needs: review
+    if: >-
+      needs.review.result == 'success' && github.ref == 'refs/heads/main' &&
+      github.repository == 'jimmoq-hopsup-Hoqde6/skycar-site' &&
+      needs.review.outputs.head != '' &&
+      (needs.review.outputs.verdict == 'PASS' || needs.review.outputs.verdict == 'CHANGES_NEEDED')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    environment: skycar-review-publisher
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    steps:
+      - name: Load only the trusted main publisher
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/skycar-review/
+      - name: Mint a short-lived checks-only token for this repository
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.SKYCAR_REVIEW_APP_ID }}
+          private-key: ${{ secrets.SKYCAR_REVIEW_APP_PRIVATE_KEY }}
+          permission-checks: write
+          repositories: skycar-site
+      - name: Verify the live revision, App identity and required source
+        env:
+          READ_TOKEN: ${{ github.token }}
+          CHECKS_TOKEN: ${{ steps.app.outputs.token }}
+          REVIEW_APP_ID: ${{ vars.SKYCAR_REVIEW_APP_ID }}
+          REVIEW_HEAD: ${{ needs.review.outputs.head }}
+          REVIEW_VERDICT: ${{ needs.review.outputs.verdict }}
+        run: python3 -I .github/skycar-review/review.py publish
