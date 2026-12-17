@@ -17,7 +17,7 @@ export async function verifyCarePayouts({sql, quote}) {
       from unnest(array['anon','authenticated','service_role']) r`), 'anon:false,authenticated:false,service_role:false', `${table} has no direct access`);
   }
   for (const fn of ['care_payout_account_save(uuid,text,boolean)', 'care_payout_account_set_enabled(text,boolean)', 'care_payout_account_read(uuid)', 'care_payout_expert_for_user(uuid)',
-    'care_payout_prepare(uuid)', 'care_payout_record_attempt(uuid,text)', 'care_payout_summary(uuid)']) {
+    'care_payout_prepare(uuid)', 'care_payout_claim(uuid)', 'care_payout_record_attempt(uuid,uuid,text,text)', 'care_payout_summary(uuid)']) {
     equal(sql(`select string_agg(r||':'||has_function_privilege(r,'public.${fn}','execute')::text,',' order by r)
       from unnest(array['anon','authenticated','service_role']) r`), 'anon:false,authenticated:false,service_role:true', `${fn} is server only`);
   }
@@ -69,10 +69,17 @@ export async function verifyCarePayouts({sql, quote}) {
   const payoutId = sql(`select id from public.care_payouts where journey_id=${quote(journey)}::uuid`);
 
   // ---- 5. Attempts are counted; the transfer is recorded once and cannot be replaced. -----------------
-  equal(sql(`select public.care_payout_record_attempt(${quote(payoutId)}::uuid,null)`), 'pending', 'failed attempt is counted');
-  equal(sql(`select public.care_payout_record_attempt(${quote(payoutId)}::uuid,'tr_test1')`), 'transferred');
-  equal(sql(`select public.care_payout_record_attempt(${quote(payoutId)}::uuid,'tr_test1')`), 'transferred', 'same transfer is idempotent');
-  fails(`select public.care_payout_record_attempt(${quote(payoutId)}::uuid,'tr_test2')`, 'INVALID_TRANSITION', 'a second transfer is refused');
+  // Each send is claimed first (20261214090000, 20261215090000), which counts the attempt.
+  const claim = () => sql(`select concat_ws(',',outcome,reconcile,may_send) from public.care_payout_claim(${quote(payoutId)}::uuid)`);
+  const token = () => sql(`select coalesce(claim_token::text,'') from public.care_payouts where id=${quote(payoutId)}::uuid`);
+  const record = (t, transfer, outcome) => sql(`select public.care_payout_record_attempt(${quote(payoutId)}::uuid,${t ? `${quote(t)}::uuid` : 'null'},${transfer ? quote(transfer) : 'null'},${quote(outcome)})`);
+  equal(claim(), 'claimed,f,t');
+  equal(record(token(), null, 'not_sent'), 'pending', 'refused attempt is counted and returns to pending');
+  equal(claim(), 'claimed,f,t');
+  equal(record(token(), 'tr_test1', 'transferred'), 'transferred');
+  equal(record(null, 'tr_test1', 'transferred'), 'transferred', 'same transfer is idempotent');
+  equal(claim(), 'transferred,f,f', 'a transferred payout is never claimed again');
+  fails(`select public.care_payout_record_attempt(${quote(payoutId)}::uuid,null,'tr_test2','transferred')`, 'INVALID_TRANSITION', 'a second transfer is refused');
   equal(sql(`select concat_ws(',',status,amount_cents,gst_cents,attempts,(transferred_at is not null)::text) from public.care_payout_summary(${quote(journey)}::uuid)`),
     'transferred,22000,2000,2,true', 'summary records the transfer');
   fails(`update public.care_payouts set amount_cents=1 where id=${quote(payoutId)}::uuid`, 'care_payouts_check', 'amount stays price plus GST');

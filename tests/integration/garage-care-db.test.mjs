@@ -33,6 +33,8 @@ import { verifyCareQuotePricing } from "./care-quote-pricing.acceptance.mjs";
 import { verifyCarePayments } from "./care-payments.acceptance.mjs";
 import { verifyTechnicianReviews } from "./technician-reviews.acceptance.mjs";
 import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
+import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
+import { verifyCareRefundHardening } from "./care-refund-hardening.acceptance.mjs";
 
 const database = process.env.GARAGE_CARE_TEST_DATABASE_URL;
 if (!database) {
@@ -149,6 +151,10 @@ before(() => {
     '20261212090000_care_payouts.sql',
     '20261212100000_care_payout_requires_technician_completion.sql',
     '20261212115751_care_technician_reviews.sql',
+    '20261213090000_care_refunds.sql',
+    '20261214090000_care_refund_hardening.sql',
+    '20261215090000_care_refund_reconciliation.sql',
+    '20261216090000_care_reviews_exclude_refunds.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -403,4 +409,12 @@ test('Only the booking customer can rate a confirmed repair, independently of pa
 
 test('Technicians are paid their price (plus GST if registered) once both sides confirm (20261212090000, #54)', async () => {
   await verifyCarePayouts({ sql, quote });
+});
+
+test('Skycar staff refund held payments with a recorded reason, never after the technician is paid (20261213090000, #54)', async () => {
+  await verifyCareRefunds({ sql, quote });
+});
+
+test('Refunds stay pending until Stripe confirms them, dashboard refunds are recorded, payouts and refunds cannot both go through, and work start re-checks payment (20261214090000, 20261215090000, #197 reviews)', async () => {
+  await verifyCareRefundHardening({ sql, quote });
 });

@@ -47,7 +47,7 @@ export async function verifyTechnicianReviews({ sql, quote, run }) {
       select ${id},${q},total_price_cents,'held','cs_test_${token}','pi_${token}',now() from public.care_reviewed_quotes where id=${q}`);
     assert.equal(sql(service(`select amount_cents from public.care_payment_summary(${id})`)), '25300');
     return {
-      id, vehicle,
+      id, vehicle, token,
       state: () => JSON.parse(sql(service(`select public.care_rating_state(${id})`))),
       start: () => sql(service(`select public.care_technician_work_command(${tech},gen_random_uuid(),'start',${id},'{}')`)),
       complete: () => sql(service(`select public.care_technician_work_command(${tech},gen_random_uuid(),'complete',${id},${evidence})`)),
@@ -112,6 +112,28 @@ export async function verifyTechnicianReviews({ sql, quote, run }) {
     reject(owned.publish(3, ''), 'NOT_FOUND');
     sql(`delete from public.user_roles where user_id=${customer} and role='${role}'`);
   }
+  // Owner decision (20261216090000): a refunded job gets no review, whether the refund is in progress or done.
+  const refunded = job();
+  refunded.start();
+  refunded.complete();
+  refunded.confirm();
+  assert.equal(refunded.state().eligible, true);
+  const stripe = (status) => sql(service(`select public.care_refund_sync('pi_${refunded.token}',
+    '[{"id":"re_${refunded.token}","status":"${status}","amount":25300,"attempt":null}]'::jsonb)`));
+  assert.equal(stripe('pending'), 'refunding');
+  assert.equal(refunded.state().eligible, false, 'no review while a refund is in progress');
+  reject(refunded.publish(), 'INVALID_TRANSITION');
+  assert.equal(stripe('succeeded'), 'refunded');
+  assert.equal(refunded.state().eligible, false, 'no review once refunded');
+  reject(refunded.publish(), 'INVALID_TRANSITION');
+  const failed = job();
+  failed.start();
+  failed.complete();
+  failed.confirm();
+  assert.equal(sql(service(`select public.care_refund_sync('pi_${failed.token}',
+    '[{"id":"re_${failed.token}","status":"failed","amount":25300,"attempt":null}]'::jsonb)`)), 'held');
+  assert.equal(failed.state().eligible, true, 'a refund that failed does not block the review');
+
   sql(`update public.vehicles set archived_at=now() where id=${owned.vehicle}`);
   reject(owned.publish(3, ''), 'NOT_FOUND');
   const summary = profile();

@@ -57,6 +57,14 @@ export function JourneyPayment({id,account,payment,confirmed,totalCents,onChange
   <p className="eyebrow">{confirmed?'PAYMENT RECEIVED':'PAYMENT HELD BY SKYCAR'}</p><h2>You’ve paid {money(payment.amount_cents)}</h2>
   <p>{confirmed?'You’ve confirmed the work. No further payment is needed.':'Skycar holds your payment until you and your technician confirm the work and there are no open issues.'}</p>
  </section>;
+ if(payment.status==='refunding')return <section className="journey-panel journey-payment" aria-label="Payment">
+  <p className="eyebrow">REFUND IN PROGRESS</p><h2>Skycar is refunding {money(payment.amount_cents)}</h2>
+  <p>We’ve asked our payment provider to refund you. We’ll show it here as soon as the refund is confirmed — please don’t pay again.</p>
+ </section>;
+ if(payment.status==='refunded')return <section className="journey-panel journey-payment" aria-label="Payment">
+  <p className="eyebrow">PAYMENT REFUNDED</p><h2>Skycar refunded {money(payment.amount_cents)}</h2>
+  <p>The refund goes back to the card or wallet you paid with. Banks usually show it within 5–10 business days.</p>
+ </section>;
  if(payment.status==='unavailable')return <section className="journey-panel journey-payment" aria-label="Payment"><p className="eyebrow">PAYMENT</p><p role="status">We couldn’t check your payment right now. Refresh in a moment — please don’t pay again until it shows.</p></section>;
 
  return <section className="journey-panel journey-payment" aria-label="Payment">
