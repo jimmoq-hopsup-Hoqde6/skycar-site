@@ -1,4 +1,5 @@
 // Mocked browser/API acceptance. PostgreSQL acceptance separately proves authority and concurrency.
+import {verifyTechnicianRating} from './technician-rating.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -11,7 +12,7 @@ try{
  page.on('pageerror',error=>errors.push(error.message));page.on('console',message=>{if(message.type()==='error'&&!/^Failed to load resource: (net::ERR_FAILED|the server responded with a status of (403|404))/.test(message.text()))errors.push(message.text());});
  const now=new Date().toISOString(),accountA=`guest:${id}`,accountB='guest:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
  let reviewState='awaiting_review',issueDetails,activeAccount=accountA,failConfirm=true,postDenial=0;const commands=[],stored=new Map();
- const snapshot=()=>({id,kind:'guest',state:'completed',revision:reviewState==='awaiting_review'?3:4,request:{vehicle:'Toyota Corolla 2020',service:'repair',description:'Private repair work',created_at:now},details:{name:'Private Owner',phone:'0400000000',suburb:'Adelaide',postcode:'5000',address:'1 Test Street'},quotes:[],selected_quote_id:null,appointment:null,events:[{id:1,type:'work_completed',occurred_at:now},...(reviewState==='confirmed'?[{id:2,type:'completion_confirmed',occurred_at:now}]:reviewState==='issue_reported'?[{id:2,type:'completion_issue_reported',occurred_at:now}]:[])],photos:[],completion_photos:[1],completion_review:{state:reviewState,...(reviewState==='issue_reported'?{issue_details:issueDetails}:{})}});
+ const snapshot=()=>({id,technician_review:reviewState==='confirmed'?'available':undefined,kind:'guest',state:'completed',revision:reviewState==='awaiting_review'?3:4,request:{vehicle:'Toyota Corolla 2020',service:'repair',description:'Private repair work',created_at:now},details:{name:'Private Owner',phone:'0400000000',suburb:'Adelaide',postcode:'5000',address:'1 Test Street'},quotes:[],selected_quote_id:null,appointment:null,events:[{id:1,type:'work_completed',occurred_at:now},...(reviewState==='confirmed'?[{id:2,type:'completion_confirmed',occurred_at:now}]:reviewState==='issue_reported'?[{id:2,type:'completion_issue_reported',occurred_at:now}]:[])],photos:[],completion_photos:[1],completion_review:{state:reviewState,...(reviewState==='issue_reported'?{issue_details:issueDetails}:{})}});
  const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
  await page.route(/\/api\/v1\/care\/journey\/[^/]+(?:\/photos\/1\?kind=completion)?$/,async route=>{
   const request=route.request();if(/photos\/1\?kind=completion$/.test(request.url()))return route.fulfill({body:pixel,contentType:'image/png',headers:{'X-Skycar-Account':activeAccount}});
@@ -26,15 +27,20 @@ try{
   return route.fulfill({json:{data:result},headers:{'X-Skycar-Account':activeAccount}});
  });
  await page.goto(`${origin}/care/journey/${id}`);await page.getByRole('heading',{name:'How does the completed work look?'}).waitFor();
+ await page.getByText(/automatically releases eligible payments/).waitFor();
+ assert.equal(await page.getByRole('link',{name:'Review your technician'}).count(),0);
  await page.getByLabel(/completed work looks good/).check();await page.getByRole('button',{name:'Confirm completed work'}).click();await page.getByRole('button',{name:'Check same action'}).waitFor();
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.getByRole('button',{name:'Check same action'}).waitFor();await page.getByRole('button',{name:'Check same action'}).click();await page.getByRole('heading',{name:'Completed work confirmed'}).waitFor();
  // Focus revalidation may briefly replace the outcome with its loading state.
  // Wait for the required visible notice, retaining the payment safety assertion.
- assert.equal(commands.length,2);assert.deepEqual(commands[0],commands[1],'ambiguous confirmation retries the exact key and body');await page.locator('main').getByText(/No payment action was taken/).waitFor();
+ assert.equal(commands.length,2);assert.deepEqual(commands[0],commands[1],'ambiguous confirmation retries the exact key and body');await page.locator('main').getByText(/handles the technician’s payout automatically/).waitFor();
+ assert.equal(await page.getByRole('link',{name:'Review your technician'}).getAttribute('href'),'/care/journey/'+id+'/review');
  reviewState='awaiting_review';issueDetails=undefined;stored.clear();await page.reload();const issue=page.getByLabel('Report an issue privately');await issue.fill('Private paint finish concern that needs review');
  activeAccount=accountB;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.getByRole('heading',{name:'How does the completed work look?'}).waitFor();assert.equal(await issue.inputValue(),'','a replacement account cannot inherit a private issue draft');
  activeAccount=accountA;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await issue.fill('Private concern removed after denied write');postDenial=403;await page.getByRole('button',{name:'Report completion issue'}).click();await page.getByRole('alert').filter({hasText:'Customer access denied'}).waitFor();assert.equal(await page.getByText('Private concern removed after denied write',{exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Check same action'}).count(),0);
  postDenial=0;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.getByRole('heading',{name:'How does the completed work look?'}).waitFor();await issue.fill('  Paint edge needs a closer manual inspection.  ');await page.getByRole('button',{name:'Report completion issue'}).click();await page.getByRole('heading',{name:'Skycar operations review requested'}).waitFor();await page.getByText('Paint edge needs a closer manual inspection.',{exact:true}).waitFor();await page.locator('main').getByText(/No refund or payment change was made automatically/).waitFor();
  for(const width of [320,390,1440]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
- assert.deepEqual(errors,[]);console.log('PASS: customer confirms completed evidence with exact retry, or reports a private issue; account changes and denied writes clear private drafts; no payment implication; responsive UI.');
+ assert.equal(await page.getByRole('link',{name:'Review your technician'}).count(),0);
+ await verifyTechnicianRating(page,origin,id);
+ assert.deepEqual(errors,[]);console.log('PASS: customer confirms completed evidence with exact retry, or reports a private issue; account changes and denied writes clear private drafts; automatic payout wording and responsive UI.');
 }finally{await browser?.close();server.kill('SIGTERM');}
