@@ -309,3 +309,54 @@ Stripe webhooks use two endpoints with separate signing secrets: Skycar's own ac
 (`/api/v1/stripe/connect-webhook`, only `account.updated` for that same account). An event
 from the other source, with a connected-account context on the platform endpoint, or in
 the wrong mode (test vs live) changes nothing.
+
+## D-014 — Refunds by Skycar staff only
+Date: 2026-12-12
+Status: Accepted by the owner (Marcel) on 8 December 2026 ("refunds only Skycar").
+
+Only Skycar operations staff can refund, from the operations screen, in full, with a
+written reason (10–500 characters). The staff account and reason are stored with the
+refund. Technicians and customers can never trigger a refund.
+
+A refund is refused once the technician has been paid; Skycar must reverse that transfer
+in Stripe first. While a refund is being sent the payment is `refunding`, which blocks
+payouts, new checkouts and work starting; if Stripe refuses, the payment returns to
+`held`. A pending (unsent) payout stops when its payment is refunded. A payment made
+after a refund is never held again; it is flagged for Skycar to refund.
+
+Refunds made directly in the Stripe dashboard are recorded from the platform
+webhook (`charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`). The
+details always come from Stripe's refund list for the payment intent, never from the
+charge's optional `refunds` field. Partial dashboard refunds are stored on the payment and
+shown to staff as a follow-up. If they can't be read or saved, the webhook returns an
+error so Stripe retries.
+
+Hardening after review of #197 (migration 20261214090000):
+- A refund completes only when Stripe reports it `succeeded` for the full amount.
+  `pending`, `requires_action` and unknown outcomes (timeouts) stay `refunding` with the
+  approver, reason and refund id kept; staff can re-check, which reuses the same Stripe
+  idempotency key and never refunds twice. Only a definite failure (`failed`, `canceled`,
+  or Stripe refusing with no refund created) returns the payment to `held`.
+- A payout is claimed (`sending`) in the database before its transfer is sent, under the
+  same journey and payment locks a refund takes. A refund is refused while a payout is
+  `sending` or `transferred`, and a payout can't be claimed once a refund has begun. An
+  unknown transfer outcome stays `sending` until a retry resolves it.
+- Starting work is re-checked in the database inside the start transaction: a journey
+  with a payment that isn't `held` can't move to `in_progress`, for technicians and
+  operations alike.
+
+Second review of #197 (migration 20261215090000):
+- Each Skycar refund approval is one attempt with its own id, used in the Stripe
+  idempotency key and refund metadata. Only that attempt's result can settle it; older,
+  failed, partial or unrelated refunds never do. Failures are decided from Stripe's full
+  refund list for the payment.
+- Any pending refund that isn't Skycar's current attempt (for example one started in the
+  Stripe dashboard) moves the payment to `refunding`, blocking work start and payouts
+  until it resolves. The requested amount is kept apart from the amount that has
+  succeeded. Staff "Check refund status" on a dashboard refund only reads its status.
+- Payout claims carry a token and a 5-minute lease. Only the current claim holder can
+  release a payout, and only when no transfer exists. A payout already `sending` is
+  reconciled first by looking up its transfer in Stripe; until that succeeds it stays
+  `sending` and refunds stay blocked.
+- Rollout note: the start trigger allows a journey with no payment row. The server still
+  refuses that case before either start command runs, after #194's assignment check.

@@ -521,3 +521,6 @@
 .journey-payment-checkout { min-height: 360px; border-radius: 12px; overflow: hidden; background: #fff; }
 .journey-payment-error { margin: 0; color: var(--text); padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
 .journey-payment-held { border-color: var(--accent); }
+/* D-014 staff refund confirmation. */
+.care-check { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; line-height: 1.5; }
+.care-check input { margin-top: 4px; }
