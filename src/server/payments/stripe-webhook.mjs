@@ -4,9 +4,11 @@
 // The verified source decides what an event may change. An event from the other source, an event carrying
 // a connected-account context on the platform endpoint, or an event in the wrong mode (test vs live)
 // changes nothing. Handlers are injected so the routing is unit tested.
-import { verifyStripeEvent, paidCareCheckout } from './stripe-core.mjs';
+import { verifyStripeEvent, paidCareCheckout, refundActivityPaymentIntent } from './stripe-core.mjs';
 
 const PLATFORM_CHECKOUT = new Set(['checkout.session.completed', 'checkout.session.async_payment_succeeded']);
+// Refund changes on Skycar's own charges, including refunds made in the Stripe dashboard (D-014).
+const REFUND_ACTIVITY = new Set(['charge.refunded', 'refund.created', 'refund.updated', 'refund.failed']);
 
 // Returns the HTTP status for Stripe. 2xx means "handled or deliberately ignored" (Stripe stops retrying).
 export async function handleStripeWebhook({ raw, signature, source, secret, expectLive, handlers }) {
@@ -24,9 +26,10 @@ export async function handleStripeWebhook({ raw, signature, source, secret, expe
       await handlers.checkoutPaid(paid);
       return 200;
     }
-    if (event.type === 'charge.refunded' && handlers.chargeRefunded) {
-      if (object?.livemode !== expectLive) return 200;
-      await handlers.chargeRefunded(object);
+    if (REFUND_ACTIVITY.has(event.type) && handlers.refundActivity) {
+      const intent = refundActivityPaymentIntent(object);
+      if (!intent || (object.livemode !== undefined && object.livemode !== expectLive)) return 200;
+      await handlers.refundActivity(intent);
       return 200;
     }
     return 200;

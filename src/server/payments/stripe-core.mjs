@@ -119,3 +119,13 @@ export function technicianTransferParams({ payoutId, journeyId, amountCents, des
     metadata: { skycar_payout_id: payoutId, skycar_journey_id: journeyId },
   };
 }
+
+// The payment intent whose refunds changed, from a charge.refunded charge or a refund.* refund object.
+// The refund details themselves are always read from Stripe's refund list (review of #197): the charge's
+// refunds field is not included by default.
+export function refundActivityPaymentIntent(object) {
+  if (!object || typeof object !== 'object') return null;
+  if (object.object !== 'charge' && object.object !== 'refund') return null;
+  const intent = typeof object.payment_intent === 'string' ? object.payment_intent : object.payment_intent?.id;
+  return /^pi_[A-Za-z0-9]{1,250}$/.test(intent ?? '') ? intent : null;
+}
