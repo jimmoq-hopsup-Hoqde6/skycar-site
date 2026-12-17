@@ -1,0 +1,42 @@
+# Review by risk (D-015). Later lines win.
+# Everything is high risk by default and needs Moogly88's approval.
+*                       @moogly88
+
+# Low risk: docs, tests, static assets and screen/UI code. No code owner, so
+# these can merge on green checks plus the AI review.
+/docs/
+/tests/
+/public/
+/src/components/
+/src/features/
+/src/app/
+*.md
+/style.css
+/index.html
+
+# High risk again inside those areas: APIs and route handlers, sign-in,
+# money, permissions, database and secrets, wherever they appear.
+/src/app/api/           @moogly88
+/src/app/auth/          @moogly88
+/src/features/auth/     @moogly88
+route.ts                @moogly88
+route.tsx               @moogly88
+*stripe*                @moogly88
+*payment*               @moogly88
+*payout*                @moogly88
+*checkout*              @moogly88
+*refund*                @moogly88
+*auth*                  @moogly88
+*permission*            @moogly88
+*role*                  @moogly88
+*migration*             @moogly88
+*secret*                @moogly88
+*.sql                   @moogly88
+
+# Review rules and agent instructions.
+/.github/               @moogly88
+/docs/DECISIONS.md      @moogly88
+/docs/ROADMAP.md        @moogly88
+CLAUDE.md               @moogly88
+AGENTS.md               @moogly88
+/.claude/               @moogly88

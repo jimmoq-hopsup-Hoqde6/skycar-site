@@ -1,0 +1,30 @@
+.technician-review-page { max-width: 630px; padding: 0 clamp(16px, 5vw, 28px) 36px; overflow-wrap: anywhere; }
+.technician-review-page .journey-header { padding: 30px 0 4px; }
+.technician-review-page h1 { margin: 10px 0; font-size: clamp(30px, 7.4vw, 40px); font-weight: 600; }
+.technician-review-page .rating-business { font-size: 17px; margin: 6px 0; }
+.rating-form { background: linear-gradient(145deg,#162c3b,#101f2c); padding: clamp(16px, 5vw, 32px); }
+.rating-form fieldset { margin: 0; padding: 0; min-width: 0; border: 0; }
+.rating-options { display: flex; justify-content: space-between; margin: auto; max-width: 310px; }
+.rating-options label { position: relative; width: 18%; min-height: 46px; display: grid; place-items: center; }
+.rating-options input { position: absolute; opacity: 0; margin: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.rating-options svg { width: min(100%, 46px); fill: transparent; stroke: #91acbd; stroke-linejoin: round; stroke-width: 1.35; }
+.rating-options input:focus-visible + svg { outline: 2px solid var(--accent); border-radius: 6px; }
+.rating-options label[data-filled="true"] svg { fill: var(--accent); stroke: var(--accent); }
+.rating-form .rating-choice { text-align: center; margin: 8px 0 24px; font-size: 14px; }
+.rating-label { display: block; padding: 20px 0 10px; border-top: 1px solid var(--line); font-weight: 600; }
+.rating-label span { color: var(--muted); font-weight: 400; }
+.rating-form textarea { display: block; width: 100%; padding: 14px; color: var(--text); background: #0b1926; border: 1px solid #405868; border-radius: 12px; }
+.rating-form textarea::placeholder { color: #93aabd; }
+.rating-counter { display: block; margin-top: 4px; text-align: right; font-size: 12px; color: var(--muted); }
+.rating-form #rating-privacy { margin: 6px 0 20px; }
+.rating-form button { width: 100%; }
+.rating-form button:disabled { cursor: default; }
+.rating-form .rating-note { margin: 12px 0 0; text-align: center; font-size: 12px; }
+.rating-summary, .rating-post > div { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rating-summary strong { font-size: 22px; color: var(--accent); }
+.rating-post > div { justify-content: space-between; }
+.rating-post h2 { margin: 0; letter-spacing: .07em; color: var(--accent); }
+.rating-post h2 span span, .rating-post time { color: var(--muted); }
+.rating-post time { font-size: 13px; }
+.rating-post p { white-space: pre-wrap; font-size: 16px; color: var(--text); }
+.rating-post small { color: var(--accent); }

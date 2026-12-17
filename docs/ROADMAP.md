@@ -86,9 +86,11 @@ technician cards (#38), payments/notifications design drafts (PR #65).
    into `main` within a day or two. No stacking pull requests on top of each other.
    Unfinished features hide behind a flag.
 2. **Review scales with risk.**
-   - Payments, sign-in, permissions, customer data and database migrations: careful
-     review by a person before merge.
-   - Everything else (copy, layout, UI, tests, docs): merges once CI passes.
+   - Every pull request gets an independent AI review (D-015).
+   - Payments, sign-in, permissions, customer data, database, server code and
+     configuration: also an approving review by a person before merge.
+   - Everything else (copy, layout, UI, tests, docs): merges once CI and the AI
+     review pass. `.github/CODEOWNERS` enforces the split.
 3. **Docs stay short.** This roadmap, `DECISIONS.md` and the API docs. No new status
    or recovery logs; progress shows in the milestones.
 4. **One open pull request per area at a time**, so work never needs rescuing
