@@ -104,7 +104,7 @@
 .quote-screen .estimate-row>span:last-child{white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
 .quote-screen .estimate-sum{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 0;font-weight:600}
 .quote-screen .estimate-sum strong{font-size:22px;font-variant-numeric:tabular-nums}
-.quote-screen .estimate-note,.quote-screen .estimate-source,.quote-screen .estimate-unavailable{font-size:13px;color:light-dark(#526776,#b8cbd7)}
+.quote-screen .estimate-note,.quote-screen .estimate-source,.quote-screen .estimate-fees,.quote-screen .estimate-unavailable{font-size:13px;color:light-dark(#526776,#b8cbd7)}
 .quote-screen .estimate-unavailable{font-size:15px;color:inherit;padding:8px 0}
 .quote-screen .estimate-source{margin-top:6px;padding:8px 10px;border-radius:8px;background:light-dark(#f4f7f9,#1f3142)}
 .quote-screen .decision-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
@@ -113,3 +113,4 @@
 .quote-screen .estimate-foot a{display:inline-block;min-height:44px;line-height:44px;color:light-dark(#175775,#b5e5ff)}
 
 @media(prefers-reduced-motion:reduce){.quote-screen .ev-scene,.quote-screen .tap-lesson,.quote-screen .tap-finger,.quote-screen .tap-ripple{animation:none}.quote-screen .scan-light{animation:none;top:40%}}
+.quote-screen .estimate-fees{margin:4px 0 0;text-align:right}

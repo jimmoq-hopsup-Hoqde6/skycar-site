@@ -4,7 +4,7 @@ import {
   FAMILIES, PART_OPTIONS, PDR_ONLY, VIEWS, areaName, homeView, parentPart, photoSteps, shapesFor,
 } from "../../src/domain/quoting/panels.ts";
 import {
-  EstimateInputError, PREVIEW_PRICING_VERSION, formatRange, previewEstimate, readEstimateRequest, readServiceEstimate,
+  EstimateInputError, PREVIEW_PRICING_VERSION, customerEstimate, formatRange, previewEstimate, readEstimateRequest, readServiceEstimate,
 } from "../../src/domain/quoting/estimate.ts";
 import { createEstimateProvider, estimateHandlers } from "../../src/server/quoting/estimate-http.ts";
 
@@ -111,8 +111,30 @@ test("the estimate endpoint returns the provider's estimate", async () => {
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "no-store");
   const body = await response.json();
-  assert.equal(body.data.low_cents, 60000);
+  // A$600 technician price + 15% fee + GST = A$759, the same figure the booking card would show (D-011).
+  assert.equal(body.data.low_cents, 75900);
+  assert.equal(body.data.high_cents, 88550);
+  assert.equal(body.data.basis, "customer_total");
+  assert.equal(body.data.lines[0].low_cents, 75900);
   assert.equal(seen.length, 1);
+});
+
+test("customers see the all-in price: technician price, 15% service fee, then GST on the whole", () => {
+  const technician = previewEstimate(readEstimateRequest({ areas: [area("front-whole"), area("left-quarter", { damage: "dent" })] }));
+  assert.equal(technician.basis, "technician");
+  assert.deepEqual([technician.low_cents, technician.high_cents], [100000, 130000]);
+  const customer = customerEstimate(technician);
+  assert.equal(customer.basis, "customer_total");
+  // $1,000 -> +$150 fee -> +$115 GST = $1,265 ; $1,300 -> $1,495 -> $1,644.50
+  assert.deepEqual([customer.low_cents, customer.high_cents], [126500, 164450]);
+  assert.deepEqual(customer.lines.map(line => [line.low_cents, line.high_cents]), [[88550, 101200], [37950, 63250]]);
+  assert.equal(customer.pricing_version, technician.pricing_version);
+  // Converting twice never adds the fee twice.
+  assert.deepEqual(customerEstimate(customer), customer);
+  // Parts left for a technician stay unpriced.
+  const handle = customerEstimate(previewEstimate(readEstimateRequest({ areas: [area("left-front-door", { parts: ["left-front-handle"] })] })));
+  assert.equal(handle.low_cents, null);
+  assert.equal(handle.lines[0].high_cents, null);
 });
 
 test("the estimate endpoint rejects bad input, other sites and oversized bodies", async () => {

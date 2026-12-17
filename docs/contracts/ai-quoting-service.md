@@ -64,13 +64,24 @@ private storage with short-lived links (see #204 and the handoff in `docs/ai-quo
 | Field | Rules |
 | --- | --- |
 | `status` | `estimated`, or `needs_review` when any part can't be priced confidently. |
-| `low_cents` / `high_cents` | Whole cents, low ≤ high. Both `null` only when `needs_review` and nothing is priced. |
+| `low_cents` / `high_cents` | Whole cents, low ≤ high, as the **technician's price before GST**. Both `null` only when `needs_review` and nothing is priced. |
 | `lines[]` | One or more lines per area. `panel` must be one the app sent. A line priced `null` shows as "Technician to price". |
 | `pricing_version` | Required. Saved with every job so results can be compared across model versions (#204). |
 | `estimate_id` | Optional. The service's own reference, saved with the job. |
 
 Any other status code, a timeout (10 s) or an answer that breaks these rules is treated as "no estimate":
 the app tells the customer a technician will price the job, and the customer can still send it out.
+
+## Prices: the service quotes like a technician, customers see the all-in price
+
+The service returns every figure as a technician would quote it: **before GST and without Skycar's fee**.
+Its training data (past quotes) is in that form, and keeping it that way means a change to Skycar's fee
+never means retraining the model.
+
+Before a customer sees anything, the app adds Skycar's 15% service fee and then GST on the whole, with
+the same maths as the booking card (`careJobPrice` in `src/domain/care/pricing.mjs`, decision D-011). The
+app's own answer marks this with `"basis": "customer_total"`, and the screen says "All fees and GST
+included". Example: a door the service prices at A$600–700 shows the customer A$759–886.
 
 ## Always preliminary
 

@@ -6,6 +6,7 @@
 // while the service is not connected.
 
 import { FAMILIES, areaName, isPart, parentPart } from "./panels.ts";
+import { careJobPrice } from "../care/pricing.mjs";
 
 export const DAMAGE_TYPES = ["scratch", "dent", "unsure"] as const;
 export type Damage = (typeof DAMAGE_TYPES)[number];
@@ -24,6 +25,11 @@ export type Estimate = Readonly<{
   /** "service" when the separate AI quoting service answered, "preview" for the stand-in. */
   source: "service" | "preview";
   preliminary: true;
+  /**
+   * "technician" while figures are the technician's price before GST (what the service and preview return).
+   * "customer_total" once Skycar's 15% service fee and GST are added (D-011): the only form customers see.
+   */
+  basis: "technician" | "customer_total";
 }>;
 
 /** Session storage key the quote screen uses to hand the selected damage to the repair request form. */
@@ -82,13 +88,33 @@ export function readServiceEstimate(body: unknown, request: EstimateRequest): Es
     status: body.status, currency: "AUD",
     low_cents: priced ? body.low_cents as number : null, high_cents: priced ? body.high_cents as number : null,
     lines, pricing_version: body.pricing_version, estimate_id: (body.estimate_id as string | undefined) ?? null,
-    source: "service", preliminary: true,
+    source: "service", preliminary: true, basis: "technician",
+  };
+}
+
+const customerCents = (technicianCents: number | null) =>
+  technicianCents === null ? null : technicianCents === 0 ? 0 : careJobPrice(technicianCents).total_cents;
+
+/**
+ * Turns a technician-price estimate into the all-in figure a customer would pay: the technician's price,
+ * plus Skycar's 15% service fee, plus GST on the whole (D-011, same maths as the booking card). The total
+ * range is converted from the technician totals, so it matches what the booking card would show.
+ */
+export function customerEstimate(estimate: Estimate): Estimate {
+  if (estimate.basis === "customer_total") return estimate;
+  return {
+    ...estimate,
+    low_cents: customerCents(estimate.low_cents),
+    high_cents: customerCents(estimate.high_cents),
+    lines: estimate.lines.map(line => ({ ...line, low_cents: customerCents(line.low_cents), high_cents: customerCents(line.high_cents) })),
+    basis: "customer_total",
   };
 }
 
 // ---------------------------------------------------------------------------------------------
 // Preview stand-in. Not the AI. Used only when the AI quoting service is not configured and the
-// app is not running in production. Figures are Marcel's typical 2026 quotes (AUD, as quoted);
+// app is not running in production. Figures are Marcel's typical 2026 quotes, treated as the
+// technician's price before GST; customerEstimate adds the service fee and GST before display;
 // parts with no figure are left for a technician to price instead of guessing.
 
 export const PREVIEW_PRICING_VERSION = "preview-2026-12";
@@ -130,7 +156,7 @@ export function previewEstimate(request: EstimateRequest): Estimate {
   return {
     status: unpriced ? "needs_review" : "estimated", currency: "AUD",
     low_cents: anyPriced ? low : null, high_cents: anyPriced ? high : null,
-    lines, pricing_version: PREVIEW_PRICING_VERSION, estimate_id: null, source: "preview", preliminary: true,
+    lines, pricing_version: PREVIEW_PRICING_VERSION, estimate_id: null, source: "preview", preliminary: true, basis: "technician",
   };
 }
 

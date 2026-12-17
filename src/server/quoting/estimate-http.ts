@@ -4,6 +4,7 @@
 import { isTrustedWriteOrigin } from "../http/request-origin.mjs";
 import {
   EstimateInputError,
+  customerEstimate,
   previewEstimate,
   readEstimateRequest,
   readServiceEstimate,
@@ -107,7 +108,8 @@ export function estimateHandlers({ requestEstimate }: { requestEstimate: Estimat
         let estimate: Estimate;
         try { estimate = await requestEstimate(input); }
         catch { throw new EstimateHttpError("ESTIMATE_UNAVAILABLE"); }
-        return json({ data: estimate }, 200);
+        // Customers only ever see the all-in price: technician price + 15% service fee + GST (D-011).
+        return json({ data: customerEstimate(estimate) }, 200);
       } catch (error) {
         const code: Code = error instanceof EstimateHttpError ? error.code : "INTERNAL_ERROR";
         const { status, message, retryable } = errors[code];
