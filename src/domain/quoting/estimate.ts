@@ -113,12 +113,15 @@ export function customerEstimate(estimate: Estimate): Estimate {
 
 // ---------------------------------------------------------------------------------------------
 // Preview stand-in. Not the AI. Used only when the AI quoting service is not configured and the
-// app is not running in production. Figures are Marcel's typical 2026 quotes, treated as the
-// technician's price before GST; customerEstimate adds the service fee and GST before display;
+// app is not running in production. Figures are Marcel's typical 2026 quotes as he sends them to
+// customers, which include GST (his quote emails say so). They are turned into the technician's
+// price before GST here, and customerEstimate then adds the service fee and GST before display;
 // parts with no figure are left for a technician to price instead of guessing.
 
-export const PREVIEW_PRICING_VERSION = "preview-2026-12";
-const dollars = (low: number, high: number) => [low * 100, high * 100] as const;
+export const PREVIEW_PRICING_VERSION = "preview-2026-12-exgst";
+/** A GST-inclusive dollar figure as quoted, in cents before GST (divide by 1.1, whole cents). */
+const exGst = (dollarsIncGst: number) => Math.round((dollarsIncGst * 100 * 10) / 11);
+const dollars = (low: number, high: number) => [exGst(low), exGst(high)] as const;
 const PREVIEW_RANGES: Record<string, Record<Damage, readonly [number, number]>> = {
   bumper: { scratch: dollars(420, 550), dent: dollars(420, 550), unsure: dollars(420, 550) },
   // A door scratch always means a full door repaint, so a dent adds little.

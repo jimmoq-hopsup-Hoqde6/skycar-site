@@ -59,16 +59,16 @@ test("preview estimate uses Marcel's typical quotes and adds A$300–500 per ext
   assert.equal(door.source, "preview");
   assert.equal(door.preliminary, true);
   assert.equal(door.pricing_version, PREVIEW_PRICING_VERSION);
-  assert.deepEqual([door.low_cents, door.high_cents], [60000, 70000]);
+  assert.deepEqual([door.low_cents, door.high_cents], [54545, 63636]); // A$600–700 as quoted, incl. GST
 
   const guardDent = previewEstimate(readEstimateRequest({ areas: [area("right-guard", { damage: "dent" })] }));
-  assert.deepEqual([guardDent.low_cents, guardDent.high_cents], [60000, 70000]);
+  assert.deepEqual([guardDent.low_cents, guardDent.high_cents], [54545, 63636]);
 
   const two = previewEstimate(readEstimateRequest({ areas: [area("front-whole"), area("left-quarter", { damage: "dent" })] }));
   assert.equal(two.status, "estimated");
   assert.equal(two.lines[0].label, "Left rear quarter panel"); // most expensive panel priced in full
-  assert.deepEqual([two.lines[1].low_cents, two.lines[1].high_cents], [30000, 50000]);
-  assert.deepEqual([two.low_cents, two.high_cents], [100000, 130000]);
+  assert.deepEqual([two.lines[1].low_cents, two.lines[1].high_cents], [27273, 45455]);
+  assert.deepEqual([two.low_cents, two.high_cents], [90909, 118182]);
 });
 
 test("parts without a typical quote are left for a technician instead of guessed", () => {
@@ -78,7 +78,7 @@ test("parts without a typical quote are left for a technician instead of guessed
   assert.equal(handle.lines[0].note, "A technician will price this part.");
   const mixed = previewEstimate(readEstimateRequest({ areas: [area("bonnet", { damage: "dent" }), area("rear-whole")] }));
   assert.equal(mixed.status, "needs_review");
-  assert.deepEqual([mixed.low_cents, mixed.high_cents], [42000, 55000]);
+  assert.deepEqual([mixed.low_cents, mixed.high_cents], [38182, 50000]);
 });
 
 test("service answers are checked before customers see them", () => {
@@ -111,23 +111,23 @@ test("the estimate endpoint returns the provider's estimate", async () => {
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "no-store");
   const body = await response.json();
-  // A$600 technician price + 15% fee + GST = A$759, the same figure the booking card would show (D-011).
-  assert.equal(body.data.low_cents, 75900);
-  assert.equal(body.data.high_cents, 88550);
+  // Quoted A$600 incl. GST = A$545.45 technician price; + 15% fee + GST = A$690, as the booking card would show (D-011).
+  assert.equal(body.data.low_cents, 69000);
+  assert.equal(body.data.high_cents, 80499);
   assert.equal(body.data.basis, "customer_total");
-  assert.equal(body.data.lines[0].low_cents, 75900);
+  assert.equal(body.data.lines[0].low_cents, 69000);
   assert.equal(seen.length, 1);
 });
 
 test("customers see the all-in price: technician price, 15% service fee, then GST on the whole", () => {
   const technician = previewEstimate(readEstimateRequest({ areas: [area("front-whole"), area("left-quarter", { damage: "dent" })] }));
   assert.equal(technician.basis, "technician");
-  assert.deepEqual([technician.low_cents, technician.high_cents], [100000, 130000]);
+  assert.deepEqual([technician.low_cents, technician.high_cents], [90909, 118182]);
   const customer = customerEstimate(technician);
   assert.equal(customer.basis, "customer_total");
-  // $1,000 -> +$150 fee -> +$115 GST = $1,265 ; $1,300 -> $1,495 -> $1,644.50
-  assert.deepEqual([customer.low_cents, customer.high_cents], [126500, 164450]);
-  assert.deepEqual(customer.lines.map(line => [line.low_cents, line.high_cents]), [[88550, 101200], [37950, 63250]]);
+  // $909.09 -> +$136.36 fee -> +$104.55 GST = $1,150 ; i.e. Marcel's $1,000–1,300 incl. GST plus Skycar's 15%
+  assert.deepEqual([customer.low_cents, customer.high_cents], [115000, 149500]);
+  assert.deepEqual(customer.lines.map(line => [line.low_cents, line.high_cents]), [[80499, 92000], [34500, 57500]]);
   assert.equal(customer.pricing_version, technician.pricing_version);
   // Converting twice never adds the fee twice.
   assert.deepEqual(customerEstimate(customer), customer);
