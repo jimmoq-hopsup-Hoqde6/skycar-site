@@ -93,6 +93,7 @@ with a reason, and a technician always confirms the final price.
 Until `QUOTING_SERVICE_URL` is set:
 
 - **Demo and staging:** the app shows a labelled *test preview* range from Marcel's typical 2026 quotes
-  (`previewEstimate` in `src/domain/quoting/estimate.ts`). Parts without a typical figure are left for a
+  (`previewEstimate` in `src/domain/quoting/estimate.ts`). Marcel's quotes include GST, so the preview
+  divides them by 1.1 to get the technician price first. A door quoted at A$600–700 shows the customer A$690–805. Parts without a typical figure are left for a
   technician to price.
 - **Production:** no estimate is shown. Nothing is invented.
