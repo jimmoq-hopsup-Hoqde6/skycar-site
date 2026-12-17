@@ -1,7 +1,8 @@
 "use client";
 
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { QUOTE_HANDOFF_KEY } from '@/domain/quoting/estimate';
 import { checkCoverage, isPostcodeShape, normalisePostcode, type CoverageOutcome } from '@/domain/care/coverage';
 import { guestReceipt } from '@/domain/care/guest.mjs';
 import type { SupportContact } from '@/domain/care/support-contact';
@@ -18,7 +19,16 @@ const windowLabels: Record<string, string> = {
   one_to_two_business_days: 'Within 1–2 business days',
   seven_to_fourteen_days: 'Within 7–14 days',
 };
-export function GuestRequestForm({ initialService = 'repair', supportContact = null }: { initialService?: 'repair' | 'cleaning'; supportContact?: SupportContact | null }) {
+export function GuestRequestForm({ initialService = 'repair', supportContact = null, fromQuote = false }: { initialService?: 'repair' | 'cleaning'; supportContact?: SupportContact | null; fromQuote?: boolean }) {
+  const description = useRef<HTMLTextAreaElement>(null);
+  // Arriving from the quote screen (#205): start the description with the damage the customer selected there.
+  useEffect(() => {
+    if (!fromQuote || !description.current || description.current.value) return;
+    try {
+      const handoff = JSON.parse(sessionStorage.getItem(QUOTE_HANDOFF_KEY) ?? 'null');
+      if (typeof handoff?.description === 'string') description.current.value = handoff.description.slice(0, 2000);
+    } catch { /* the customer can still describe the damage themselves */ }
+  }, [fromQuote]);
   const [step, setStep] = useState(0);
   const [photos,setPhotos] = useState<File[]>([]);
   const [preparing,setPreparing] = useState(false);
@@ -144,7 +154,7 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
       <fieldset data-step="0" hidden={step !== 0} disabled={busy || uncertain}><legend className="sr-only">Service and vehicle</legend>
         <div className="guest-service-options">{(['repair', 'cleaning'] as const).map(value => <label key={value} className="guest-service-choice"><input type="radio" name="service" value={value} checked={service === value} onChange={() => { serviceNow.current = value; setService(value); clearArea(); }}/><AppIcon name={value === 'repair' ? 'garage' : 'care'}/><strong>{value === 'repair' ? 'Repair' : 'Cleaning'}</strong><span>{value === 'repair' ? 'Scratches & dents' : 'Detail & refresh'}</span><span className="guest-choice-check"><AppIcon name="check"/></span></label>)}</div>
         <div className="booking-vehicle-choice"><div><p className="eyebrow">CHOOSE YOUR CAR</p><strong>Enter your car below</strong><span>Get started without an account</span></div><Link href="/care/request/garage"><AppIcon name="garage"/><strong>Choose from Garage</strong><span>Use a saved vehicle · sign-in required</span></Link></div><label className="care-field">Your car<input name="vehicle" required minLength={3} maxLength={160} placeholder="Make, model and year" autoComplete="off"/></label>
-        <label className="care-field">What would you like done?<textarea name="description" required minLength={10} maxLength={2000} rows={4} placeholder={service === 'repair' ? 'e.g. A scratch on the rear bumper and a small dent on the door.' : 'e.g. A full interior clean and an exterior detail.'}/></label>
+        <label className="care-field">What would you like done?<textarea ref={description} name="description" required minLength={10} maxLength={2000} rows={4} placeholder={service === 'repair' ? 'e.g. A scratch on the rear bumper and a small dent on the door.' : 'e.g. A full interior clean and an exterior detail.'}/></label>
         <DamagePhotos files={photos} disabled={busy || uncertain} onChange={setPhotos} onProcessing={setPreparing}/><label className="care-field">When suits you?<select name="preferred_window" defaultValue="flexible"><option value="flexible">I’m flexible</option><option value="one_to_two_business_days">Within 1–2 business days</option><option value="seven_to_fourteen_days">Within 7–14 days</option></select></label><p className="care-help">Your preferred timing helps us review the request in Australia/Adelaide. It isn’t a reserved appointment.</p>
       </fieldset>
       <fieldset data-step="1" hidden={step !== 1} disabled={busy || uncertain || checking}><legend className="sr-only">Service area</legend><label className="care-field">Suburb<input name="suburb" required minLength={2} maxLength={100} placeholder="Your service suburb" autoComplete="address-level2"/></label><label className="care-field">Postcode<input ref={postcodeInput} name="postcode" required pattern="[0-9]{4}" maxLength={4} inputMode="numeric" placeholder="4-digit postcode" autoComplete="postal-code" onChange={clearArea} aria-invalid={postcodeError} aria-describedby={postcodeError ? 'guest-postcode-error' : undefined}/></label>{postcodeError && <CoveragePostcodeError id="guest-postcode-error"/>}{coverage && step === 1 && <CoverageNotice outcome={coverage} contact={supportContact} busy={checking} onRetry={() => void gateArea()} onChangePostcode={() => postcodeInput.current?.focus()}/>}<div className="guest-trust-note"><AppIcon name="shield"/><p>We’ll confirm coverage before arranging your service.</p></div></fieldset>

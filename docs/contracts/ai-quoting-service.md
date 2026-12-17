@@ -1,0 +1,87 @@
+# AI quoting service contract
+
+Issues: #205 (customer quote screen), #203 (AI estimate for customers and technicians). Parent: #172.
+
+The AI quoting service is a **separate service**. It is not part of the Skycar app and does not need
+access to the app's code, database or customers. The app talks to it in exactly one place:
+
+```
+Customer's phone ──► Skycar app  POST /api/v1/quoting/estimates ──► AI quoting service  POST {QUOTING_SERVICE_URL}/v1/estimates
+                    (checks input, keeps the key secret)            (prices the selected damage)
+```
+
+The browser never calls the service directly. The app holds the service address and key on the server
+(`QUOTING_SERVICE_URL`, `QUOTING_SERVICE_KEY`), checks the customer's input before sending it, and checks
+the service's answer before a customer sees it. Anyone can improve the pricing model behind the service
+without changing the app, as long as this contract stays the same.
+
+## Request: app → service
+
+`POST {QUOTING_SERVICE_URL}/v1/estimates`, `Content-Type: application/json`,
+`Authorization: Bearer {QUOTING_SERVICE_KEY}` (when a key is set).
+
+```json
+{
+  "areas": [
+    { "panel": "left-front-door", "parts": ["left-front-door", "left-mirror"], "damage": "scratch", "photos": 2 },
+    { "panel": "rear-whole", "parts": ["rear-whole"], "damage": "unsure", "photos": 1 }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `panel` | Parent panel key from `src/domain/quoting/panels.ts` (left/right are from the driver's seat). |
+| `parts` | Parts selected under that panel, e.g. a door with its mirror cap or handle. Always includes at least one. |
+| `damage` | `scratch`, `dent` or `unsure`. |
+| `photos` | How many photos the customer took of this area (1–3). |
+
+1–12 areas. The same panel can appear twice when the customer marks two separate marks on it.
+
+**Not sent:** photos, customer name, phone, email, address, number plate or vehicle. Photos stay on the
+customer's device on this screen. Sending photos to the service is a later step and must go through
+private storage with short-lived links (see #204 and the handoff in `docs/ai-quoting/`).
+
+## Response: service → app
+
+`200 OK`:
+
+```json
+{
+  "status": "estimated",
+  "currency": "AUD",
+  "low_cents": 90000,
+  "high_cents": 125000,
+  "pricing_version": "ridge-2026-12-a",
+  "estimate_id": "est_7Q2…",
+  "lines": [
+    { "panel": "left-front-door", "label": "Left front door · Door + Mirror cap", "low_cents": 60000, "high_cents": 75000, "note": null },
+    { "panel": "rear-whole", "label": "Rear bumper · full width", "low_cents": 30000, "high_cents": 50000, "note": "Extra panel on the same job" }
+  ]
+}
+```
+
+| Field | Rules |
+| --- | --- |
+| `status` | `estimated`, or `needs_review` when any part can't be priced confidently. |
+| `low_cents` / `high_cents` | Whole cents, low ≤ high. Both `null` only when `needs_review` and nothing is priced. |
+| `lines[]` | One or more lines per area. `panel` must be one the app sent. A line priced `null` shows as "Technician to price". |
+| `pricing_version` | Required. Saved with every job so results can be compared across model versions (#204). |
+| `estimate_id` | Optional. The service's own reference, saved with the job. |
+
+Any other status code, a timeout (10 s) or an answer that breaks these rules is treated as "no estimate":
+the app tells the customer a technician will price the job, and the customer can still send it out.
+
+## Always preliminary
+
+The app labels every figure as a **preliminary estimate**. Technicians confirm it or send their own price
+with a reason, and a technician always confirms the final price.
+
+## Without the service
+
+Until `QUOTING_SERVICE_URL` is set:
+
+- **Demo and staging:** the app shows a labelled *test preview* range from Marcel's typical 2026 quotes
+  (`previewEstimate` in `src/domain/quoting/estimate.ts`). Parts without a typical figure are left for a
+  technician to price.
+- **Production:** no estimate is shown. Nothing is invented.
