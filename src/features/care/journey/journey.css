@@ -524,3 +524,6 @@
 /* D-014 staff refund confirmation. */
 .care-check { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; line-height: 1.5; }
 .care-check input { margin-top: 4px; }
+
+.technician-profile-link { color: var(--accent); text-underline-offset: 4px; font-size: 14px; overflow-wrap: anywhere; }
+.technician-review-link { margin-top: 8px; }
