@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skycar · Bumper and guard reference</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="garage.css">
+<link rel="stylesheet" href="repair.css">
+<style>
+#skycar .wrap{max-width:660px} #skycar #mygarage{width:auto;padding:8px;margin:0}
+#skycar .topline{justify-content:space-between}#skycar .brand{margin-right:auto}
+#skycar .repairThumb{background:#1a3756}
+#skycar .repairThumb span{color:white}
+#skycar .repairViewer img[hidden],#skycar img[hidden]{display:none!important}
+#skycar .repairThumb img[hidden]+span{background:none;position:static;display:block;padding:8px}
+#skycar .repairThumb img[hidden]+span:after{content:" · Photo withheld";display:block;font-weight:400;color:#b6eeff}
+</style>
+</head>
+<body id="skycar">
+<header><div class="topline wrap"><strong class="brand">SKYCAR</strong><button id="reset" class="link">Restart</button><button id="mygarage">My Garage</button></div></header>
+<main class="wrap">
+<nav id="trail" aria-label="Booking progress"></nav>
+<section id="pick">
+<h1>Bumper and guard</h1>
+<p>Try the three repair choices, then follow a simulated booking through to the bill. This public example uses captions for private photos.</p>
+<button class="cta" id="realRepair">Compare repair options</button>
+</section>
+<section id="next" hidden aria-live="polite"></section>
+<footer>Development example · No real payments or bookings</footer>
+</main>
+<script src="example.js"></script>
+<script src="pricing.js"></script>
+<script src="account.js"></script>
+<script src="pdf.js"></script>
+<script src="repair-pricing.js"></script>
+<script src="repair-case.js"></script>
+</body>
+</html>

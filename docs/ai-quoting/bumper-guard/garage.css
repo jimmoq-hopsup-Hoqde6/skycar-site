@@ -1,0 +1,180 @@
+body.closed{overflow:hidden;background:#030b16}
+#garage{position:fixed;inset:0;z-index:99;color:white;background:radial-gradient(ellipse at center,#0d2746,#020914 77%);isolation:isolate;overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none}
+.studio{position:absolute;left:50%;top:50%;width:min(139vw,124dvh);aspect-ratio:1.5;transform:translate(-50%,-50%);mask-image:linear-gradient(transparent,#000 17%,#000 82%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-composite:intersect}
+.studio img{width:100%}
+.bay{position:absolute;inset:0;clip-path:polygon(16% 7%,84% 7%,84% 65%,77% 65%,77% 51%,75% 46%,72% 44%,75% 41%,75% 38%,70% 37%,68% 39%,65% 28%,60% 27%,40% 27%,35% 28%,32% 39%,30% 37%,25% 38%,25% 41%,28% 44%,25% 46%,23% 51%,23% 65%,16% 65%);background:radial-gradient(ellipse at 50% 53%,white 6%,#a2e7ff 28%,#2683cc 44%,#031023 70%)}
+.shutter{position:absolute;inset:0 0 34%;background:url(garage.webp) center top/100% auto no-repeat;box-shadow:0 2px 8px white}
+.signature,.startpad{position:absolute;left:0;width:100%;display:flex;align-items:center;flex-direction:column}
+.signature{top:clamp(6%,calc(43% - 25vw),20%);text-shadow:0 2px 10px #020919}
+#garage .brand{font:italic 800 clamp(29px,min(8.1vw,5.6dvh),62px)/1 Arial,sans-serif;letter-spacing:.21em;gap:.35em;filter:drop-shadow(0 3px 15px #092640)}
+#garage .brand svg{width:1.6em;height:1em;filter:drop-shadow(0 0 16px #63e4ff66)}
+.signature span{font-size:clamp(12px,1.75dvh,16px);letter-spacing:.29em;text-transform:uppercase;color:#c7e2fa;margin-top:1.1em;font-weight:500}
+.startpad{bottom:max(4.3%,env(safe-area-inset-bottom));gap:7px}
+#openGarage,#sound{display:flex;align-items:center;justify-content:center;gap:12px;border-radius:44px;border:0}
+#openGarage{background:linear-gradient(108deg,#b6ffff,#74d5fa);color:#02192a;box-shadow:0 0 36px #50caff3b,0 6px 18px #0006;min-height:58px;width:min(76vw,304px);font-size:18px;letter-spacing:-.02em}
+#sound{background:transparent;color:#d5e6fc;font-size:14px;font-weight:450;gap:7px}
+#sound[aria-pressed=true] .quiet,#sound[aria-pressed=false] .waves{display:none}
+.lifting .shutter{transform:translateY(-101%);transition:transform .58s cubic-bezier(.23,.57,.3,1)}
+.lifting .signature,.lifting .startpad{opacity:0;transition:opacity .16s}
+#garage.lifting{animation:lift .78s both;pointer-events:none}
+@keyframes lift{0%{transform:translateY(0)}20%{transform:translateY(-1%)}100%{transform:translateY(-103%)}}
+.lifting .studio{animation:light .68s both}
+@keyframes light{0%{filter:brightness(1)}18%{filter:brightness(1.45)}38%{filter:brightness(1)}100%{filter:brightness(1.21)}}
+@media(max-aspect-ratio:4/5){.startpad{bottom:8%}.signature{top:15%}.studio{width:144vw}}
+@media(max-height:550px){.startpad{bottom:2%;flex-direction:row;justify-content:center}#openGarage{min-height:44px;width:223px;font-size:16px}.signature span{display:none}.signature{top:4%}.studio{width:115dvh}}
+#home{margin:0;padding:0;border:none;background:none}
+#skycar .topline{height:64px}
+#skycar header{background:#061627}
+#skycar .models button{flex-direction:column;gap:4px;padding:6px 1px}
+#skycar .models img{width:clamp(48px,15vw,94px)}
+#skycar .models{gap:6px}
+#skycar .models button:first-child{white-space:nowrap}
+#skycar .wrap{max-width:1080px}
+#skycar nav{margin:20px 0 26px}
+#skycar h1{font-size:clamp(1.85rem,3.6vw,2.65rem)}
+#skycar .cta{border-radius:16px}
+#skycar .split{grid-template-columns:1.45fr 1fr}
+#skycar .stage{isolation:isolate}
+.hint{position:absolute;pointer-events:none;left:38%;top:50%;color:white;opacity:1;transition:opacity .25s}
+.hint:before{position:absolute;content:"";width:32px;height:32px;left:-16px;top:-16px;background:#087ffbaa;border:2px solid white;border-radius:50%;animation:ripple 2s infinite}
+.hint svg{position:absolute;left:-13px;top:-6px;filter:drop-shadow(0 2px 5px #05245277);animation:point 2s infinite;transform-origin:30% 0}
+.hint span{position:absolute;top:26px;left:23px;border-radius:30px;padding:6px 13px;background:#051a32ed;font-size:14px;white-space:nowrap;box-shadow:0 3px 10px #0002}
+.used .hint{opacity:0}
+@keyframes ripple{0%,42%{transform:scale(.25);opacity:0}50%{opacity:1}90%,100%{opacity:0;transform:scale(1.7)}}
+@keyframes point{0%,100%{transform:translate(6px,6px)}45%,55%{transform:scale(.84)}}
+#skycar .spin span{display:inline}
+#frontcard{margin-bottom:17px}
+#frontcard p{margin:6px 0 13px;font-size:15px}
+.example{position:relative;overflow:hidden;border-radius:14px}
+.example img{width:100%;height:clamp(142px,23vh,226px);background:#eff4fa;object-fit:contain}
+.example small{position:absolute;bottom:8px;left:9px;color:white;background:#071b30dc;border-radius:6px;padding:3px 9px;font-size:12px}
+#skycar #frontcard .cta{margin-top:12px}
+#skycar #sample{margin:0;padding-top:15px}
+#skycar #sample .row{gap:12px}
+#skycar #sample .cta{margin-top:14px;background:#e7f2ff;color:#064eb8}
+#details{border-top:1px solid #dee7f0;padding-top:16px}
+#skycar #frontcard .row{justify-content:start}
+#frontcard .row img{width:86px;height:75px;border-radius:12px}
+#frontcard .link{min-height:34px}
+#skycar .options{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}
+#skycar .options b{font-size:16px;white-space:nowrap}
+#skycar .options button{padding:13px 4px}
+#skycar .line{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:15px;padding:0;border:none;background:transparent;width:100%;text-align:left}
+.line .thumb{width:92px;height:95px}
+.line small{font-weight:400}.line strong{color:#075ed2;display:block;margin-top:3px;font-size:19px}
+.line .edit{color:#1462c7;font-weight:550;font-size:14px}
+#skycar .line h2{font-size:1.16rem}
+#skycar .summary .amount{font-size:clamp(22px,5vw,29px);white-space:nowrap}
+#skycar .summary{background:linear-gradient(110deg,#06192d,#103358)}
+#skycar .summary .cta{background:linear-gradient(110deg,#abfff7,#7edcff)}
+#skycar .summary+.box{margin-top:14px}
+#skycar .entry .row{align-items:center}
+#skycar .cta:disabled{opacity:.47}
+.compare{margin:14px 0 0}.compare img{width:100%;border-radius:12px}.compare .captions{display:flex;font-size:14px;margin:10px 0 5px}.captions b{flex:1}
+#skycar details summary{color:#075cca;cursor:pointer;font-size:15px;font-weight:600;padding:10px 0}
+#skycar .compare .explain{margin-top:9px}
+.saving{color:#92f6e4!important;font-weight:600}
+#skycar .line:focus-visible{outline-offset:5px}
+#skycar #next>.summary{margin-bottom:16px}
+#skycar .divider b:last-child{white-space:nowrap}
+#skycar .divider{flex-wrap:wrap}
+#skycar .entry label{display:block;margin:12px auto 0;font-size:14px}
+#skycar .entry select{margin-top:4px}
+#skycar .gallery{display:flex;gap:6px;overflow:auto}.gallery img{height:82px;width:100px;border-radius:9px}
+#skycar .gallery button{padding:2px}
+@media(max-width:850px){#skycar .split{grid-template-columns:1fr}#skycar .wrap{max-width:620px}#skycar nav{margin:14px 0 20px}#skycar .topline{height:56px}#skycar .models{padding:7px}#skycar .spin span{font-size:12px}#skycar .tag{padding-left:10px}#skycar #frontcard .example img{height:156px}#skycar #sample .cta{min-height:48px}}
+@media(max-width:390px){#skycar .models button{font-size:13px}#skycar .spin span{display:none}#skycar .line{grid-template-columns:75px 1fr;gap:11px}.line .thumb{width:75px;height:86px}}
+@media(prefers-reduced-motion:reduce){#garage.lifting{animation:quickFade .14s both}.hint svg,.hint:before,.lifting .studio{animation:none}}
+#skycar dialog{border:0;border-radius:24px;color:var(--ink);width:min(92%,460px);padding:26px;box-shadow:0 24px 60px #05163144}
+#skycar dialog::backdrop{background:#001429a8;backdrop-filter:blur(5px)}
+#skycar dialog .history{border-radius:15px;padding:15px;background:#eff6fb;margin:12px 0}
+#skycar dialog .link{margin-top:8px}
+#skycar #mygarage{margin-left:auto}#skycar #reset{margin-left:10px}
+@media(max-width:420px){#skycar .topline{gap:7px}#skycar #reset{margin-left:5px}#skycar .brand{font-size:15px;letter-spacing:2px}#skycar header .link{font-size:13px}}
+@media(max-width:355px){#skycar header .brand svg{display:none}}
+#skycar #reset{margin-left:auto}
+#skycar #mygarage{margin:0 0 0 6px;display:flex;align-items:center;justify-content:center;color:#a3f2ff;border:1px solid #375269;background:#12283c;border-radius:14px;gap:9px;font-size:14px;padding:8px 13px}
+#skycar dialog{max-height:91dvh;overscroll-behavior:contain}
+#skycar dialog>h2{font-size:1.65rem}
+#skycar dialog p{margin:7px 0 17px}
+.previewCar{overflow:hidden;border-radius:18px;background:linear-gradient(125deg,#071b2e,#153654);color:white}
+.garagePic{position:relative;background:#d4dae2}
+.garagePic img{height:clamp(125px,22dvh,198px);width:100%;object-fit:contain}
+.garagePic span{position:absolute;top:9px;left:10px;background:#001326cc;color:white;font-weight:600;font-size:12px;padding:3px 9px;border-radius:30px}
+.garageText{padding:14px 17px}.garageText small{color:#bfe4ff}
+.agenda{display:flex;justify-content:space-between;gap:12px;margin:18px 0 10px}
+.agenda section:last-child{text-align:right}
+#skycar dialog .add{font-size:14px;border-style:solid}
+@media(max-width:540px){#skycar #mygarage span{display:none}#skycar #mygarage{padding:8px;width:44px}}
+.wheel{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}
+.wheel div{position:absolute;inset:0;backface-visibility:hidden;overflow:hidden;background:#d4d9e0}
+.wheel img{width:100%;height:100%}
+#skycar .stage{background:radial-gradient(ellipse,#a9b6c8,#e2e6ec)}
+#skycar .glass{z-index:2}
+#skycar .person{padding:17px 21px}
+.person .row>div{flex:1}
+.person strong{font-size:22px;letter-spacing:-.04em}
+.avatar{display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#133454,#1269a9);color:white;font-weight:650;width:46px;height:46px}
+.person:nth-of-type(3) .avatar{background:linear-gradient(140deg,#175b66,#159686)}
+.person:nth-of-type(4) .avatar{background:linear-gradient(140deg,#312e60,#6d7597)}
+.stats{font-size:15px;margin-top:12px;color:#415364}.stats b{color:#955300}
+#skycar .request{padding:14px 16px;background:#e4effb}
+#skycar .history{margin-top:14px}
+.pulse{width:18px;height:18px;background:#096dec;border-radius:50%;margin:12px 8px 24px;animation:beacon 1.2s infinite}
+.pulse.done{background:#058e78;animation:none}
+@keyframes beacon{to{box-shadow:0 0 0 16px #0c84ff00}from{box-shadow:0 0 0 0 #0c84ff55}}
+@media(max-width:500px){#skycar .person{padding:16px}.person h2{font-size:17px}.person strong{font-size:19px}.stats{font-size:14px}.person .row{gap:8px}.avatar{width:36px;height:36px;font-size:14px}}
+/* Only the roller shutter moves behind the stationary car. */
+.bay{opacity:0}
+.lifting .bay{animation:enterbay .14s both}
+@keyframes enterbay{to{opacity:1}}
+.shutter{background:linear-gradient(90deg,#010712 14%,transparent 42%,#5dbaff29 50%,transparent 58%,#010712 86%),repeating-linear-gradient(to bottom,#020b17 0%,#14344e 1.15%,#376689 1.42%,#0b2034 1.68%,#010712 2.55%);border-bottom:3px solid #bff5ff}
+#garage:not([hidden])~#booking{pointer-events:none}
+
+#skycar #garage .signature .brand{font:italic 800 clamp(29px,min(8.1vw,5.6dvh),62px)/1 Arial,sans-serif;letter-spacing:.21em;gap:.35em}
+#skycar #garage .signature .brand svg{display:block;width:1.6em;height:1em}
+#skycar .agenda section:last-child{white-space:nowrap}
+#skycar .garageText small{font-size:13px}
+#skycar .stage.used .spin span{display:none}
+.audioRow{display:flex;align-items:center;justify-content:center}
+#garage #listen{background:none;color:#d9f7ff;border:0;font-size:14px;min-width:115px;font-weight:550}
+#garage #sound{min-width:110px;gap:6px}
+.audioRow:before{content:"";height:16px;width:1px;background:#7f9eb5aa;order:1}
+#sound{order:2}.soundStatus a{color:inherit;font-size:14px}.soundStatus:empty{display:none}
+.replayRow{text-align:center;margin:-18px 0 22px}
+@media(max-height:550px){#garage .startpad{flex-wrap:wrap;gap:0}#garage #openGarage{width:min(46vw,220px)}#garage #listen,#garage #sound{padding:6px;min-width:auto}}
+#garage .tagline{font-size:clamp(14px,min(4vw,2.3dvh),23px);font-weight:500;letter-spacing:.12em;text-transform:none;white-space:nowrap}
+.tagline i{display:inline-block;font-style:normal}
+.tagline i+i{margin-left:.3em}
+@media(prefers-reduced-motion:no-preference){
+ #garage.lifting .signature{transition:opacity .18s .12s}
+ #garage .signature .tagline i{animation-duration:.46s;animation-fill-mode:both}
+ #garage.chiming .tagline i{animation-name:glint}
+ #garage .tagline i:nth-child(2){animation-delay:.29s}
+ #garage .tagline i:nth-child(3){animation-delay:.66s}
+ @keyframes glint{0%{opacity:0;transform:translateY(4px)}100%{opacity:1;color:#c7e2fa;transform:translateY(0)}32%{opacity:1;color:#fff;text-shadow:0 0 12px #5ffaff,0 0 25px #009dff;transform:translateY(-2px)}}
+}
+#garage.waiting .tagline{visibility:hidden}
+#garage.tapNeeded #listen{color:#a6faff;background:#8bebff12;border-radius:24px}
+#present{position:fixed;inset:0;display:grid;place-items:center;z-index:100;background:radial-gradient(ellipse at center,#0e2a47,#020914 75%)}
+#launch{color:#04172b;background:linear-gradient(110deg,#baffff,#83d9ff);padding:18px 36px;border:0;border-radius:40px;font-size:18px}
+#skycar .scheduleModes{display:grid;gap:10px}
+#skycar .scheduleModes button{padding:14px 38px 14px 15px;position:relative;text-align:left;font-weight:400}
+#skycar .scheduleModes button:after{content:"";width:16px;height:16px;border-radius:50%;border:2px solid #b4c4d7;position:absolute;right:13px;top:17px}
+#skycar .scheduleModes button[aria-pressed=true]{color:#064eb8;background:#edf6ff;box-shadow:0 0 0 1px #0862dc inset}
+#skycar .scheduleModes button[aria-pressed=true]:after{border-color:#0862dc;background:#0862dc;box-shadow:inset 0 0 0 3px white}
+.techPrice{font-size:19px;margin-bottom:18px}
+.calendar{padding-top:16px}
+#serviceDate{display:block;width:100%;min-width:0;max-width:100%;font:inherit;color:var(--ink);background:white;border:1px solid #b4c4d7;border-radius:12px;min-height:48px;margin:7px 0 14px;padding:9px 12px;appearance:none}
+body.closed:has(#garage.lifting){background:#f5f8fb}
+
+@keyframes quickFade{to{opacity:0}}
+.booting #present,.booting #garage .startpad{visibility:hidden}
+#garage #listen:active,#garage #sound:active,#launch:active,#openGarage:active{transform:scale(.96);filter:brightness(1.22)}
+#garage.lifting .startpad{transform:scale(.98);transition:opacity .15s,transform .15s}
+@media(prefers-reduced-motion:no-preference){
+ #garage.arriving:not(.lifting) .signature{animation:logoIn .36s ease-out both}
+ #garage.arriving:not(.lifting) .studio{animation:lightsOn .65s ease-out both}
+ @keyframes logoIn{from{opacity:.4;transform:translateY(6px)}to{opacity:1;transform:none}}
+ @keyframes lightsOn{from{filter:brightness(.6)}to{filter:brightness(1)}}
+}
