@@ -7,7 +7,7 @@ import {FriendCode} from '@/features/referrals/friend-code';
 import {VoucherCode} from '@/features/vouchers/voucher-code';
 import {api,money,type Journey,type JourneyPayment} from './types';
 
-export function JourneyPayment({id,account,payment,confirmed,totalCents,credit,friendCodes,giftVouchers,protection,onChanged}:{id:string;protection:ReactNode;credit:NonNullable<Journey['credit']>|null;friendCodes:boolean;giftVouchers:boolean;confirmed:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
+export function JourneyPayment({id,account,payment,confirmed,reported,totalCents,credit,friendCodes,giftVouchers,protection,onChanged}:{id:string;protection:ReactNode;credit:NonNullable<Journey['credit']>|null;friendCodes:boolean;giftVouchers:boolean;confirmed:boolean;reported:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
  const [phase,setPhase]=useState<'idle'|'starting'|'open'|'confirming'>('idle');
  const [error,setError]=useState<string|null>(null);
  const mountRef=useRef<HTMLDivElement>(null);const checkoutRef=useRef<EmbeddedCheckout|null>(null);
@@ -52,7 +52,7 @@ export function JourneyPayment({id,account,payment,confirmed,totalCents,credit,f
  if(payment.status==='held')return <section className="journey-panel journey-payment journey-payment-held" aria-label="Payment">
   <p className="eyebrow">{confirmed?'PAYMENT RECEIVED':'PAYMENT HELD BY SKYCAR'}</p><h2>{payment.amount_cents?`You’ve paid ${money(payment.amount_cents)}`:'Paid with your gift voucher'}</h2>
   <CreditLines credit={credit} paid/>
-  <p>{confirmed?'You’ve confirmed the work. No further payment is needed.':'Skycar holds your payment until you and your technician confirm the work and there are no open issues.'}</p>
+  <p>{confirmed&&reported?'You don’t pay anything more while the problem is put right.':confirmed?'You’ve confirmed the work. No further payment is needed.':'Skycar holds your payment until you and your technician confirm the work and there are no open issues.'}</p>
  </section>;
  if(payment.status==='refunding')return <section className="journey-panel journey-payment" aria-label="Payment">
   <p className="eyebrow">REFUND IN PROGRESS</p><h2>{payment.amount_cents?`Skycar is refunding ${money(payment.amount_cents)}`:'Skycar is refunding your booking'}</h2>
