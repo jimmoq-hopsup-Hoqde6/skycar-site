@@ -189,11 +189,11 @@ before(() => {
     '20261230090000_care_saved_technicians.sql',
     '20270102090000_care_arrival_photos.sql',
     '20270103090000_business_accounts.sql',
-    '20270108090000_care_technician_trips.sql',
     '20270104080000_care_credits.sql',
     '20270104090000_care_gift_vouchers.sql',
     '20270105090000_care_referrals.sql',
     '20270106090000_care_rain_alerts.sql',
+    '20270108090000_care_technician_trips.sql',
     '20270111090000_care_owner_dashboard.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
