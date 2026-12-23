@@ -2,6 +2,7 @@
 // The browser never talks to the service directly, so its address and key stay on the server.
 
 import { isTrustedWriteOrigin } from "../http/request-origin.mjs";
+import { serviceEndpoint } from "./service-endpoint.ts";
 import {
   EstimateInputError,
   customerEstimate,
@@ -73,13 +74,9 @@ export function createEstimateProvider({ serviceUrl, serviceKey, environment = "
     if (environment === "production") return async () => { throw new Error("AI quoting service is not configured"); };
     return async input => previewEstimate(input);
   }
-  let base: URL;
-  try { base = new URL(serviceUrl); } catch { return async () => { throw new Error("QUOTING_SERVICE_URL is not a URL"); }; }
-  if (base.protocol !== "https:" && !(environment === "demo" && ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname))) {
-    // Fail closed per request rather than crash the app at start-up.
-    return async () => { throw new Error("QUOTING_SERVICE_URL must use HTTPS"); };
-  }
-  const endpoint = new URL("v1/estimates", base.href.endsWith("/") ? base : `${base.href}/`);
+  let endpoint: URL;
+  // Fail closed per request rather than crash the app at start-up.
+  try { endpoint = serviceEndpoint(serviceUrl, "v1/estimates", environment); } catch (error) { return async () => { throw error; }; }
   return async input => {
     const response = await fetcher(endpoint, {
       method: "POST",

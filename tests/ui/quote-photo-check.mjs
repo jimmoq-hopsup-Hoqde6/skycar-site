@@ -1,0 +1,88 @@
+// A photo added on the quote screen is checked straight away and the damage is ringed on it. The quoting service is a
+// stand-in on this computer, so no photo leaves it and no AI is used.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+const mark = (ring, extra = {}) => ({ ring, kind: 'scratch', size: '5_to_15cm', paint: 'surface_only', place: 'flat', sure: true, similar: { jobs: 0, low_cents: null, high_cents: null }, ...extra });
+const answers = {
+  'front-right-bumper': { status: 'found', retake_reason: null, marks: [mark({ cx: 0.18, cy: 0.16, rx: 0.14, ry: 0.1 }, { similar: { jobs: 4, low_cents: 38000, high_cents: 50000 } })] },
+  'left-front-door': { status: 'retake', retake_reason: 'too_dark', marks: [] },
+};
+const scans = [];
+const service = createServer(async (request, response) => {
+  const chunks = []; for await (const chunk of request) chunks.push(chunk);
+  const body = JSON.parse(Buffer.concat(chunks).toString());
+  if (request.url !== '/v1/photos/scan') return response.writeHead(503).end();
+  scans.push({ ...body, key: request.headers.authorization });
+  const answer = answers[body.panel];
+  if (!answer) return response.writeHead(503).end();
+  response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ...answer, scan_version: 'test', library_version: 'test', scan_id: 'scan_test' }));
+}).listen(0, '127.0.0.1');
+await once(service, 'listening');
+
+const start = async (port, extra) => {
+  const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '-p', String(port)], { stdio: 'ignore', env: { ...process.env, SKYCAR_ENV: 'demo', ...extra } });
+  const origin = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 150; i++) {
+    try { if ((await fetch(origin, { signal: AbortSignal.timeout(1000) })).ok) return { server, origin }; } catch {}
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  server.kill('SIGTERM');
+  throw new Error('test server must start');
+};
+const servers = [];
+let browser;
+try {
+  const on = await start(3208, { QUOTING_SERVICE_URL: `http://127.0.0.1:${service.address().port}`, QUOTING_SERVICE_KEY: 'test-key', QUOTING_PHOTO_SCAN: 'on' }); servers.push(on.server);
+  const off = await start(3209, { QUOTING_PHOTO_SCAN: '' }); servers.push(off.server);
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  const open = async origin => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    page.setDefaultTimeout(10000);
+    await page.goto(`${origin}/care/quote`);
+    return page;
+  };
+  const add = async (page, panel) => {
+    await page.locator('label', { hasText: 'Panel or area' }).locator('select').selectOption(panel);
+    await page.locator('.photo-box').click();
+    const notice = await page.locator('.scan-notice').count();
+    await page.locator('.cam-library input').setInputFiles('public/images/quote-sample-scratch.webp');
+    return notice;
+  };
+
+  const page = await open(on.origin);
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  assert.equal(await add(page, 'front-right-bumper'), 1, 'the customer is told before a photo is sent');
+  await page.getByText('We ringed a scratch. It’s similar to 4 past repairs.').waitFor();
+  const [photo, ring] = await Promise.all(['.ringed img', '.ringed .ring'].map(part => page.locator(part).boundingBox()));
+  const near = (actual, wanted) => assert.ok(Math.abs(actual - wanted) < 5, `${actual} should be near ${wanted}`);
+  near(ring.x + ring.width / 2, photo.x + photo.width * 0.18); near(ring.y + ring.height / 2, photo.y + photo.height * 0.16);
+  near(ring.width, photo.width * 0.28); near(ring.height, photo.height * 0.2);
+  if (process.env.EVIDENCE) await page.locator('.guide').screenshot({ path: `${process.env.EVIDENCE}-ring.png` });
+  await add(page, 'left-front-door'); await page.getByText('This photo looks dark.').waitFor();
+  await add(page, 'bonnet'); await page.getByText('We couldn’t check this photo.').waitFor();
+  assert.deepEqual(scans.map(scan => scan.panel), ['front-right-bumper', 'left-front-door', 'bonnet']);
+  assert.equal(scans[0].key, 'Bearer test-key');
+  assert.deepEqual([...Buffer.from(scans[0].image, 'base64').subarray(0, 3)], [255, 216, 255]);
+
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('heading', { name: 'Damage we found in your photos' }).waitFor();
+  assert.equal(await page.locator('.ringed').count(), 1, 'only photos with damage found are shown again');
+  if (process.env.EVIDENCE) await page.screenshot({ path: `${process.env.EVIDENCE}-estimate.png`, fullPage: true });
+  assert.deepEqual(errors, []);
+  assert.match(await (await fetch(`${on.origin}/privacy`)).text(), /Anthropic/);
+
+  // Switched off: nothing is sent and the screen and privacy page make no mention of it.
+  const quiet = await open(off.origin);
+  const requests = []; quiet.on('request', request => requests.push(request.url()));
+  assert.equal(await add(quiet, 'front-right-bumper'), 0);
+  await quiet.getByRole('button', { name: /^Remove photo:/ }).waitFor();
+  await quiet.getByText('Your photos stay on this device for the estimate.').waitFor();
+  assert.equal(await quiet.locator('.photo-check').count(), 0);
+  assert.ok(!requests.some(url => url.includes('photo-scans')));
+  assert.doesNotMatch(await (await fetch(`${off.origin}/privacy`)).text(), /Anthropic/);
+  console.log('PASS: damage is ringed on the photo when checks are on, and photos stay on the device when they are off');
+} finally { if (browser) await browser.close(); for (const server of servers) server.kill('SIGTERM'); service.close(); }
