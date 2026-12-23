@@ -1,5 +1,6 @@
 // Mocked browser/API acceptance. PostgreSQL acceptance separately proves authority and concurrency.
 import {verifyTechnicianRating} from './technician-rating.mjs';
+import {verifyTechnicianProfiles} from './technician-profiles.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -42,5 +43,6 @@ try{
  for(const width of [320,390,1440]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
  assert.equal(await page.getByRole('link',{name:'Review your technician'}).count(),0);
  await verifyTechnicianRating(page,origin,id);
+ await verifyTechnicianProfiles(page,origin);
  assert.deepEqual(errors,[]);console.log('PASS: customer confirms completed evidence with exact retry, or reports a private issue; account changes and denied writes clear private drafts; automatic payout wording and responsive UI.');
 }finally{await browser?.close();server.kill('SIGTERM');}

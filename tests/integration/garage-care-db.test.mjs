@@ -34,6 +34,7 @@ import { verifyCarePayments } from "./care-payments.acceptance.mjs";
 import { verifyTechnicianReviews } from "./technician-reviews.acceptance.mjs";
 import { verifyJobDispatch } from "./job-dispatch.acceptance.mjs";
 import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
+import { verifyTechnicianProfiles } from "./technician-profiles.acceptance.mjs";
 import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
 import { verifyCareRefundHardening } from "./care-refund-hardening.acceptance.mjs";
@@ -158,6 +159,7 @@ before(() => {
     '20261215090000_care_refund_reconciliation.sql',
     '20261216090000_care_reviews_exclude_refunds.sql',
     '20261223090000_care_request_estimates.sql',
+    '20261223110000_care_technician_profiles.sql',
     '20261224100000_care_job_dispatch.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
@@ -412,6 +414,10 @@ test('Only the booking customer can rate a confirmed repair, independently of pa
   verifyRequestEstimates({ sql, quote });
 });
 
+test('Quotes show each technician’s rating, completed jobs and next free day only (20261223110000, #202)', () => {
+  verifyTechnicianProfiles({ sql, quote });
+});
+
 test('Technicians are paid their price (plus GST if registered) once both sides confirm (20261212090000, #54)', async () => {
   await verifyCarePayouts({ sql, quote });
 });
@@ -424,6 +430,6 @@ test('Refunds stay pending until Stripe confirms them, dashboard refunds are rec
   await verifyCareRefundHardening({ sql, quote });
 });
 
-test('New requests go to up to four available technicians, with declines replaced (20261224100000)', async () => {
+test('New requests go to every matching technician; staff set who is an exclusive member (20261224100000)', async () => {
   await verifyJobDispatch({ sql, quote, result });
 });

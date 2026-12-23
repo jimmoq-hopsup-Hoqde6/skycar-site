@@ -4,6 +4,8 @@ Implemented on the isolated journey branch, not deployed to staging. The databas
 
 ## Routes
 
+- While a request is in `quotes_ready`, each quote may carry `technician` (#202, migration 20261223110000): `rating_average`, `rating_count`, `jobs_completed` (not refunded, no reported issue) and `next_available`, the first Adelaide date within 60 days with two unbooked published hours. It is guidance and is left out when unavailable; selection and confirmation still run their own availability checks.
+
 - GET /api/v1/care/journey/:id — owner session or request-specific guest HttpOnly cookie. Returns request summary, reviewed quotes, current booking stage, recorded events and bounded private photo counts.
 - POST /api/v1/care/journey/:id — same authority, trusted origin, UUID Idempotency-Key. Actions update_details, select_quote, request_cancel. Customer selection requests an appointment; it does not confirm capacity or take payment.
 - update_details that changes the postcode is re-checked against the service area (20261115100000): `OUT_OF_AREA` 422 or `COVERAGE_UNAVAILABLE` 503, both `retryable: false` and with nothing changed, as on request submit.

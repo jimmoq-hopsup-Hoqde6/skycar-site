@@ -1,0 +1,6 @@
+.journey-shell .technician-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 12px; margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, .03); }
+.journey-shell .technician-facts dt { margin: 0 0 4px; font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.journey-shell .technician-facts dd { display: grid; gap: 2px; margin: 0; font-size: 14px; line-height: 1.4; color: var(--text); }
+.journey-shell .technician-facts dd strong { font-size: 18px; color: var(--accent); }
+.technician-quote-header { display: grid; gap: 10px; }
+.technician-quote-header h3 { margin: 0; overflow-wrap: anywhere; }
