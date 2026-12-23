@@ -1,0 +1,149 @@
+"use client";
+
+// First step of a repair quote: photograph the front of the car, and Skycar names it and shows a car of the same style
+// and colour to mark the damage on. Typing the plate or choosing by hand always works as well.
+
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { HOME_STATE, STATES, carLabel, practiceCar, readPlate, type Car, type Colour, type Identified, type Plate, type State } from "@/domain/vehicle/identify";
+import { VEHICLE_NAMES, type Vehicle } from "@/domain/quoting/vehicles";
+import { preparePhoto } from "@/features/care/prepare-photo";
+import { CarPicture } from "./car-paint";
+import "./car-scan.css";
+
+/** What the rest of the quote uses. `label` is null when only the look of the car is known. */
+export type ChosenCar = Readonly<{ label: string | null; style: Vehicle | null; colour: Colour | null }>;
+/** The car in words for the request, with its style because a technician prices by size: "2015–2019 Mercedes-Benz GLC, white (SUV)". */
+export function carText(car: ChosenCar | null): string | null {
+  if (!car) return null;
+  const style = car.style && VEHICLE_NAMES[car.style];
+  if (car.label) return style ? `${car.label} (${style})` : car.label;
+  return style && (car.colour ? `${car.colour[0].toUpperCase()}${car.colour.slice(1)} ${style === "SUV" ? style : style.toLowerCase()}` : style);
+}
+type Step = { at: "ask" } | { at: "type"; note?: string } | { at: "working"; photo: string | null } | { at: "answer"; result: Identified };
+class Refused extends Error {}
+
+async function identify(input: File | Plate): Promise<Identified> {
+  const photo = input instanceof File ? await preparePhoto(input, "car.jpg") : null;
+  const response = await fetch("/api/v1/vehicles/identify", {
+    method: "POST", cache: "no-store", credentials: "same-origin",
+    headers: { "Content-Type": photo ? "image/jpeg" : "application/json" },
+    body: photo ?? JSON.stringify({ plate: (input as Plate).text, state: (input as Plate).state }), signal: AbortSignal.timeout(38_000),
+  });
+  const envelope = await response.json();
+  if (response.ok && envelope?.data) return envelope.data as Identified;
+  throw new Refused(typeof envelope?.error?.message === "string" ? envelope.error.message : "We can’t look up your car right now.");
+}
+
+export function CarScan({ practice, next = "Yes, choose the damage", onDone }: { practice: boolean; next?: string; onDone: (car: ChosenCar | null) => void }) {
+  const [step, setStep] = useState<Step>({ at: "ask" });
+  const [plate, setPlate] = useState("");
+  const [state, setState] = useState<State>(HOME_STATE);
+  const [help, setHelp] = useState("");
+  const preview = useRef<string | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const attempt = useRef(0);
+  // Style and colour read from the photo stay useful when the customer then corrects the plate.
+  const looks = useRef<Pick<Identified, "style" | "colour">>({ style: null, colour: null });
+
+  useEffect(() => () => { attempt.current++; if (preview.current) URL.revokeObjectURL(preview.current); }, []);
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } heading.current?.focus({ preventScroll: true }); }, [step.at]);
+
+  async function find(input: File | Plate) {
+    const mine = ++attempt.current;
+    setHelp("");
+    if (preview.current) URL.revokeObjectURL(preview.current);
+    preview.current = input instanceof File ? URL.createObjectURL(input) : null;
+    if (input instanceof File) looks.current = { style: null, colour: null };
+    setStep({ at: "working", photo: preview.current });
+    try {
+      // Practice mode sends nothing: the photo stays on the device and the answer is a fixed example.
+      const answer = practice ? await new Promise<Identified>(resolve => setTimeout(() => resolve(practiceCar(input instanceof File ? null : input)), 1200)) : await identify(input);
+      if (mine !== attempt.current) return;
+      const result = { ...answer, style: answer.style ?? looks.current.style, colour: answer.colour ?? looks.current.colour };
+      looks.current = { style: result.style, colour: result.colour };
+      if (result.plate) { setPlate(result.plate.text); setState(result.plate.state); }
+      setStep({ at: "answer", result });
+    } catch (error) {
+      if (mine !== attempt.current) return;
+      const note = error instanceof Refused ? error.message : input instanceof File ? "We couldn’t use that photo. Try again, or type your number plate." : "We can’t look up your car right now. You can choose it by hand.";
+      if (input instanceof File) { setHelp(note); setStep({ at: "ask" }); } else setStep({ at: "type", note });
+    }
+  }
+
+  function onType(event: FormEvent) {
+    event.preventDefault();
+    const text = readPlate(plate);
+    if (!text) { setStep({ at: "type", note: "Enter your number plate, using letters and numbers only." }); return; }
+    void find({ text, state });
+  }
+  const file = (input: HTMLInputElement) => { const photo = input.files?.[0]; input.value = ""; if (photo) void find(photo); };
+  const typeInstead = <button type="button" className="secondary" onClick={() => setStep({ at: "type" })}>Type my number plate</button>;
+  const byHand = <button type="button" className="car-link" onClick={() => onDone(null)}>Choose my car by hand</button>;
+  const photoButtons = <div className="car-photo-actions">
+    <label className="cam-file">Take photo<input type="file" accept="image/*" capture="environment" onChange={event => file(event.currentTarget)}/></label>
+    <label className="cam-file cam-library">Use existing photo<input type="file" accept="image/*" onChange={event => file(event.currentTarget)}/></label>
+  </div>;
+
+  if (step.at === "working") return <section className="car-scan" aria-label="Finding your car">
+    <div className="cam-title"><h1 ref={heading} tabIndex={-1}>Finding your car…</h1><p role="status">{step.photo ? "Reading the front of your car." : "Looking up your number plate."}</p></div>
+    <main>{step.photo && <div className="scan-view">
+      {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the customer's own photo */}
+      <img src={step.photo} alt="Your photo of the car"/><span className="scan-corners" aria-hidden="true"/><span className="scan-light" aria-hidden="true"/></div>}</main>
+  </section>;
+
+  if (step.at === "type") return <section className="car-scan" aria-labelledby="car-title">
+    <div className="cam-title"><h1 id="car-title" ref={heading} tabIndex={-1}>Your number plate</h1><p>We’ll find the make and model.</p></div>
+    <main><form onSubmit={onType} noValidate>
+      <label className="car-field">Number plate<input value={plate} onChange={event => setPlate(event.target.value)} maxLength={14} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false}/></label>
+      <label className="car-field">State<select value={state} onChange={event => setState(event.target.value as State)}>{STATES.map(item => <option key={item}>{item}</option>)}</select></label>
+      {step.note && <p className="car-note" role="alert">{step.note}</p>}
+      <button type="submit" className="primary">Find my car</button>
+    </form>
+    <button type="button" className="secondary" onClick={() => setStep({ at: "ask" })}>Use a photo instead</button>{byHand}
+    <p className="cam-help">{practice ? "Practice mode: try TEST123. Nothing is looked up." : "Your plate goes to PlateAPI to find your car."}</p></main>
+  </section>;
+
+  if (step.at === "answer") return <Answer result={step.result} practice={practice} next={next} heading={heading} onDone={onDone} photoButtons={photoButtons} typeInstead={typeInstead} byHand={byHand}/>;
+
+  return <section className="car-scan" aria-labelledby="car-title">
+    <div className="cam-title"><h1 id="car-title" ref={heading} tabIndex={-1}>Scan the front of your car</h1><p>One photo, and we’ll find your make and model.</p></div>
+    <div className="car-stage" aria-hidden="true"><svg viewBox="0 0 1000 562.5"><CarPicture vehicle="suv" view="front" colour={null} id="car-guide"/></svg><span className="scan-corners"/></div>
+    <main>
+      <p>Stand in front of the car and fit the whole front in, with the number plate easy to read.</p>
+      {help && <p className="car-note" role="alert">{help}</p>}
+      {photoButtons}{typeInstead}{byHand}
+      <p className="cam-help">{practice ? "Practice mode: your photo stays on this device and you’ll see an example car."
+        : <>Your photo goes to Anthropic’s AI to read the plate, style and colour. The plate then goes to PlateAPI to find your car. <Link href="/privacy" target="_blank">Privacy</Link></>}</p>
+    </main>
+  </section>;
+}
+
+function Answer({ result, practice, next, heading, onDone, photoButtons, typeInstead, byHand }: {
+  result: Identified; practice: boolean; next: string; heading: React.RefObject<HTMLHeadingElement | null>; onDone: (car: ChosenCar) => void;
+  photoButtons: React.ReactNode; typeInstead: React.ReactNode; byHand: React.ReactNode;
+}) {
+  const { cars, style, colour, plate } = result;
+  const choose = (car: Car | null) => onDone({ label: car && carLabel(car, colour), style, colour });
+  const looks = style ? `${colour ? `${colour} ` : ""}${style === "suv" ? "SUV" : VEHICLE_NAMES[style].toLowerCase()}` : null;
+  const plateText = plate && `${plate.text} · ${plate.state}`;
+  const problem = result.status === "unreadable" ? "We couldn’t read the number plate in that photo."
+    : result.status === "not_found" ? `We found no car for ${plateText}. Check the plate and state.`
+    : `We read ${plateText}, but can’t look up the car right now.`;
+  const title = cars.length === 1 ? carLabel(cars[0], colour) : cars.length ? "Which one is yours?" : looks ? `Looks like ${/^[aeiou]/.test(looks) || looks === "SUV" ? "an" : "a"} ${looks}` : "We couldn’t find your car";
+  return <section className="car-scan" aria-labelledby="car-title">
+    <div className="cam-title"><h1 id="car-title" ref={heading} tabIndex={-1}>{title}</h1><p role="status">{cars.length ? `Is this your car? Found from number plate ${plateText}.` : problem}</p></div>
+    {style && <div className="car-stage"><svg viewBox="0 0 1000 562.5" role="img" aria-label={`Example ${looks}`}><CarPicture vehicle={style} view="right" colour={colour} id="car-answer"/></svg></div>}
+    <main>
+      {practice && <p className="car-practice">Practice example. This wasn’t read from your photo or looked up.</p>}
+      {cars.length > 1 && <div className="car-options">{cars.map(car => <button key={carLabel(car, null)} type="button" className="secondary" onClick={() => choose(car)}>{carLabel(car, null)}</button>)}</div>}
+      {cars.length === 1 && <button type="button" className="primary" onClick={() => choose(cars[0])}>{next}</button>}
+      {!cars.length && looks && <button type="button" className="primary" onClick={() => choose(null)}>{next.replace(/^Yes, (.)/, (_, letter: string) => letter.toUpperCase())}</button>}
+      {!cars.length && result.status === "unreadable" && photoButtons}
+      {cars.length ? <button type="button" className="secondary" onClick={() => onDone({ label: null, style, colour })} hidden={cars.length === 1}>None of these</button> : null}
+      {typeInstead}{byHand}
+      {style && <p className="cam-help">The picture shows the style of car, not your exact model.</p>}
+    </main>
+  </section>;
+}
