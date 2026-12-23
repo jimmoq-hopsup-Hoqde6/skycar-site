@@ -4,6 +4,8 @@ import { createSupabaseServerClient,createSupabaseTrustedServerClient } from '@/
 import { featureEnabled,requireSupabaseSecretConfig } from '@/server/env';
 import { verifyGuestCookie } from './access.mjs';
 import { JourneyError,identifier } from './http';
+import {bookingForecast} from '@/domain/weather/forecast';
+import {pageForecast} from '@/server/weather/run';
 import {verifyCompletionEvidence} from '@/server/care/completion-evidence.mjs';
 import { PhotoError,reservePhotoSlot,releasePhotoSlot,recordedPhotoSet,savePhotoSet,healPhotoMarker } from './photo-service.mjs';
 
@@ -119,11 +121,15 @@ export async function journeySnapshot(access:JourneyAccess) {
   const result=await access.db.rpc('care_active_members',{p_experts:[...new Set(visibleQuotes.map(q=>q.expert_id))]});
   if(!result.error&&Array.isArray(result.data))for(const id of result.data)members.add(id);
  }
+ // Rain around each offered or booked time. Left out while forecasts are switched off.
+ const details=j?.customer_details||access.initialDetails;
+ const weather=(j?.state==='quotes_ready'&&visibleQuotes.length)||(j?.starts_at&&['booking_requested','scheduled'].includes(j.state))?await pageForecast(details.postcode):undefined;
  const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await photoManifest(access,true):[];
- return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details:j?.customer_details||access.initialDetails,revision:j?.revision||0,
+ return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details,revision:j?.revision||0,
   ...(technicianReview?{technician_review:technicianReview}:{}),
-  quotes:visibleQuotes.map(q=>({...q,...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),member:members.has(q.expert_id)})),
+  quotes:visibleQuotes.map(q=>({...q,...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),member:members.has(q.expert_id),...(weather===undefined?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
+  ...(weather!==undefined&&j?.starts_at?{weather:bookingForecast(weather,j.starts_at,j.ends_at)}:{}),
   events:results[2].data||[],photos:photos.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),
   completion_review:{state:j?.completion_review_state||null,...(j?.completion_review_state==='issue_reported'?{issue_details:j.completion_issue_details}: {})},
   assessment:{mode:'expert_review'},payment:results[3].error?{status:'unavailable' as const}:paymentSummary(results[3].data),

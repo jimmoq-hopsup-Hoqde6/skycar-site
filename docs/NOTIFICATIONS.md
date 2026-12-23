@@ -3,7 +3,8 @@
 Skycar emails the customer when their quote is ready, their booking is confirmed, the job is done,
 or the booking is cancelled. Technicians get one when they are asked to quote a job
 ([JOB_DISPATCH.md](JOB_DISPATCH.md)), when a customer reports a problem, and when a fix visit is booked. The customer also
-gets one when a fix time is offered and when the fix is finished (D-016). Off until switched on.
+gets one when a fix time is offered and when the fix is finished (D-016). Both get one when rain is likely
+([WEATHER.md](WEATHER.md)). Off until switched on.
 
 ## How it works
 

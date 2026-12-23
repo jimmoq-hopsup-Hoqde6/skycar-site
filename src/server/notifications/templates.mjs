@@ -79,6 +79,20 @@ const copy = {
     lines: ['The problem you reported has been worked on.', 'Take a look, then confirm everything is right or tell us if something still isn’t.'],
     action: 'Check the work',
   }),
+  rain_expected: ({ appointment }) => ({
+    subject: 'Rain is likely for your Skycar booking',
+    heading: 'Rain is likely for your booking',
+    lines: [appointment ? `Your booking is on ${appointment}, and the forecast now shows rain.` : 'The forecast now shows rain for your booking.', 'If your car can be under cover, such as in a garage or carport, there may be nothing to change. If not, reply to this email and we’ll help you find another day.'],
+    action: 'View your booking',
+  }),
+  rain_expected_technician: ({ appointment }) => ({
+    subject: 'Rain is likely for your Skycar job',
+    heading: 'Rain is likely for your job',
+    lines: [appointment ? `Your job is on ${appointment}, and the forecast now shows rain.` : 'The forecast now shows rain for your job.', 'Please check with the customer that the car can be under cover. If it can’t, reply to this email and we’ll help you both find another day.'],
+    action: 'View the job',
+    path: '/technician/jobs/',
+    footer: 'You’re receiving this because you’re a Skycar technician.',
+  }),
 };
 
 export const NOTIFICATION_KINDS = Object.freeze(Object.keys(copy));

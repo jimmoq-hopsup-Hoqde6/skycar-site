@@ -10,6 +10,8 @@ import {photoManifest,journeyPhoto} from '@/server/care/journey/repository';
 import {estimateDecision} from '@/domain/quoting/job-estimate.mjs';
 import {readSavedEstimate,saveEstimateDecision,saveOnsitePrice} from '@/server/quoting/job-estimates.mjs';
 import {readSavedPhotoChecks} from '@/server/quoting/photo-checks';
+import {bookingForecast,rainOutlook} from '@/domain/weather/forecast';
+import {pageForecast,savedForecasts} from '@/server/weather/run';
 import {readTechnicianJob,readTechnicianProfile} from '@/domain/technician/inbox.mjs';
 
 export async function sessionAccess() {
@@ -37,8 +39,15 @@ async function detailAccess(id:string,expectedAccount?:string) {
 export async function technicianJobAccess(id:string){
   const result=await detailAccess(id);return {db:result.db,account:result.actor,selected:result.data.job.access==='selected'};
 }
+type ListedJob={id:string;state:string;postcode:string;appointment:{starts_at:string;ends_at:string}|null};
+/** Confirmed jobs in the list that have rain likely, from forecasts already saved. */
+async function rainJobs(jobs:ListedJob[]) {
+  const booked=jobs.filter(job=>job.state==='scheduled'&&job.appointment);if(!booked.length)return [];
+  const forecasts=await savedForecasts(booked.map(job=>job.postcode));
+  return booked.filter(job=>{const forecast=bookingForecast(forecasts.get(job.postcode),job.appointment!.starts_at,job.appointment!.ends_at);return forecast?.status==='ready'&&forecast.rain==='likely';}).map(job=>job.id);
+}
 export async function readTechnician(id?:string) {
-  if(!id){const result=await access();return {account:result.actor,data:result.data};}
+  if(!id){const result=await access();return {account:result.actor,data:{...result.data,rain_jobs:await rainJobs(result.data.jobs)}};}
   const result=await detailAccess(id);let photos;
   try{photos=await photoManifest(result.media);}catch{throw technicianFault('UNAVAILABLE');}
   const quotes=await result.db.from('care_reviewed_quotes').select('id,scope_summary,technician_price_cents,total_price_cents,currency,status,expires_at,starts_at,ends_at').eq('journey_id',id).eq('expert_id',result.data.profile.expert_id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(20);
@@ -47,7 +56,10 @@ export async function readTechnician(id?:string) {
   const photo_checks=result.data.job.kind==='guest'?await readSavedPhotoChecks(result.db,id,photos.map(p=>p.slot)):[];
   let completion=result.data.job.access==='selected'&&['in_progress','completed'].includes(result.data.job.state)?await photoManifest(result.media,true):[];
   if(completion.length){try{await verifyCompletionEvidence(completion,(slot:number)=>journeyPhoto(result.media,slot,true));}catch{if(result.data.job.state==='in_progress')completion=[];else throw technicianFault('UNAVAILABLE');}}
-  return {account:result.actor,data:{...result.data,completion_photos:completion.map(p=>p.slot),job:{...result.data.job,photos:photos.map(p=>p.slot)},own_quotes:quotes.data,estimate,photo_checks}};
+  const {job}=result.data;
+  const forecast=job.access==='invited'||['booking_requested','scheduled'].includes(job.state)?await pageForecast(job.postcode):undefined;
+  const weather=forecast===undefined?{}:job.access==='invited'?{rain_outlook:rainOutlook(forecast)}:job.appointment?{weather:bookingForecast(forecast,job.appointment.starts_at,job.appointment.ends_at)}:{};
+  return {account:result.actor,data:{...result.data,...weather,completion_photos:completion.map(p=>p.slot),job:{...result.data.job,photos:photos.map(p=>p.slot)},own_quotes:quotes.data,estimate,photo_checks}};
 }
 export async function readTechnicianPhoto(id:string,slot:number) {
   const result=await detailAccess(id);

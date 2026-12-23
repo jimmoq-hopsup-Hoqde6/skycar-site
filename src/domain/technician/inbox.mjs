@@ -27,12 +27,12 @@ export function readTechnicianJob(value,{id,detail=false,withPhotos=detail}={}) 
   return value;
 }
 export function readTechnicianInbox(value) {
-  if(!exact(value,['profile','jobs','has_more']) || !Array.isArray(value.jobs) || value.jobs.length>50 || typeof value.has_more!=='boolean') throw new Error('Unsupported technician inbox');
+  if(!exact(value,['profile','jobs','has_more',...(Object.hasOwn(value??{},'rain_jobs')?['rain_jobs']:[])]) || (Object.hasOwn(value,'rain_jobs')&&(!Array.isArray(value.rain_jobs)||!value.rain_jobs.every(uuid))) || !Array.isArray(value.jobs) || value.jobs.length>50 || typeof value.has_more!=='boolean') throw new Error('Unsupported technician inbox');
   readTechnicianProfile(value.profile);value.jobs.forEach(job=>readTechnicianJob(job));
   if(new Set(value.jobs.map(job=>job.id)).size!==value.jobs.length)throw new Error('Duplicate technician job');
   return value;
 }
 export function readTechnicianDetail(value,id) {
-  if(!exact(value,['profile','job',...(Object.hasOwn(value??{},'own_quotes')?['own_quotes']:[]),...(Object.hasOwn(value??{},'completion_photos')?['completion_photos']:[]),...(Object.hasOwn(value??{},'estimate')?['estimate']:[]),...(Object.hasOwn(value??{},'photo_checks')?['photo_checks']:[])]))throw new Error('Unsupported technician detail');
+  if(!exact(value,['profile','job',...(Object.hasOwn(value??{},'own_quotes')?['own_quotes']:[]),...(Object.hasOwn(value??{},'completion_photos')?['completion_photos']:[]),...(Object.hasOwn(value??{},'estimate')?['estimate']:[]),...(Object.hasOwn(value??{},'photo_checks')?['photo_checks']:[]),...['weather','rain_outlook'].filter(key=>Object.hasOwn(value??{},key))]))throw new Error('Unsupported technician detail');
   readTechnicianProfile(value.profile);readTechnicianJob(value.job,{id,detail:true});if(Object.hasOwn(value,'completion_photos')){const slots=value.completion_photos;if(!Array.isArray(slots)||slots.length>3||slots.some((n,i)=>n!==i+1)||(slots.length&&!(value.job.access==='selected'&&['in_progress','completed'].includes(value.job.state))))throw new Error('Unsupported completion photos');}if(Object.hasOwn(value,'own_quotes'))readOwnTechnicianQuotes(value.own_quotes);if(Object.hasOwn(value,'estimate')&&value.estimate!==null)readJobEstimate(value.estimate);if(Object.hasOwn(value,'photo_checks'))readJobPhotoChecks(value.photo_checks,value.job.photos);return value;
 }

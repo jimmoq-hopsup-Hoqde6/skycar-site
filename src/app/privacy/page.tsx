@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { carScanMode } from "@/server/vehicle/identify-http";
 import { LegalPage } from "@/features/legal/legal-page";
+import { weatherMode } from "@/server/weather/met";
 import { photoScanEnabled } from "@/server/quoting/photo-scan-http";
 
 export const metadata: Metadata = { title: "Privacy | Skycar", description: "How Skycar collects, uses and protects your details." };
@@ -31,6 +32,7 @@ export default async function PrivacyPage() {
       <li><strong>Companies that run parts of Skycar for us:</strong> Supabase (database and photo storage, in Sydney), Vercel (website hosting), Stripe (payments and technician payouts) and Resend (emails).</li>
       {photoScanEnabled() && <li><strong>Anthropic, our AI photo check:</strong> when you add a photo on the quote screen, it is sent there to find the damage. We remove hidden details such as where it was taken, and don’t send your name or contact details. Anthropic may keep it for up to 30 days.</li>}
       {carLookup && <li><strong>Companies that find your car, if you use the scan:</strong> Anthropic (its AI reads the plate, style and colour from your photo, and may keep the photo for up to 30 days) and PlateAPI, in Australia (finds the car for a number plate, and keeps a record of the plate for 12 months).</li>}
+      {weatherMode() === "on" && <li><strong>MET Norway, our weather service,</strong> gets the rough location of a booking’s postcode, so we can warn you about rain. It never gets your name, address or booking.</li>}
       <li><strong>The public</strong> can see the star rating and comment you leave for a technician. Leave out anything private.</li>
       <li>Authorities, where the law requires it.</li>
     </ul>

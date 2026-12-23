@@ -36,6 +36,7 @@ import { verifyJobDispatch } from "./job-dispatch.acceptance.mjs";
 import { seedMembershipBackfill, verifyMemberships } from "./memberships.acceptance.mjs";
 import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
 import { verifyQuotingLessons } from "./quoting-lessons.acceptance.mjs";
+import { verifyRainAlerts } from "./rain-alerts.acceptance.mjs";
 import { verifyWorkProblems } from "./work-problems.acceptance.mjs";
 import { verifyRequestPhotoChecks } from "./request-photo-checks.acceptance.mjs";
 import { verifyTechnicianProfiles } from "./technician-profiles.acceptance.mjs";
@@ -171,6 +172,7 @@ before(() => {
     '20261225100000_care_memberships.sql',
     '20261225110000_care_work_problems.sql',
     '20261226090000_care_request_photo_checks.sql',
+    '20270106090000_care_rain_alerts.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -459,4 +461,5 @@ test('Preferred technicians ask to join, staff approve, and membership ends afte
 
 test('A reported problem goes to a fix visit, then to staff, and only the customer can close it (20261225110000, #183)', () => {
   verifyWorkProblems({ sql, quote });
+  verifyRainAlerts({ sql, quote });
 });
