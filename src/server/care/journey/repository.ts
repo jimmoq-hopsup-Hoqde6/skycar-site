@@ -106,10 +106,17 @@ export async function journeySnapshot(access:JourneyAccess) {
   else if(rating.data?.submitted===true)technicianReview='submitted';
   else if(rating.data?.eligible===true)technicianReview='available';
  }
+ const visibleQuotes=quotes.filter(q=>q.status==='selected'||(q.status==='issued'&&Date.parse(q.expires_at)>now&&Date.parse(q.starts_at)>now));
+ // #202: reviews, jobs done and next free day help compare quotes. They are extras: never block the quotes without them.
+ let profiles:Record<string,unknown>={};
+ if(j?.state==='quotes_ready'&&visibleQuotes.length){
+  const result=await access.db.rpc('care_technician_profiles',{p_experts:[...new Set(visibleQuotes.map(q=>q.expert_id))]});
+  if(!result.error&&result.data&&typeof result.data==='object')profiles=result.data;
+ }
  const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await photoManifest(access,true):[];
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details:j?.customer_details||access.initialDetails,revision:j?.revision||0,
   ...(technicianReview?{technician_review:technicianReview}:{}),
-  quotes:quotes.filter(q=>q.status==='selected'||(q.status==='issued'&&Date.parse(q.expires_at)>now&&Date.parse(q.starts_at)>now)),
+  quotes:visibleQuotes.map(q=>profiles[q.expert_id]?{...q,technician:profiles[q.expert_id]}:q),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
   events:results[2].data||[],photos:photos.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),
   completion_review:{state:j?.completion_review_state||null,...(j?.completion_review_state==='issue_reported'?{issue_details:j.completion_issue_details}: {})},

@@ -32,6 +32,9 @@ test('verified reviews require the booking cookie, matching account and origin, 
     if (path === '/rest/v1/rpc/care_review_profile') return res.end(JSON.stringify({
       name: 'Paint Studio', count: 1, average: 4, reviews: [{ stars: 4, comment: 'Careful paint match.', date: '2026-12-12' }],
     }));
+    if (path === '/rest/v1/rpc/care_technician_profiles') return res.end(JSON.stringify({
+      [expert]: { rating_average: 4, rating_count: 1, jobs_completed: 7, next_available: '2027-01-07' },
+    }));
     unexpected.push(path);
     res.statusCode = 500;
     res.end('{}');
@@ -77,8 +80,72 @@ test('verified reviews require the booking cookie, matching account and origin, 
     assert.equal(profile.status, 200);
     const html = await profile.text();
     assert.ok(html.includes('Paint Studio') && html.includes(valid.comment) && html.includes('Verified booking'));
+    assert.ok(html.includes('7 jobs completed') && /Thu,? 7 Jan/.test(html), 'profile shows jobs and next free day');
     for (const privateValue of [key, id, guest.payload.name, guest.payload.phone, secret]) assert.ok(!html.includes(privateValue));
     assert.deepEqual(unexpected, []);
+  } finally {
+    server.kill('SIGTERM');
+    await exited;
+    stub.close();
+  }
+});
+
+test('quotes carry each technician’s public facts, and still load when those facts are unavailable', { timeout: 30000 }, async () => {
+  const id = randomUUID(), key = randomUUID(), expert = randomUUID();
+  const secret = 'sb_secret_' + 'synthetic'.repeat(4);
+  const later = hours => new Date(Date.now() + hours * 3600000).toISOString();
+  const quote = { id: randomUUID(), expert_id: expert, expert_name: 'Paint Studio', expert_description: 'Repairer',
+    scope_summary: 'Bumper scratch repair', total_price_cents: 50600, currency: 'AUD', status: 'issued',
+    expires_at: later(24), starts_at: later(48), ends_at: later(52), created_at: later(-1) };
+  const profile = { rating_average: 4.8, rating_count: 12, jobs_completed: 34, next_available: '2027-01-07' };
+  let available = true;
+  const asked = [];
+  const stub = createServer(async (req, res) => {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    const path = req.url.split('?')[0];
+    res.setHeader('content-type', 'application/json');
+    const rows = {
+      '/rest/v1/care_requests': [],
+      '/rest/v1/care_guest_requests': [{ id, idempotency_key: key, created_at: later(-2), payload: { service: 'repair', description: 'Bumper scratch', vehicle: 'Synthetic Mazda' } }],
+      '/rest/v1/care_journeys': [{ state: 'quotes_ready', customer_details: {}, selected_quote_id: null, starts_at: null, ends_at: null, completion_review_state: null, completion_issue_details: null, revision: 1, updated_at: later(-1) }],
+      '/rest/v1/care_reviewed_quotes': [quote, { ...quote, id: randomUUID(), expert_id: randomUUID(), expires_at: later(-1) }],
+      '/rest/v1/care_journey_events': [], '/rest/v1/rpc/care_payment_summary': [],
+    }[path];
+    if (rows) return res.end(JSON.stringify(rows));
+    if (path === '/rest/v1/rpc/care_technician_profiles' && available) {
+      asked.push(JSON.parse(raw));
+      return res.end(JSON.stringify({ [expert]: profile }));
+    }
+    res.statusCode = 404;
+    res.end(JSON.stringify({ statusCode: '404', error: 'not_found', message: 'Object not found' }));
+  });
+  stub.listen(0, '127.0.0.1');
+  await once(stub, 'listening');
+  const base = 'http://127.0.0.1:3447';
+  const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', '3447'], {
+    env: { ...process.env, SKYCAR_ENV: 'demo', FEATURE_CARE: 'true', SKYCAR_APP_ORIGIN: base,
+      NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:' + stub.address().port,
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'synthetic-only', SUPABASE_SECRET_KEY: secret }, stdio: 'ignore',
+  });
+  const exited = once(server, 'exit');
+  try {
+    for (let i = 0; i < 80; i++) {
+      try { await fetch(base + '/api/v1/health'); break; } catch { await delay(100); }
+    }
+    const read = async () => {
+      const response = await fetch(base + '/api/v1/care/journey/' + id, { headers: { cookie: guestCookie(secret, id, key, false).split(';')[0] } });
+      assert.equal(response.status, 200);
+      return (await response.json()).data.quotes;
+    };
+    const quotes = await read();
+    assert.equal(quotes.length, 1);
+    assert.deepEqual(quotes[0].technician, profile);
+    assert.deepEqual(asked, [{ p_experts: [expert] }], 'only technicians with a current quote are looked up');
+    available = false;
+    const plain = await read();
+    assert.equal(plain.length, 1);
+    assert.equal(plain[0].technician, undefined);
   } finally {
     server.kill('SIGTERM');
     await exited;

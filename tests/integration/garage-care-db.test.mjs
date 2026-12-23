@@ -32,6 +32,7 @@ import { verifyJourneyEmailOutbox } from "./journey-email-outbox.acceptance.mjs"
 import { verifyCareQuotePricing } from "./care-quote-pricing.acceptance.mjs";
 import { verifyCarePayments } from "./care-payments.acceptance.mjs";
 import { verifyTechnicianReviews } from "./technician-reviews.acceptance.mjs";
+import { verifyTechnicianProfiles } from "./technician-profiles.acceptance.mjs";
 import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
 import { verifyCareRefundHardening } from "./care-refund-hardening.acceptance.mjs";
@@ -155,6 +156,7 @@ before(() => {
     '20261214090000_care_refund_hardening.sql',
     '20261215090000_care_refund_reconciliation.sql',
     '20261216090000_care_reviews_exclude_refunds.sql',
+    '20261223110000_care_technician_profiles.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -405,6 +407,10 @@ test('Confirmed bookings are paid once and held by Skycar (20261211090000, #54)'
 
 test('Only the booking customer can rate a confirmed repair, independently of payouts', async () => {
   await verifyTechnicianReviews({ sql, quote, run });
+});
+
+test('Quotes show each technician’s rating, completed jobs and next free day only (20261223110000, #202)', () => {
+  verifyTechnicianProfiles({ sql, quote });
 });
 
 test('Technicians are paid their price (plus GST if registered) once both sides confirm (20261212090000, #54)', async () => {
