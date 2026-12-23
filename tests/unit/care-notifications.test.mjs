@@ -9,14 +9,21 @@ const JOURNEY = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 const BASE = 'https://skycar.au';
 
 test('every kind renders a subject, text and html with a link to the journey page', () => {
-  assert.deepEqual(NOTIFICATION_KINDS, ['quote_ready', 'booking_confirmed', 'job_completed', 'booking_cancelled']);
+  assert.deepEqual(NOTIFICATION_KINDS, ['quote_ready', 'booking_confirmed', 'job_completed', 'booking_cancelled', 'job_invited']);
   for (const kind of NOTIFICATION_KINDS) {
+    const page = kind === 'job_invited' ? 'technician/jobs' : 'care/journey';
     const email = renderJourneyEmail({ kind, journeyId: JOURNEY, service: 'repair' }, { baseUrl: BASE });
     assert.ok(email.subject.length > 5 && email.subject.length < 90, kind);
-    assert.match(email.text, new RegExp(`https://skycar\\.au/care/journey/${JOURNEY}`), kind);
-    assert.match(email.html, new RegExp(`href="https://skycar\\.au/care/journey/${JOURNEY}"`), kind);
+    assert.match(email.text, new RegExp(`https://skycar\\.au/${page}/${JOURNEY}`), kind);
+    assert.match(email.html, new RegExp(`href="https://skycar\\.au/${page}/${JOURNEY}"`), kind);
     assert.match(email.text, /scratch and dent repair/, kind);
   }
+});
+
+test('a technician email never says they booked a service', () => {
+  const { html } = renderJourneyEmail({ kind: 'job_invited', journeyId: JOURNEY, service: 'repair' }, { baseUrl: BASE });
+  assert.match(html, /Skycar technician/);
+  assert.doesNotMatch(html, /you booked/);
 });
 
 test('booking confirmation shows the appointment in Adelaide time', () => {

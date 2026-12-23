@@ -55,7 +55,7 @@ export async function verifyTechnicianQuotes({sql,auth,quote,result,waitForQuery
  // Account ownership/archive boundaries use persisted synthetic source records.
  const vehicle=randomUUID(),accountJob=randomUUID();await run(`insert into public.vehicles(id,owner_id,make,model,year) values(${quote(vehicle)},${quote(customer)},'Toyota','Account fixture',2020);
  insert into public.care_requests(id,customer_id,vehicle_id,service,description,preferred_window,next_update_at,escalation_minutes) values(${quote(accountJob)},${quote(customer)},${quote(vehicle)},'repair','Synthetic account bumper scratch','flexible',clock_timestamp()+interval '1 hour',30);
- insert into public.care_journeys(id,account_request_id,customer_details) values(${quote(accountJob)},${quote(accountJob)},'{"postcode":"5000"}');`);
+ insert into public.care_journeys(id,account_request_id,customer_details) values(${quote(accountJob)},${quote(accountJob)},'{"name":"Synthetic Owner","phone":"0400000000","postcode":"5000"}');`);
  await json(adminCommand('invite_technician',accountJob,{expert_id:expertA}));await run(`update public.vehicles set archived_at=clock_timestamp() where id=${quote(vehicle)}::uuid`);await fail(command(techA,'quote',accountJob,payload),'NOT_FOUND');
  await fail(`update public.vehicles set owner_id=${quote(otherCustomer)}::uuid where id=${quote(vehicle)}::uuid`,'VEHICLE_HAS_CARE_HISTORY');
  await run(`update public.vehicles set archived_at=null where id=${quote(vehicle)}::uuid;update public.care_requests set customer_id=${quote(otherCustomer)}::uuid where id=${quote(accountJob)}::uuid`);await fail(command(techA,'quote',accountJob,payload),'NOT_FOUND');

@@ -16,9 +16,9 @@ export async function verifyCustomerCompletionReview({sql,auth,quote,result,wait
   const id=randomUUID(),vehicle=randomUUID(),capability=randomUUID();
   if(kind==='account')await run(`insert into public.vehicles(id,owner_id,make,model,year) values(${quote(vehicle)},${quote(customer)},'Toyota','Review fixture',2020);
    insert into public.care_requests(id,customer_id,vehicle_id,service,description,preferred_window,next_update_at,escalation_minutes,fulfilment_state) values(${quote(id)},${quote(customer)},${quote(vehicle)},'repair','Synthetic customer completion review','flexible',clock_timestamp()+interval '1 hour',30,${state==='completed'?"'completed'":"'in_progress'"});
-   insert into public.care_journeys(id,account_request_id,customer_details,state,completion_evidence) values(${quote(id)},${quote(id)},'{"postcode":"5000"}','in_progress',${quote(JSON.stringify(evidence))});`);
+   insert into public.care_journeys(id,account_request_id,customer_details,state,completion_evidence) values(${quote(id)},${quote(id)},'{"name":"Synthetic Owner","phone":"0400000000","postcode":"5000"}','in_progress',${quote(JSON.stringify(evidence))});`);
   else await run(`insert into public.care_guest_requests(id,idempotency_key,fingerprint,payload) values(${quote(id)},${quote(capability)},${quote('f'.repeat(64))},'{"name":"Owner","phone":"0400000000","postcode":"5000","suburb":"Adelaide","vehicle":"Review fixture","service":"repair","description":"Synthetic customer completion review"}');
-   insert into public.care_journeys(id,guest_request_id,customer_details,state,completion_evidence) values(${quote(id)},${quote(id)},'{"postcode":"5000"}','in_progress',${quote(JSON.stringify(evidence))});`);
+   insert into public.care_journeys(id,guest_request_id,customer_details,state,completion_evidence) values(${quote(id)},${quote(id)},'{"name":"Synthetic Owner","phone":"0400000000","postcode":"5000"}','in_progress',${quote(JSON.stringify(evidence))});`);
   if(state==='completed')await run(`update public.care_journeys set state='completed' where id=${quote(id)}`);
   return {id,vehicle,capability};
  };
@@ -133,7 +133,7 @@ export async function verifyCustomerCompletionReview({sql,auth,quote,result,wait
    const review=await fixture(),selection=await fixture('account','in_progress');
    const expert=randomUUID(),expertTech=randomUUID(),quoteId=randomUUID(),sharedKey=randomUUID();
    await run(`update public.care_requests set vehicle_id=${quote(review.vehicle)} where id=${quote(selection.id)};
-    update public.care_journeys set state='quotes_ready',customer_details='{"postcode":"5000"}' where id=${quote(selection.id)};
+    update public.care_journeys set state='quotes_ready',customer_details='{"name":"Synthetic Owner","phone":"0400000000","postcode":"5000"}' where id=${quote(selection.id)};
     insert into public.care_experts(id,business_name,description,services,postcodes,insurance_valid_until)
      values(${quote(expert)},'Synthetic expert','Synthetic concurrency fixture',array['repair'],array['5000'],current_date+30);
     insert into auth.users(id) values(${quote(expertTech)}); insert into public.user_roles(user_id,role) values(${quote(expertTech)},'technician');

@@ -45,7 +45,7 @@ export async function verifyBookingAvailabilityEnforcement({sql, quote, result})
     sql(`insert into public.vehicles(id,owner_id,make,model,year) values(${quote(vehicle)},${quote(customer)},'Mazda','Availability',2021);
       insert into public.care_requests(id,customer_id,vehicle_id,service,description,preferred_window,next_update_at,escalation_minutes)
        values(${quote(id)},${quote(customer)},${quote(vehicle)},'repair','Synthetic availability request','flexible',clock_timestamp()+interval '1 hour',30);
-      insert into public.care_journeys(id,account_request_id,customer_details,state) values(${quote(id)},${quote(id)},'{"postcode":"5000"}','review');`);
+      insert into public.care_journeys(id,account_request_id,customer_details,state) values(${quote(id)},${quote(id)},'{"name":"Synthetic Owner","phone":"0400000000","postcode":"5000"}','review');`);
     return id;
   };
   const state = id => sql(`select state from public.care_journeys where id=${quote(id)}::uuid`);

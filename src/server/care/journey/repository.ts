@@ -91,7 +91,7 @@ function payoutRow(rows:unknown){const p=Array.isArray(rows)?rows[0]:null;return
 export async function journeySnapshot(access:JourneyAccess) {
  const results=await Promise.all([
   access.db.from('care_journeys').select('state,customer_details,selected_quote_id,starts_at,ends_at,completion_review_state,completion_issue_details,revision,updated_at').eq('id',access.id).maybeSingle(),
-  access.db.from('care_reviewed_quotes').select('id,expert_id,expert_name,expert_description,scope_summary,total_price_cents,currency,status,expires_at,starts_at,ends_at,created_at').eq('journey_id',access.id).order('total_price_cents').limit(50),
+  access.db.from('care_reviewed_quotes').select('id,expert_id,expert_name,expert_description,scope_summary,total_price_cents,currency,status,expires_at,starts_at,ends_at,created_at').eq('journey_id',access.id).in('status',['issued','selected']).order('total_price_cents').limit(200),
   access.db.from('care_journey_events').select('id,type,occurred_at').eq('journey_id',access.id).order('id').limit(100),
   access.db.rpc('care_payment_summary',{p_journey:access.id}),
   access.admin?access.db.rpc('care_payout_summary',{p_journey:access.id}):Promise.resolve({data:null,error:null}),
@@ -113,10 +113,16 @@ export async function journeySnapshot(access:JourneyAccess) {
   const result=await access.db.rpc('care_technician_profiles',{p_experts:[...new Set(visibleQuotes.map(q=>q.expert_id))]});
   if(!result.error&&result.data&&typeof result.data==='object')profiles=result.data;
  }
+ // Exclusive members' quotes are shown first. Without this answer, all quotes simply appear in one list.
+ const members=new Set<string>();
+ if(j?.state==='quotes_ready'&&visibleQuotes.length){
+  const result=await access.db.from('care_experts').select('id').eq('exclusive_member',true).in('id',[...new Set(visibleQuotes.map(q=>q.expert_id))]);
+  for(const row of result.data??[])members.add(row.id);
+ }
  const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await photoManifest(access,true):[];
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details:j?.customer_details||access.initialDetails,revision:j?.revision||0,
   ...(technicianReview?{technician_review:technicianReview}:{}),
-  quotes:visibleQuotes.map(q=>profiles[q.expert_id]?{...q,technician:profiles[q.expert_id]}:q),
+  quotes:visibleQuotes.map(q=>({...q,...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),member:members.has(q.expert_id)})),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
   events:results[2].data||[],photos:photos.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),
   completion_review:{state:j?.completion_review_state||null,...(j?.completion_review_state==='issue_reported'?{issue_details:j.completion_issue_details}: {})},
