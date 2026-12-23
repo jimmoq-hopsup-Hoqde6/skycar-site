@@ -57,6 +57,7 @@ jobs:
           node tests/ui/technician-inbox.mjs
           node tests/ui/technician-quotes.mjs
           node tests/ui/technician-completion.mjs
+          node tests/ui/technician-price-reasons.mjs
           node tests/ui/customer-completion-review.mjs
           node tests/ui/photo-picker-refresh.mjs
           node tests/ui/technician-availability-refresh.mjs

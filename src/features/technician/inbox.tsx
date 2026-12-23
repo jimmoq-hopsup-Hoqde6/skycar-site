@@ -6,7 +6,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {readTechnicianInbox,readTechnicianDetail} from '@/domain/technician/inbox.mjs';
 import {quotePriceCents,quoteInstant,quoteTimeOptions,readTechnicianCommand,readTechnicianCommandResult} from '@/domain/technician/commands.mjs';
 import {api,states,date,money,JourneyApiError} from '@/features/care/journey/types';
-import {MAX_REASON,MIN_REASON,estimateDecision,suggestedPriceCents} from '@/domain/quoting/job-estimate.mjs';
+import {MAX_REASON,MIN_REASON,PRICE_REASONS,estimateDecision,suggestedPriceCents} from '@/domain/quoting/job-estimate.mjs';
 import {TechnicianJobTypes} from './job-types';
 import './inbox.css';
 
@@ -64,7 +64,27 @@ function PriceFields({estimate}:{estimate:JobEstimate|null}){
   return <>
     <label>Your price before GST (AUD)<input name="total_price" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" placeholder="200.00" value={price} onChange={event=>setPrice(event.currentTarget.value)}/></label>
     {suggested!==null&&<p className="care-help" role="status">{decision==='changed'?'Your price is outside the AI estimate, so please say why.':decision==='confirmed'?'Your price is within the AI estimate. Sending it confirms the estimate.':'Enter your price.'}</p>}
-    {decision==='changed'&&<label>Reason for a different price<textarea name="estimate_reason" required minLength={MIN_REASON} maxLength={MAX_REASON} placeholder="For example: the dent is deeper than it looks"/></label>}
+    {decision==='changed'&&<PriceReason name="estimate_reason"/>}
+  </>;
+}
+
+function PriceReason({name}:{name:string}){
+  return <>
+    <label>Main reason for a different price<select name={`${name}_code`} required defaultValue=""><option value="" disabled>Choose a reason</option>{Object.entries(PRICE_REASONS).map(([code,label])=><option key={code} value={code}>{label}</option>)}</select></label>
+    <label>In your own words<textarea name={name} required minLength={MIN_REASON} maxLength={MAX_REASON} placeholder="For example: the dent is deeper than it looks"/></label>
+  </>;
+}
+
+// Optional. Teaches the quoting AI; the customer's price and the technician's payout stay as booked.
+function OnsitePrice(){
+  const [different,setDifferent]=useState(false);
+  return <>
+    <label className="technician-check"><input type="checkbox" checked={different} onChange={event=>setDifferent(event.currentTarget.checked)}/> This job was worth a different price than I quoted.</label>
+    {different&&<>
+      <p className="care-help">This helps the AI estimate the next job better. It doesn’t change what the customer pays or what you’re paid.</p>
+      <label>What the job was worth, before GST (AUD)<input name="onsite_price" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?"/></label>
+      <PriceReason name="onsite_reason"/>
+    </>}
   </>;
 }
 
@@ -154,7 +174,7 @@ export function TechnicianInbox({id}:{id?:string}){
       {job.access==='invited'&&detail?.estimate&&<JobEstimatePanel estimate={detail.estimate}/>}
       {job.access==='invited'&&<section className="technician-panel"><h2>Propose your work and appointment</h2><p>Submit the complete AUD price and a time you can offer. Skycar operations confirms capacity after the customer selects a proposal.</p><form key={`${account}:${id}`} onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);
         const time=(name:string)=>quoteInstant(form.get(name),String(form.get(`${name}_occurrence`)??''));
-        try{void send('quote',{scope_summary:form.get('scope_summary'),total_price_cents:quotePriceCents(form.get('total_price')),...(form.has('estimate_reason')?{estimate_reason:String(form.get('estimate_reason')).trim()}:{}),expires_at:time('expires_at'),starts_at:time('starts_at'),ends_at:time('ends_at')});}catch(caught){setError(caught instanceof Error?caught.message:'Check your proposal.');}}}>
+        try{void send('quote',{scope_summary:form.get('scope_summary'),total_price_cents:quotePriceCents(form.get('total_price')),...(form.has('estimate_reason')?{estimate_reason:String(form.get('estimate_reason')).trim(),estimate_reason_code:form.get('estimate_reason_code')}:{}),expires_at:time('expires_at'),starts_at:time('starts_at'),ends_at:time('ends_at')});}catch(caught){setError(caught instanceof Error?caught.message:'Check your proposal.');}}}>
         <fieldset disabled={busy||uncertain||loading}><label>Work and inspection scope<textarea name="scope_summary" required minLength={10} maxLength={2000}/></label><PriceFields estimate={detail?.estimate??null}/><p className="care-help">Skycar adds its 15% service fee and GST, and the customer sees one total. You are paid your full price, plus GST if you are GST-registered.</p><div className="technician-form-grid">
           <QuoteTimeField name="expires_at" label="Quote valid until"/>
           <QuoteTimeField name="starts_at" label="Proposed appointment start"/>
@@ -169,9 +189,11 @@ export function TechnicianInbox({id}:{id?:string}){
           <p>Save one to three clear photos of your finished work. The saved set cannot be replaced; select the original files in the same order to retry an interrupted upload.</p>
           <DamagePhotos key={`${account}:${id}:completion`} purpose="completion" files={files} disabled={busy||uncertain} onChange={setFiles} onProcessing={setPreparing}/>
           <button disabled={!files.length||busy||uncertain||loading||preparing} onClick={()=>void send('upload')}>Save completion photos</button>
-          <form key={`${account}:${id}:complete`} onSubmit={event=>{event.preventDefault();void send('complete',{});}}>
+          <form key={`${account}:${id}:complete`} onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);
+            try{void send('complete',form.has('onsite_price')?{onsite:{price_cents:quotePriceCents(form.get('onsite_price')),reason_code:form.get('onsite_reason_code'),reason:String(form.get('onsite_reason')).trim()}}:{});}catch(caught){setError(caught instanceof Error?caught.message:'Check the price.');}}}>
             <fieldset disabled={!detail?.completion_photos?.length||busy||uncertain||loading||preparing}>
               <label className="technician-check"><input type="checkbox" required/> I have finished the confirmed work and saved its completion photos.</label>
+              <OnsitePrice/>
               <button type="submit">Complete work</button>
             </fieldset>
           </form>

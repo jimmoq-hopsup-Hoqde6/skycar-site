@@ -1,6 +1,6 @@
 # AI quoting service contract
 
-Issues: #205 (customer quote screen), #203 (AI estimate for customers and technicians). Parent: #172.
+Issues: #205 (customer quote screen), #203 (AI estimate for customers and technicians), #204 (learning from real jobs). Parent: #172.
 
 The AI quoting service is a **separate service**. It is not part of the Skycar app and does not need
 access to the app's code, database or customers. The app talks to it in exactly one place:
@@ -98,6 +98,48 @@ with a reason, and a technician always confirms the final price.
   (`care_quote_estimate_decisions`). The reason is not shown to the customer yet.
 - When some parts have no price, the technician sees the partial figures as a guide only: nothing is filled in and no
   reason is needed.
+
+## Learning from real jobs (#204)
+
+The service reads what happened to each job from the app, so its prices can be checked against real ones:
+
+`GET {app}/api/v1/quoting/lessons`, `Authorization: Bearer {QUOTING_SERVICE_KEY}` (the same key; it must be at least 24 characters)
+
+```json
+{
+  "data": {
+    "lessons": [{
+      "lesson_id": "5d41402abc4b2a76b9719d911017c592",
+      "month": "2026-12",
+      "areas": [{ "panel": "left-guard", "parts": ["left-guard"], "damage": "dent", "photos": 2 }],
+      "estimate": { "source": "service", "status": "estimated", "pricing_version": "quotes-2026-12-a", "low_cents": 54500, "high_cents": 63600 },
+      "quotes": [
+        { "price_cents": 58000, "answer": "confirmed", "reason": null, "picked": false, "replaced": false },
+        { "price_cents": 90000, "answer": "changed", "reason": "more_damage", "picked": true, "replaced": false }
+      ],
+      "onsite": { "price_cents": 95000, "reason": "more_panels" },
+      "outcome": "completed", "customer_confirmed": true, "customer_paid_cents": 113850
+    }],
+    "next": null
+  },
+  "meta": { "requestId": "..." }
+}
+```
+
+- Up to 200 jobs a page. When `next` is set, ask again with `?after={next}`. Order says nothing about when a job came in, and
+  a job's record changes as it moves along, so read every page each time.
+- `price_cents` is the technician's price before GST, like the estimate. `customer_paid_cents` includes GST and Skycar's fee,
+  less refunds; it is `null` until the customer has paid.
+- `replaced` means the same technician later sent a newer price. `estimate` is `null` when none was available.
+- `reason` is one of `more_damage`, `less_damage`, `more_panels`, `different_repair`, `paint_or_parts`, `other`
+  (`PRICE_REASONS` in `src/domain/quoting/job-estimate.mjs`), or `null` for a confirmed price or an older record.
+- `onsite` is what the technician says the job was worth after seeing the car, if different. It is for learning only: the
+  customer still pays, and the technician is still paid, the booked price.
+- `outcome` is `open`, `booked`, `completed`, `cancelled` or `refunded`.
+
+**Never included:** customer, vehicle, suburb or postcode, photos, technician names, anything typed by a person, exact times, or
+an id that opens the job. The technician's own words stay in Skycar. `care_quoting_lessons` in the database names every field
+it returns; add a field there only if it can't identify anyone.
 
 ## Without the service
 

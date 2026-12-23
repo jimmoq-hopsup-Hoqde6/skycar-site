@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { estimateDecision, readJobEstimate, suggestedPriceCents } from '../../src/domain/quoting/job-estimate.mjs';
+import { PRICE_REASONS, estimateDecision, readJobEstimate, suggestedPriceCents } from '../../src/domain/quoting/job-estimate.mjs';
 import { previewEstimate } from '../../src/domain/quoting/estimate.ts';
-import { readSavedEstimate, saveEstimateDecision, saveJobEstimate } from '../../src/server/quoting/job-estimates.mjs';
+import { readSavedEstimate, saveEstimateDecision, saveJobEstimate, saveOnsitePrice } from '../../src/server/quoting/job-estimates.mjs';
 import { readTechnicianCommand } from '../../src/domain/technician/commands.mjs';
 import { readTechnicianDetail } from '../../src/domain/technician/inbox.mjs';
 import { guestHandler } from '../../src/server/care/guest-http.mjs';
@@ -53,7 +53,9 @@ test('bad damage details, a broken quoting service or a database error never thr
   const db = database();
   await saveJobEstimate({ db, requestId: id, areas: [{ panel: 'spoiler' }], requestEstimate: async () => assert.fail('must not price') });
   await saveJobEstimate({ db, requestId: id, areas, requestEstimate: async () => { throw new Error('down'); } });
-  assert.equal(db.writes.length, 0);
+  assert.equal(db.writes.length, 1);
+  assert.deepEqual(db.writes[0].row, { request_id: id, areas, estimate: null });
+  assert.equal(await readSavedEstimate(database({ data: { estimate: null } }), id), null);
   assert.equal(await readSavedEstimate(database({ error: { code: '42P01' } }), id), null);
   assert.equal(await readSavedEstimate(database({ data: { estimate: { nonsense: true } } }), id), null);
 }));
@@ -61,8 +63,8 @@ test('bad damage details, a broken quoting service or a database error never thr
 test('the answer is saved with its reason only when the price changed', async () => {
   const db = database();
   assert.equal(await saveEstimateDecision({ db, quoteId: id, estimate: complete, priceCents: 60000, reason: 'not needed' }), true);
-  assert.equal(await saveEstimateDecision({ db, quoteId: id, estimate: complete, priceCents: 90000, reason: 'Deeper dent' }), true);
-  assert.deepEqual(db.writes.map(({ row }) => [row.decision, row.reason]), [['confirmed', null], ['changed', 'Deeper dent']]);
+  assert.equal(await saveEstimateDecision({ db, quoteId: id, estimate: complete, priceCents: 90000, reason: 'Deeper dent', reasonCode: 'more_damage' }), true);
+  assert.deepEqual(db.writes.map(({ row }) => [row.decision, row.reason, row.reason_code]), [['confirmed', null, null], ['changed', 'Deeper dent', 'more_damage']]);
   assert.equal(await saveEstimateDecision({ db: database({ error: {} }), quoteId: id, estimate: complete, priceCents: 60000 }), false);
   const none = database();
   assert.equal(await saveEstimateDecision({ db: none, quoteId: id, estimate: null, priceCents: 60000 }), true);
@@ -73,6 +75,10 @@ test('a quote may carry a reason, but not an empty or oversized one', () => {
   const payload = { scope_summary: 'Repair and paint the guard', total_price_cents: 90000, expires_at: '2026-12-24T00:00:00Z', starts_at: '2026-12-25T00:00:00Z', ends_at: '2026-12-25T02:00:00Z' };
   const read = reason => readTechnicianCommand({ action: 'quote', payload: { ...payload, estimate_reason: reason } });
   assert.equal(read('Deeper dent').payload.estimate_reason, 'Deeper dent');
+  const coded = code => readTechnicianCommand({ action: 'quote', payload: { ...payload, estimate_reason: 'Deeper dent', estimate_reason_code: code } });
+  for (const code of Object.keys(PRICE_REASONS)) assert.doesNotThrow(() => coded(code));
+  for (const code of ['rust', 'toString', '', null]) assert.throws(() => coded(code));
+  assert.throws(() => readTechnicianCommand({ action: 'quote', payload: { ...payload, estimate_reason_code: 'other' } }));
   for (const reason of ['', '    a   ', 'x'.repeat(501), 5, null]) assert.throws(() => read(reason));
 });
 
@@ -92,4 +98,17 @@ test('selected damage travels beside the request and never enters the saved requ
   assert.equal(response.status, 201);
   assert.deepEqual(seen.estimateAreas, areas);
   assert.equal('estimate_areas' in seen.payload, false);
+});
+
+test('completing work may carry what the job was worth on site, and nothing else', async () => {
+  const onsite = { price_cents: 70000, reason_code: 'more_damage', reason: ' Rust under the paint ' };
+  const read = value => readTechnicianCommand({ action: 'complete', payload: { onsite: value } });
+  assert.deepEqual(read(onsite).payload.onsite, onsite);
+  for (const bad of [null, {}, { ...onsite, price_cents: 0 }, { ...onsite, price_cents: 1.5 }, { ...onsite, reason_code: 'rust' }, { ...onsite, reason: 'x' }, { ...onsite, pay: 1 }]) assert.throws(() => read(bad));
+  assert.throws(() => readTechnicianCommand({ action: 'complete', payload: { onsite, evidence: [] } }));
+  assert.throws(() => readTechnicianCommand({ action: 'start', payload: { onsite } }));
+  const db = database();
+  assert.equal(await saveOnsitePrice({ db, journeyId: id, onsite }), true);
+  assert.deepEqual(db.writes[0].row, { journey_id: id, ...onsite, reason: 'Rust under the paint' });
+  assert.equal(await saveOnsitePrice({ db: database({ error: {} }), journeyId: id, onsite }), false);
 });

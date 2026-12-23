@@ -34,6 +34,6 @@ export function verifyRequestEstimates({ sql, quote }) {
   const answer = (decision, reason) => service(`insert into public.care_quote_estimate_decisions(quote_id,decision,reason) values(${proposal},'${decision}',${reason})`);
   reject(answer('changed', 'null'), 'check constraint');
   reject(answer('ignored', "'long enough'"), 'check constraint');
-  sql(answer('changed', "'Dent is deeper than it looks'"));
+  sql(answer('changed', "'Dent is deeper than it looks'")); // saved before reason codes existed
   assert.equal(sql(`select decision from public.care_quote_estimate_decisions where quote_id=${proposal}`), 'changed');
 }
