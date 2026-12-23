@@ -1,4 +1,6 @@
 {
+  "regions": ["syd1"],
+  "crons": [{ "path": "/api/internal/notifications/dispatch", "schedule": "*/10 * * * *" }],
   "git": {
     "deploymentEnabled": {
       "agent/**": false

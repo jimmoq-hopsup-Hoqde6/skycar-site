@@ -4,6 +4,7 @@ import { createHmac } from 'node:crypto';
 import { saveGuestIntake } from '@/server/care/guest-intake.mjs';
 import { guestHandler } from '@/server/care/guest-http.mjs';
 import { GuestError } from '@/domain/care/guest.mjs';
+import { alertStaff } from '@/server/notifications/run';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import { featureEnabled, requireSupabaseSecretConfig } from '@/server/env';
 import { SecretConfigurationError } from '@/server/supabase/secret-config.mjs';
@@ -24,6 +25,8 @@ export const POST = guestHandler({
     if (!address) throw new GuestError('UNAVAILABLE');
     const fingerprint = createHmac('sha256',secretKey).update(address).digest('hex');
     const client = createSupabaseTrustedServerClient();
-    return saveGuestIntake({client,key,payload,fingerprint,photos});
+    const receipt = await saveGuestIntake({client,key,payload,fingerprint,photos});
+    alertStaff('new_request',receipt.id,key);
+    return receipt;
   },
 });

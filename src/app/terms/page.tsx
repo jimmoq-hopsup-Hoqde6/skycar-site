@@ -1,0 +1,38 @@
+import type { Metadata } from "next";
+import { connection } from "next/server";
+import { LegalPage } from "@/features/legal/legal-page";
+
+export const metadata: Metadata = { title: "Terms of service | Skycar", description: "How quotes, bookings, payments and refunds work with Skycar." };
+
+// The commercial rules here follow docs/DECISIONS.md D-011 to D-014. Change both together.
+export default async function TermsPage() {
+  await connection();
+  return <LegalPage title="Terms of service" other={{ href: "/privacy", label: "Privacy" }}>
+    <p>These terms apply when you use Skycar to ask for a car repair or clean. Nothing in them takes away your rights under Australian Consumer Law.</p>
+    <h2>Estimates and quotes</h2>
+    <p>An estimate from photos or selected damage is a guide only. It is not an offer. A technician reviews the job and confirms the price in a quote. The quote shows one total price in Australian dollars, including GST and Skycar’s service fee, and the date it expires.</p>
+    <p>If the technician finds that the job is different from what was described, no extra work is done and no extra amount is charged unless you agree to a new quote first.</p>
+    <h2>Booking</h2>
+    <p>Choosing a quote and time is a booking request. Your booking is confirmed only when Skycar tells you it is.</p>
+    <h2>Who does the work</h2>
+    <p>You buy the service from Skycar. Independent technicians carry it out for us.</p>
+    <h2>Paying</h2>
+    <p>You pay after the booking is confirmed and before the work starts. Stripe processes the payment to Skycar. We pay the technician only after they have finished and you have confirmed the work.</p>
+    <h2>Checking the work</h2>
+    <p>When the job is finished, look over the car and the photos, then confirm the work or tell us what is wrong. While an issue is open, the technician isn’t paid.</p>
+    <h2>If something isn’t right</h2>
+    <p>Report it from your booking or contact us. Our services come with guarantees that cannot be excluded under Australian Consumer Law, including that they are provided with due care and skill. If we don’t meet them, you may be entitled to have the problem fixed, a refund, or compensation, depending on how serious it is.</p>
+    <h2>Cancelling and refunds</h2>
+    <p>You can ask to cancel from your booking any time before the work starts. If you have already paid and the work hasn’t started, we refund the full amount. If we or the technician cancel, we refund the full amount. Refunds go back to the card you paid with. Only Skycar can issue them.</p>
+    <h2>What we need from you</h2>
+    <ul>
+      <li>Accurate details and photos of a car you own or are allowed to have repaired.</li>
+      <li>Safe access to the car at the agreed time and place.</li>
+      <li>Honest reviews, with no private details about anyone.</li>
+    </ul>
+    <h2>Your account</h2>
+    <p>Keep your password to yourself and tell us if you think someone else has used your account. We may close an account that is used for fraud or abuse.</p>
+    <h2>Changes and law</h2>
+    <p>If we change these terms, the version in force when you book applies to that booking. South Australian law applies.</p>
+  </LegalPage>;
+}
