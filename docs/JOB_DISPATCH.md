@@ -13,6 +13,9 @@ A technician is asked only if all of these are true:
 - they have published open hours in the next two weeks
 - they haven't already been asked for this job
 
+A customer who has saved a technician can ask them first, for up to 24 hours: see
+[SAVED_TECHNICIANS.md](SAVED_TECHNICIANS.md).
+
 ### Kinds of job
 
 Technicians tick these on their job inbox, and can change them at any time. Until they confirm, nothing is sent

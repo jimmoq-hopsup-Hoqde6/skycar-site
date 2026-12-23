@@ -34,7 +34,7 @@ const copy = {
   job_completed: () => ({
     subject: 'Your Skycar job is done',
     heading: 'Your job is done',
-    lines: ['Your technician has finished and added photos of the completed work.', 'Please take a look and confirm everything is right, or let us know if something isn’t.'],
+    lines: ['Your technician has finished and added photos of the completed work.', 'Please take a look and confirm everything is right, or let us know if something isn’t.', 'Then you can rate your technician and keep them for next time.'],
     action: 'Review the work',
   }),
   booking_cancelled: () => ({

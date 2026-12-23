@@ -134,9 +134,18 @@ export async function journeySnapshot(access:JourneyAccess) {
   const result=await access.db.from('care_quote_estimate_decisions').select('quote_id,reason').eq('decision','changed').in('quote_id',visibleQuotes.map(q=>q.id));
   for(const row of result.data??[])if(row.reason)reasons.set(row.quote_id,row.reason);
  }
+ // The saved technician the customer asked first. Left out if it can't be read.
+ let askedFirst:{name:string;until:string|null;waiting:boolean}|undefined;
+ if(j&&['review','quotes_ready'].includes(j.state)){
+  const dispatch=await access.db.from('care_job_dispatches').select('asked_first,asked_first_until,asked_first_ended').eq('request_id',access.id).maybeSingle();
+  if(!dispatch.error&&dispatch.data?.asked_first){
+   const expert=await access.db.from('care_experts').select('business_name').eq('id',dispatch.data.asked_first).maybeSingle();
+   if(!expert.error&&expert.data)askedFirst={name:expert.data.business_name,until:dispatch.data.asked_first_until,waiting:!dispatch.data.asked_first_ended};
+  }
+ }
  const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await photoManifest(access,true):[];
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details:j?.customer_details||access.initialDetails,revision:j?.revision||0,
-  ...(technicianReview?{technician_review:technicianReview}:{}),
+  ...(technicianReview?{technician_review:technicianReview}:{}),...(askedFirst?{asked_first:askedFirst}:{}),
   quotes:visibleQuotes.map(q=>({...q,...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{})})),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
   events:results[2].data||[],photos:photos.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),

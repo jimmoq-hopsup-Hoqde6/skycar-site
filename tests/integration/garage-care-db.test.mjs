@@ -45,6 +45,7 @@ import { verifyTechnicianProfiles } from "./technician-profiles.acceptance.mjs";
 import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
 import { verifyCareRefundHardening } from "./care-refund-hardening.acceptance.mjs";
+import { verifySavedTechnicians } from "./saved-technicians.acceptance.mjs";
 import { verifyTechnicianApplications } from "./technician-applications.acceptance.mjs";
 import { verifyBusinessAccounts } from "./business-accounts.acceptance.mjs";
 
@@ -182,6 +183,7 @@ before(() => {
     '20270103090000_business_accounts.sql',
     '20270108090000_care_technician_trips.sql',
     '20261229090000_care_aftercare.sql',
+    '20261230090000_care_saved_technicians.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -481,4 +483,8 @@ test('A reported problem goes to a fix visit, then to staff, and only the custom
 
 test('The technician on a paid booking says when they set off, pause and arrive, and the customer is told once (20270108090000)', () => {
   verifyTechnicianTrips({ sql, quote });
+});
+
+test('Customers keep a technician after a finished job and can ask them first next time (20261230090000)', async () => {
+  await verifySavedTechnicians({ sql, quote });
 });

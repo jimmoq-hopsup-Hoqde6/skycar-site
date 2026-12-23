@@ -8,6 +8,7 @@ import { savePhotoChecks } from '@/server/quoting/photo-checks';
 import { sendJobToTechnicians } from '@/server/care/job-dispatch-run';
 import { jobNeeds } from '@/domain/care/job-types.mjs';
 import { readEstimateRequest } from '@/domain/quoting/estimate';
+import { askSavedTechnicianFirst } from '@/server/care/saved-technicians';
 import { saveGuestIntake } from '@/server/care/guest-intake.mjs';
 import { guestHandler } from '@/server/care/guest-http.mjs';
 import { GuestError } from '@/domain/care/guest.mjs';
@@ -20,7 +21,7 @@ export const runtime = 'nodejs';
 export const POST = guestHandler({
   enabled: () => featureEnabled('CARE'),
   receiptHeaders: (key: string, receipt: {id:string}) => ({'Set-Cookie':guestCookie(requireSupabaseSecretConfig().secretKey,receipt.id,key,getPublicEnvironment()!=='demo')}),
-  save: async (key: string, payload: Record<string,unknown>, request: Request, photos: {bytes: Buffer; mimeType: string; hash: string}[], estimateAreas?: unknown, photoChecks?: unknown) => {
+  save: async (key: string, payload: Record<string,unknown>, request: Request, photos: {bytes: Buffer; mimeType: string; hash: string}[], estimateAreas?: unknown, photoChecks?: unknown, savedTechnician?: unknown) => {
     let secretKey:string;
     try { ({secretKey}=requireSupabaseSecretConfig()); }
     catch(error) {
@@ -33,6 +34,7 @@ export const POST = guestHandler({
     const fingerprint = createHmac('sha256',secretKey).update(address).digest('hex');
     const client = createSupabaseTrustedServerClient();
     const receipt = await saveGuestIntake({client,key,payload,fingerprint,photos});
+    await askSavedTechnicianFirst(request, receipt.id, savedTechnician, client);
     alertStaff('new_request',receipt.id,key);
     // After the reply, so a slow quoting service never holds up the customer's confirmation.
     // The estimate comes first: technicians should find it on the job when they open it.
