@@ -26,7 +26,7 @@ saved or logged by the lookup. Each lookup logs `vehicle_lookup` with its real w
 the answer was a saved one.
 
 **Saved lookups.** Off until PlateAPI agrees in writing (see below); then set `VEHICLE_LOOKUP_KEEP_DAYS`, for example to `30`
-(at most 90). A car PlateAPI finds is then kept for that many days in `vehicle_lookup_results` (migration `20261229090000`), so the
+(at most 90). A car PlateAPI finds is then kept for that many days in `vehicle_lookup_results` (migration `20261228100000`), so the
 same plate isn't paid for again. The row holds a keyed hash of the plate and state, the makes, models, years and style: no
 plate, customer, photo or colour. Old rows are ignored at once and
 deleted by the ten-minute sweep, which needs `CRON_SECRET`. Blanking the setting deletes them all. A plate with no match
@@ -35,7 +35,7 @@ costs money. If the table can't be reached, the plate is looked up as usual.
 
 **Garage.** A signed-in customer sees their saved cars first and can pick one, which skips the photo and the lookup. Repairs
 still need damage photos, and cleaning still needs photos of the inside. After a scan, "Add to your Garage for quick
-checkout" saves the make, model, years, plate, style and colour (migration `20261229100000`). It is also offered after the
+checkout" saves the make, model, years, plate, style and colour (migration `20261228110000`). It is also offered after the
 request is sent; a signed-out customer can sign in first when accounts are open, and the car waits in that browser tab.
 Cars added by hand have no style, so the customer picks one before marking damage. The request to technicians never includes
 the plate.

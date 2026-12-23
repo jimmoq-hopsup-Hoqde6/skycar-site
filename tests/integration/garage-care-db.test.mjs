@@ -175,8 +175,8 @@ before(() => {
     '20261226090000_care_request_photo_checks.sql',
     '20261227090000_photo_check_limits.sql',
     '20261228090000_vehicle_lookup_limits.sql',
-    '20261229090000_vehicle_lookup_results.sql',
-    '20261229100000_garage_vehicle_looks.sql',
+    '20261228100000_vehicle_lookup_results.sql',
+    '20261228110000_garage_vehicle_looks.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
