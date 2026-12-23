@@ -33,6 +33,7 @@ import { verifyCareQuotePricing } from "./care-quote-pricing.acceptance.mjs";
 import { verifyCarePayments } from "./care-payments.acceptance.mjs";
 import { verifyTechnicianReviews } from "./technician-reviews.acceptance.mjs";
 import { verifyJobDispatch } from "./job-dispatch.acceptance.mjs";
+import { seedMembershipBackfill, verifyMemberships } from "./memberships.acceptance.mjs";
 import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
 import { verifyTechnicianProfiles } from "./technician-profiles.acceptance.mjs";
 import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
@@ -163,6 +164,7 @@ before(() => {
     '20261223110000_care_technician_profiles.sql',
     '20261224090000_care_technician_applications.sql',
     '20261224100000_care_job_dispatch.sql',
+    '20261225100000_care_memberships.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -175,7 +177,10 @@ before(() => {
   proveLegacyBypassThenSunset({ database, sql, auth, quote, garageCreate, file });
   // Pre-migration rows for the 20261115100000 backfill.
   seedRequestPostcodeBackfill({ sql, quote });
-  for (const migration of migrations.filter(name => name > sunset)) file(`supabase/migrations/${migration}`);
+  const memberships = '20261225100000_care_memberships.sql';
+  for (const migration of migrations.filter(name => name > sunset && name < memberships)) file(`supabase/migrations/${migration}`);
+  seedMembershipBackfill({ sql, quote });
+  for (const migration of migrations.filter(name => name >= memberships)) file(`supabase/migrations/${migration}`);
 });
 
 test('combined Garage and Care migrations preserve ownership, history, retries, races and atomic writes', async () => {
@@ -436,6 +441,10 @@ test('Technicians apply from a confirmed account and only staff approval grants 
   await verifyTechnicianApplications({ sql, auth, quote, result, garageCreate, carePayload });
 });
 
-test('New requests go to every matching technician; staff set who is an exclusive member (20261224100000)', async () => {
+test('New requests go to every matching technician (20261224100000)', async () => {
   await verifyJobDispatch({ sql, quote, result });
+});
+
+test('Preferred technicians ask to join, staff approve, and membership ends after six free months unless they agree to pay (20261225100000)', async () => {
+  await verifyMemberships({ sql, quote, result });
 });

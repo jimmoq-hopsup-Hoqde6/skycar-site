@@ -44,7 +44,7 @@ export async function verifyJobDispatch({ sql, quote, result }) {
   // ---- Access: no browser role can read, run or trigger any of it. ----
   for (const role of ['anon', 'authenticated']) {
     assert.equal(sql(`select has_table_privilege('${role}','public.care_job_dispatches','select')`), 'f');
-    for (const fn of ['care_dispatch_job(uuid,text[])', 'care_set_exclusive_member(uuid,uuid,boolean)', 'care_technician_job_types(uuid,text[])', 'care_can_do_job(text[],text,text[])', 'care_due_job_dispatches(integer)', 'care_expert_has_open_day(uuid,date,date)', 'care_queue_job_dispatch()', 'care_requeue_job_dispatch()'])
+    for (const fn of ['care_dispatch_job(uuid,text[])', 'care_technician_job_types(uuid,text[])', 'care_can_do_job(text[],text,text[])', 'care_due_job_dispatches(integer)', 'care_expert_has_open_day(uuid,date,date)', 'care_queue_job_dispatch()', 'care_requeue_job_dispatch()'])
       assert.equal(sql(`select has_function_privilege('${role}','public.${fn}','execute')`), 'f', `${role} ${fn}`);
   }
   reject(`select public.care_dispatch_job(gen_random_uuid())`, 'FORBIDDEN');
@@ -114,17 +114,6 @@ export async function verifyJobDispatch({ sql, quote, result }) {
   for (const bad of [['cleaning'], ['paint', 'paint'], ['welding']]) reject(service(`select public.care_technician_job_types(${q(rims.user)},${list(bad)})`), 'VALIDATION_FAILED');
   reject(service(`select public.care_technician_job_types(${q(rims.user)},'{}'::text[])`), 'VALIDATION_FAILED');
   reject(service(`select public.care_technician_job_types(gen_random_uuid())`), 'FORBIDDEN');
-
-  // ---- Exclusive members: only staff can set it. ----
-  const admin = randomUUID();
-  sql(`insert into auth.users(id) values(${q(admin)});insert into public.user_roles(user_id,role) values(${q(admin)},'admin')`);
-  const member = (actor, value) => service(`select public.care_set_exclusive_member(${q(actor)},${q(both.expert)},${value})`);
-  sql(member(admin, true)); sql(member(admin, true));
-  assert.equal(sql(`select exclusive_member from public.care_experts where id=${q(both.expert)}`), 't');
-  assert.equal(sql(`select count(*) from public.audit_events where action='care.set_exclusive_member' and resource_id=${quote(both.expert)}`), '1');
-  sql(member(admin, false));
-  reject(member(both.user, true), 'FORBIDDEN');
-  reject(service(`select public.care_set_exclusive_member(${q(admin)},gen_random_uuid(),true)`), 'NOT_FOUND');
 
   // ---- Too few: kept waiting, retried by the sweep, filled when someone becomes available. ----
   const thin = guest({ postcode: THIN });

@@ -113,11 +113,11 @@ export async function journeySnapshot(access:JourneyAccess) {
   const result=await access.db.rpc('care_technician_profiles',{p_experts:[...new Set(visibleQuotes.map(q=>q.expert_id))]});
   if(!result.error&&result.data&&typeof result.data==='object')profiles=result.data;
  }
- // Exclusive members' quotes are shown first. Without this answer, all quotes simply appear in one list.
+ // Members' quotes are shown first. Without this answer, all quotes simply appear in one list.
  const members=new Set<string>();
  if(j?.state==='quotes_ready'&&visibleQuotes.length){
-  const result=await access.db.from('care_experts').select('id').eq('exclusive_member',true).in('id',[...new Set(visibleQuotes.map(q=>q.expert_id))]);
-  for(const row of result.data??[])members.add(row.id);
+  const result=await access.db.rpc('care_active_members',{p_experts:[...new Set(visibleQuotes.map(q=>q.expert_id))]});
+  if(!result.error&&Array.isArray(result.data))for(const id of result.data)members.add(id);
  }
  const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await photoManifest(access,true):[];
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details:j?.customer_details||access.initialDetails,revision:j?.revision||0,
