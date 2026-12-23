@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {readTechnicianInbox,readTechnicianDetail} from '../../src/domain/technician/inbox.mjs';
 import {createTechnicianHandlers,technicianFault} from '../../src/server/technician/http.mjs';
 import {safeReturnPath} from '../../src/server/auth/http.mjs';
@@ -19,6 +20,18 @@ test('technician inbox/detail decode only reviewed scoped fields',()=>{
   for(const change of [{photos:[1,1]},{photos:[4]},{photos:[1,2,3,4]},{id:account},{contact:{name:'Premature'}},{object_path:'private/path'}])assert.throws(()=>readTechnicianDetail({...detail,job:{...detail.job,...change}},id));
   assert.throws(()=>readTechnicianInbox({...inbox,jobs:[job,job]}));
   assert.throws(()=>readTechnicianInbox({...inbox,profile:{...profile,user_id:account}}));
+});
+// Every field readTechnician sends for one job. A field missing here or in the decoder closes every job page.
+test('a job page accepts everything the server sends for it',async()=>{
+  const sent={...detail,arrival_photos:[],completion_photos:[],own_quotes:[],estimate:null,photo_checks:[],asked_first_until:null,rain_outlook:null};
+  const source=await readFile(new URL('../../src/server/technician/repository.ts',import.meta.url),'utf8');
+  const [,fields]=source.match(/return \{account:result\.actor,data:\{\.\.\.result\.data,(arrival_photos.*)\}\};/);
+  for(const [,field] of fields.replace(/\{[^{}]*\}/g,'').matchAll(/(?:^|,)([a-z_]+)(?=[:,]|$)/g))assert.ok(Object.hasOwn(sent,field),field);
+  assert.equal(readTechnicianDetail(sent,id),sent);
+  const response=await createTechnicianHandlers({read:async()=>({account,data:sent}),...quiet}).detail(request(`/api/v1/technician/jobs/${id}`),id);
+  assert.equal(response.status,200);
+  assert.ok(readTechnicianDetail({...sent,asked_first_until:'2026-12-24T00:00:00Z'},id));
+  assert.throws(()=>readTechnicianDetail({...sent,asked_first_until:'soon'},id));
 });
 test('contact is allowed only for the selected confirmed job detail',()=>{
   const scheduled={...detail,job:{...detail.job,state:'scheduled',access:'selected',contact:{name:'Synthetic owner',phone:'0400000000',address:'1 Test Street'}}};
