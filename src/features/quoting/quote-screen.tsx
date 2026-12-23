@@ -15,6 +15,7 @@ import { VEHICLES, VEHICLE_NAMES, shapePlacement, vehiclePicture, vehicleShapes,
 import type { SupportContact } from "@/domain/care/support-contact";
 import type { DemoJob } from "@/domain/quoting/demo";
 import { QUOTE_HANDOFF_KEY, formatRange, type Damage, type Estimate } from "@/domain/quoting/estimate";
+import { AftercareNote } from "@/features/care/journey/aftercare";
 import { CarPicture } from "./car-paint";
 import { CarScan, carText, type ChosenCar } from "./car-scan";
 import { DamageSpot, withRing, type Spot } from "./damage-spot";
@@ -54,7 +55,7 @@ function areaTitle(vehicle: Vehicle, area: Area, all: Area[]) {
   return all.some(other => other.panel === area.panel && other.id !== area.id && other.parts.length) ? `${base} · mark ${area.number}` : base;
 }
 
-export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", wanted = "unsure", supportContact = null }: { demo?: boolean; photoScan?: boolean; carScan?: "off" | "practice" | "on"; wanted?: Damage; supportContact?: SupportContact | null }) {
+export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", wanted = "unsure", supportContact = null, warranty = false }: { demo?: boolean; photoScan?: boolean; carScan?: "off" | "practice" | "on"; wanted?: Damage; supportContact?: SupportContact | null; warranty?: boolean }) {
   const router = useRouter();
   const [step, go] = useStep();
   const [vehicle, setVehicle] = useState<Vehicle>("suv");
@@ -433,6 +434,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
           {ringed.length > 0 && <section className="ringed-photos" aria-labelledby="ringed-title"><h2 id="ringed-title">Damage we found in your photos</h2>
             {ringed.map(photo => <PhotoCheck key={photo.url} url={photo.url} check={photo.check!}/>)}</section>}
           <p className="estimate-note">This is a preliminary estimate, not a confirmed price. Nearby technicians will confirm it or send their own price with a reason, and you choose who does the job.</p>
+          <AftercareNote warranty={warranty}/>
           <div className="decision-buttons">{demo && <button type="button" className="primary" onClick={() => go("offers")}>See sample technician offers</button>}<button type="button" className={demo ? "secondary" : "primary"} onClick={sendToTechnicians}>Send to technicians</button><button type="button" className="secondary" onClick={() => go("")}>Edit panels and photos</button></div>
           <div className="estimate-foot"><Link href="/">Back to Skycar</Link></div>
         </div>

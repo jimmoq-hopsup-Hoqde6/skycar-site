@@ -60,7 +60,7 @@ const copy = {
   fix_needed: () => ({
     subject: 'A customer reported a problem with your Skycar job',
     heading: 'Please offer a time to fix it',
-    lines: ['A customer has told us something isn’t right with work you finished.', 'Open the job to read what they said and offer a time to come back. Your payout is on hold until they confirm the work.'],
+    lines: ['A customer has told us something isn’t right with work you finished.', 'Open the job to read what they said and offer a time to come back at no extra cost. If you haven’t been paid for it yet, your payout waits until they confirm the work.'],
     action: 'View the job',
     path: '/technician/jobs/',
     footer: 'You’re receiving this because you’re a Skycar technician.',

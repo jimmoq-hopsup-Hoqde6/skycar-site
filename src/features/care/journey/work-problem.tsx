@@ -61,7 +61,7 @@ export function WorkProblem({ role, id, account, revision, onChanged }: Props) {
 
   if (failed) return box('Reported problem', <p role="status">We couldn’t check the reported problem. Refresh to try again.</p>);
   if (!view || (!view.open && !view.last)) return null;
-  const { open, last } = view, off = busy || uncertain;
+  const { open, last, confirmed_before: paid } = view, off = busy || uncertain;
   const did = last?.note && <><p>{last.outcome === 'fixed' ? 'What the technician did' : 'What Skycar support did'} last time:</p><blockquote>{last.note}</blockquote></>;
   if (!open) return last?.note ? box(last.outcome === 'fixed' ? 'The fix is finished' : 'Skycar support has finished', <>{did}
     <p>{role === 'customer' ? 'Please check the car, then confirm the work or tell us if it still isn’t right.' : 'The customer has been asked to check the car again.'}</p></>) : null;
@@ -74,9 +74,9 @@ export function WorkProblem({ role, id, account, revision, onChanged }: Props) {
 
   if (role === 'customer') {
     const withdraw = <button type="button" className={quiet} disabled={off} onClick={() => void send('withdraw_issue')}>It’s fine after all</button>;
-    if (open.status === 'support') return box('Skycar support is looking after this', <><p>We’ll contact you to sort it out. Your technician isn’t paid while this is open.</p>{withdraw}</>);
-    if (open.status === 'needs_time') return box('Your technician will offer a time to fix it', <><p>You’ll see the time here and can accept it or ask for another. Your technician isn’t paid while this is open.</p>{withdraw}</>);
-    if (open.status === 'booked') return box('Your fix visit is booked', <>{visit}<p>Once it’s done, you check the car again before anyone is paid.</p>{withdraw}</>);
+    if (open.status === 'support') return box('Skycar support is looking after this', <><p>We’ll contact you to sort it out.{!paid && ' Your technician isn’t paid while this is open.'}</p>{withdraw}</>);
+    if (open.status === 'needs_time') return box('Your technician will offer a time to fix it', <><p>You’ll see the time here and can accept it or ask for another.{!paid && ' Your technician isn’t paid while this is open.'}</p>{withdraw}</>);
+    if (open.status === 'booked') return box('Your fix visit is booked', <>{visit}<p>Once it’s done, you check the car again{!paid && ' before anyone is paid'}.</p>{withdraw}</>);
     return box('Your technician can come back to fix it', <>{visit}<p>Does this time suit you?</p>
       <button type="button" className={main} disabled={off} onClick={() => void send('accept_time', { starts_at: open.starts_at! })}>Accept this time</button>
       <button type="button" className={quiet} disabled={off} onClick={() => void send('decline_time', { starts_at: open.starts_at! })}>Ask for another time</button>{withdraw}</>);
@@ -87,12 +87,13 @@ export function WorkProblem({ role, id, account, revision, onChanged }: Props) {
     return box(title, <>{report}{did}{visit}
       {open.status === 'support' ? <>
         <p>Sort it out with the customer and the technician. If the customer should get their money back, use the refund below instead. Otherwise, say what was agreed: the customer is then asked to check the work again, and only their confirmation pays the technician.</p>
+        {paid && <p>The customer had already confirmed this job, so the technician may have been paid. If so, reverse their transfer in Stripe before refunding.</p>}
         {noteForm('settle_support', 'What was agreed (the customer sees this)', 'For example: we met at the car and the technician polished the edge.', 'Ask the customer to check again')}
       </> : <><p>The same technician gets the first chance to fix it. Take over if that isn’t working.</p>
         <button type="button" className={main} disabled={off} onClick={() => void send('open_support')}>Take over as Skycar support</button></>}</>);
   }
 
-  if (open.status === 'support') return box('Skycar support is looking after this', <>{report}<p>Skycar will contact you. The payout stays on hold until the customer confirms the work.</p></>);
+  if (open.status === 'support') return box('Skycar support is looking after this', <>{report}<p>Skycar will contact you.{!paid && ' The payout stays on hold until the customer confirms the work.'}</p></>);
   const offer = <form onSubmit={(event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); const form = new FormData(event.currentTarget);
     try {
@@ -102,5 +103,5 @@ export function WorkProblem({ role, id, account, revision, onChanged }: Props) {
   }}><fieldset disabled={off}><QuoteTimeField name="fix_starts_at" label="You can start" /><QuoteTimeField name="fix_ends_at" label="Finished by" /><button type="submit">{open.status === 'time_offered' ? 'Offer a different time' : 'Offer this time'}</button></fieldset></form>;
   if (open.status === 'booked') return box('Fix visit booked', <>{report}{visit}{noteForm('finish_fix', 'What you did (the customer sees this)', 'For example: repainted and polished the edge of the guard.', 'The fix is finished')}</>);
   return box(open.status === 'time_offered' ? 'Waiting for the customer to accept your time' : 'The customer reported a problem', <>{report}{visit}
-    <p>Offer a time to come back and fix it at no extra cost. The payout stays on hold until the customer confirms the work.</p>{offer}</>);
+    <p>Offer a time to come back and fix it at no extra cost.{!paid && ' The payout stays on hold until the customer confirms the work.'}</p>{offer}</>);
 }

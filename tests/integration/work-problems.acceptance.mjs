@@ -110,4 +110,48 @@ export function verifyWorkProblems({ sql, quote }) {
   assert.equal(latest(third), '1,needs_time,-,false', 'nothing is settled until Stripe confirms the refund');
   sql(`select public.care_refund_apply(p.id,p.refund_attempt_id,'re_testproblem','succeeded',20000) from public.care_payments p where journey_id=${quote(third.id)}`);
   assert.equal(latest(third), '1,closed,refunded,false');
+
+  // After the customer has confirmed (D-017): 7 days for any service, 2 years for repairs, never after a refund.
+  const finished = (j, days) => sql(`insert into public.care_journey_events(journey_id,type,occurred_at) values(${quote(j.id)},'work_completed',now()-interval '${days} days')`);
+  const covered = j => sql(`select (public.care_aftercare(${quote(j.id)})->>'guarantee_until')::timestamptz>now(), (public.care_aftercare(${quote(j.id)})->>'warranty_until')::timestamptz>now()`);
+  const recent = job();
+  finished(recent, 6); review(recent, 'confirm_completion');
+  assert.equal(covered(recent), 't|t');
+  reject(() => review(recent, 'confirm_completion'), 'INVALID_TRANSITION');
+  report(recent);
+  assert.equal(latest(recent), '1,needs_time,-,false');
+  reject(() => report(recent), 'INVALID_TRANSITION');
+  act(recent, null, 'withdraw_issue'); review(recent, 'confirm_completion'); report(recent);
+  assert.equal(latest(recent), '2,needs_time,-,false', 'a problem reported after confirming goes to the technician first');
+
+  // The technician isn't sent new money while the problem is open.
+  sql(`insert into public.care_payments(id,journey_id,quote_id,amount_cents,status,stripe_checkout_session_id,stripe_payment_intent_id,held_at)
+      values(${quote(recent.chosen)},${quote(recent.id)},${quote(recent.chosen)},20000,'held','cs_test_aftercare','pi_testaftercare',now());
+    insert into public.care_payouts(id,payment_id,journey_id,expert_id,stripe_account_id,technician_price_cents,gst_cents,amount_cents)
+      values(${quote(recent.id)},${quote(recent.chosen)},${quote(recent.id)},${quote(expert)},'acct_aftercare',10000,0,10000);`);
+  const claim = () => sql(`select outcome,may_send from public.care_payout_claim(${quote(recent.id)})`);
+  assert.equal(claim(), 'blocked|f');
+  act(recent, null, 'withdraw_issue'); review(recent, 'confirm_completion');
+  assert.equal(claim(), 'claimed|t');
+
+  const lastYear = job();
+  finished(lastYear, 400); review(lastYear, 'confirm_completion');
+  assert.equal(covered(lastYear), 'f|t');
+  // The technician has left: Skycar support takes the claim.
+  sql(`update public.care_technician_accounts set active=false where user_id=${quote(tech)}`);
+  report(lastYear);
+  assert.equal(latest(lastYear), '1,support,-,false');
+  act(lastYear, staff, 'settle_support', { note: 'Another technician fixed it.' });
+  assert.equal(covered(lastYear), 't|t', 'a fix starts a new 7 days');
+
+  const old = job();
+  finished(old, 800); review(old, 'confirm_completion');
+  assert.equal(covered(old), 'f|f');
+  reject(() => report(old), 'INVALID_TRANSITION');
+  const clean = job();
+  sql(`update public.care_guest_requests set payload=jsonb_set(payload,'{service}','"cleaning"') where id=${quote(clean.id)}`);
+  finished(clean, 8); review(clean, 'confirm_completion');
+  assert.equal(covered(clean), 'f|', 'cleaning has no repair warranty');
+  reject(() => report(clean), 'INVALID_TRANSITION');
+  assert.equal(sql(`select public.care_aftercare(${quote(third.id)}) is null`), 't', 'a refunded job has no promises left');
 }

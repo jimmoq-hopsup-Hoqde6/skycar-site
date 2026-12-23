@@ -1,4 +1,5 @@
 import 'server-only';
+import {aftercareCover,readAftercare,warrantyOffered} from '@/domain/care/aftercare.mjs';
 import { createHash } from 'node:crypto';
 import { createSupabaseServerClient,createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import { featureEnabled,requireSupabaseSecretConfig } from '@/server/env';
@@ -88,6 +89,12 @@ function paymentSummary(rows:unknown){const p=Array.isArray(rows)?rows[0]:null;
  return p&&(p.status==='awaiting_payment'||p.status==='held')?{status:p.status as 'awaiting_payment'|'held',amount_cents:p.amount_cents as number,held_at:(p.held_at??null) as string|null,...partial}:{status:'not_requested' as const};}
 // D-013: technician payout, shown to Skycar operations only.
 function payoutRow(rows:unknown){const p=Array.isArray(rows)?rows[0]:null;return p&&(p.status==='pending'||p.status==='sending'||p.status==='transferred')?{status:p.status as 'pending'|'sending'|'transferred',amount_cents:p.amount_cents as number,gst_cents:p.gst_cents as number,attempts:p.attempts as number,transferred_at:(p.transferred_at??null) as string|null}:{status:'none' as const};}
+// The database accepts reports for as long as either promise could last; the warranty only counts once it is offered.
+async function aftercareDates(db:JourneyAccess['db'],id:string){
+ const {data,error}=await db.rpc('care_aftercare',{p_journey:id});
+ const dates=error?null:readAftercare(data);
+ return dates&&!warrantyOffered(process.env)?{...dates,warranty_until:null}:dates;
+}
 export async function journeySnapshot(access:JourneyAccess) {
  const results=await Promise.all([
   access.db.from('care_journeys').select('state,customer_details,selected_quote_id,starts_at,ends_at,completion_review_state,completion_issue_details,revision,updated_at').eq('id',access.id).maybeSingle(),
@@ -106,6 +113,8 @@ export async function journeySnapshot(access:JourneyAccess) {
   else if(rating.data?.submitted===true)technicianReview='submitted';
   else if(rating.data?.eligible===true)technicianReview='available';
  }
+ // When the guarantee and the warranty end (D-017). An extra: without an answer the page leaves them out.
+ const aftercare=j?.state==='completed'&&!access.privilegedReviewer?await aftercareDates(access.db,access.id):null;
  const visibleQuotes=quotes.filter(q=>q.status==='selected'||(q.status==='issued'&&Date.parse(q.expires_at)>now&&Date.parse(q.starts_at)>now));
  // #202: reviews, jobs done and next free day help compare quotes. They are extras: never block the quotes without them.
  let profiles:Record<string,unknown>={};
@@ -132,11 +141,20 @@ export async function journeySnapshot(access:JourneyAccess) {
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
   events:results[2].data||[],photos:photos.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),
   completion_review:{state:j?.completion_review_state||null,...(j?.completion_review_state==='issue_reported'?{issue_details:j.completion_issue_details}: {})},
+  ...(aftercare?{aftercare}:{}),
   assessment:{mode:'expert_review'},payment:results[3].error?{status:'unavailable' as const}:paymentSummary(results[3].data),
   ...(access.admin?{payout:results[4].error?{status:'unavailable' as const}:payoutRow(results[4].data)}:{})};
 }
 export async function journeyCommand(access:JourneyAccess,action:string,key:string,payload:unknown) {
  if(['confirm_completion','report_completion_issue'].includes(action)){
+  if(action==='report_completion_issue'&&!warrantyOffered(process.env)){
+   const journey=await access.db.from('care_journeys').select('completion_review_state').eq('id',access.id).maybeSingle();
+   if(journey.error)throw new JourneyError('UNAVAILABLE');
+   if(journey.data?.completion_review_state==='confirmed'){
+    const dates=await aftercareDates(access.db,access.id);
+    if(!dates||aftercareCover(dates,Date.now())==='ended')throw new JourneyError('INVALID_TRANSITION');
+   }
+  }
   const {data,error}=await access.db.rpc('care_customer_completion_review_command',{p_actor:access.actor,p_guest_key:access.guestKey,p_key:key,p_action:action,p_id:access.id,p_payload:payload});
   if(error)throw new JourneyError(error.code==='P0001' ? error.message : 'UNAVAILABLE');
   return data;

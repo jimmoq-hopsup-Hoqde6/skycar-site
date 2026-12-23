@@ -8,12 +8,17 @@ type Who = { db: Database; id: string; actor: string | null; guestKey: string | 
 
 /** The caller has already checked that this person may open the job. */
 export async function readWorkProblem({ db, id }: Pick<Who, 'db' | 'id'>) {
-  const { data, error } = await db.from('care_work_problems').select('status,details,starts_at,ends_at,outcome,note').eq('journey_id', id).order('round', { ascending: false }).limit(2);
-  if (error) throw new JourneyError('UNAVAILABLE');
+  const [{ data, error }, confirmed] = await Promise.all([
+    db.from('care_work_problems').select('status,details,starts_at,ends_at,outcome,note').eq('journey_id', id).order('round', { ascending: false }).limit(2),
+    // A guarantee or warranty claim: the technician may already have been paid (D-017).
+    db.from('care_journey_events').select('id').eq('journey_id', id).eq('type', 'completion_confirmed').limit(1),
+  ]);
+  if (error || confirmed.error) throw new JourneyError('UNAVAILABLE');
   const [newest] = data, open = newest && newest.status !== 'closed' ? newest : null, last = data.find(row => row.status === 'closed');
   return readProblemView({
     open: open && { status: open.status, details: open.details, starts_at: open.starts_at, ends_at: open.ends_at },
     last: last ? { outcome: last.outcome, note: last.note } : null,
+    confirmed_before: confirmed.data.length > 0,
   });
 }
 

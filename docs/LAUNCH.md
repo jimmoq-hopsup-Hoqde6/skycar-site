@@ -19,8 +19,8 @@ its own address, such as `app.skycar.au`.
       sign-up, one password reset and one technician application with real inboxes.
 - [ ] **Technicians.** At least three with current insurance, postcodes, published hours and Stripe payouts ready. Each one has
       confirmed the jobs they can do in their job inbox: nothing is sent to them until then ([rules](JOB_DISPATCH.md)).
-- [ ] **Legal pages.** The owner has approved `/privacy` and `/terms`, ideally after a lawyer's review, then set
-      `SKYCAR_LEGAL_NAME`, `SKYCAR_ABN` and `SKYCAR_LEGAL_EFFECTIVE_DATE`. Until then both say "draft".
+- [ ] **Legal pages.** The owner has approved `/privacy`, `/terms` and `/guarantee`, ideally after a lawyer's review, then set
+      `SKYCAR_LEGAL_NAME`, `SKYCAR_BUSINESS_ADDRESS`, `SKYCAR_ABN` and `SKYCAR_LEGAL_EFFECTIVE_DATE`. Until then they say "draft".
 - [ ] **GST.** The accountant has confirmed D-011.
 - [ ] **One full rehearsal on the test site**, on phones: request, quote, booking, test payment, work, confirmation, payout,
       refund, review, and every email.

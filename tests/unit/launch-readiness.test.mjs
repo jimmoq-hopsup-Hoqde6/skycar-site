@@ -9,7 +9,7 @@ const live = {
   ...legal, SKYCAR_ENV: 'production', SKYCAR_APP_ORIGIN: 'https://app.example', SKYCAR_PUBLIC_URL: 'https://app.example', FEATURE_CARE: 'true', FEATURE_GARAGE: 'true', FEATURE_ACCOUNTS: 'true',
   NEXT_PUBLIC_SUPABASE_URL: 'https://live.supabase.example', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'p'.repeat(30), SUPABASE_SECRET_KEY: 's'.repeat(30),
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: 'pk_live_x', STRIPE_SECRET_KEY: 'sk_live_x', STRIPE_WEBHOOK_SECRET: 'whsec_x', STRIPE_CONNECT_WEBHOOK_SECRET: 'whsec_y',
-  NOTIFICATIONS_EMAIL: 'on', RESEND_API_KEY: 're_x', NOTIFICATIONS_STAFF_EMAIL: 'staff@example.com', CRON_SECRET: 'c'.repeat(32), SKYCAR_SUPPORT_PHONE: '08 5550 0000',
+  NOTIFICATIONS_EMAIL: 'on', RESEND_API_KEY: 're_x', NOTIFICATIONS_STAFF_EMAIL: 'staff@example.com', CRON_SECRET: 'c'.repeat(32), SKYCAR_SUPPORT_PHONE: '08 5550 0000', SKYCAR_BUSINESS_ADDRESS: '1 Example Street, Adelaide SA 5000',
   QUOTING_SERVICE_URL: 'https://quotes.example', QUOTING_SERVICE_KEY: 'q'.repeat(40),
 };
 const failing = env => launchChecks(env).filter(item => !item.ok).map(item => item.name);
