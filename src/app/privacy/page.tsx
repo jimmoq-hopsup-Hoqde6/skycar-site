@@ -4,6 +4,7 @@ import { lookupKeepDays } from "@/server/vehicle/lookup-results";
 import { carScanMode } from "@/server/vehicle/identify-http";
 import { featureEnabled } from "@/server/env";
 import { LegalPage } from "@/features/legal/legal-page";
+import { referralsOn } from "@/server/referrals/settings.mjs";
 import { photoScanEnabled } from "@/server/quoting/photo-scan-http";
 
 export const metadata: Metadata = { title: "Privacy | Skycar", description: "How Skycar collects, uses and protects your details." };
@@ -21,6 +22,7 @@ export default async function PrivacyPage() {
       {carLookup && <li>If you scan the front of your car or type its number plate for a quote or a clean, we use the photo and plate to find the make and model. We don’t keep the photo or the plate itself.{keepDays && ` We keep a scrambled form of the plate with the make, model and style for ${keepDays} days, then delete it, so the same car isn’t looked up twice.`} If you add the car to your Garage, its plate, style and colour are saved there.</li>}
       <li>What you tell us about the damage or the clean, and any photos you add. Photos can show a number plate or your surroundings, so check them before you send them.</li>
       <li>Your quotes, bookings, messages about a job, payments, refunds, reviews and the technicians you keep for next time.</li>
+      {referralsOn() && <li>If you use a friend’s code, whose code it was. We compare your account, email and phone number with earlier bookings to check that you’re new. Your friend sees that someone used their code, not who.</li>}
       <li>For technicians: business details, service area, insurance expiry, working hours, payout status, and when they set off, pause and arrive for a booking. We don’t track their location.</li>
       {featureEnabled("BUSINESS") && <li>For business accounts: the business name, ABN, and the name and phone number of the person we deal with. Skycar staff use them to check the business.</li>}
       <li>A scrambled form of your network address when you send a request without an account{photoScanEnabled() && " or have a photo checked"}{carLookup && " or have your car looked up"}, so we can stop spam. We don’t keep the address itself.</li>

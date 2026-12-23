@@ -5,6 +5,7 @@ import { createSupabaseServerClient,createSupabaseTrustedServerClient } from '@/
 import { featureEnabled,requireSupabaseSecretConfig } from '@/server/env';
 import { verifyGuestCookie } from './access.mjs';
 import { JourneyError,identifier } from './http';
+import {referralsOn} from '@/server/referrals/settings.mjs';
 import {verifyCompletionEvidence} from '@/server/care/completion-evidence.mjs';
 import { PhotoError,reservePhotoSlot,releasePhotoSlot,recordedPhotoSet,savePhotoSet,healPhotoMarker } from './photo-service.mjs';
 
@@ -108,6 +109,7 @@ export async function journeySnapshot(access:JourneyAccess) {
   access.db.from('care_journey_events').select('id,type,occurred_at').eq('journey_id',access.id).order('id').limit(100),
   access.db.rpc('care_payment_summary',{p_journey:access.id}),
   access.admin?access.db.rpc('care_payout_summary',{p_journey:access.id}):Promise.resolve({data:null,error:null}),
+  access.db.rpc('care_credit_summary',{p_journey:access.id}),
  ]);
  if(results.slice(0,3).some(r=>r.error))throw new JourneyError('UNAVAILABLE');
  const j=results[0].data; const quotes=results[1].data || [];const now=Date.now();
@@ -159,6 +161,8 @@ export async function journeySnapshot(access:JourneyAccess) {
   completion_review:{state:j?.completion_review_state||null,...(j?.completion_review_state==='issue_reported'?{issue_details:j.completion_issue_details}: {})},
   ...(aftercare?{aftercare}:{}),
   assessment:{mode:'expert_review'},payment:results[3].error?{status:'unavailable' as const}:paymentSummary(results[3].data),
+  // An extra: without it the booking shows the full price, and the card is still charged the right amount.
+  ...(!results[5].error&&results[5].data?{credit:results[5].data}:{}),friend_codes:referralsOn(),
   ...(access.admin?{payout:results[4].error?{status:'unavailable' as const}:payoutRow(results[4].data)}:{})};
 }
 export async function journeyCommand(access:JourneyAccess,action:string,key:string,payload:unknown) {

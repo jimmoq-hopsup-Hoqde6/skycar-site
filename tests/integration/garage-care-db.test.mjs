@@ -31,6 +31,7 @@ import { verifyBookingAvailabilityEnforcement } from "./booking-availability-enf
 import { verifyStorageReadability } from "./storage-readability.acceptance.mjs";
 import { verifyJourneyEmailOutbox } from "./journey-email-outbox.acceptance.mjs";
 import { verifyCareQuotePricing } from "./care-quote-pricing.acceptance.mjs";
+import { verifyCreditsAndReferrals } from "./credits-referrals.acceptance.mjs";
 import { verifyCarePayments } from "./care-payments.acceptance.mjs";
 import { verifyTechnicianReviews } from "./technician-reviews.acceptance.mjs";
 import { verifyJobDispatch } from "./job-dispatch.acceptance.mjs";
@@ -186,6 +187,8 @@ before(() => {
     '20270102090000_care_arrival_photos.sql',
     '20270103090000_business_accounts.sql',
     '20270108090000_care_technician_trips.sql',
+    '20270104080000_care_credits.sql',
+    '20270105090000_care_referrals.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -490,4 +493,8 @@ test('The technician on a paid booking says when they set off, pause and arrive,
 
 test('Customers keep a technician after a finished job and can ask them first next time (20261230090000)', async () => {
   await verifySavedTechnicians({ sql, quote });
+});
+
+test('Referral rewards and vouchers come off the card payment once, and a refund gives them back (20270104080000, 20270105090000)', async () => {
+  await verifyCreditsAndReferrals({ sql, quote, result });
 });

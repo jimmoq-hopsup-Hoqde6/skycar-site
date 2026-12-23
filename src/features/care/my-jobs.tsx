@@ -70,7 +70,7 @@ function errorState(error: unknown): AccessState {
   return "error";
 }
 
-export function MyJobs() {
+export function MyJobs({ invite = false }: { invite?: boolean }) {
   const [items, setItems] = useState<CareRequestSummary[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -176,6 +176,7 @@ export function MyJobs() {
         </article>;
       })}
     </section>}
+    {invite && access === "ready" && !loading && <p className="jobs-boundary"><Link href="/garage/invite">Invite a friend, and you both get money off</Link></p>}
     {nextCursor && access === "ready" && <button className="jobs-load-more" type="button" disabled={loadingMore} onClick={() => void load({ cursor: nextCursor })}>{loadingMore ? "Loading more…" : "Load more requests"}</button>}
     <p className="jobs-boundary">A requested appointment is not confirmed until its status says “Appointment confirmed”. You pay in the booking once it is confirmed.<br /><Link href="/auth/sign-out">Sign out on this device</Link></p>
   </main>;

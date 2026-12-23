@@ -563,3 +563,6 @@
 .journey-trip { border-color: var(--accent); }
 .journey-trip[data-status="paused"] { border-color: var(--line); }
 .journey-shell .journey-trip p:not(.eyebrow) { font-size: 16px; color: var(--text); }
+
+.journey-credit{margin:0;display:grid;gap:8px;font-size:15px}.journey-credit div{display:flex;justify-content:space-between;gap:16px}.journey-credit dt{color:var(--muted)}.journey-credit dd{margin:0;font-variant-numeric:tabular-nums}.journey-credit div:last-child{border-top:1px solid var(--line);padding-top:8px;font-weight:700}.journey-credit div:last-child dt{color:var(--text)}
+.friend-code summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--accent);font-size:15px}.friend-code form{display:grid;gap:10px}.friend-code .care-field{margin:0}.friend-code input{text-transform:uppercase;letter-spacing:.08em}.friend-code button{justify-self:start}
