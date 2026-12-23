@@ -38,7 +38,7 @@ import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
 import { verifyQuotingLessons } from "./quoting-lessons.acceptance.mjs";
 import { verifyWorkProblems } from "./work-problems.acceptance.mjs";
 import { verifyRequestPhotoChecks } from "./request-photo-checks.acceptance.mjs";
-import { verifyPhotoCheckLimits } from "./photo-check-limits.acceptance.mjs";
+import { verifySharedLimits } from "./photo-check-limits.acceptance.mjs";
 import { verifyTechnicianProfiles } from "./technician-profiles.acceptance.mjs";
 import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
@@ -173,6 +173,7 @@ before(() => {
     '20261225110000_care_work_problems.sql',
     '20261226090000_care_request_photo_checks.sql',
     '20261227090000_photo_check_limits.sql',
+    '20261228090000_vehicle_lookup_limits.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -429,7 +430,8 @@ test('Only the booking customer can rate a confirmed repair, independently of pa
   verifyRequestEstimates({ sql, quote });
   verifyQuotingLessons({ sql, quote });
   verifyRequestPhotoChecks({ sql, quote });
-  await verifyPhotoCheckLimits({ sql, run });
+  await verifySharedLimits({ sql, run, table: 'public.photo_check_uses', name: 'public.photo_check_take' });
+  await verifySharedLimits({ sql, run, table: 'public.vehicle_lookup_uses', name: 'public.vehicle_lookup_take' });
 });
 
 test('Quotes show each technician’s rating, completed jobs and next free day only (20261223110000, #202)', () => {

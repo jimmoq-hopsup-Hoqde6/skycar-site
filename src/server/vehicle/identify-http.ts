@@ -3,6 +3,7 @@
 
 import { isTrustedWriteOrigin } from "../http/request-origin.mjs";
 import { HOME_STATE, readPhotoReading, readPlateApi, readPlateRequest, type Found, type Identified, type PhotoReading, type Plate } from "../../domain/vehicle/identify.ts";
+import type { TakeCheck } from "../quoting/photo-check-limit.ts";
 import { serviceEndpoint } from "../quoting/service-endpoint.ts";
 
 type Env = Record<string, string | undefined>;
@@ -46,7 +47,7 @@ export function createPlateApiLookup({ key, fetch: fetcher = fetch, timeoutMs = 
 
 /**
  * Slows down anyone trying plate after plate. Counts live in this server's memory, so several servers each allow this
- * much. The PlateAPI plan's monthly allowance is the hard limit on cost: it stops answering instead of charging more.
+ * much. The daily limits in lookup-limit.ts are shared by all servers. PlateAPI's plan also stops at its monthly allowance.
  */
 export function createLookupLimiter({ perAddress = 8, total = 60, windowMs = 10 * 60_000, now = Date.now } = {}) {
   let started = 0, all = 0;
@@ -67,6 +68,7 @@ const errors = {
   PAYLOAD_TOO_LARGE: { status: 413, message: "This photo is too large." },
   UNSUPPORTED_MEDIA_TYPE: { status: 415, message: "Send a JPEG photo or a number plate." },
   RATE_LIMITED: { status: 429, message: "That’s a lot of tries. Please wait a few minutes, or choose your car by hand." },
+  DAILY_LIMIT_REACHED: { status: 429, message: "We can’t look up more cars today. Please choose your car by hand." },
   LOOKUP_UNAVAILABLE: { status: 503, message: "We can’t look up your car right now." },
   INTERNAL_ERROR: { status: 500, message: "We can’t look up your car right now." },
 } as const;
@@ -93,8 +95,8 @@ async function readBytes(request: Request, limit: number) {
   return Buffer.concat(chunks);
 }
 
-export function identifyHandlers({ enabled, readPhoto, lookup, allow = createLookupLimiter(), now = Date.now }: {
-  enabled: () => boolean; readPhoto: PhotoReader; lookup: PlateLookup; allow?: (address: string) => boolean; now?: () => number;
+export function identifyHandlers({ enabled, readPhoto, lookup, allow = createLookupLimiter(), take = async () => "ok", now = Date.now }: {
+  enabled: () => boolean; readPhoto: PhotoReader; lookup: PlateLookup; allow?: (address: string) => boolean; take?: TakeCheck; now?: () => number;
 }) {
   return {
     create: async (request: Request) => {
@@ -114,7 +116,15 @@ export function identifyHandlers({ enabled, readPhoto, lookup, allow = createLoo
           if (!plate) throw new LookupHttpError("VALIDATION_FAILED");
         } else if (bytes.length < 128 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw new LookupHttpError("VALIDATION_FAILED");
         // Vercel owns this header, so a visitor can't choose it. The address is only counted, never logged.
-        if (!allow(request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || "unknown")) throw new LookupHttpError("RATE_LIMITED");
+        const address = request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || "unknown";
+        if (!allow(address)) throw new LookupHttpError("RATE_LIMITED");
+        let taken: Awaited<ReturnType<TakeCheck>>;
+        try { taken = await take(address); } catch { throw new LookupHttpError("LOOKUP_UNAVAILABLE"); }
+        if (taken !== "ok") {
+          // So we notice when real customers run into a limit. Never says who.
+          console.warn(JSON.stringify({ event: "vehicle_lookup_limit", requestId, limit: taken }));
+          throw new LookupHttpError("DAILY_LIMIT_REACHED");
+        }
 
         const started = now();
         let looks: Pick<Identified, "style" | "colour"> = { style: null, colour: null }, photoMs: number | null = null;
@@ -143,7 +153,7 @@ export function identifyHandlers({ enabled, readPhoto, lookup, allow = createLoo
         const code: Code = error instanceof LookupHttpError ? error.code : "INTERNAL_ERROR";
         const { status, message } = errors[code];
         if (status >= 500) console.error(JSON.stringify({ event: "vehicle_lookup_failure", requestId, code }));
-        return json({ error: { code, message, fieldErrors: {}, retryable: status === 503 || status === 429 } }, status);
+        return json({ error: { code, message, fieldErrors: {}, retryable: status === 503 || code === "RATE_LIMITED" } }, status);
       }
     },
   };

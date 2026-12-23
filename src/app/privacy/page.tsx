@@ -19,7 +19,7 @@ export default async function PrivacyPage() {
       <li>What you tell us about the damage or the clean, and any photos you add. Photos can show a number plate or your surroundings, so check them before you send them.</li>
       <li>Your quotes, bookings, messages about a job, payments, refunds and reviews.</li>
       <li>For technicians: business details, service area, insurance expiry, working hours and payout status.</li>
-      <li>A scrambled form of your network address when you send a request without an account{photoScanEnabled() && " or have a photo checked"}, so we can stop spam. We don’t keep the address itself.</li>
+      <li>A scrambled form of your network address when you send a request without an account{photoScanEnabled() && " or have a photo checked"}{carLookup && " or have your car looked up"}, so we can stop spam. We don’t keep the address itself.</li>
     </ul>
     <p>We collect these from you. If you leave out the details a form asks for, we may not be able to quote or book the job.</p>
     <h2>Why we use it</h2>

@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { carLabel, practiceCar, readPhotoReading, readPlate, readPlateApi, readPlateRequest, tidyName } from "../../src/domain/vehicle/identify.ts";
 import { carScanMode, createLookupLimiter, createPhotoReader, createPlateApiLookup, identifyHandlers } from "../../src/server/vehicle/identify-http.ts";
+import { createSharedLimit } from "../../src/server/quoting/photo-check-limit.ts";
+import { VEHICLE_LOOKUPS } from "../../src/server/vehicle/lookup-limit.ts";
 import { SERVICE_CHOICES } from "../../src/domain/care/service-choices.ts";
 
 // Made-up answers in the shape PlateAPI documents. TEST123 is its practice plate; no real plate is used.
@@ -113,6 +115,32 @@ test("one visitor can't use up the lookups", () => {
   const allow = createLookupLimiter({ perAddress: 2, total: 3, windowMs: 100, now: () => time });
   assert.deepEqual([allow("a"), allow("a"), allow("a"), allow("b"), allow("c")], [true, true, false, true, false]);
   time = 200; assert.equal(allow("a"), true);
+});
+
+test("a daily limit, or a count that can't be kept, stops the photo reader and the lookup", async t => {
+  const logged = [];
+  t.mock.method(console, "warn", line => logged.push(line)); t.mock.method(console, "error", line => logged.push(line));
+  const paid = async () => assert.fail("must not cost anything");
+  for (const reached of ["visitor_reached", "total_reached"]) for (const request of [typed(), send(jpeg, "image/jpeg", { "x-vercel-forwarded-for": "203.0.113.9" })]) {
+    const response = await handler({ readPhoto: paid, lookup: paid, take: async () => reached })(request);
+    const { error } = await response.json();
+    assert.deepEqual([response.status, error.code, error.retryable], [429, "DAILY_LIMIT_REACHED", false]);
+  }
+  assert.equal((await handler({ readPhoto: paid, lookup: paid, take: async () => { throw new Error("down"); } })(typed())).status, 503);
+  assert.equal(logged.length, 5); assert.doesNotMatch(logged.join(), /203\.0\.113\.9|TEST123/);
+});
+
+test("only a request that could cost money is counted, once, under a scrambled address", async () => {
+  const calls = [];
+  const take = createSharedLimit({ db: () => ({ rpc: async (...call) => { calls.push(call); return { data: "ok", error: null }; } }), secret: () => "s", count: VEHICLE_LOOKUPS });
+  await handler({ take })(typed("!!"));
+  await handler({ take, allow: () => false })(typed());
+  assert.equal(calls.length, 0);
+  assert.equal((await handler({ take })(typed())).status, 200);
+  assert.equal(calls.length, 1);
+  const [name, args] = calls[0];
+  assert.equal(name, "vehicle_lookup_take"); assert.match(args.p_visitor, /^[0-9a-f]{64}$/);
+  assert.deepEqual([args.p_per_visitor, args.p_total], [15, 50]);
 });
 
 test("the first screen offers four services", () => assert.deepEqual(SERVICE_CHOICES.map(item => item.title), ["Scratch repair", "Dent repair", "Car cleaning", "Detailing"]));

@@ -9,6 +9,9 @@ export const TOTAL_DAILY_CHECKS = 500;
 
 export type LimitAnswer = "ok" | "visitor_reached" | "total_reached";
 export type TakeCheck = (address: string) => Promise<LimitAnswer>;
+/** What is counted: its database function, a label that keeps its visitors apart from other counts, and its daily limits. */
+export type SharedCount = { rpc: string; label: string; perVisitor: number; total: number };
+const PHOTO_CHECKS: SharedCount = { rpc: "photo_check_take", label: "photo-check", perVisitor: VISITOR_DAILY_CHECKS, total: TOTAL_DAILY_CHECKS };
 type Db = { rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }> };
 
 /** One home or phone holds a whole /64 block of IPv6 addresses, so the block counts as one visitor. */
@@ -21,11 +24,11 @@ export function visitorOf(address: string): string {
 }
 
 /** Throws when the count can't be kept: the caller then skips the check instead of spending without a limit. */
-export function createSharedLimit({ db, secret }: { db: () => Db; secret: () => string }): TakeCheck {
+export function createSharedLimit({ db, secret, count = PHOTO_CHECKS }: { db: () => Db; secret: () => string; count?: SharedCount }): TakeCheck {
   return async address => {
-    const visitor = createHmac("sha256", secret()).update(`photo-check:${visitorOf(address)}`).digest("hex");
-    const { data, error } = await db().rpc("photo_check_take", { p_visitor: visitor, p_per_visitor: VISITOR_DAILY_CHECKS, p_total: TOTAL_DAILY_CHECKS });
-    if (error || (data !== "ok" && data !== "visitor_reached" && data !== "total_reached")) throw new Error("photo check limit unavailable");
+    const visitor = createHmac("sha256", secret()).update(`${count.label}:${visitorOf(address)}`).digest("hex");
+    const { data, error } = await db().rpc(count.rpc, { p_visitor: visitor, p_per_visitor: count.perVisitor, p_total: count.total });
+    if (error || (data !== "ok" && data !== "visitor_reached" && data !== "total_reached")) throw new Error(`${count.label} limit unavailable`);
     return data;
   };
 }

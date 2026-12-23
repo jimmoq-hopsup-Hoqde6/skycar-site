@@ -24,6 +24,13 @@ The area is checked after the photos and before any price.
 If the plate can't be read or looked up, the style and colour are still used. Neither the plate nor the photo is saved or
 logged. Each lookup logs `vehicle_lookup` with its real waiting times (`photo_ms`, `lookup_ms`).
 
+**Limits.** One visitor can look up 8 cars in 10 minutes and 15 in 24 hours, and all visitors together 50 in 24 hours. Every
+try counts, even when the plate can't be read. The 24-hour counts are shared by all servers through `vehicle_lookup_take` in
+the database (migration `20261228090000`, needed before `on`), under a scrambled network address. Rows older than a day are
+deleted at the next lookup. Change the numbers in `src/server/vehicle/lookup-limit.ts`, and check them against the PlateAPI
+plan: 50 a day would use up 200 lookups in four days. If the count can't be kept, no lookup is made. At a limit the customer
+chooses their car by hand. The demo has no database, so only the 10-minute limits apply there.
+
 To use another provider, write one more function of the type `PlateLookup` in `src/server/vehicle/identify-http.ts`.
 
 ## PlateAPI (checked on its own pages, 2026-12-23)
