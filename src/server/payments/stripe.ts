@@ -2,6 +2,7 @@ import 'server-only';
 // Minimal Stripe REST client for Care checkout (#54). Server only: uses STRIPE_SECRET_KEY.
 import { getPublicEnvironment } from '@/server/env';
 import { careCheckoutParams, stripeFailureLog, stripeSecretKey, stripeForm, technicianAccountParams, technicianTransferParams } from './stripe-core.mjs';
+import { voucherCheckoutParams } from '@/server/vouchers/voucher-core.mjs';
 
 export class StripeRequestError extends Error {
   constructor(readonly status: number) { super(`Stripe request failed (${status})`); }
@@ -43,6 +44,11 @@ export function createCareCheckoutSession(input: {
   paymentId: string; journeyId: string; amountCents: number; description: string; returnUrl: string; customerEmail?: string;
 }) {
   return stripe<CheckoutSession>('POST', 'checkout/sessions', careCheckoutParams(input), `care-checkout:${input.paymentId}:${crypto.randomUUID()}`);
+}
+
+// Gift vouchers: the buyer pays Skycar, the same way as a booking.
+export function createVoucherCheckoutSession(input: { voucherId: string; amountCents: number; returnUrl: string; buyerEmail: string }) {
+  return stripe<CheckoutSession>('POST', 'checkout/sessions', voucherCheckoutParams(input), `voucher-checkout:${input.voucherId}`);
 }
 
 export function retrieveCheckoutSession(id: string) {
@@ -110,4 +116,12 @@ export async function findTechnicianTransfer(input: { payoutId: string; journeyI
   });
   if (!Array.isArray(page?.data) || page.has_more) throw new StripeRequestError(502);
   return page.data.find(transfer => transfer?.metadata?.skycar_payout_id === input.payoutId) ?? null;
+}
+
+// Full refund of an unused gift voucher. No fixed idempotency key: Stripe would replay an earlier refusal for a
+// day, and it already refuses to refund the same payment twice.
+export function createVoucherRefund(input: { voucherId: string; paymentIntent: string }) {
+  return stripe<StripeRefund>('POST', 'refunds', {
+    payment_intent: input.paymentIntent, reason: 'requested_by_customer', metadata: { skycar_voucher_id: input.voucherId },
+  });
 }

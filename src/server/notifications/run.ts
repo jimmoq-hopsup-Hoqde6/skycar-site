@@ -10,7 +10,7 @@ export function emailNotificationsEnabled() {
   return process.env.NOTIFICATIONS_EMAIL === 'on' && Boolean(process.env.RESEND_API_KEY) && Boolean(process.env.SKYCAR_PUBLIC_URL);
 }
 
-function emailSender() {
+export function emailSender() {
   return createResendSender({
     apiKey: process.env.RESEND_API_KEY ?? '',
     from: process.env.NOTIFICATIONS_FROM || 'Skycar <info@skycar.au>',

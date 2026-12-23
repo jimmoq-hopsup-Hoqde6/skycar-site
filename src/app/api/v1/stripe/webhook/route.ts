@@ -1,8 +1,9 @@
 // Stripe webhook for Skycar's own account (#54). Marks a Care payment held when its Checkout Session is
-// paid, and records refund changes, including refunds made in the Stripe dashboard (D-014). Signed with STRIPE_WEBHOOK_SECRET;
+// paid, starts a gift voucher that has been paid for, and records refund changes, including refunds made in the Stripe dashboard (D-014). Signed with STRIPE_WEBHOOK_SECRET;
 // connected-account events go to /api/v1/stripe/connect-webhook.
 import {createSupabaseTrustedServerClient} from '@/server/supabase/server';
 import {recordPaidCheckout,recordStripeRefunds} from '@/server/care/journey/payments';
+import {recordPaidVoucher,recordVoucherRefunds} from '@/server/vouchers/vouchers';
 import {stripeWebhookSecret} from '@/server/payments/stripe-core.mjs';
 import {handleStripeWebhook} from '@/server/payments/stripe-webhook.mjs';
 import {getPublicEnvironment} from '@/server/env';
@@ -16,7 +17,8 @@ export async function POST(request:Request){
   return reply(await handleStripeWebhook({raw,signature:request.headers.get('stripe-signature'),source:'platform',secret,expectLive:getPublicEnvironment()==='production',
    handlers:{
     checkoutPaid:(paid:Parameters<typeof recordPaidCheckout>[1])=>recordPaidCheckout(createSupabaseTrustedServerClient(),paid),
-    refundActivity:(paymentIntent:string)=>recordStripeRefunds(createSupabaseTrustedServerClient(),paymentIntent),
+    voucherPaid:recordPaidVoucher,
+    refundActivity:async(paymentIntent:string)=>{if(await recordStripeRefunds(createSupabaseTrustedServerClient(),paymentIntent)==='unknown')await recordVoucherRefunds(paymentIntent);},
    }}));
  }catch{return reply(500);}
 }

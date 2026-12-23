@@ -147,9 +147,9 @@ export async function checkCareRefund(db: Db, journeyId: string, actor: string) 
 
 // Refund changes reported by Stripe for a payment intent (refund.* and charge.refunded webhooks, including
 // refunds made in the Stripe dashboard), reconciled from Stripe's full refund list. Throws if anything
-// cannot be read or saved, so Stripe retries the webhook.
+// cannot be read or saved, so Stripe retries the webhook. Returns 'unknown' for a payment that is not a booking's.
 export async function recordStripeRefunds(db: Db, paymentIntent: string) {
-  await syncRefunds(db, paymentIntent, await readRefunds(listRefunds, paymentIntent), false);
+  return syncRefunds(db, paymentIntent, await readRefunds(listRefunds, paymentIntent), false);
 }
 
 // Work can only start once the customer's payment is held (owner instruction, 11 Dec 2026). This server
