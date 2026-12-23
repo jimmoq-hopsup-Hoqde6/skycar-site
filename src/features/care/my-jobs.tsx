@@ -24,8 +24,8 @@ function vehicleName(vehicle: Vehicle) {
   return `${vehicle.make} ${vehicle.model}${vehicle.registration ? ` · ${vehicle.registration}` : ""}`;
 }
 
-async function fetchJobs(vehicleId: string, cursor: string | null, signal: AbortSignal): Promise<CareJobsPage> {
-  const query = new URLSearchParams({ limit: "10" });
+export async function fetchJobs(vehicleId: string, cursor: string | null, signal: AbortSignal, limit = 10): Promise<CareJobsPage> {
+  const query = new URLSearchParams({ limit: String(limit) });
   if (vehicleId) query.set("vehicle_id", vehicleId);
   if (cursor) query.set("cursor", cursor);
   let response: Response;
@@ -46,7 +46,7 @@ async function fetchJobs(vehicleId: string, cursor: string | null, signal: Abort
   }
 }
 
-async function fetchVehicleSet(archived: boolean, signal: AbortSignal) {
+export async function fetchVehicleSet(archived: boolean, signal: AbortSignal) {
   const vehicles: Vehicle[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < 10; page++) {

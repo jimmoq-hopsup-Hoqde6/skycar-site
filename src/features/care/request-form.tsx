@@ -113,6 +113,8 @@ export function CareRequestForm({ supportContact = null }: { supportContact?: Su
   const decided = useRef(new Set<string>());
   const latestArea = useRef({ service: "repair" as CareInput["service"], postcode: "" });
   const selectedVehicle = useRef("");
+  // A car chosen on another page (?vehicle=). Used once, and only if this account owns it.
+  const chosenVehicle = useRef<string | null>(null);
   const pending = useRef<Pending | null>(null);
   // The postcode that passed the area check for the attempt in `pending`; handed to the journey page on success.
   const attemptPostcode = useRef("");
@@ -159,7 +161,9 @@ export function CareRequestForm({ supportContact = null }: { supportContact?: Su
       const stillOwned = previousVehicle && result.some(vehicle => vehicle.id === previousVehicle);
       if (previousVehicle && !stillOwned) clearAccountState();
       setVehicles(result);
-      selectVehicle(stillOwned ? previousVehicle : (result[0]?.id ?? ""));
+      const chosen = result.find(vehicle => vehicle.id === chosenVehicle.current);
+      chosenVehicle.current = null;
+      selectVehicle(stillOwned ? previousVehicle : ((chosen ?? result[0])?.id ?? ""));
       settleValidation(validationRun, "verified");
     } catch (caught) {
       if (current.signal.aborted) {
@@ -197,6 +201,7 @@ export function CareRequestForm({ supportContact = null }: { supportContact?: Su
 
   useEffect(() => {
     let active = true;
+    chosenVehicle.current = new URLSearchParams(window.location.search).get("vehicle");
     const revalidate = () => { if (active) void loadVehicles(); };
     const revalidateVisible = () => { if (document.visibilityState === "visible") revalidate(); };
     queueMicrotask(revalidate);
