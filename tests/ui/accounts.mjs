@@ -65,7 +65,7 @@ try {
   // A technician starts signed out, signs up, and lands back on the application.
   await page.goto(`${origin}/technician/apply`);
   await page.getByRole('link', { name: 'Create an account' }).click();
-  await page.getByLabel('Email').fill('New@Example.test'); await shot(page, 'sign-up');
+  await page.getByLabel('Email').fill('New@Example.test'); for (const path of ['/terms', '/privacy']) assert.equal(await page.locator(`.auth-form a[href="${path}"]`).count(), 1); await shot(page, 'sign-up');
   await page.getByRole('button', { name: 'Email me a link' }).click();
   await page.getByRole('heading', { name: 'Check your email' }).waitFor();
   assert.equal(sent[0].email, 'new@example.test');

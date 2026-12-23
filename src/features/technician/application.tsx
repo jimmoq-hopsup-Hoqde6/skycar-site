@@ -93,7 +93,7 @@ export function TechnicianApplication() {
       <label>Insurance company<input {...field('insurer')} defaultValue={application?.insurer} />{note('insurer')}</label>
       <label>Policy number<input {...field('insurance_policy_number')} defaultValue={application?.insurance_policy_number} />{note('insurance_policy_number')}</label>
       <label>Insured until<input {...field('insurance_valid_until')} type="date" defaultValue={application?.insurance_valid_until} />{note('insurance_valid_until')}</label>
-      <p className="technician-note">Skycar uses these details to check your application. Customers see your business name and description once you’re approved.</p>
+      <p className="technician-note">Skycar uses these details to check your application. Customers see your business name and description once you’re approved. See our <Link href="/privacy">privacy policy</Link> and <Link href="/terms">terms</Link>.</p>
       <button type="submit" className="application-submit" disabled={busy}>{busy ? 'Sending…' : 'Send application'}</button>
     </form>}
   </main>;

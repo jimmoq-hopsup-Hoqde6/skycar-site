@@ -40,6 +40,7 @@ export function EmailLinkForm({ flow, nextPath }: { flow: Flow; nextPath: Next }
       <input id="skycar-email" name="email" type="email" autoComplete="email" inputMode="email"
         required maxLength={320} value={email} onChange={event => setEmail(event.target.value)} disabled={busy} />
     </label>
+    {signingUp && <p className="auth-help">By creating an account you agree to Skycar’s <Link href="/terms">terms</Link> and <Link href="/privacy">privacy policy</Link>.</p>}
     {message && <p className="auth-error" role="alert">{message}</p>}
     <button type="submit" disabled={busy}>{busy ? "Sending…" : signingUp ? "Email me a link" : "Email me a reset link"}</button>
     <p className="auth-help"><Link href={withNext("/auth/sign-in", nextPath)}>{signingUp ? "Already have an account? Sign in" : "Back to sign in"}</Link></p>
