@@ -1,3 +1,4 @@
+import { ARRIVAL_EVIDENCE } from './arrival-photos.acceptance.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {tomorrowAt,publishAvailability} from './availability-fixture.mjs';
@@ -67,6 +68,8 @@ export async function verifyCareJourney({sql,auth,quote,garageCreate,carePayload
   equal(sql(`select assignment_state||':'||fulfilment_state from public.care_requests where id=${quote(requestId)}::uuid`),'accepted:scheduled');
 
   sql(`update public.care_journeys set starts_at=clock_timestamp()-interval '1 minute',ends_at=clock_timestamp()+interval '1 hour' where id=${quote(requestId)}::uuid`);
+  fails(command('start',requestId,admin,{}).sql,'ARRIVAL_PHOTOS_REQUIRED');
+  sql(`update public.care_journeys set arrival_evidence='${JSON.stringify(ARRIVAL_EVIDENCE)}'::jsonb where id=${quote(requestId)}::uuid`);
   equal(json(command('start',requestId,admin,{}).sql).state,'in_progress');
   fails(command('complete',requestId,admin,{}).sql,'EVIDENCE_REQUIRED');
   const evidence=[{slot:1,mime_type:'image/jpeg',size_bytes:256,sha256:'a'.repeat(64)}];

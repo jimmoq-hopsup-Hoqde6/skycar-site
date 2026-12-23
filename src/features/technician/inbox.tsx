@@ -21,8 +21,10 @@ type Job={id:string;kind:'account'|'guest';vehicle:string;service:'repair'|'clea
 type Inbox={profile:Profile;jobs:Job[];has_more:boolean};
 type OwnQuote={id:string;scope_summary:string;technician_price_cents?:number|null;total_price_cents:number;currency:string;status:string;expires_at:string;starts_at:string;ends_at:string};
 type JobEstimate={status:'estimated'|'needs_review';source:'service'|'preview';low_cents:number|null;high_cents:number|null;lines:{label:string;low_cents:number|null;high_cents:number|null;note:string|null}[]};
-type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];completion_photos?:number[];estimate?:JobEstimate|null;photo_checks?:JobPhotoCheck[]};
-type Attempt={key:string;account:string;id:string;action:'quote'|'decline'|'start'|'complete'|'upload';body?:string;files?:File[]};
+type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];arrival_photos?:number[];completion_photos?:number[];estimate?:JobEstimate|null;photo_checks?:JobPhotoCheck[]};
+type Attempt={key:string;account:string;id:string;action:'quote'|'decline'|'start'|'complete'|'upload';body?:string;files?:File[];photos?:'arrival'|'completion'};
+// Matches the database rule: before photos can be saved from one hour before the appointment.
+const BEFORE_PHOTOS_OPEN_MS=3_600_000;
 
 const estimateRange=(low:number|null,high:number|null)=>low===null||high===null?'You price this part':low===high?money(low):`${money(low)} to ${money(high)}`;
 
@@ -71,16 +73,16 @@ function PhotoCheckNote({check}:{check:JobPhotoCheck}){
   return <figcaption><strong>AI photo check · {check.label}</strong><ol>{check.marks.map((mark,index)=><li key={index}>{markDetails(mark)}{mark.similar.low_cents!==null&&`. ${mark.similar.jobs} similar past repairs: ${estimateRange(mark.similar.low_cents,mark.similar.high_cents)} before GST`}</li>)}</ol></figcaption>;
 }
 
-function PrivatePhoto({id,slot,account,completion=false,check}:{id:string;slot:number;account:string;completion?:boolean;check?:JobPhotoCheck}){
+function PrivatePhoto({id,slot,account,set='request',check}:{id:string;slot:number;account:string;set?:'request'|'arrival'|'completion';check?:JobPhotoCheck}){
   const element=useRef<HTMLImageElement>(null);const[failed,setFailed]=useState(false);
   useEffect(()=>{const controller=new AbortController();let url:string|undefined;const image=element.current;
-    void fetch(`/api/v1/technician/jobs/${id}/${completion?'completion-photos':'photos'}/${slot}`,{cache:'no-store',credentials:'same-origin',signal:controller.signal}).then(async response=>{
+    void fetch(`/api/v1/technician/jobs/${id}/${set==='request'?'photos':`${set}-photos`}/${slot}`,{cache:'no-store',credentials:'same-origin',signal:controller.signal}).then(async response=>{
       if(!response.ok||response.headers.get('X-Skycar-Account')!==account)throw new Error();
       const blob=await response.blob();if(controller.signal.aborted)return;url=URL.createObjectURL(blob);if(image)image.src=url;
     }).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
     return()=>{controller.abort();if(image)image.removeAttribute('src');if(url)URL.revokeObjectURL(url);};
-  },[id,slot,account,completion]);
-  return <figure>{failed?<figcaption>Private photo unavailable. Refresh to retry.</figcaption>:check?<><div className="ringed"><img ref={element} alt={`Request photo ${slot} with the damage ringed`}/><Rings marks={check.marks} numbered/></div><PhotoCheckNote check={check}/></>:<img ref={element} alt={`${completion?'Completion':'Request'} photo ${slot}`}/>}</figure>;
+  },[id,slot,account,set]);
+  return <figure>{failed?<figcaption>Private photo unavailable. Refresh to retry.</figcaption>:check?<><div className="ringed"><img ref={element} alt={`Request photo ${slot} with the damage ringed`}/><Rings marks={check.marks} numbered/></div><PhotoCheckNote check={check}/></>:<img ref={element} alt={`${{request:'Request',arrival:'Before',completion:'Completion'}[set]} photo ${slot}`}/>}</figure>;
 }
 
 export function TechnicianInbox({id}:{id?:string}){
@@ -88,7 +90,7 @@ export function TechnicianInbox({id}:{id?:string}){
   const[loading,setLoading]=useState(true);const[error,setError]=useState('');const[status,setStatus]=useState(0);
   const[photoRevision,setPhotoRevision]=useState(0);const[verified,setVerified]=useState(false);const canAct=useRef(false);
   const epoch=useRef(0);const authority=useRef(0);const read=useRef<AbortController|null>(null);
-  const attempt=useRef<Attempt|null>(null);const verifiedScope=useRef('');const locked=useRef(false);
+  const attempt=useRef<Attempt|null>(null);const verifiedScope=useRef('');const photosFor=useRef('');const locked=useRef(false);
   const[files,setFiles]=useState<File[]>([]);const[preparing,setPreparing]=useState(false);const[checkedAt,setCheckedAt]=useState(0);const[busy,setBusy]=useState(false);const[uncertain,setUncertain]=useState(false);const[notice,setNotice]=useState('');
   const clearPrivate=useCallback((cancelRead=false)=>{if(cancelRead){epoch.current++;read.current?.abort();setLoading(false);}authority.current++;canAct.current=false;setVerified(false);setNotice('');setFiles([]);setPreparing(false);attempt.current=null;verifiedScope.current='';setUncertain(false);setAccount('');setInbox(null);setDetail(null);},[]);
   const load=useCallback(async()=>{
@@ -101,7 +103,8 @@ export function TechnicianInbox({id}:{id?:string}){
       const next=id?readTechnicianDetail(result.data,id):readTechnicianInbox(result.data);
       const scope=`${id||'inbox'}:${result.account}:${next.profile.expert_id}`;
       if(verifiedScope.current!==scope){authority.current++;attempt.current=null;setUncertain(false);setNotice('');setFiles([]);setPreparing(false);}
-      if(id){setInbox(null);setDetail(next);if(next.job.state!=='in_progress'){setFiles([]);setPreparing(false);}}else{setDetail(null);setInbox(next);}
+      if(id){setInbox(null);setDetail(next);// Unsaved before photos must never carry over into the after photos.
+        if(photosFor.current!==next.job.state){photosFor.current=next.job.state;setFiles([]);setPreparing(false);}}else{setDetail(null);setInbox(next);}
       verifiedScope.current=scope;setPhotoRevision(value=>value+1);setAccount(result.account);setCheckedAt(Date.now());canAct.current=true;setVerified(true);
     }catch(caught){if(version!==epoch.current||controller.signal.aborted)return;setError(caught instanceof Error?caught.message:'Technician jobs could not be loaded.');if(caught instanceof JourneyApiError){setStatus(caught.status);if([401,403,404].includes(caught.status))clearPrivate();}else clearPrivate();}
     finally{if(version===epoch.current)setLoading(false);}
@@ -114,8 +117,8 @@ export function TechnicianInbox({id}:{id?:string}){
   async function send(action?:'quote'|'decline'|'start'|'complete'|'upload',payload?:Record<string,unknown>){
     if(locked.current||!canAct.current||loading||preparing||!account||!id||detail?.job.id!==id)return;
     if(!attempt.current){
-      if(!action||(['start','complete','upload'].includes(action)?(detail?.job.access!=='selected'||detail.job.state!==(action==='start'?'scheduled':'in_progress')):detail?.job.access!=='invited'))return;
-      try{if(action==='upload'){if(!files.length)return;attempt.current={key:crypto.randomUUID(),account,id,action,files:[...files]};}else{const command=readTechnicianCommand({action,payload});attempt.current={key:crypto.randomUUID(),account,id,action,body:JSON.stringify(command)};}}
+      if(!action||(['start','complete','upload'].includes(action)?(detail?.job.access!=='selected'||detail.job.state!==(action==='start'||(action==='upload'&&payload?.photos==='arrival')?'scheduled':'in_progress')):detail?.job.access!=='invited'))return;
+      try{if(action==='upload'){if(!files.length)return;attempt.current={key:crypto.randomUUID(),account,id,action,files:[...files],photos:payload?.photos==='arrival'?'arrival':'completion'};}else{const command=readTechnicianCommand({action,payload});attempt.current={key:crypto.randomUUID(),account,id,action,body:JSON.stringify(command)};}}
       catch{setError('Check the scope, AUD price and proposed times.');return;}
     }
     const original=attempt.current;if(original.account!==account||original.id!==id)return;
@@ -124,12 +127,12 @@ export function TechnicianInbox({id}:{id?:string}){
     const version=authority.current;
     try{
       let body:BodyInit=original.body||'';const headers:Record<string,string>={'X-Skycar-Account':original.account};if(original.files){const form=new FormData();original.files.forEach(file=>form.append('photos',file));body=form;}else{headers['Content-Type']='application/json';headers['Idempotency-Key']=original.key;}
-      const result=await api(`/api/v1/technician/jobs/${original.id}${original.files?'/completion-photos':''}`,{method:'POST',headers,body});
+      const result=await api(`/api/v1/technician/jobs/${original.id}${original.files?`/${original.photos}-photos`:''}`,{method:'POST',headers,body});
       if(version!==authority.current)return;
       if(result.account!==original.account)throw new JourneyApiError('Your technician account changed. Refresh before continuing.',403,false);
-      if(original.files){if(!result.data||Object.keys(result.data).length!==1||result.data.stored!==original.files.length)throw new Error('Completion upload could not be verified.');}else readTechnicianCommandResult(result.data,original.id,original.action);attempt.current=null;setFiles([]);setUncertain(false);
+      if(original.files){if(!result.data||Object.keys(result.data).length!==1||result.data.stored!==original.files.length)throw new Error('The photo upload could not be verified.');}else readTechnicianCommandResult(result.data,original.id,original.action);attempt.current=null;setFiles([]);setUncertain(false);
       if(original.action==='decline'){epoch.current++;read.current?.abort();setLoading(false);canAct.current=false;setVerified(true);setDetail(null);setInbox(null);setNotice('You declined this request. It has been removed from your review inbox.');}
-      else{setNotice(original.action==='upload'?'Completion photos are saved privately. Confirm completion when ready.':original.action==='complete'?'Work completion is recorded. The customer can view your completion photos.':original.action==='start'?'Work has started. The customer can see this saved progress.':'Your proposal is saved for the customer to review. The appointment is not confirmed.');await load();}
+      else{setNotice(original.photos==='arrival'?'Before photos are saved. The customer sees them once work starts.':original.action==='upload'?'Completion photos are saved privately. Confirm completion when ready.':original.action==='complete'?'Work completion is recorded. The customer can view your before and after photos.':original.action==='start'?'Work has started. The customer can see this saved progress.':'Your proposal is saved for the customer to review. The appointment is not confirmed.');await load();}
     }catch(caught){
       if(version!==authority.current)return;
       if(caught instanceof JourneyApiError&&[401,403,404].includes(caught.status)){clearPrivate(true);setStatus(caught.status);}
@@ -165,14 +168,23 @@ export function TechnicianInbox({id}:{id?:string}){
           <QuoteTimeField name="ends_at" label="Proposed appointment end"/>
         </div><p>Enter times in this device’s timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Saved appointments display in Adelaide time.</p><button type="submit">Send proposal to customer</button></fieldset>
       </form><form onSubmit={event=>{event.preventDefault();void send('decline',{});}}><fieldset disabled={busy||uncertain||loading}><label className="technician-check"><input type="checkbox" required/> I cannot take this request and want to withdraw my current proposal.</label><button type="submit">Decline request</button></fieldset></form></section>}
-      {job.access==='selected'&&job.state==='scheduled'&&<section className="technician-panel"><h2>Start your confirmed work</h2><p>Start when you are ready to work at the confirmed appointment and the customer has paid. Skycar holds their payment until the job is done and you both confirm. The customer will see the saved progress.</p>{job.appointment&&Date.parse(job.appointment.starts_at)<=checkedAt?<form key={`${account}:${id}:start`} onSubmit={event=>{event.preventDefault();void send('start',{});}}><fieldset disabled={busy||uncertain||loading}><label className="technician-check"><input type="checkbox" required/> I am ready to start this confirmed job.</label><button type="submit">Start work</button></fieldset></form>:<p>Work can start at the appointment time. Refresh jobs when it is due.</p>}</section>}
+      {job.access==='selected'&&job.state==='scheduled'&&<section className="technician-panel"><h2>Before photos</h2>
+        {detail?.arrival_photos?.length?<><p>Saved. The customer sees them once work starts.</p><div className="technician-photos">{detail.arrival_photos.map(slot=><PrivatePhoto key={`${account}:${id}:arrival:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot} set="arrival"/>)}</div></>
+        :job.appointment&&Date.parse(job.appointment.starts_at)-BEFORE_PHOTOS_OPEN_MS<=checkedAt?<>
+          <p>Every job needs one to three photos of the car when you arrive. Save them before you start work. Saved photos can’t be replaced.</p>
+          <DamagePhotos key={`${account}:${id}:arrival`} purpose="arrival" files={files} disabled={busy||uncertain} onChange={setFiles} onProcessing={setPreparing}/>
+          <button disabled={!files.length||busy||uncertain||loading||preparing} onClick={()=>void send('upload',{photos:'arrival'})}>Save before photos</button>
+        </>:<p>Every job needs photos of the car when you arrive. You can add them from one hour before the appointment.</p>}
+      </section>}
+      {job.access==='selected'&&job.state==='scheduled'&&<section className="technician-panel"><h2>Start your confirmed work</h2><p>Start when you are ready to work at the confirmed appointment and the customer has paid. Skycar holds their payment until the job is done and you both confirm. The customer will see the saved progress.</p>{job.appointment&&Date.parse(job.appointment.starts_at)<=checkedAt?<form key={`${account}:${id}:start`} onSubmit={event=>{event.preventDefault();void send('start',{});}}>{!detail?.arrival_photos?.length&&<p>Save your before photos first.</p>}<fieldset disabled={!detail?.arrival_photos?.length||busy||uncertain||loading||preparing}><label className="technician-check"><input type="checkbox" required/> I am ready to start this confirmed job.</label><button type="submit">Start work</button></fieldset></form>:<p>Work can start at the appointment time. Refresh jobs when it is due.</p>}</section>}
+      {job.access==='selected'&&['in_progress','completed'].includes(job.state)&&!!detail?.arrival_photos?.length&&<section className="technician-panel"><h2>Before photos</h2><div className="technician-photos">{detail.arrival_photos.map(slot=><PrivatePhoto key={`${account}:${id}:arrival:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot} set="arrival"/>)}</div></section>}
       {job.access==='selected'&&['in_progress','completed'].includes(job.state)&&<section className="technician-panel">
         <h2>Completion evidence</h2>
-        {!!detail?.completion_photos?.length&&<div className="technician-photos">{detail.completion_photos.map(slot=><PrivatePhoto key={`${account}:${id}:completion:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot} completion/>)}</div>}
+        {!!detail?.completion_photos?.length&&<div className="technician-photos">{detail.completion_photos.map(slot=><PrivatePhoto key={`${account}:${id}:completion:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot} set="completion"/>)}</div>}
         {job.state==='in_progress'&&<>
           <p>Save one to three clear photos of your finished work. The saved set cannot be replaced; select the original files in the same order to retry an interrupted upload.</p>
           <DamagePhotos key={`${account}:${id}:completion`} purpose="completion" files={files} disabled={busy||uncertain} onChange={setFiles} onProcessing={setPreparing}/>
-          <button disabled={!files.length||busy||uncertain||loading||preparing} onClick={()=>void send('upload')}>Save completion photos</button>
+          <button disabled={!files.length||busy||uncertain||loading||preparing} onClick={()=>void send('upload',{photos:'completion'})}>Save completion photos</button>
           <form key={`${account}:${id}:complete`} onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);
             try{void send('complete',form.has('onsite_price')?{onsite:{price_cents:quotePriceCents(form.get('onsite_price')),reason_code:form.get('onsite_reason_code'),reason:String(form.get('onsite_reason')).trim()}}:{});}catch(caught){setError(caught instanceof Error?caught.message:'Check the price.');}}}>
             <fieldset disabled={!detail?.completion_photos?.length||busy||uncertain||loading||preparing}>

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {ARRIVAL_EVIDENCE} from './arrival-photos.acceptance.mjs';
 export async function verifyTechnicianWorkStart({sql,auth,quote,result,waitForQuery}){
  let checks=0;const run=s=>Promise.resolve().then(()=>sql(s));const json=async s=>JSON.parse((await run(s)).split('\n')[0]);
  const equal=(a,b,label)=>{assert.deepEqual(a,b,label);checks++;};const fail=async(s,code)=>{await assert.rejects(()=>run(s),e=>`${e.message}\n${e.stderr||''}`.includes(code),code);checks++;};
@@ -16,7 +17,7 @@ export async function verifyTechnicianWorkStart({sql,auth,quote,result,waitForQu
   if(kind==='account')await run(`insert into public.vehicles(id,owner_id,make,model,year) values(${quote(vehicle)},${quote(customer)},'Toyota','Start fixture',2020);
    insert into public.care_requests(id,customer_id,vehicle_id,service,description,preferred_window,next_update_at,escalation_minutes,fulfilment_state) values(${quote(id)},${quote(customer)},${quote(vehicle)},'repair','Synthetic work start request','flexible',clock_timestamp()+interval '1 hour',30,'scheduled');`);
   else await run(`insert into public.care_guest_requests(id,idempotency_key,fingerprint,payload) values(${quote(id)},${quote(guestKey)},${quote('c'.repeat(64))},'{"name":"Owner","phone":"0400000000","postcode":"5000","suburb":"Adelaide","vehicle":"Start fixture","service":"repair","description":"Synthetic work start request"}');`);
-  await run(`insert into public.care_journeys(id,${kind==='account'?'account_request_id':'guest_request_id'},customer_details,state,expert_id,starts_at,ends_at) values(${quote(id)},${quote(id)},'{"postcode":"5000"}',${quote(state)},${quote(assigned)},clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 hour');
+  await run(`insert into public.care_journeys(id,${kind==='account'?'account_request_id':'guest_request_id'},customer_details,state,arrival_evidence,expert_id,starts_at,ends_at) values(${quote(id)},${quote(id)},'{"postcode":"5000"}',${quote(state)},'${JSON.stringify(ARRIVAL_EVIDENCE)}'::jsonb,${quote(assigned)},clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 hour');
    insert into public.care_reviewed_quotes(id,journey_id,expert_id,expert_name,expert_description,scope_summary,total_price_cents,status,expires_at,starts_at,ends_at) values(${quote(q)},${quote(id)},${quote(assigned)},'Start expert','Synthetic specialist','Inspect the synthetic repair',49500,'selected',clock_timestamp()-interval '2 hours',clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 hour');
    update public.care_journeys set selected_quote_id=${quote(q)} where id=${quote(id)};`);
   return {id,vehicle,quoteId:q,guestKey};

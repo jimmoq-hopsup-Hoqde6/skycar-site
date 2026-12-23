@@ -27,8 +27,8 @@ fixture() { # $1 = journey state
   insert into public.vehicles(id,owner_id,make,model,year) values('$V','$C','Toyota','QA deadlock',2020);
   insert into public.care_requests(id,customer_id,vehicle_id,service,description,preferred_window,next_update_at,escalation_minutes,fulfilment_state)
    values('$ID','$C','$V','repair','Synthetic QA deadlock test','flexible',clock_timestamp()+interval '1 hour',30,'$2');
-  insert into public.care_journeys(id,account_request_id,customer_details,state,expert_id,starts_at,ends_at)
-   values('$ID','$ID','{\"postcode\":\"5000\"}','in_progress','$X',clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 hour');
+  insert into public.care_journeys(id,account_request_id,customer_details,state,arrival_evidence,expert_id,starts_at,ends_at)
+   values('$ID','$ID','{\"postcode\":\"5000\"}','in_progress',jsonb_build_array(jsonb_build_object('slot',1,'mime_type','image/jpeg','size_bytes',256,'sha256',repeat('b',64))),'$X',clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 hour');
   insert into public.care_reviewed_quotes(id,journey_id,expert_id,expert_name,expert_description,scope_summary,total_price_cents,status,expires_at,starts_at,ends_at)
    values('$QID','$ID','$X','QA tech','Synthetic isolated expert','Synthetic repair',10000,'selected',clock_timestamp()-interval '2 hours',clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 hour');
   update public.care_journeys set selected_quote_id='$QID' where id='$ID';" || return 1

@@ -12,6 +12,7 @@ import { verifyCompletionLockReview } from "./completion-lock-review.acceptance.
 import { verifyCompletionLockOrder } from "./completion-lock-order.acceptance.mjs";
 import { verifyCustomerTechnicianRace } from "./customer-technician-race.acceptance.mjs";
 import { verifyCareJourneyLockOrder } from "./care-journey-lock-order.acceptance.mjs";
+import { verifyArrivalPhotos } from "./arrival-photos.acceptance.mjs";
 import { verifyTechnicianWorkStart } from "./technician-work-start.acceptance.mjs";
 import { verifyTechnicianQuotes } from "./technician-quotes.acceptance.mjs";
 import { verifyTechnicianInbox } from "./technician-inbox.acceptance.mjs";
@@ -171,6 +172,7 @@ before(() => {
     '20261225100000_care_memberships.sql',
     '20261225110000_care_work_problems.sql',
     '20261226090000_care_request_photo_checks.sql',
+    '20270102090000_care_arrival_photos.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -356,6 +358,7 @@ test('Technician identity and inbox permissions follow invitations and selected 
 
 test('Technician proposals share customer quote state and safely withdraw/replay',async()=>{await verifyTechnicianQuotes({sql,auth,quote,result,waitForQuery});});
 
+test('No job starts without photos of the car on arrival',()=>{verifyArrivalPhotos({sql,quote});});
 test('Selected technicians start confirmed work on the shared journey',async()=>{await verifyTechnicianWorkStart({sql,auth,quote,result,waitForQuery});});
 
 test('Technician completion shares evidence and writes account history atomically',async()=>{await verifyTechnicianCompletion({sql,auth,quote,result,waitForQuery});});

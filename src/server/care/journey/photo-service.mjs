@@ -77,10 +77,10 @@ export async function healPhotoMarker(db, requestId, kind = 'account') {
 // moved past the upload window. Then nothing new may be written, but if the identical
 // complete set already sits in Storage (a marker 503 followed by a transition) the marker
 // is healed from it, so has_photos cannot stay false while photos exist.
-// Completion evidence has no marker. Returns {recorded} when a marker was written or confirmed.
-export async function savePhotoSet({ db, bucket, prefix, photos, requestId, kind, completion = false, stateOpen = true }) {
+// The technician's before and after photos (evidence) have no marker. Returns {recorded} when a marker was written or confirmed.
+export async function savePhotoSet({ db, bucket, prefix, photos, requestId, kind, evidence = false, stateOpen = true }) {
   if (!stateOpen) {
-    const existing = completion ? null : await verifyStoredCarePhotos(bucket, prefix, photos).catch(() => null);
+    const existing = evidence ? null : await verifyStoredCarePhotos(bucket, prefix, photos).catch(() => null);
     if (!existing) throw new PhotoError('INVALID_TRANSITION');
     return { recorded: await recordRequestPhotos(db, requestId, existing, kind) };
   }
@@ -89,7 +89,7 @@ export async function savePhotoSet({ db, bucket, prefix, photos, requestId, kind
   catch (error) { throw new PhotoError(error instanceof Error && 'code' in error ? String(error.code) : 'UNAVAILABLE'); }
   // Storage stays the source of truth; a marker failure is a retryable 503 and the
   // identical retry re-records it idempotently.
-  if (!completion && stored) return { recorded: await recordRequestPhotos(db, requestId, stored, kind) };
+  if (!evidence && stored) return { recorded: await recordRequestPhotos(db, requestId, stored, kind) };
   return null;
 }
 
@@ -105,17 +105,18 @@ export async function savePhotoSet({ db, bucket, prefix, photos, requestId, kind
 // body is IDEMPOTENCY_CONFLICT from the write-once objects, a partial set is completed), then
 // the marker is upgraded to 'recorded' with the real hash of the body. Otherwise a slot is
 // kept only by the call that creates the marker (save returns {recorded:{replayed:false}});
-// invalid bodies, failures and 503s release it. Guest and admin-completion uploads take no
+// invalid bodies, failures and 503s release it. Guest uploads and staff before/after uploads take no
 // quota (their sets are write-once; guests are limited by intake).
 export async function handlePhotoUpload(request, id, deps) {
-  const completion = new URL(request.url).searchParams.get('kind') === 'completion';
-  const access = await deps.access(request, id, completion);
+  const kind = new URL(request.url).searchParams.get('kind');
+  const set = kind === 'completion' || kind === 'arrival' ? kind : 'request', evidence = set !== 'request';
+  const access = await deps.access(request, id, evidence);
   if (request.headers.get('content-type')?.split(';')[0].trim() !== 'multipart/form-data') throw new PhotoError('VALIDATION_FAILED');
   if (!deps.isTrustedWrite(request)) throw new PhotoError('CSRF_FAILED');
-  let recorded = completion ? null : await deps.recordedSet(access);
+  let recorded = evidence ? null : await deps.recordedSet(access);
   // A failed heal is not an error: the upload then takes the normal quota and Storage path.
-  if (!completion && !recorded) recorded = await Promise.resolve().then(() => deps.healMarker(access)).catch(() => null);
-  const limited = !completion && access.kind === 'account';
+  if (!evidence && !recorded) recorded = await Promise.resolve().then(() => deps.healMarker(access)).catch(() => null);
+  const limited = !evidence && access.kind === 'account';
   let reservation = null;
   if (limited && !recorded) reservation = await deps.reserveQuota(access);
   let keep = false;
@@ -133,7 +134,7 @@ export async function handlePhotoUpload(request, id, deps) {
       if (incoming.count !== recorded.count || incoming.manifestSha256 !== recorded.manifestSha256) throw new PhotoError('IDEMPOTENCY_CONFLICT');
       return { status: 201, data: { stored: photos.length }, account: access.account };
     }
-    const outcome = await deps.save(access, photos, completion);
+    const outcome = await deps.save(access, photos, set);
     keep = reservation !== null && outcome?.recorded?.replayed === false;
     return { status: 201, data: { stored: photos.length }, account: access.account };
   } finally {

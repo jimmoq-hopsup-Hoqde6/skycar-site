@@ -415,3 +415,15 @@ Status: Built for #183 with these defaults. Marcel can change any of them.
   technician nor staff can confirm for them.
 - Money back is always a staff refund (D-014). A refund closes the problem, and cancels a booking that hasn't started.
 - A fix visit takes up the technician's time, so new bookings can't overlap it.
+
+## D-017 — Every job needs before and after photos
+Date: 2026-12-23
+Status: Before photos asked for by Marcel on 23 December 2026. The details below are defaults Marcel can change.
+
+- The technician saves one to three photos of the car on arrival. Work can't be started without them. This covers
+  repairs, cleaning and detailing, and applies to Skycar staff who record a start too. The database enforces it.
+- After photos were already required before a job can be completed. That hasn't changed.
+- Before photos can be saved from one hour before the appointment, and can't be replaced once saved.
+- The customer sees the before photos once work starts, and both sets when the job is done.
+- Jobs already under way when this is released have no before photos and can still be finished.
+- Return visits to fix a reported problem (D-016) don't ask for new photos.
