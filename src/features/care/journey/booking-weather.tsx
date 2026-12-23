@@ -9,8 +9,10 @@ const day = (value: string) => shortDay(new Date(value), 'Australia/Adelaide');
 const calendarDay = (value: string) => shortDay(new Date(`${value}T00:00:00Z`), 'UTC');
 
 type Ready = Extract<BookingForecast, { status: 'ready' }>;
-const headline = ({ rain, chance }: Pick<Ready, 'rain' | 'chance'>) =>
-  `${rain === 'likely' ? 'Rain likely' : rain === 'possible' ? 'Rain possible' : 'Rain not expected'}${chance === null ? '' : `, ${chance}%`}`;
+const amount = (mm: number) => (mm < 1 ? 'less than 1 mm' : `about ${Math.round(mm)} mm`);
+// MET Norway gives a percentage only for the Nordic area; elsewhere the amount is shown instead.
+const headline = ({ rain, chance, mm }: Pick<Ready, 'rain' | 'chance' | 'mm'>) =>
+  `${rain === 'likely' ? 'Rain likely' : rain === 'possible' ? 'Rain possible' : 'Rain not expected'}${chance !== null ? `, ${chance}%` : rain === 'unlikely' ? '' : `, ${amount(mm)}`}`;
 
 function Credit({ source }: { source: Ready['source'] }) {
   return source === 'practice' ? <>Practice weather for testing, not a real forecast.</>

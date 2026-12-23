@@ -38,6 +38,9 @@ started or been cancelled. A refunded booking gets no alert.
 commercial use with credit under CC BY 4.0, which the pages show. It asks every app to identify itself with a public contact
 and gives no service guarantee.
 
+Outside the Nordic area its answers carry an amount of rain but no percentage (checked on its own example for Bolivia,
+23 December 2026). So Adelaide bookings are expected to say "Rain likely, about 4 mm". Percentages need another service.
+
 It is sent the middle of the postcode, to about 1 km, and nothing about the customer or booking. One forecast is saved per
 postcode and renewed at most every six hours. If the service is down, bookings work as usual without it.
 
@@ -52,5 +55,4 @@ launch or rebuild the file from ABS data. When the service area grows, add the n
 1. Apply `20270106090000_care_rain_alerts.sql`.
 2. Set `WEATHER_FORECAST=practice` on a test site. It shows made-up weather, labelled as practice, and contacts nobody.
 3. For real forecasts set `WEATHER_FORECAST=on` and `WEATHER_FORECAST_CONTACT` to the site's public address.
-4. Check that a booking in the next few days shows a percentage. If it only says "Rain likely", the service gives no chance
-   for Adelaide and the amount of rain is used instead.
+4. Check that a booking in the next few days shows a real forecast.

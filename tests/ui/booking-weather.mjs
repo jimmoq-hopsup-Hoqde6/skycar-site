@@ -45,7 +45,7 @@ try {
   await box.getByRole('link', { name: 'MET Norway' }).waitFor(); await box.getByRole('link', { name: 'CC BY 4.0' }).waitFor();
   await page.getByText('Rain forecast for the appointment').waitFor();
   await fits(); await box.scrollIntoViewIfNeeded(); await shot('customer');
-  for (const [weather, text] of [[dry, 'Rain not expected, 5%'], [{ ...wet, chance: null }, 'Rain likely'], [later, 'It’s too early for a reliable forecast.'], [{ status: 'unavailable' }, 'We can’t check the forecast right now.'], [{ ...dry, source: 'practice' }, 'Practice weather for testing']]) {
+  for (const [weather, text] of [[dry, 'Rain not expected, 5%'], [{ ...wet, chance: null }, 'Rain likely, about 4 mm'], [{ ...wet, rain: 'possible', chance: null, mm: 0.4 }, 'Rain possible, less than 1 mm'], [later, 'It’s too early for a reliable forecast.'], [{ status: 'unavailable' }, 'We can’t check the forecast right now.'], [{ ...dry, source: 'practice' }, 'Practice weather for testing']]) {
     journey = { weather }; await page.reload(); await box.getByText(text).first().waitFor();
     assert.equal(await box.getByRole('link', { name: 'email Skycar' }).count(), weather.rain === 'likely' ? 1 : 0);
   }
