@@ -9,9 +9,10 @@ import {
 const MAX_BODY_BYTES = 8192;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const JOURNEY_RETURN_PATH = /^\/care\/journey\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const OPERATIONS_RETURN_PATHS = ['/operations/care', '/operations/technicians'];
 const SAFE_RETURN_ROOTS = ['/garage', '/care/request', '/care/requests', '/technician'];
 
-function fault(code, status, message, options = {}) {
+export function fault(code, status, message, options = {}) {
   throw new ApiFault(code, status, message, options);
 }
 
@@ -19,14 +20,14 @@ function requireSameOrigin(request) {
   if (!isTrustedWriteOrigin(request)) fault('CSRF_FAILED', 403, 'Submit this request from Skycar.');
 }
 
-async function readJson(request) {
+export async function readJson(request, invalidMessage = 'Check the sign-in details.') {
   requireSameOrigin(request);
   if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     fault('UNSUPPORTED_MEDIA_TYPE', 415, 'Use application/json.');
   }
 
   const reader = request.body?.getReader();
-  if (!reader) fault('VALIDATION_FAILED', 400, 'Check the sign-in details.');
+  if (!reader) fault('VALIDATION_FAILED', 400, invalidMessage);
   const chunks = [];
   let length = 0;
   try {
@@ -46,16 +47,16 @@ async function readJson(request) {
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
-  catch { fault('VALIDATION_FAILED', 400, 'Check the sign-in details.'); }
+  catch { fault('VALIDATION_FAILED', 400, invalidMessage); }
 }
 
-function strictObject(value, keys) {
+export function strictObject(value, keys, invalidMessage = 'Check the sign-in details.') {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    fault('VALIDATION_FAILED', 400, 'Check the sign-in details.');
+    fault('VALIDATION_FAILED', 400, invalidMessage);
   }
   const actual = Object.keys(value);
   if (actual.some(key => !keys.includes(key))) {
-    fault('VALIDATION_FAILED', 400, 'Check the sign-in details.');
+    fault('VALIDATION_FAILED', 400, invalidMessage);
   }
   return value;
 }
@@ -70,7 +71,7 @@ export function safeReturnPath(value, fallback = '/garage') {
   try { parsed = new URL(value, 'https://skycar.invalid'); }
   catch { fault('VALIDATION_FAILED', 400, 'Choose a valid Skycar return page.'); }
   if (parsed.origin !== 'https://skycar.invalid'
-    || !(parsed.pathname === '/operations/care'
+    || !(OPERATIONS_RETURN_PATHS.includes(parsed.pathname)
       || JOURNEY_RETURN_PATH.test(parsed.pathname)
       || SAFE_RETURN_ROOTS.some(root => parsed.pathname === root || parsed.pathname.startsWith(`${root}/`)))) {
     fault('VALIDATION_FAILED', 400, 'Choose a valid Skycar return page.');
@@ -78,12 +79,17 @@ export function safeReturnPath(value, fallback = '/garage') {
   return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 }
 
+// Returns '' when the value is not a usable email address.
+export function normalizedEmail(value) {
+  const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return email.length >= 3 && email.length <= 320 && EMAIL_PATTERN.test(email) ? email : '';
+}
+
 function signInInput(value) {
   const input = strictObject(value, ['email', 'password', 'next']);
-  const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+  const email = normalizedEmail(input.email);
   const password = typeof input.password === 'string' ? input.password : '';
-  if (email.length < 3 || email.length > 320 || !EMAIL_PATTERN.test(email)
-    || password.length < 1 || password.length > 1024) {
+  if (!email || password.length < 1 || password.length > 1024) {
     fault('VALIDATION_FAILED', 400, 'Check the sign-in details.');
   }
   return { email, password, redirectTo: safeReturnPath(input.next, null) };
@@ -92,7 +98,7 @@ function signInInput(value) {
 const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const WORKSPACE_ROLES = new Set(['customer', 'technician', 'fleet_member', 'fleet_admin', 'admin']);
 
-async function defaultWorkspace(client, signedInUser) {
+export async function defaultWorkspace(client, signedInUser) {
   function unavailable() {
     fault('AUTH_UNAVAILABLE', 503, 'Unable to open your workspace. Please try again.', { retryable: true });
   }
@@ -122,6 +128,10 @@ export function createAuthHandlers(dependencies, boundaryOptions = {}) {
         const { email, password, redirectTo } = signInInput(await readJson(request));
         const client = await dependencies.connect();
         const { data, error } = await client.auth.signInWithPassword({ email, password });
+        // Supabase reports this only after the password matched, so it reveals nothing to a guesser.
+        if (error?.code === 'email_not_confirmed') {
+          fault('EMAIL_NOT_CONFIRMED', 403, 'Open the link in your Skycar email first. For a new link, choose “Forgot your password?”.');
+        }
         if (error) fault('INVALID_CREDENTIALS', 401, 'Email or password is incorrect.');
         const destination = redirectTo ?? await defaultWorkspace(client, data?.user);
         return apiResult({ redirectTo: destination }, { headers: { Vary: 'Cookie' } });

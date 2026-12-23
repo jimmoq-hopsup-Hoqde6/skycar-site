@@ -35,6 +35,7 @@ import { verifyTechnicianReviews } from "./technician-reviews.acceptance.mjs";
 import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
 import { verifyCareRefundHardening } from "./care-refund-hardening.acceptance.mjs";
+import { verifyTechnicianApplications } from "./technician-applications.acceptance.mjs";
 
 const database = process.env.GARAGE_CARE_TEST_DATABASE_URL;
 if (!database) {
@@ -155,6 +156,7 @@ before(() => {
     '20261214090000_care_refund_hardening.sql',
     '20261215090000_care_refund_reconciliation.sql',
     '20261216090000_care_reviews_exclude_refunds.sql',
+    '20261224090000_care_technician_applications.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -417,4 +419,8 @@ test('Skycar staff refund held payments with a recorded reason, never after the 
 
 test('Refunds stay pending until Stripe confirms them, dashboard refunds are recorded, payouts and refunds cannot both go through, and work start re-checks payment (20261214090000, 20261215090000, #197 reviews)', async () => {
   await verifyCareRefundHardening({ sql, quote });
+});
+
+test('Technicians apply from a confirmed account and only staff approval grants access (20261224090000)', async () => {
+  await verifyTechnicianApplications({ sql, auth, quote, result, garageCreate, carePayload });
 });

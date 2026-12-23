@@ -1,0 +1,12 @@
+.application-error{color:#a3271b;font-weight:600;font-size:14px}
+.technician-shell [aria-invalid=true]{border-color:#a3271b}
+.application-actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
+.application-actions a{color:inherit}
+.application-actions .application-primary{background:#172537;color:#fff;padding:14px 20px;border-radius:10px;font-weight:700;text-decoration:none}
+.technician-shell .application-secondary{background:#fff;color:#172537;border:1px solid #bacdd2}
+.application-details{display:grid;grid-template-columns:max-content 1fr;gap:8px 20px;margin:20px 0}
+.application-details dt{font-weight:650}
+.application-details dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.technician-shell button.application-submit{background:#172537;color:#fff;border-color:#172537}
+.application-nav{flex-wrap:wrap;gap:12px 20px}
+.application-nav a{overflow-wrap:normal;white-space:nowrap}

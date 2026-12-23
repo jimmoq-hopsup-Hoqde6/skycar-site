@@ -1,0 +1,45 @@
+import 'server-only';
+import { featureEnabled } from '@/server/env';
+import { createSupabaseServerClient, createSupabaseTrustedServerClient } from '@/server/supabase/server';
+import { applicationFault } from './application-http.mjs';
+
+type Role = 'admin' | 'technician' | 'customer';
+const APPLICANT_FIELDS = 'status,contact_name,phone,abn,business_name,description,services,postcodes,insurer,insurance_policy_number,insurance_valid_until,revision,submitted_at,decision_note';
+
+async function account() {
+  const session = await createSupabaseServerClient();
+  const { data, error } = await session.auth.getUser();
+  if (error || !data.user) throw applicationFault('UNAUTHENTICATED');
+  const roles = await session.from('user_roles').select('role').eq('user_id', data.user.id);
+  if (roles.error) throw applicationFault('UNAVAILABLE');
+  return { actor: data.user.id, email: data.user.email ?? null, roles: new Set(roles.data.map(row => row.role as Role)), db: createSupabaseTrustedServerClient() };
+}
+async function staff() {
+  const access = await account();
+  if (!access.roles.has('admin')) throw applicationFault('FORBIDDEN');
+  return access;
+}
+function result<T>({ data, error }: { data: T; error: { code?: string; message: string } | null }): T {
+  if (error) throw applicationFault(error.code === 'P0001' ? error.message : 'UNAVAILABLE');
+  return data;
+}
+
+export async function readOwnApplication() {
+  const { actor, email, roles, db } = await account();
+  if (roles.has('technician')) return { email, technician: true, application: null };
+  if (!featureEnabled('ACCOUNTS')) throw applicationFault('ACCOUNTS_CLOSED');
+  return { email, technician: false, application: result(await db.from('care_technician_applications').select(APPLICANT_FIELDS).eq('user_id', actor).maybeSingle()) };
+}
+export async function submitApplication(payload: unknown) {
+  const { actor, db } = await account();
+  if (!featureEnabled('ACCOUNTS')) throw applicationFault('ACCOUNTS_CLOSED');
+  return result(await db.rpc('care_submit_technician_application', { p_actor: actor, p_payload: payload }));
+}
+export async function listApplications() {
+  const { actor, db } = await staff();
+  return result(await db.rpc('care_list_technician_applications', { p_actor: actor }));
+}
+export async function decideApplication(input: { id: string; revision: number; decision: string; note: string | null }) {
+  const { actor, db } = await staff();
+  return result(await db.rpc('care_decide_technician_application', { p_actor: actor, p_id: input.id, p_revision: input.revision, p_decision: input.decision, p_note: input.note }));
+}
