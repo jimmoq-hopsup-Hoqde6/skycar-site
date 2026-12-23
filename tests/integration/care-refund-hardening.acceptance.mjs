@@ -1,3 +1,4 @@
+import { ARRIVAL_EVIDENCE } from './arrival-photos.acceptance.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 
@@ -26,8 +27,8 @@ export async function verifyCareRefundHardening({sql, quote}) {
     const id = randomUUID(); n++;
     sql(`insert into public.care_guest_requests(id,idempotency_key,fingerprint,payload) values(${quote(id)},gen_random_uuid(),${quote(String(n % 10).repeat(64))},
          '{"name":"Owner","phone":"0400000000","postcode":"5000","suburb":"Adelaide","vehicle":"Hardening fixture","service":"repair","description":"Synthetic hardening request"}');
-       insert into public.care_journeys(id,guest_request_id,customer_details,state,expert_id,starts_at,ends_at)
-         values(${quote(id)},${quote(id)},'{"postcode":"5000"}','scheduled',${quote(expert)},clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 hour');`);
+       insert into public.care_journeys(id,guest_request_id,customer_details,state,arrival_evidence,expert_id,starts_at,ends_at)
+         values(${quote(id)},${quote(id)},'{"postcode":"5000"}','scheduled','${JSON.stringify(ARRIVAL_EVIDENCE)}'::jsonb,${quote(expert)},clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 hour');`);
     const q = sql(`insert into public.care_reviewed_quotes(journey_id,expert_id,expert_name,expert_description,scope_summary,total_price_cents,status,expires_at,starts_at,ends_at)
       values(${quote(id)},${quote(expert)},'Hardening expert','Synthetic','Synthetic hardening quote',20000,'selected',clock_timestamp()-interval '2 hours',clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 hour') returning id`).split('\n')[0];
     sql(`update public.care_journeys set selected_quote_id=${quote(q)}::uuid where id=${quote(id)}::uuid;`);

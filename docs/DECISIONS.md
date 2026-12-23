@@ -434,3 +434,15 @@ warranty is built but hidden until Marcel decides who gives it.
 - Neither promise limits the customer's legal rights, which can last longer. The wording follows the ACCC's rules for a
   [written warranty](https://www.accc.gov.au/business/selling-products-and-services/warranties): who gives it, with address
   and contact details, how to claim, who pays, how long it lasts, and the required paragraph about services, word for word.
+
+## D-017 — Every job needs before and after photos
+Date: 2026-12-23
+Status: Before photos asked for by Marcel on 23 December 2026. The details below are defaults Marcel can change.
+
+- The technician saves one to three photos of the car on arrival. Work can't be started without them. This covers
+  repairs, cleaning and detailing, and applies to Skycar staff who record a start too. The database enforces it.
+- After photos were already required before a job can be completed. That hasn't changed.
+- Before photos can be saved from one hour before the appointment, and can't be replaced once saved.
+- The customer sees the before photos once work starts, and both sets when the job is done.
+- Jobs already under way when this is released have no before photos and can still be finished.
+- Return visits to fix a reported problem (D-016) don't ask for new photos.

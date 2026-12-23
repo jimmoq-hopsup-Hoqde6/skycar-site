@@ -17,6 +17,7 @@ const errors: Record<string,[number,string]> = {
  EXPERT_ACCOUNT_REQUIRED:[409,'This expert has no technician login yet. Link a technician account before booking with them.'],
  AVAILABILITY_REQUIRED:[409,'This expert has not published availability yet. Choose another quote or ask operations.'],
  AVAILABILITY_SLOT_UNAVAILABLE:[409,'That appointment is outside the expert’s published availability. Choose another time.'],
+ ARRIVAL_PHOTOS_REQUIRED:[409,'Save photos of the car before recording work as started.'],
  EVIDENCE_REQUIRED:[409,'Upload completion evidence before marking the work complete.'],
  TECHNICIAN_PAID:[409,'The technician has already been paid. Reverse their transfer in Stripe before refunding the customer.'],
  // A definite answer, not an uncertain one: retrying would approve another refund, so it is not a 5xx.

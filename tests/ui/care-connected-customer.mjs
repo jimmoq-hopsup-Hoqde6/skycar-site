@@ -41,6 +41,7 @@ try {
   let offeredQuotes = [expiresSoon, unopenedOffer, secondOffer, withdrawnOffer];
   let state = 'quotes_ready';
   let completionPhotos = [];
+  let arrivalPhotos = [];
   let activeAccount = customerAccount;
   const commands = [];
   const selectionAttempts = [];
@@ -50,7 +51,7 @@ try {
     ...(['in_progress', 'completed'].includes(state) ? [{ id: 3, type: 'work_started', occurred_at: now }] : []),
     ...(state === 'completed' ? [{ id: 4, type: 'work_completed', occurred_at: now }] : []),
   ];
-  const snapshot = () => ({ id, kind: 'account', state, revision: events().length + 1, request: { vehicle: '2020 Toyota Corolla · SKY123', service: 'repair', description: 'Visible scratch on the left rear door', created_at: now }, details: { name: 'Synthetic Customer', phone: '0400000000', suburb: 'Adelaide', postcode: '5000', ...(state !== 'quotes_ready' ? { address: '1 Test Street' } : {}) }, quotes: offeredQuotes, selected_quote_id: state === 'quotes_ready' ? null : quoteId, appointment: state === 'quotes_ready' ? null : { starts_at: startsAt, ends_at: endsAt }, events: events(), photos: [], completion_photos: completionPhotos, completion_review: { state: state === 'completed' ? 'awaiting_review' : null } });
+  const snapshot = () => ({ id, kind: 'account', state, revision: events().length + 1, request: { vehicle: '2020 Toyota Corolla · SKY123', service: 'repair', description: 'Visible scratch on the left rear door', created_at: now }, details: { name: 'Synthetic Customer', phone: '0400000000', suburb: 'Adelaide', postcode: '5000', ...(state !== 'quotes_ready' ? { address: '1 Test Street' } : {}) }, quotes: offeredQuotes, selected_quote_id: state === 'quotes_ready' ? null : quoteId, appointment: state === 'quotes_ready' ? null : { starts_at: startsAt, ends_at: endsAt }, events: events(), photos: [], arrival_photos: arrivalPhotos, completion_photos: completionPhotos, completion_review: { state: state === 'completed' ? 'awaiting_review' : null } });
   const projection = () => ({ id, vehicle_id: vehicleId, vehicle_archived: false, service: 'repair', quote_state: state === 'quotes_ready' ? 'issued' : 'accepted', assignment_state: state === 'quotes_ready' ? 'none' : state === 'booking_requested' ? 'reserved' : 'accepted', fulfilment_state: state === 'quotes_ready' || state === 'booking_requested' ? null : state === 'scheduled' ? 'scheduled' : state === 'in_progress' ? 'in_progress' : 'completed', money_state: null, customer_stage: 'no_match', next_action: 'choose_recovery', responsible_role: 'customer', created_at: now, updated_at: now, next_update_at: null, is_overdue: false });
   const receipt = () => ({ ...projection(), description: 'Visible scratch on the left rear door', preferred_window: 'flexible', events: [{ id: 'legacy-1', sequence: 1, type: 'request_received', occurred_at: now }] });
 
@@ -66,7 +67,7 @@ try {
     return route.fulfill({ json: { data: receipt() } });
   });
   await page.route(/\/api\/v1\/care\/journey\/[^/]+\/photos(?:\/\d+)?(?:\?.*)?$/, async route => {
-    if (route.request().method() === 'POST') { completionPhotos = [1]; return route.fulfill({ status: 201, json: { data: { stored: 1 } }, headers: { 'X-Skycar-Account': activeAccount } }); }
+    if (route.request().method() === 'POST') { if (new URL(route.request().url()).searchParams.get('kind') === 'arrival') arrivalPhotos = [1]; else completionPhotos = [1]; return route.fulfill({ status: 201, json: { data: { stored: 1 } }, headers: { 'X-Skycar-Account': activeAccount } }); }
     const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
     return route.fulfill({ body: pixel, contentType: 'image/png', headers: { 'X-Skycar-Account': activeAccount } });
   });
@@ -163,9 +164,14 @@ try {
   await page.getByLabel(/I checked this expert/).check();
   await page.getByRole('button', { name: 'Confirm appointment' }).click();
   await page.getByRole('heading', { name: 'Confirmed appointment', exact: true }).first().waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Record work started' }).isDisabled(), true, 'staff also need before photos');
+  const photo = Buffer.from(await page.evaluate(() => { const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64; canvas.getContext('2d').fillRect(0, 0, 64, 64); return canvas.toDataURL('image/png').split(',')[1]; }), 'base64');
+  await page.getByLabel('Add before photos').setInputFiles({ name: 'arrival.png', mimeType: 'image/png', buffer: photo });
+  await page.getByRole('button', { name: 'Remove photo 1' }).waitFor();
+  await page.getByRole('button', { name: 'Save before photos' }).click();
+  await page.getByRole('img', { name: 'Before photo 1' }).waitFor();
   await page.getByRole('button', { name: 'Record work started' }).click();
   await page.getByRole('heading', { name: 'Record the result' }).waitFor();
-  const photo = Buffer.from(await page.evaluate(() => { const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64; canvas.getContext('2d').fillRect(0, 0, 64, 64); return canvas.toDataURL('image/png').split(',')[1]; }), 'base64');
   await page.getByLabel('Add damage photos').setInputFiles({ name: 'completion.png', mimeType: 'image/png', buffer: photo });
   await page.getByRole('button', { name: 'Remove photo 1' }).waitFor();
   await page.getByRole('button', { name: 'Save completion evidence' }).click();
@@ -176,6 +182,8 @@ try {
   activeAccount = customerAccount;
   await page.goto(`${origin}/care/journey/${id}`);
   await page.getByRole('heading', { name: 'Your service is complete' }).waitFor();
+  await page.getByRole('heading', { name: 'Before and after photos' }).waitFor();
+  await page.getByRole('img', { name: 'Before photo 1' }).waitFor();
   await page.getByRole('img', { name: 'Completed work photo 1' }).waitFor();
   await page.goto(`${origin}/care/requests/${id}`);
   await page.getByRole('heading', { name: 'Your service is complete' }).waitFor();

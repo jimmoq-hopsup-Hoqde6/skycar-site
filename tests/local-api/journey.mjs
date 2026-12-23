@@ -72,7 +72,14 @@ assert.equal(confirmations.find(x=>x.res.status===409).json.error.code,'SLOT_UNA
 if(confirmations[1].res.status===200)id=other;
 console.log('PASS real request/photos, technician quote, customer selection and operations confirmation');
 await sleep(Math.max(0,start-Date.now()+200));
+// Stripe isn't part of this harness, so the held payment is recorded directly.
+sql(`insert into public.care_payments(journey_id,quote_id,amount_cents,status,stripe_checkout_session_id,stripe_payment_intent_id,held_at) select j.id,q.id,q.total_price_cents,'held','cs_test_local','pi_local',now() from public.care_journeys j join public.care_reviewed_quotes q on q.id=j.selected_quote_id where j.id='${id}'`);
+const early=await request(technician,`/api/v1/technician/jobs/${id}`,{method:'POST',body:{action:'start',payload:{}},status:409});assert.equal(early.json.error.code,'ARRIVAL_PHOTOS_REQUIRED');checks++;
+await request(technician,`/api/v1/technician/jobs/${id}/arrival-photos`,{method:'POST',form:form(),status:201});
+await request(customer,`/api/v1/care/journey/${id}/photos/1?kind=arrival`,{status:404});
 await tech('start');
+assert.deepEqual((await request(customer,`/api/v1/care/journey/${id}/photos/1?kind=arrival`)).bytes,image);checks++;
+await request(stranger,`/api/v1/care/journey/${id}/photos/1?kind=arrival`,{status:404});
 await request(technician,`/api/v1/technician/jobs/${id}/completion-photos`,{method:'POST',form:form(),status:201});
 const completionKey=randomUUID();assert.equal((await tech('complete',{},completionKey)).data.replayed,false);assert.equal((await tech('complete',{},completionKey)).data.replayed,true);checks+=2;
 const reviewKey=randomUUID();
@@ -104,7 +111,7 @@ if(issueMode){
  assert.ok(!JSON.stringify(snap.events).includes(issueDetails));assert.ok(!JSON.stringify(history).includes(issueDetails));checks+=2;
  const unrelated=await request(stranger,`/api/v1/care/journey/${id}`,{status:404});assert.ok(!unrelated.text.includes(issueDetails));checks++;
 }
-const selected=snap.quotes.find(q=>q.id===snap.selected_quote_id);assert.equal(selected.total_price_cents,49500);assert.equal(selected.currency,'AUD');assert.equal(completed[0].payload.quote_id,snap.selected_quote_id);assert.deepEqual(snap.completion_photos,[1]);checks+=4;
+const selected=snap.quotes.find(q=>q.id===snap.selected_quote_id);assert.equal(selected.total_price_cents,62618);assert.equal(selected.currency,'AUD');assert.equal(completed[0].payload.quote_id,snap.selected_quote_id);assert.deepEqual(snap.arrival_photos,[1]);assert.deepEqual(snap.completion_photos,[1]);checks+=5;
 const completionPhoto=await request(customer,`/api/v1/care/journey/${id}/photos/1?kind=completion`);assert.deepEqual(completionPhoto.bytes,image);checks++;
 await request(stranger,`/api/v1/care/journey/${id}/photos/1?kind=completion`,{status:404});
 await request(stranger,`/api/v1/garage/vehicles/${vehicle.id}/history`,{status:404});
