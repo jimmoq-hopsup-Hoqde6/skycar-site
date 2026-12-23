@@ -50,7 +50,8 @@ returns table(id uuid, description text, amount_cents integer, payment_status te
 language plpgsql stable security definer set search_path = '' as $$
 begin
   if to_regclass('public.care_extra_work') is null then return; end if;
-  return query execute 'select x.id, x.description::text, x.total_price_cents::integer, x.payment_status::text
+  return query execute 'select x.id, x.description::text, x.total_price_cents::integer,
+      case when x.payment_status = ''held'' and to_jsonb(x) ->> ''partial_refunded_cents'' is not null then ''partial'' else x.payment_status::text end
     from public.care_extra_work x where x.journey_id = $1 and x.status = ''approved'' order by x.paid_at, x.id' using p_journey;
 end $$;
 
@@ -117,8 +118,8 @@ begin
     left join public.care_guest_requests g on g.id = j.guest_request_id
     where j.state = 'completed' and p.status = 'held' and coalesce(p.partial_refunded_cents, 0) = 0
       and not exists (select 1 from public.care_invoices i where i.journey_id = j.id and i.kind = 'invoice')
-      -- A refund still on its way decides whether that work is on the invoice.
-      and not exists (select 1 from public.care_invoice_extras(j.id) x where x.payment_status = 'refunding')
+      -- A refund still on its way decides whether that work is on the invoice. Staff handle a part refund by hand.
+      and not exists (select 1 from public.care_invoice_extras(j.id) x where x.payment_status in ('refunding', 'partial'))
     order by j.updated_at, j.id limit p_limit
   loop
     select coalesce(jsonb_agg(jsonb_build_object('source', x.id::text, 'description', left(btrim(x.description), 300), 'amount_cents', x.amount_cents)), '[]'),
