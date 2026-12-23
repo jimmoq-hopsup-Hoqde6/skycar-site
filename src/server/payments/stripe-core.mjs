@@ -95,14 +95,15 @@ export function accountReadyForPayouts(account) {
     /^acct_[A-Za-z0-9]{1,250}$/.test(account.id ?? '') && account.capabilities?.transfers === 'active' && account.payouts_enabled === true;
 }
 
-// Express connected account for an Australian technician: Skycar pays Stripe's fees and carries
-// losses; the technician only receives transfers (D-013).
+// Express connected account (Accounts v2) for an Australian technician: Skycar pays Stripe's fees and
+// carries losses; the technician only receives transfers (D-013). Stripe requires a contact email.
 export function technicianAccountParams({ expertId, email }) {
   return {
-    country: 'AU',
-    email,
-    controller: { fees: { payer: 'application' }, losses: { payments: 'application' }, stripe_dashboard: { type: 'express' } },
-    capabilities: { transfers: { requested: true } },
+    contact_email: email,
+    dashboard: 'express',
+    identity: { country: 'AU' },
+    defaults: { responsibilities: { fees_collector: 'application', losses_collector: 'application' } },
+    configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } },
     metadata: { skycar_expert_id: expertId },
   };
 }

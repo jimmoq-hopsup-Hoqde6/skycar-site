@@ -91,8 +91,12 @@ test("a technician account is ready only when transfers are active and payouts a
 });
 
 test("technician accounts are Australian Express accounts that only receive transfers", () => {
-  assert.equal(decodeURIComponent(stripeForm(technicianAccountParams({ expertId: "e1", email: undefined }))),
-    "country=AU&controller[fees][payer]=application&controller[losses][payments]=application&controller[stripe_dashboard][type]=express&capabilities[transfers][requested]=true&metadata[skycar_expert_id]=e1");
+  assert.deepEqual(technicianAccountParams({ expertId: "e1", email: "tech@skycar.example" }), {
+    contact_email: "tech@skycar.example", dashboard: "express", identity: { country: "AU" },
+    defaults: { responsibilities: { fees_collector: "application", losses_collector: "application" } },
+    configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } },
+    metadata: { skycar_expert_id: "e1" },
+  });
 });
 
 test("payout transfers come from the customer's charge in AUD", () => {

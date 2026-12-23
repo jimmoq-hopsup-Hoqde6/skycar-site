@@ -310,6 +310,11 @@ Stripe webhooks use two endpoints with separate signing secrets: Skycar's own ac
 from the other source, with a connected-account context on the platform endpoint, or in
 the wrong mode (test vs live) changes nothing.
 
+Technician accounts are created with Stripe's Accounts v2 API, because Stripe refuses
+`POST /v1/accounts` for new platforms. The technician's sign-in email is sent as the
+required contact email. Skycar covers Stripe's fees and any negative balance on these
+accounts; the owner must acknowledge that in Stripe before live payouts.
+
 ## D-014 — Refunds by Skycar staff only
 Date: 2026-12-12
 Status: Accepted by the owner (Marcel) on 8 December 2026 ("refunds only Skycar").
