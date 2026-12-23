@@ -40,6 +40,7 @@ import { seedMembershipBackfill, verifyMemberships } from "./memberships.accepta
 import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
 import { verifyQuotingLessons } from "./quoting-lessons.acceptance.mjs";
 import { verifyRainAlerts } from "./rain-alerts.acceptance.mjs";
+import { verifyOwnerDashboard } from "./owner-dashboard.acceptance.mjs";
 import { verifyWorkProblems } from "./work-problems.acceptance.mjs";
 import { verifyTechnicianTrips } from "./technician-trips.acceptance.mjs";
 import { verifyRequestPhotoChecks } from "./request-photo-checks.acceptance.mjs";
@@ -193,6 +194,7 @@ before(() => {
     '20270104090000_care_gift_vouchers.sql',
     '20270105090000_care_referrals.sql',
     '20270106090000_care_rain_alerts.sql',
+    '20270111090000_care_owner_dashboard.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -506,4 +508,8 @@ test('Referral rewards and vouchers come off the card payment once, and a refund
 
 test('Gift vouchers are bought once, pay for all or part of a booking, and are refunded only while unused (20270104090000)', async () => {
   await verifyGiftVouchers({ sql, quote, result });
+});
+
+test('The dashboard adds up bookings, money, technicians and complaints for staff only (20270111090000)', () => {
+  verifyOwnerDashboard({ sql, quote });
 });

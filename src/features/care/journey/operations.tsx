@@ -39,6 +39,8 @@ export function CareOperations(){
  const[loading,setLoading]=useState(true);const[busy,setBusy]=useState(false);const[error,setError]=useState('');const[notice,setNotice]=useState('');const[uncertain,setUncertain]=useState(false);const[refundUncertain,setRefundUncertain]=useState(false);
  const[files,setFiles]=useState<File[]>([]);const[preparing,setPreparing]=useState(false);const[availability,setAvailability]=useState(false);
  const epoch=useRef(0);const read=useRef<AbortController|null>(null);const attempt=useRef<Attempt|null>(null);const locked=useRef(false);const verifiedAccount=useRef('');
+ // A job the dashboard linked to. It stays wanted until it has loaded or failed, because a refresh can interrupt it.
+ const linked=useRef<string|null>(null);
  const clearPrivate=useCallback(()=>{setData(null);setSelected('');setFiles([]);setAvailability(false);attempt.current=null;setUncertain(false);setRefundUncertain(false);},[]);
  const clearAccess=useCallback(()=>{
   verifiedAccount.current='';setAccount('');setList(null);setNotice('');setPreparing(false);clearPrivate();
@@ -47,14 +49,15 @@ export function CareOperations(){
  const load=useCallback(async(id?:string)=>{
   read.current?.abort();const controller=new AbortController();read.current=controller;const version=++epoch.current;setLoading(true);setError('');
   try{
-   const result=await api(`/api/v1/operations/care${id?`?id=${encodeURIComponent(id)}`:''}`,{signal:controller.signal});if(version!==epoch.current)return;
+   const result=await api(`/api/v1/operations/care${id?`?id=${encodeURIComponent(id)}`:''}`,{signal:controller.signal});if(version!==epoch.current)return;if(id)linked.current=null;
    if(!result.account)throw new Error('The signed-in operations account could not be verified.');
    if(verifiedAccount.current&&verifiedAccount.current!==result.account)clearPrivate();verifiedAccount.current=result.account;setAccount(result.account);
    if(id){setData(readJourney(result.data,id));setSelected(id);setFiles([]);setAvailability(false);}else setList(readOperations(result.data));
-  }catch(caught){if(version!==epoch.current||controller.signal.aborted)return;const problem=caught instanceof Error?caught.message:'Unable to load operations.';setError(problem);if(caught instanceof JourneyApiError&&[401,403,404].includes(caught.status))clearAccess();}
+  }catch(caught){if(version!==epoch.current||controller.signal.aborted)return;if(id)linked.current=null;const problem=caught instanceof Error?caught.message:'Unable to load operations.';setError(problem);if(caught instanceof JourneyApiError&&[401,403,404].includes(caught.status))clearAccess();}
   finally{if(version===epoch.current)setLoading(false);}
  },[clearPrivate,clearAccess]);
- useEffect(()=>{const refresh=()=>{void load();};const visible=()=>{if(document.visibilityState==='visible')refresh();};queueMicrotask(refresh);window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);document.addEventListener('visibilitychange',visible);return()=>{invalidate();window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);document.removeEventListener('visibilitychange',visible);};},[load,invalidate]);
+ useEffect(()=>{const refresh=()=>{void load();};const visible=()=>{if(document.visibilityState==='visible')refresh();};linked.current=new URLSearchParams(window.location.search).get('request');queueMicrotask(refresh);window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);document.addEventListener('visibilitychange',visible);return()=>{invalidate();window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);document.removeEventListener('visibilitychange',visible);};},[load,invalidate]);
+ useEffect(()=>{if(list&&linked.current)queueMicrotask(()=>{if(linked.current)void load(linked.current);});},[list,load]);
  async function run(url:string,body?:unknown,uploadFiles?:File[]){
   if(locked.current||!account||preparing)return;
   if(!attempt.current)attempt.current={key:crypto.randomUUID(),account,url,...(uploadFiles?{files:[...uploadFiles]}:{body:JSON.stringify(body)}),refundCheck:(body as {action?:unknown}|undefined)?.action==='check_refund'};
@@ -80,7 +83,7 @@ export function CareOperations(){
  const command=(action:string,payload:unknown,id=selected)=>run('/api/v1/operations/care',{action,...(['create_expert','bind_technician'].includes(action)?{}:{id}),payload});
  const state=data?states[data.state]:null;const selectedQuote=data?.quotes.find(q=>q.id===data.selected_quote_id);
  return <main className="journey-shell">
-  <nav className="journey-nav"><Link className="care-entry-wordmark" href="/">skycar<span>●</span></Link><Link href="/operations/technicians">Technicians</Link><Link href="/garage/jobs">Customer view ↗</Link></nav>
+  <nav className="journey-nav"><Link className="care-entry-wordmark" href="/">skycar<span>●</span></Link><Link href="/operations/dashboard">Dashboard</Link><Link href="/operations/technicians">Technicians</Link><Link href="/garage/jobs">Customer view ↗</Link></nav>
   <header className="journey-header"><p className="eyebrow">PRIVATE OPERATIONS</p><h1>Care command centre.</h1><p>Review requests, issue human-reviewed quotes and record confirmed service work.</p></header>
   {error&&<div className="care-entry-warning" role="alert"><p>{error}</p>{!account&&<Link href="/auth/sign-in?next=%2Foperations%2Fcare">Sign in with an authorised operations account</Link>}</div>}
   {notice&&<div className="operations-success" role="status">{notice}</div>}

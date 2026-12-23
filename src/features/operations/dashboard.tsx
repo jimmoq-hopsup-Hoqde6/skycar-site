@@ -1,0 +1,145 @@
+"use client";
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { PERIODS, readDashboard } from '@/domain/operations/dashboard.mjs';
+import { money } from '@/features/care/journey/types';
+import { applicationApi, ApplicationApiError } from '@/features/technician/application-api';
+import '@/features/technician/inbox.css';
+import './dashboard.css';
+
+type Dashboard = ReturnType<typeof readDashboard>;
+type Period = (typeof PERIODS)[number];
+
+const periods: Record<Period, { button: string; words: string }> = {
+  week: { button: '7 days', words: 'in the last 7 days' },
+  month: { button: 'This month', words: 'this month' },
+  last_month: { button: 'Last month', words: 'last month' },
+  all: { button: 'All time', words: 'since Skycar started' },
+};
+const adelaide = 'Australia/Adelaide';
+const clock = new Intl.DateTimeFormat('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: adelaide });
+const dayFormat = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', timeZone: adelaide });
+const monthFormat = new Intl.DateTimeFormat('en-AU', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const many = (count: number, one: string, more = `${one}s`) => `${count} ${count === 1 ? one : more}`;
+
+/** What is waiting on staff right now, whichever period is chosen. */
+function jobsForStaff({ now, waiting, complaints }: Dashboard) {
+  const requests = '/operations/care', technicians = '/operations/technicians';
+  return [
+    [complaints.with_support, many(complaints.with_support, 'complaint needs', 'complaints need') + ' Skycar support', '#complaints'],
+    [now.to_confirm, many(now.to_confirm, 'booking') + ' to confirm', requests],
+    [now.cancellations, many(now.cancellations, 'customer wants', 'customers want') + ' to cancel', requests],
+    [waiting.payouts, many(waiting.payouts, 'finished job') + ' where the technician hasn’t been paid yet', requests],
+    [waiting.refunds, many(waiting.refunds, 'refund') + ' not confirmed by Stripe yet', requests],
+    [waiting.applications, many(waiting.applications, 'technician') + ' applying to join Skycar', technicians],
+    [waiting.memberships, many(waiting.memberships, 'technician') + ' asking for preferred membership', technicians],
+  ].filter(([count]) => count) as [number, string, string][];
+}
+
+function Amount({ label, cents, children }: { label: string; cents: number; children: React.ReactNode }) {
+  return <div><dt>{label}</dt><dd className="dashboard-amount">{money(cents)}</dd><dd className="dashboard-meaning">{children}</dd></div>;
+}
+function Tiles({ items }: { items: [string, number | string][] }) {
+  return <dl className="dashboard-tiles">{items.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
+}
+
+function Figures({ data }: { data: Dashboard }) {
+  const { money: sums, bookings, now, complaints, technicians, months } = data;
+  const words = periods[data.period].words;
+  const todo = jobsForStaff(data);
+  const biggest = Math.max(...months.map(item => item.cents), 1);
+  return <>
+    <section className="technician-panel" aria-labelledby="dashboard-todo"><h2 id="dashboard-todo">Needs you now</h2>
+      {todo.length ? <ul className="dashboard-todo">{todo.map(([, text, href]) => <li key={text}>{href.startsWith('#') ? <a href={href}>{text}</a> : <Link href={href}>{text}</Link>}</li>)}</ul> : <p>Nothing is waiting for you.</p>}
+    </section>
+
+    <section className="technician-panel" aria-labelledby="dashboard-money"><h2 id="dashboard-money">Money {words}</h2>
+      <dl className="dashboard-money">
+        <Amount label="Customers paid" cents={sums.customers_paid_cents}>{many(sums.payments, 'card payment')}, including GST and before refunds.</Amount>
+        <Amount label="Refunded" cents={sums.refunded_cents}>{sums.refunds ? `Sent back to customers on ${many(sums.refunds, 'booking')}.` : 'Nothing sent back to customers.'}</Amount>
+        <Amount label="Paid to technicians" cents={sums.technicians_paid_cents}>For {many(sums.jobs_paid_out, 'finished job')}.</Amount>
+        <Amount label="Skycar keeps" cents={sums.kept_cents}>
+          {sums.jobs_paid_out ? <>What’s left from {sums.jobs_paid_out === 1 ? 'that finished job' : `those ${sums.jobs_paid_out} finished jobs`} after refunds and paying the technician.
+            {' '}About {money(sums.gst_cents)} of it is GST to set aside for the tax office, which leaves {money(sums.kept_cents - sums.gst_cents)} before Stripe’s card fees.</> : 'No technician payouts yet, so nothing to count.'}
+        </Amount>
+      </dl>
+      <p className="technician-note">“Skycar keeps” only counts jobs once the technician is paid, so these amounts don’t add up to “Customers paid”. The GST is an estimate. Check it with your accountant.</p>
+      <div className="dashboard-held"><h3>Held right now: {money(sums.held_now_cents)}</h3><p>Paid by customers for jobs that aren’t settled yet. Most of it will go to technicians, or back to customers if a job is refunded, so don’t count it as Skycar’s.</p></div>
+    </section>
+
+    <section className="technician-panel" aria-labelledby="dashboard-bookings"><h2 id="dashboard-bookings">Bookings {words}</h2>
+      <Tiles items={[['New requests', bookings.requests], ['Bookings confirmed', bookings.confirmed], ['Jobs finished', bookings.finished], ['Cancelled', bookings.cancelled]]} />
+      <h3>Where open jobs are now</h3>
+      <dl className="dashboard-rows">{([['Waiting for quotes', now.waiting_for_quotes], ['Customer choosing a quote', now.customer_choosing], ['Waiting for you to confirm', now.to_confirm], ['Booked in', now.booked], ['Work under way', now.under_way], ['Customer asked to cancel', now.cancellations]] as const)
+        .map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    </section>
+
+    <section className="technician-panel" aria-labelledby="dashboard-technicians"><h2 id="dashboard-technicians">Top technicians {words}</h2>
+      {technicians.length ? <><p className="technician-note">Most finished jobs first. Refunded jobs don’t count.</p><ol className="dashboard-technicians">{technicians.map((item, index) => <li key={`${index}:${item.name}`}>
+        <strong>{item.name}</strong>
+        <p>{many(item.jobs, 'job')} finished, {money(item.value_cents)} in customer prices</p>
+        <p>{item.rating === null ? 'No ratings yet' : `${item.rating} out of 5 stars from ${many(item.ratings, 'rating')}`}{item.problems > 0 && `. ${many(item.problems, 'job')} with a complaint`}</p>
+      </li>)}</ol></> : <p>No finished jobs {words}.</p>}
+    </section>
+
+    <section className="technician-panel" id="complaints" aria-labelledby="dashboard-complaints"><h2 id="dashboard-complaints">Complaints {words}</h2>
+      <Tiles items={[['Problems reported', complaints.reported], ['Ratings of 1 or 2 stars', complaints.low_ratings], ['Average rating', complaints.rating === null ? 'None yet' : `${complaints.rating} / 5`]]} />
+      <h3>Still open: {complaints.with_support + complaints.being_fixed}</h3>
+      {complaints.open.length ? <ul className="dashboard-open">{complaints.open.map(item => <li key={item.request_id}>
+        <strong>{item.with_support ? 'Needs Skycar support' : 'Technician is fixing it'}</strong>
+        <p>“{item.details}{item.details.length === 200 && '…'}”</p>
+        <p className="technician-note">{item.technician ?? 'No technician'}, reported {dayFormat.format(new Date(item.reported_at))}</p>
+        <Link href={`/operations/care?request=${encodeURIComponent(item.request_id)}`}>Open this job</Link>
+      </li>)}</ul> : <p>No open complaints.</p>}
+      {complaints.with_support + complaints.being_fixed > complaints.open.length && <p>Showing the first {complaints.open.length}. The rest are under <Link href="/operations/care">Requests</Link>.</p>}
+    </section>
+
+    <section className="technician-panel" aria-labelledby="dashboard-months"><h2 id="dashboard-months">Customers paid each month</h2>
+      <p className="technician-note">Including GST and before refunds.</p>
+      <dl className="dashboard-months">{months.map(item => <div key={item.month}><dt>{monthFormat.format(new Date(`${item.month}-01T00:00:00Z`))}</dt>
+        <dd><span className="dashboard-bar" aria-hidden="true"><i style={{ width: `${item.cents / biggest * 100}%` }} /></span>{money(item.cents)}</dd></div>)}</dl>
+    </section>
+  </>;
+}
+
+/** Bookings, money, technicians and complaints at a glance, for Skycar staff only. */
+export function OwnerDashboard() {
+  const [period, setPeriod] = useState<Period>('month');
+  const [data, setData] = useState<Dashboard | null>(null);
+  const [error, setError] = useState('');
+  const [denied, setDenied] = useState(false);
+  const latest = useRef(0);
+  const load = useCallback(async (wanted: Period) => {
+    const version = ++latest.current;
+    try {
+      const next = readDashboard(await applicationApi(`/api/v1/operations/dashboard?period=${wanted}`));
+      if (version !== latest.current) return;
+      setData(next); setError(''); setDenied(false);
+    } catch (caught) {
+      if (version !== latest.current) return;
+      const refused = caught instanceof ApplicationApiError && [401, 403].includes(caught.status);
+      setError(caught instanceof ApplicationApiError ? caught.message : 'The figures could not be checked. Please try again.');
+      setDenied(refused);
+      if (refused) setData(null);
+    }
+  }, []);
+  useEffect(() => {
+    const refresh = () => void load(period);
+    queueMicrotask(refresh);
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [load, period]);
+
+  const shown = data?.period === period ? data : null;
+  return <main className="technician-shell">
+    <nav className="technician-nav technician-menu" aria-label="Operations navigation"><Link className="technician-wordmark" href="/operations/dashboard">skycar<span>●</span></Link><Link href="/operations/dashboard" aria-current="page">Dashboard</Link><Link href="/operations/care">Requests</Link><Link href="/operations/technicians">Technicians</Link><Link href="/auth/sign-out">Sign out</Link></nav>
+    <header><p className="technician-eyebrow">PRIVATE OPERATIONS</p><h1>Dashboard</h1></header>
+    {!denied && <div className="dashboard-periods" role="group" aria-label="Time period">{PERIODS.map(item => <button key={item} type="button" aria-pressed={period === item} onClick={() => setPeriod(item)}>{periods[item].button}</button>)}</div>}
+    {error && <section className="technician-error" role="alert"><p>{error}</p>{denied ? <Link href="/auth/sign-in?next=%2Foperations%2Fdashboard">Sign in with a Skycar staff account</Link> : <button type="button" onClick={() => void load(period)}>Try again</button>}</section>}
+    {!shown && !error && <p role="status">Loading your figures…</p>}
+    {shown && <>
+      <p className="technician-note" role="status">Updated {clock.format(new Date(shown.generated_at))}, Adelaide time.{shown.practice && ' Practice payments only: no real money has moved.'}</p>
+      <Figures data={shown} />
+    </>}
+  </main>;
+}
