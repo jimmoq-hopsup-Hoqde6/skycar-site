@@ -1,6 +1,7 @@
 // Checks the live site's settings before launch: node scripts/ops/launch-check.mjs
 // Run it where the production settings are loaded. It prints setting names and advice, never values.
 import { pathToFileURL } from 'node:url';
+import { readInvoiceSettings } from '../../src/domain/care/invoice.mjs';
 import { readBusiness } from '../../src/domain/legal/business.mjs';
 
 const https = value => { try { const url = new URL(value); return url.protocol === 'https:' && url.origin === value; } catch { return false; } };
@@ -29,6 +30,7 @@ export function launchChecks(env) {
     check('CRON_SECRET', has('CRON_SECRET', /^\S{32,}$/), 'Set 32 or more random characters, or failed emails are not retried.'),
     check('SKYCAR_SUPPORT_PHONE', has('SKYCAR_SUPPORT_PHONE', /^\+?[0-9][0-9 ()-]{6,}$/), 'Set the number customers can call.'),
     check('Legal pages', !readBusiness(env).draft, 'Set SKYCAR_LEGAL_NAME, SKYCAR_ABN and SKYCAR_LEGAL_EFFECTIVE_DATE once the wording is approved.'),
+    check('INVOICES', readInvoiceSettings(env), 'Set INVOICES=on and SKYCAR_GST_REGISTERED to yes or no once the accountant has agreed the wording (docs/INVOICES.md).'),
     check('QUOTING_SERVICE_URL', https(env.QUOTING_SERVICE_URL) && has('QUOTING_SERVICE_KEY', /^\S{32,}$/), 'Set the address and QUOTING_SERVICE_KEY, or customers see no AI estimate.'),
   ];
 }

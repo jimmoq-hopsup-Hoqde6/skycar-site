@@ -18,6 +18,19 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
+/** The shared Skycar email layout. `body` is a list of plain-text lines. */
+export function emailHtml({ heading, body, link, action, footer = undefined }) {
+  return `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;padding:28px">
+<tr><td style="font-size:14px;font-weight:700;letter-spacing:.08em;color:#4f46e5">SKYCAR</td></tr>
+<tr><td style="padding-top:16px;font-size:22px;font-weight:700">${escapeHtml(heading)}</td></tr>
+${body.map(line => `<tr><td style="padding-top:12px;font-size:16px;line-height:1.5">${escapeHtml(line)}</td></tr>`).join('\n')}
+<tr><td style="padding-top:24px"><a href="${escapeHtml(link)}" style="display:inline-block;background:#4f46e5;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">${escapeHtml(action)}</a></td></tr>
+<tr><td style="padding-top:28px;font-size:13px;color:#6b7280">Skycar car care · ${footer ?? 'You’re receiving this because you booked a service with Skycar.'}</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
 const copy = {
   quote_ready: () => ({
     subject: 'Your Skycar quote is ready',
@@ -93,14 +106,6 @@ export function renderJourneyEmail({ kind, journeyId, service, startsAt, endsAt 
   const serviceLine = SERVICE[service] ? `Service: ${SERVICE[service]}` : null;
   const body = [...message.lines, ...(serviceLine ? [serviceLine] : [])];
   const text = [`${message.heading}`, '', ...body, '', `${message.action}: ${link}`, '', '— Skycar car care'].join('\n');
-  const html = `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;padding:28px">
-<tr><td style="font-size:14px;font-weight:700;letter-spacing:.08em;color:#4f46e5">SKYCAR</td></tr>
-<tr><td style="padding-top:16px;font-size:22px;font-weight:700">${escapeHtml(message.heading)}</td></tr>
-${body.map(line => `<tr><td style="padding-top:12px;font-size:16px;line-height:1.5">${escapeHtml(line)}</td></tr>`).join('\n')}
-<tr><td style="padding-top:24px"><a href="${escapeHtml(link)}" style="display:inline-block;background:#4f46e5;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">${escapeHtml(message.action)}</a></td></tr>
-<tr><td style="padding-top:28px;font-size:13px;color:#6b7280">Skycar car care · ${message.footer ?? 'You’re receiving this because you booked a service with Skycar.'}</td></tr>
-</table></td></tr></table></body></html>`;
+  const html = emailHtml({ heading: message.heading, body, link, action: message.action, footer: message.footer });
   return { subject: message.subject, text, html };
 }

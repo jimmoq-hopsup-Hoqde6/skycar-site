@@ -6,6 +6,7 @@ import {forgetCheckedPostcode,readCheckedPostcode} from '../checked-postcode';
 import {PrivateJourneyPhoto} from './private-photo';
 import {JourneyPayment} from './payment';
 import {WorkProblem} from './work-problem';
+import {BookingInvoices} from '@/features/invoices/invoices';
 import {TechnicianProfileFacts} from './technician-profile';
 import {api,readJourney,states,events,problemReported,money,date,JourneyApiError,type Journey,type Quote} from './types';
 import {groupQuotes} from '@/domain/care/quote-groups.mjs';
@@ -133,6 +134,7 @@ export function CustomerJourney({id}:{id:string}){
    {selected&&<section className="journey-panel"><p className="eyebrow">YOUR SELECTED EXPERT</p><h2>{selected.expert_name}</h2><strong className="journey-price">{money(selected.total_price_cents)}</strong><p>{selected.scope_summary}</p><p>{data.details.address} {data.details.suburb} {data.details.postcode}</p>{(data.payment.status==='not_requested'||data.payment.status==='awaiting_payment')&&<p className="care-help">{data.state==='scheduled'?'Your booking is confirmed — pay below to secure it.':'No payment has been taken through Skycar.'}</p>}</section>}
    {selected?.expert_id&&<Link className="technician-profile-link" href={'/care/technicians/'+selected.expert_id+'/reviews'}>Verified reviews for {selected.expert_name}</Link>}
    {selected&&account&&(data.state==='scheduled'||data.payment.status!=='not_requested')&&<JourneyPayment id={id} account={account} payment={data.payment} confirmed={data.completion_review.state==='confirmed'} totalCents={selected.total_price_cents} onChanged={load}/>}
+   {!!data.invoices?.length&&account&&<BookingInvoices id={id} account={account} invoices={data.invoices} guest={data.kind==='guest'} onSaved={load}/>}
    <div className="journey-columns"><section className="journey-panel"><p className="eyebrow">THE WORK</p><h2>Your request</h2><p className="journey-description">{data.request.description}</p><div className="journey-private-photos">{data.photos.map(slot=><PrivateJourneyPhoto key={`${account}:${slot}:${photoRevision}`} id={id} slot={slot} account={account}/>)}</div>
    {['review','quotes_ready'].includes(data.state)&&<>
     {!!data.photos.length&&!recoveringPhotos?<>

@@ -4,6 +4,7 @@ import { createSupabaseServerClient,createSupabaseTrustedServerClient } from '@/
 import { featureEnabled,requireSupabaseSecretConfig } from '@/server/env';
 import { verifyGuestCookie } from './access.mjs';
 import { JourneyError,identifier } from './http';
+import {bookingInvoices} from '@/server/care/invoices';
 import {verifyCompletionEvidence} from '@/server/care/completion-evidence.mjs';
 import { PhotoError,reservePhotoSlot,releasePhotoSlot,recordedPhotoSet,savePhotoSet,healPhotoMarker } from './photo-service.mjs';
 
@@ -119,6 +120,7 @@ export async function journeySnapshot(access:JourneyAccess) {
   const result=await access.db.rpc('care_active_members',{p_experts:[...new Set(visibleQuotes.map(q=>q.expert_id))]});
   if(!result.error&&Array.isArray(result.data))for(const id of result.data)members.add(id);
  }
+ const invoices=j?.state==='completed'?await bookingInvoices(access.db,access.id):[];
  const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await photoManifest(access,true):[];
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details:j?.customer_details||access.initialDetails,revision:j?.revision||0,
   ...(technicianReview?{technician_review:technicianReview}:{}),
@@ -126,7 +128,7 @@ export async function journeySnapshot(access:JourneyAccess) {
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
   events:results[2].data||[],photos:photos.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),
   completion_review:{state:j?.completion_review_state||null,...(j?.completion_review_state==='issue_reported'?{issue_details:j.completion_issue_details}: {})},
-  assessment:{mode:'expert_review'},payment:results[3].error?{status:'unavailable' as const}:paymentSummary(results[3].data),
+  assessment:{mode:'expert_review'},payment:results[3].error?{status:'unavailable' as const}:paymentSummary(results[3].data),...(invoices.length?{invoices}:{}),
   ...(access.admin?{payout:results[4].error?{status:'unavailable' as const}:payoutRow(results[4].data)}:{})};
 }
 export async function journeyCommand(access:JourneyAccess,action:string,key:string,payload:unknown) {

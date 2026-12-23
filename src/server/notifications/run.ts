@@ -4,6 +4,7 @@ import { after } from 'next/server';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import { createResendSender } from './email-sender.mjs';
 import { dispatchJourneyNotifications, supabaseNotificationStore } from './dispatcher.mjs';
+import { invoicesOn, issueInvoices, sendInvoiceEmails } from '@/server/care/invoices';
 import { sendStaffAlert } from './staff-alerts.mjs';
 
 export function emailNotificationsEnabled() {
@@ -28,12 +29,24 @@ export async function runJourneyNotifications(limit = 10) {
   });
 }
 
+// Issue any invoice that is due (a finished job or a refund), then email it. Without email set up, customers still open
+// it from their booking and Garage.
+export async function runInvoices(limit = 10) {
+  if (!invoicesOn()) return { disabled: true };
+  const db = createSupabaseTrustedServerClient();
+  const issued = await issueInvoices(db, limit);
+  const emails = emailNotificationsEnabled()
+    ? await sendInvoiceEmails(db, { send: emailSender(), baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '', limit }) : null;
+  return { issued, emails };
+}
+
 // Call after a successful journey change. Runs once the response has been sent; a failure here never
 // affects the customer's action, and the retry route picks up anything left behind.
 export function kickJourneyNotifications() {
-  if (!emailNotificationsEnabled()) return;
+  if (!emailNotificationsEnabled() && !invoicesOn()) return;
   after(async () => {
     try { await runJourneyNotifications(10); } catch { console.warn(JSON.stringify({ event: 'notification_dispatch_failed' })); }
+    try { await runInvoices(); } catch { console.error(JSON.stringify({ event: 'invoice_run_failed' })); }
   });
 }
 
