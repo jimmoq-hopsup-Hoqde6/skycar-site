@@ -69,7 +69,7 @@ export function verifyOwnerDashboard({ sql, quote }) {
 
   const month = read('last_month');
   assert.deepEqual({ ...month.money, held_now_cents: month.money.held_now_cents - before.money.held_now_cents }, {
-    customers_paid_cents: 7 * 25300, payments: 7,
+    customers_paid_cents: 7 * 25300, payments: 7, vouchers_sold_cents: 0, extras_paid_cents: 0, vouchers_unused_cents: before.money.vouchers_unused_cents,
     // $55 and $53 parts, the other $200 of the full refund, and $53 on the booked job.
     refunded_cents: 5500 + 25300 + 5300, refunds: 3,
     technicians_paid_cents: 22000 + 20000 + 20000, jobs_paid_out: 3,
@@ -98,4 +98,57 @@ export function verifyOwnerDashboard({ sql, quote }) {
   assert.equal(read('month').money.customers_paid_cents - paidThisMonth, 25300);
   assert.ok(read('all').money.customers_paid_cents >= 9 * 25300);
   assert.ok(read('week').bookings.requests >= 0);
+
+  // ---- Gift vouchers, referral discounts and extra work (20270112090000), as changes to the same month. ----
+  const step = (from, to) => Object.fromEntries(Object.entries(to.money).filter(([key, value]) => value !== from.money[key]).map(([key, value]) => [key, value - from.money[key]]));
+  const voucher = (cents, { refunded, expired } = {}) => {
+    const id = randomUUID(), credit = randomUUID(), token = id.replaceAll('-', '');
+    sql(`insert into public.care_credits(id,kind,amount_cents,expires_at) values(${q(credit)},'voucher',${cents},now()+interval '${expired ? '-1 day' : '1 year'}');
+      insert into public.care_vouchers(id,code,view_token,amount_cents,recipient_name,buyer_name,buyer_email,status,credit_id,stripe_checkout_session_id,stripe_payment_intent_id,paid_at,updated_at${refunded ? ',refunded_cents' : ''})
+        values(${q(id)},translate(upper(left('${token}',12)),'01','23'),repeat('${token}',2),${cents},'Test','Test','test@example.test','${refunded ? 'refunded' : 'paid'}',${q(credit)},'cs_test_${token}','pi_${token}',${mid},${mid}${refunded ? `,${cents}` : ''})`);
+    return credit;
+  };
+  let last = read('last_month');
+  const moved = () => { const next = read('last_month'), change = step(last, next); last = next; return change; };
+
+  const credit = voucher(30000);
+  voucher(5000, { refunded: true });
+  assert.deepEqual(moved(), { customers_paid_cents: 35000, payments: 2, vouchers_sold_cents: 35000, refunded_cents: 5000, refunds: 1, vouchers_unused_cents: 30000 }, 'sold vouchers are money in, and owed until used');
+  voucher(10000, { expired: true });
+  assert.deepEqual(moved(), { customers_paid_cents: 10000, payments: 1, vouchers_sold_cents: 10000 }, 'an expired voucher owes nothing');
+
+  // A job the voucher pays for in full, then one paid by card with a $20 referral discount.
+  const pay = (id, kind, use, cents) => {
+    const from = use ?? randomUUID();
+    if (!use) sql(`insert into public.care_credits(id,kind,amount_cents,expires_at) values(${q(from)},${quote(kind)},${cents},now()+interval '1 year')`);
+    sql(`update public.care_payments set credit_cents=${cents},amount_cents=25300-${cents}${cents === 25300 ? ',stripe_checkout_session_id=null,stripe_payment_intent_id=null' : ''} where journey_id=${q(id)};
+      insert into public.care_booking_credits(journey_id,credit_id,status,amount_cents,reserved_at) values(${q(id)},${q(from)},'used',${cents},now())`);
+  };
+  const free = job('completed', { payout: { gst: 0 } });
+  pay(free, 'voucher', credit, 25300);
+  assert.deepEqual(moved(), { technicians_paid_cents: 20000, jobs_paid_out: 1, kept_cents: 5300, gst_cents: 2300, vouchers_unused_cents: -25300 }, 'a voucher job is no loss, and isn’t paid for twice');
+  pay(job('completed', { payout: { gst: 0 } }), 'referral_friend', null, 2000);
+  assert.deepEqual(moved(), { customers_paid_cents: 23300, payments: 1, technicians_paid_cents: 20000, jobs_paid_out: 1, kept_cents: 3300, gst_cents: 2118 }, 'Skycar covers the referral discount');
+
+  // Extra work: technician $100, customer $126.50.
+  const extra = (journey, { status = 'approved', payment = 'held', payout, partial } = {}) => {
+    const id = randomUUID(), token = id.replaceAll('-', '');
+    sql(`insert into public.care_extra_work(id,journey_id,expert_id,description,technician_price_cents,total_price_cents,status,answered_at,payment_status,stripe_payment_intent_id,paid_at,partial_refunded_cents
+        ${payment === 'refunded' ? ',refund_source,refunded_at' : ''}${payout ? ',payout_status,payout_account_id,payout_gst_cents,payout_transfer_id,payout_transferred_at' : ''})
+      values(${q(id)},${q(journey)},${q(best)},'Synthetic extra panel repair',10000,12650,${quote(status)},${mid},${quote(payment)},'pi_${token}',${mid},${partial ?? 'null'}
+        ${payment === 'refunded' ? `,'stripe_dashboard',${mid}` : ''}${payout ? `,'transferred','acct_dashboard',1000,'tr_${token}',${mid}` : ''})`);
+  };
+  extra(free, { payout: true });
+  assert.deepEqual(moved(), { customers_paid_cents: 12650, payments: 1, extras_paid_cents: 12650, technicians_paid_cents: 11000, kept_cents: 1650, gst_cents: 150 }, 'the same job, so jobs paid out stays');
+  assert.equal(last.technicians.find(item => item.name === 'Dashboard best').value_cents, 4 * 25300 + 12650);
+  extra(free, { payment: 'refunded' });
+  assert.deepEqual(moved(), { customers_paid_cents: 12650, payments: 1, extras_paid_cents: 12650, refunded_cents: 12650, refunds: 1 });
+  const { waiting: todo } = last;
+  extra(half, { status: 'closed', partial: 2650 });
+  assert.deepEqual(moved(), { customers_paid_cents: 12650, payments: 1, extras_paid_cents: 12650, refunded_cents: 2650, refunds: 1, held_now_cents: 10000 });
+  assert.deepEqual(last.waiting, { ...todo, extras_to_refund: todo.extras_to_refund + 1 }, 'paid too late: staff must refund it');
+  sql(`update public.care_journeys set completion_review_state='confirmed' where id=${q(free)}`);
+  assert.equal(read('last_month').waiting.payouts, todo.payouts);
+  extra(free);
+  assert.equal(read('last_month').waiting.payouts, todo.payouts + 1, 'the technician is still owed for the extra');
 }

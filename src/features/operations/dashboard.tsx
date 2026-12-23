@@ -31,6 +31,8 @@ function jobsForStaff({ now, waiting, complaints }: Dashboard) {
     [now.cancellations, many(now.cancellations, 'customer wants', 'customers want') + ' to cancel', requests],
     [waiting.payouts, many(waiting.payouts, 'finished job') + ' where the technician hasn’t been paid yet', requests],
     [waiting.refunds, many(waiting.refunds, 'refund') + ' not confirmed by Stripe yet', requests],
+    [waiting.voucher_refunds, many(waiting.voucher_refunds, 'gift voucher refund') + ' not confirmed by Stripe yet', '/operations/vouchers'],
+    [waiting.extras_to_refund, many(waiting.extras_to_refund, 'payment') + ' to refund for extra work that didn’t go ahead', requests],
     [waiting.applications, many(waiting.applications, 'technician') + ' applying to join Skycar', technicians],
     [waiting.memberships, many(waiting.memberships, 'technician') + ' asking for preferred membership', technicians],
   ].filter(([count]) => count) as [number, string, string][];
@@ -47,6 +49,7 @@ function Figures({ data }: { data: Dashboard }) {
   const { money: sums, bookings, now, complaints, technicians, months } = data;
   const words = periods[data.period].words;
   const todo = jobsForStaff(data);
+  const included = [[sums.vouchers_sold_cents, 'gift vouchers sold'], [sums.extras_paid_cents, 'extra work']].filter(([cents]) => cents).map(([cents, what]) => `${money(Number(cents))} for ${what}`).join(' and ');
   const biggest = Math.max(...months.map(item => item.cents), 1);
   return <>
     <section className="technician-panel" aria-labelledby="dashboard-todo"><h2 id="dashboard-todo">Needs you now</h2>
@@ -55,16 +58,17 @@ function Figures({ data }: { data: Dashboard }) {
 
     <section className="technician-panel" aria-labelledby="dashboard-money"><h2 id="dashboard-money">Money {words}</h2>
       <dl className="dashboard-money">
-        <Amount label="Customers paid" cents={sums.customers_paid_cents}>{many(sums.payments, 'card payment')}, including GST and before refunds.</Amount>
-        <Amount label="Refunded" cents={sums.refunded_cents}>{sums.refunds ? `Sent back to customers on ${many(sums.refunds, 'booking')}.` : 'Nothing sent back to customers.'}</Amount>
+        <Amount label="Customers paid" cents={sums.customers_paid_cents}>{many(sums.payments, 'card payment')}, including GST and before refunds.{included && ` That includes ${included}.`}</Amount>
+        <Amount label="Refunded" cents={sums.refunded_cents}>{sums.refunds ? `Sent back to customers in ${many(sums.refunds, 'refund')}.` : 'Nothing sent back to customers.'}</Amount>
         <Amount label="Paid to technicians" cents={sums.technicians_paid_cents}>For {many(sums.jobs_paid_out, 'finished job')}.</Amount>
         <Amount label="Skycar keeps" cents={sums.kept_cents}>
-          {sums.jobs_paid_out ? <>What’s left from {sums.jobs_paid_out === 1 ? 'that finished job' : `those ${sums.jobs_paid_out} finished jobs`} after refunds and paying the technician.
+          {sums.jobs_paid_out ? <>What’s left from {sums.jobs_paid_out === 1 ? 'that finished job' : `those ${sums.jobs_paid_out} finished jobs`} after refunds, any referral discount and paying the technician.
             {' '}About {money(sums.gst_cents)} of it is GST to set aside for the tax office, which leaves {money(sums.kept_cents - sums.gst_cents)} before Stripe’s card fees.</> : 'No technician payouts yet, so nothing to count.'}
         </Amount>
       </dl>
       <p className="technician-note">“Skycar keeps” only counts jobs once the technician is paid, so these amounts don’t add up to “Customers paid”. The GST is an estimate. Check it with your accountant.</p>
       <div className="dashboard-held"><h3>Held right now: {money(sums.held_now_cents)}</h3><p>Paid by customers for jobs that aren’t settled yet. Most of it will go to technicians, or back to customers if a job is refunded, so don’t count it as Skycar’s.</p></div>
+      {sums.vouchers_unused_cents > 0 && <div className="dashboard-held"><h3>Gift vouchers not used yet: {money(sums.vouchers_unused_cents)}</h3><p>Skycar has this money but still owes the work, so don’t count it as Skycar’s until the vouchers are used.</p></div>}
     </section>
 
     <section className="technician-panel" aria-labelledby="dashboard-bookings"><h2 id="dashboard-bookings">Bookings {words}</h2>
