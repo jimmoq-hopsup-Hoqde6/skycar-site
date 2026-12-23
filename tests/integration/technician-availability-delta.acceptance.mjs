@@ -285,7 +285,8 @@ export async function verifyTechnicianAvailabilityDelta({ sql, quote, result, wa
     try {
       const bootstrap = readFileSync('tests/integration/bootstrap.sql', 'utf8').split('\n').filter(line => !/^create role /.test(line)).join('\n');
       psql(scratch, ['-c', bootstrap]);
-      for (const migration of migrations.filter(name => name !== delta)) psql(scratch, ['-f', `supabase/migrations/${migration}`]);
+      // Only what came before it: 20270107090000 replaces its check function.
+      for (const migration of migrations.filter(name => name < delta)) psql(scratch, ['-f', `supabase/migrations/${migration}`]);
       const seedOn = text => psql(scratch, ['-c', text]);
       await seed(seedOn);
       return await work(scratch);

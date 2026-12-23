@@ -64,6 +64,7 @@ jobs:
           node tests/ui/customer-completion-review.mjs
           node tests/ui/photo-picker-refresh.mjs
           node tests/ui/technician-availability-refresh.mjs
+          node tests/ui/technician-calendar.mjs
           node tests/ui/care-connected-customer.mjs
           node tests/ui/accounts.mjs
           node tests/ui/technician-profiles.mjs
