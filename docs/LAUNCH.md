@@ -12,6 +12,8 @@ its own address, such as `app.skycar.au`.
 - [ ] **Live website.** A separate Vercel project with its own settings. `node scripts/ops/launch-check.mjs`, run with those
       settings loaded, reports no fixes.
 - [ ] **Stripe live mode.** Business verified, Connect enabled, both live webhooks created.
+- [ ] **Practice refund in Stripe test mode.** On the test site: pay, refund, then press "Check refund status" on a stale
+      page, and confirm in Stripe that only one refund exists. The automated refund tests use a stand-in for Stripe.
 - [ ] **Email.** Sending domain verified in Resend, and `NOTIFICATIONS_*` set ([details](NOTIFICATIONS.md)).
 - [ ] **Accounts.** Customers and technicians can sign up and reset a password without staff help.
 - [ ] **Technicians.** At least three with current insurance, postcodes, published hours and Stripe payouts ready.

@@ -32,7 +32,7 @@
     "scripts/autonomy/coordinator_lease.py": "0aed42feeae0308dc639770772886d7dac53e3dfff9e5737ddd928ba5995496a",
     "scripts/autonomy/executor_acceptance.py": "a5779a86729387f6bda298c7e814652f96663569c20cc2dcf14a93f8ee85a3c7",
     "scripts/autonomy/executor_billing.py": "2ed4d0a039240d7a4ef39fa6e0d182586f59ceb1e47ce3b5fcf5b9df4ea5f1f3",
-    "scripts/autonomy/executor_build_guard.py": "82efbb2137a23fed0be54c26f0c99d9bb41b603d2656865561e6a116abdf9739",
+    "scripts/autonomy/executor_build_guard.py": "f25c1ce2f0cafb63773b35637b683c930616e3f10309313349453ca48933347a",
     "scripts/autonomy/executor_diagnostics.py": "d75b4cc737989ba67b2f0df3851e98149ac116fc7f7f73c2cf1460d21cd46418",
     "scripts/autonomy/executor_github.py": "0ac658242be5a3b7e5c28a603fc45fbb501d4631c06efe385222a05da87f3a1d",
     "scripts/autonomy/executor_ledger.py": "3fabb3fda4ecd77cf1b7a359272a2632794e064d4e66cc13ac35cfc5ffa824eb",
@@ -54,6 +54,6 @@
     "scripts/autonomy/workspace-transform.json": "8917009368fb6b581d896934eccd6d5c9970bf711ff09d47ef06d90e5f902cc5",
     "scripts/autonomy/workspace_acceptance.py": "621a23d070411a493631da2c2ad28de3295d787e1b7d0821df058f7d792fd2e7",
     "scripts/autonomy/workspace_task.py": "08b169c20e27b8e527a48a04b3c1f4f43f593554a170dc5a8f3741cfa1790766",
-    "vercel.json": "6ee3ee037628481edbf6f3b7f007214bed6ab3f69ea086657bb2eee16cfed015"
+    "vercel.json": "332b33b1747f01ee264407c675ceace8060e4c9cb06956e9b3fc2653a00ce91e"
   }
 }
