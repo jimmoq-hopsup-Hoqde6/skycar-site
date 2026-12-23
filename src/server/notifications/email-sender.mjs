@@ -12,7 +12,7 @@ export function createResendSender({ apiKey, from, replyTo, fetchImpl = fetch, t
   if (typeof apiKey !== 'string' || !/^re_[A-Za-z0-9_]{10,}$/.test(apiKey.trim())) throw new Error('EMAIL_CONFIG_INVALID');
   if (typeof from !== 'string' || !from.includes('@')) throw new Error('EMAIL_CONFIG_INVALID');
   const key = apiKey.trim();
-  return async function send({ to, subject, text, html, idempotencyKey }) {
+  return async function send({ to, subject, text, html, idempotencyKey, attachments = undefined }) {
     if (!isSendableEmail(to)) return new EmailSendResult('skipped', { error: 'NO_VALID_ADDRESS' });
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -21,7 +21,7 @@ export function createResendSender({ apiKey, from, replyTo, fetchImpl = fetch, t
         method: 'POST',
         signal: controller.signal,
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
-        body: JSON.stringify({ from, to: [to], subject, text, html, ...(replyTo ? { reply_to: replyTo } : {}) }),
+        body: JSON.stringify({ from, to: [to], subject, text, html, ...(replyTo ? { reply_to: replyTo } : {}), ...(attachments?.length ? { attachments } : {}) }),
       });
       if (response.ok) {
         let id = null;

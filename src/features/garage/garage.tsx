@@ -8,6 +8,7 @@ import './garage.css';
 import { AddScannedCar } from './add-scanned-car';
 import { garageYears } from '@/domain/garage/car-looks';
 import { PhotoPreview } from './photo-preview';
+import { GarageInvoices } from '@/features/invoices/invoices';
 
 type Draft = { make: string; model: string; variant: string; year: string; registration: string; registration_state: string };
 type Command = { kind: 'save' | 'archive'; vehicle: Vehicle | null; accountId: string; key: string; body: string; path: string; method: 'POST' | 'PATCH'; inFlight: boolean };
@@ -236,6 +237,7 @@ export function Garage() {
       </article>)}</div>}
       {page.nextCursor && !error && <button className="secondary-button load-more" disabled={loading} onClick={() => refresh(page.nextCursor)}>{loading ? 'Loading…' : 'Load more vehicles'}</button>}
     </>}
+    {accountId && !loading && !error && !editor && <GarageInvoices key={accountId} accountId={accountId} />}
     {!loading && !error && !editor && <div className="garage-quick-actions"><Link href="/care/request/garage"><AppIcon name="care"/><span>Request car care</span><AppIcon name="arrow"/></Link><Link href="/garage/jobs"><AppIcon name="jobs"/><span>Follow your requests</span><AppIcon name="arrow"/></Link></div>}
     <footer className="garage-footer">Your vehicle details stay connected to your account. · <Link href="/auth/sign-out">Sign out on this device</Link></footer>
   </main>;

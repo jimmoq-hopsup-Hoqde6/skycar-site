@@ -54,6 +54,7 @@ import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
 import { verifyCareRefundHardening } from "./care-refund-hardening.acceptance.mjs";
 import { verifySavedTechnicians } from "./saved-technicians.acceptance.mjs";
+import { verifyInvoices } from "./invoices.acceptance.mjs";
 import { verifyTechnicianApplications } from "./technician-applications.acceptance.mjs";
 import { verifyBusinessAccounts } from "./business-accounts.acceptance.mjs";
 
@@ -201,6 +202,7 @@ before(() => {
     '20270107090000_care_technician_blocked_times.sql',
     '20270107100000_care_google_calendar.sql',
     '20270109090000_care_extra_work.sql',
+    '20270110090000_care_invoices.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -530,4 +532,8 @@ test('A connected Google Calendar only blocks time and lists Skycar jobs, and di
 
 test('Extra work goes ahead only once the customer has paid, with its own refund and payout (20270109090000, D-018)', async () => {
   await verifyExtraWork({ sql, quote, result });
+});
+
+test('Finished jobs get one numbered invoice and refunds get one adjustment note', async () => {
+  await verifyInvoices({ sql, quote, result, garageCreate, carePayload, auth });
 });

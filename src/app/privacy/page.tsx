@@ -24,7 +24,7 @@ export default async function PrivacyPage() {
       <li>Your car’s details, and its registration if you save it in your Garage.</li>
       {carLookup && <li>If you scan the front of your car or type its number plate for a quote or a clean, we use the photo and plate to find the make and model. We don’t keep the photo or the plate itself.{keepDays && ` We keep a scrambled form of the plate with the make, model and style for ${keepDays} days, then delete it, so the same car isn’t looked up twice.`} If you add the car to your Garage, its plate, style and colour are saved there.</li>}
       <li>What you tell us about the damage or the clean, and any photos you add. Photos can show a number plate or your surroundings, so check them before you send them.</li>
-      <li>Your quotes, bookings, messages about a job, payments, refunds, reviews and the technicians you keep for next time.</li>
+      <li>Your quotes, bookings, messages about a job, payments, invoices, refunds, reviews and the technicians you keep for next time.</li>
       {vouchersOnSale() && <li>If you buy a gift voucher: your name and email, the name of the person it’s for, your message, and their email if you ask us to send it. We only use their email to send the voucher.</li>}
       {referralsOn() && <li>If you use a friend’s code, whose code it was. We compare your account, email and phone number with earlier bookings to check that you’re new. Your friend sees that someone used their code, not who.</li>}
       <li>For technicians: business details, service area, insurance expiry, working hours, blocked times, payout status, and when they set off, pause and arrive for a booking. We don’t track their location.</li>
