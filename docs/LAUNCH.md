@@ -34,7 +34,7 @@ the full admin panel.
 ## Watching it
 
 Vercel's runtime logs hold one JSON line per failure. Search for: `unhandled_server_error`, `care_payment_needs_refund`,
-`care_payout_pending`, `staff_alert_not_sent`, `notification_not_sent`.
+`care_payout_pending`, `staff_alert_not_sent`, `notification_not_sent`, `stripe_request_failed` (with Stripe's reason).
 
 ## Rolling back
 
