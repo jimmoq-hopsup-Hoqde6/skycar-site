@@ -354,6 +354,9 @@ Second review of #197 (migration 20261215090000):
   Stripe dashboard) moves the payment to `refunding`, blocking work start and payouts
   until it resolves. The requested amount is kept apart from the amount that has
   succeeded. Staff "Check refund status" on a dashboard refund only reads its status.
+- "Check refund status" is its own command (`check_refund`). It can only follow up the
+  refund already in progress; if that refund has since failed, no new one starts and staff
+  see that the payment is still held. A new refund always needs a new written reason.
 - Payout claims carry a token and a 5-minute lease. Only the current claim holder can
   release a payout, and only when no transfer exists. A payout already `sending` is
   reconciled first by looking up its transfer in Stripe; until that succeeds it stays
