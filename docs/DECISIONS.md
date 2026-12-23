@@ -435,7 +435,7 @@ warranty is built but hidden until Marcel decides who gives it.
   [written warranty](https://www.accc.gov.au/business/selling-products-and-services/warranties): who gives it, with address
   and contact details, how to claim, who pays, how long it lasts, and the required paragraph about services, word for word.
 
-## D-017 — Every job needs before and after photos
+## D-018 — Every job needs before and after photos
 Date: 2026-12-23
 Status: Before photos asked for by Marcel on 23 December 2026. The details below are defaults Marcel can change.
 

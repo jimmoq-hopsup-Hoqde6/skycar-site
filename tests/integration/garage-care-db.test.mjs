@@ -181,11 +181,11 @@ before(() => {
     '20261228090000_vehicle_lookup_limits.sql',
     '20261228100000_vehicle_lookup_results.sql',
     '20261228110000_garage_vehicle_looks.sql',
-    '20270103090000_business_accounts.sql',
-    '20270108090000_care_technician_trips.sql',
     '20261229090000_care_aftercare.sql',
     '20261230090000_care_saved_technicians.sql',
     '20270102090000_care_arrival_photos.sql',
+    '20270103090000_business_accounts.sql',
+    '20270108090000_care_technician_trips.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
