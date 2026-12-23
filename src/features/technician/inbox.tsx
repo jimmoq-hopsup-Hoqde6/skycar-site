@@ -4,12 +4,14 @@ import Link from 'next/link';
 import {DamagePhotos} from '@/features/care/damage-photos';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {readTechnicianInbox,readTechnicianDetail} from '@/domain/technician/inbox.mjs';
-import {quotePriceCents,quoteInstant,quoteTimeOptions,readTechnicianCommand,readTechnicianCommandResult} from '@/domain/technician/commands.mjs';
+import {quotePriceCents,quoteInstant,readTechnicianCommand,readTechnicianCommandResult} from '@/domain/technician/commands.mjs';
 import {api,states,date,money,JourneyApiError} from '@/features/care/journey/types';
 import {MAX_REASON,MIN_REASON,PRICE_REASONS,estimateDecision,suggestedPriceCents} from '@/domain/quoting/job-estimate.mjs';
 import {TechnicianJobTypes} from './job-types';
 import {MembershipNotice} from './membership';
 import {TechnicianNav} from './nav';
+import {QuoteTimeField} from './quote-time-field';
+import {WorkProblem} from '@/features/care/journey/work-problem';
 import './inbox.css';
 
 type Profile={expert_id:string;business_name:string;description:string;services:string[];postcodes:string[];insurance_valid_until:string};
@@ -19,33 +21,6 @@ type OwnQuote={id:string;scope_summary:string;technician_price_cents?:number|nul
 type JobEstimate={status:'estimated'|'needs_review';source:'service'|'preview';low_cents:number|null;high_cents:number|null;lines:{label:string;low_cents:number|null;high_cents:number|null;note:string|null}[]};
 type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];completion_photos?:number[];estimate?:JobEstimate|null};
 type Attempt={key:string;account:string;id:string;action:'quote'|'decline'|'start'|'complete'|'upload';body?:string;files?:File[]};
-
-function QuoteTimeField({name,label}:{name:string;label:string}){
-  const [entry,setEntry]=useState<{value:string;options:string[]}>({value:'',options:[]});
-  const skipped=Boolean(entry.value)&&entry.options.length===0;
-  const hint='This time is skipped when the clocks move forward. Choose a time before or after the change.';
-  return <div>
-    <label>{label}<input type="datetime-local" name={name} required
-      aria-invalid={skipped||undefined} aria-describedby={skipped?`${name}-hint`:undefined}
-      onChange={event=>{
-        const {value}=event.currentTarget;
-        const options=quoteTimeOptions(value);
-        event.currentTarget.setCustomValidity(value&&options.length===0?hint:'');
-        setEntry({value,options});
-      }}/></label>
-    {skipped&&<p id={`${name}-hint`} role="status">{hint}</p>}
-    {entry.options.length>1&&<label>{label} occurrence
-      <select key={entry.value} name={`${name}_occurrence`} required defaultValue="">
-        <option value="">Choose an occurrence</option>
-        {entry.options.map((value,index)=>{
-          const parts=new Intl.DateTimeFormat('en-AU',{timeZoneName:'longOffset'}).formatToParts(new Date(value));
-          const offset=parts.find(part=>part.type==='timeZoneName')?.value;
-          return <option key={value} value={value}>{index===0?'First':'Second'} occurrence ({offset})</option>;
-        })}
-      </select>
-    </label>}
-  </div>;
-}
 
 const estimateRange=(low:number|null,high:number|null)=>low===null||high===null?'You price this part':low===high?money(low):`${money(low)} to ${money(high)}`;
 
@@ -203,9 +178,10 @@ export function TechnicianInbox({id}:{id?:string}){
         </>}
         {job.state==='completed'&&<p>The completed work and photos are saved on the customer’s journey.</p>}
       </section>}
+      {job.access==='selected'&&job.state==='completed'&&<WorkProblem key={`${account}:${id}:problem`} role="technician" id={job.id} account={account} revision={photoRevision} onChanged={load}/>}
       <section className="technician-panel"><h2>Private request photos</h2>{job.photos?.length?<div className="technician-photos">{job.photos.map(slot=><PrivatePhoto key={`${account}:${id}:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot}/>)}</div>:<p>No request photos are saved.</p>}</section>
       <section className="technician-panel"><h2>Service contact</h2>{job.contact?<address>{job.contact.name}<br/>{job.contact.phone}<br/>{job.contact.address}<br/>{job.contact.suburb} {job.contact.postcode}</address>:<p>Contact and street address are shared with the selected technician after appointment confirmation.</p>}</section>
-      <section className="technician-panel"><h2>Expected payout</h2><p>Unavailable. A technician payout has not been recorded for this job.</p></section>
+      <section className="technician-panel"><h2>Expected payout</h2><p>Skycar pays you your quoted price, plus GST if you’re registered, once you’ve completed the job and the customer has confirmed the work.</p></section>
       <p className="technician-note">An invitation and proposal do not reserve an appointment. Work updates and completion photos stay with this job.</p>
     </>}
     </div>

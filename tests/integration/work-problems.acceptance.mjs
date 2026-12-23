@@ -107,4 +107,7 @@ export function verifyWorkProblems({ sql, quote }) {
     values(${quote(third.id)},${quote(third.chosen)},20000,'held','cs_test_problem','pi_testproblem',now());
     select * from public.care_refund_begin(${quote(third.id)},${quote(staff)},'The customer asked for a refund.');`);
   reject(() => act(third, tech, 'offer_time', { starts_at: at(96), ends_at: at(98) }), 'INVALID_TRANSITION');
+  assert.equal(latest(third), '1,needs_time,-,false', 'nothing is settled until Stripe confirms the refund');
+  sql(`select public.care_refund_apply(p.id,p.refund_attempt_id,'re_testproblem','succeeded',20000) from public.care_payments p where journey_id=${quote(third.id)}`);
+  assert.equal(latest(third), '1,closed,refunded,false');
 }

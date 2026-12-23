@@ -33,6 +33,9 @@ async function detailAccess(id:string,expectedAccount?:string) {
   try{readTechnicianProfile(result.data.profile);readTechnicianJob(result.data.job,{id,detail:true,withPhotos:false});}catch{throw technicianFault('UNAVAILABLE');}
   return {...result,media:{db:result.db,id,kind:result.data.job.kind as 'account'|'guest'}};
 }
+export async function technicianJobAccess(id:string){
+  const result=await detailAccess(id);return {db:result.db,account:result.actor,selected:result.data.job.access==='selected'};
+}
 export async function readTechnician(id?:string) {
   if(!id){const result=await access();return {account:result.actor,data:result.data};}
   const result=await detailAccess(id);let photos;

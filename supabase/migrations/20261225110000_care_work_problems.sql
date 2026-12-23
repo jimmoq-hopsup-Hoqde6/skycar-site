@@ -14,7 +14,7 @@ create table public.care_work_problems (
   status text not null check (status in ('needs_time', 'time_offered', 'booked', 'support', 'closed')),
   starts_at timestamptz,
   ends_at timestamptz,
-  outcome text check (outcome in ('fixed', 'settled', 'withdrawn')),
+  outcome text check (outcome in ('fixed', 'settled', 'withdrawn', 'refunded')),
   -- What the technician or staff did about it. The customer sees it.
   note text check (length(note) between 10 and 1000),
   created_at timestamptz not null default clock_timestamp(),
@@ -50,6 +50,19 @@ create trigger care_open_work_problem after update of completion_review_state on
 -- Problems reported before this existed were left for staff to follow up by hand.
 insert into public.care_work_problems(journey_id, round, details, status)
   select id, 1, completion_issue_details, 'support' from public.care_journeys where completion_review_state = 'issue_reported';
+
+-- A full refund settles the problem.
+create function public.care_refund_closes_problem() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.care_work_problems set status = 'closed', outcome = 'refunded', closed_at = clock_timestamp(), updated_at = clock_timestamp()
+    where journey_id = new.journey_id and status <> 'closed';
+  return null;
+end $$;
+revoke all on function public.care_refund_closes_problem() from public, anon, authenticated, service_role;
+create trigger care_refund_closes_problem after update of status on public.care_payments
+  for each row when (new.status = 'refunded' and old.status is distinct from 'refunded')
+  execute function public.care_refund_closes_problem();
 
 -- A new booking can't be confirmed over a booked fix visit. The confirm command already holds the technician's
 -- capacity lock here, and accept_time takes the same lock.
