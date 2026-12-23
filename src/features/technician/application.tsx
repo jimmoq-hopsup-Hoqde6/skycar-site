@@ -1,0 +1,100 @@
+"use client";
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import { ApplicationInputError, readTechnicianApplication } from '@/domain/technician/application.mjs';
+import { applicationApi, ApplicationApiError, isApplication, type Application } from './application-api';
+import './inbox.css';
+import './application.css';
+
+type Own = { email: string | null; technician: boolean; application: Application | null };
+function readOwn(value: unknown): Own {
+  const own = value as Own | null;
+  if (!own || typeof own.technician !== 'boolean' || (own.application !== null && !isApplication(own.application))) throw new Error('We couldn’t check your application. Please try again.');
+  return own;
+}
+
+export function TechnicianApplication() {
+  const [own, setOwn] = useState<Own | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState<number | null>(null);
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const fail = (caught: unknown) => {
+    setError(caught instanceof Error ? caught.message : 'Please try again.');
+    if (caught instanceof ApplicationApiError) { setFields(caught.fieldErrors); setStatus(caught.status); if (caught.status === 401) setOwn(null); }
+  };
+  const load = useCallback(async () => {
+    try { setOwn(readOwn(await applicationApi('/api/v1/technician/application'))); setError(''); setStatus(200); }
+    catch (caught) { fail(caught); }
+  }, []);
+  useEffect(() => { queueMicrotask(() => void load()); }, [load]);
+
+  // A corrected field stops showing its old message straight away.
+  function clearFieldError(event: React.FormEvent<HTMLFormElement>) {
+    const { name } = event.target as HTMLInputElement;
+    setFields(current => Object.fromEntries(Object.entries(current).filter(([field]) => field !== name)));
+  }
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = new FormData(event.currentTarget);
+    const text = (name: string) => String(form.get(name) ?? '');
+    setError(''); setFields({});
+    let body: object;
+    try {
+      body = readTechnicianApplication({
+        ...Object.fromEntries(['contact_name', 'phone', 'abn', 'business_name', 'description', 'insurer', 'insurance_policy_number', 'insurance_valid_until'].map(name => [name, text(name)])),
+        services: form.getAll('services').map(String),
+        postcodes: text('postcodes').split(/[\s,]+/).filter(Boolean),
+      });
+    } catch (caught) {
+      if (caught instanceof ApplicationInputError) setFields(caught.fieldErrors);
+      setError('Check the highlighted details.');
+      return;
+    }
+    setBusy(true);
+    try { await applicationApi('/api/v1/technician/application', body); setEditing(false); await load(); }
+    catch (caught) { fail(caught); }
+    setBusy(false);
+  }
+
+  const application = own?.application ?? null;
+  const showForm = own && !own.technician && (!application || application.status === 'declined' || (application.status === 'pending' && editing));
+  const field = (name: string) => ({ name, 'aria-invalid': fields[name] ? true : undefined, 'aria-describedby': fields[name] ? `${name}-error` : undefined, disabled: busy });
+  const note = (name: string) => fields[name] ? <span className="application-error" id={`${name}-error`}>{fields[name]}</span> : null;
+
+  return <main className="technician-shell">
+    <nav className="technician-nav" aria-label="Main navigation"><Link className="technician-wordmark" href="/">skycar<span>●</span></Link>{own && <Link href="/auth/sign-out">Sign out</Link>}</nav>
+    <header><p className="technician-eyebrow">WORK WITH SKYCAR</p><h1>Get car jobs near you</h1><p>Skycar sends you repair and cleaning requests in your area. You set your own price for each job.</p></header>
+    {error && <section className="technician-error" role="alert"><p>{error}</p>{status !== 401 && !own && <button type="button" onClick={() => void load()}>Try again</button>}</section>}
+    {status === null && !error && <p role="status">Checking your account…</p>}
+    {status === 401 && <section className="technician-panel"><h2>First, create an account</h2><p>Use an email just for your technician work. It can’t be one you book Skycar repairs with.</p>
+      <p className="application-actions"><Link className="application-primary" href="/auth/sign-up?next=%2Ftechnician%2Fapply">Create an account</Link><Link href="/auth/sign-in?next=%2Ftechnician%2Fapply">I already have one</Link></p></section>}
+    {own?.technician && <section className="technician-panel"><h2>You’re approved</h2><p>Set the days you work and your bank details, then watch for jobs.</p>
+      <p className="application-actions"><Link className="application-primary" href="/technician/availability">Set your availability</Link><Link href="/technician/payouts">Set up payouts</Link><Link href="/technician/jobs">See your jobs</Link></p></section>}
+    {application?.status === 'pending' && !editing && <section className="technician-panel" role="status"><h2>We’re reviewing your application</h2>
+      <p>Skycar will check your details and may call you on {application.phone}. Come back to this page to see the result.</p>
+      <button type="button" onClick={() => setEditing(true)}>Change my details</button></section>}
+    {application?.status === 'declined' && <section className="technician-panel" role="status"><h2>We couldn’t approve this yet</h2><p>{application.decision_note}</p><p>You can update your details and apply again.</p></section>}
+    {showForm && <form className="technician-panel" onSubmit={submit} onChange={clearFieldError} noValidate key={application?.revision ?? 0}>
+      <h2>{application ? 'Update your details' : 'Tell us about your business'}</h2>
+      <p>Applying as {own.email}</p>
+      <label>Your full name<input {...field('contact_name')} autoComplete="name" defaultValue={application?.contact_name} />{note('contact_name')}</label>
+      <label>Phone<input {...field('phone')} type="tel" autoComplete="tel" defaultValue={application?.phone} />{note('phone')}</label>
+      <label>Business name<input {...field('business_name')} autoComplete="organization" defaultValue={application?.business_name} />{note('business_name')}</label>
+      <label>ABN<input {...field('abn')} inputMode="numeric" defaultValue={application?.abn} />{note('abn')}</label>
+      <label>What you do<textarea {...field('description')} rows={4} maxLength={1000} placeholder="For example: mobile scratch and bumper repair, 12 years’ experience" defaultValue={application?.description} />{note('description')}</label>
+      <fieldset disabled={busy} aria-describedby={fields.services ? 'services-error' : undefined}><legend>Services you offer</legend>
+        {(['repair', 'cleaning'] as const).map(service => <label className="technician-check" key={service}><input type="checkbox" name="services" value={service} defaultChecked={application?.services.includes(service)} /> {service === 'repair' ? 'Scratch and dent repair' : 'Cleaning and detailing'}</label>)}
+        {note('services')}</fieldset>
+      <label>Postcodes you’ll travel to<textarea {...field('postcodes')} rows={2} placeholder="5000, 5006, 5067" defaultValue={application?.postcodes.join(', ')} />{note('postcodes')}</label>
+      <h3>Public liability insurance</h3>
+      <label>Insurance company<input {...field('insurer')} defaultValue={application?.insurer} />{note('insurer')}</label>
+      <label>Policy number<input {...field('insurance_policy_number')} defaultValue={application?.insurance_policy_number} />{note('insurance_policy_number')}</label>
+      <label>Insured until<input {...field('insurance_valid_until')} type="date" defaultValue={application?.insurance_valid_until} />{note('insurance_valid_until')}</label>
+      <p className="technician-note">Skycar uses these details to check your application. Customers see your business name and description once you’re approved. See our <Link href="/privacy">privacy policy</Link> and <Link href="/terms">terms</Link>.</p>
+      <button type="submit" className="application-submit" disabled={busy}>{busy ? 'Sending…' : 'Send application'}</button>
+    </form>}
+  </main>;
+}
