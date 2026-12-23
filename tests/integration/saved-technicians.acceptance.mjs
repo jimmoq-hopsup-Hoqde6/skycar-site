@@ -62,6 +62,7 @@ export async function verifySavedTechnicians({ sql, quote }) {
       insert into public.care_payments(journey_id,quote_id,amount_cents,status,stripe_checkout_session_id,stripe_payment_intent_id,held_at)
         select ${q(job.id)},id,total_price_cents,'held','cs_test_${token}','pi_${token}',now() from public.care_reviewed_quotes where id=${q(proposal)}`);
     const work = (action, payload) => sql(service(`select public.care_technician_work_command(${q(tech.user)},gen_random_uuid(),'${action}',${q(job.id)},${quote(JSON.stringify(payload))}::jsonb)`));
+    sql(service(`select public.care_arrival_photos(${q(tech.user)},${q(job.id)},${quote(JSON.stringify([{ slot: 1, mime_type: 'image/jpeg', size_bytes: 256, sha256: 'a'.repeat(64) }]))}::jsonb)`));
     work('start', {});
     work('complete', { evidence: [{ slot: 1, mime_type: 'image/jpeg', size_bytes: 256, sha256: 'd'.repeat(64) }] });
     return token;

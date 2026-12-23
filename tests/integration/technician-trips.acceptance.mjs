@@ -71,7 +71,7 @@ export function verifyTechnicianTrips({ sql, quote }) {
   sql(`update public.care_journey_notifications set available_at='2000-01-01' where journey_id=${quote(second)}`);
   const claimed = sql(`select kind||':'||email from public.care_claim_journey_notifications(50) where journey_id=${quote(second)}`);
   assert.equal(claimed, 'technician_on_the_way:owner@trip.test');
-  sql(`update public.care_journeys set state='in_progress' where id=${quote(second)}`);
+  sql(`update public.care_journeys set arrival_evidence='[{}]',state='in_progress' where id=${quote(second)}`);
   for (const action of ['pause', 'arrive']) reject(() => act(second, action), 'INVALID_TRANSITION');
 
   // Only on the day, before the booked time is over, for a confirmed booking that isn't being refunded.
