@@ -1,0 +1,12 @@
+.business-shell .garage-header h1{overflow-wrap:anywhere}
+.business-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none}
+.business-cars-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+.business-cars-head h2{margin:0;font-size:26px}
+.business-search{display:block;margin-bottom:16px;font-size:14px}
+.business-search input{display:block;width:100%;margin-top:8px;padding:12px 14px;min-height:48px;background:var(--bg);border:1px solid #36536b;border-radius:9px;color:var(--text)}
+.business-cars{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.business-cars li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;align-items:center;gap:8px 20px;padding:18px 20px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.business-cars h3,.business-cars p{margin:0;overflow-wrap:anywhere}
+.business-cars h3{font-size:18px}
+.business-cars li>p a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:640px){.business-cars li{grid-template-columns:1fr}}

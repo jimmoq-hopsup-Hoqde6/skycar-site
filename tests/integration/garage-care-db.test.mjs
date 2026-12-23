@@ -45,6 +45,7 @@ import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
 import { verifyCareRefundHardening } from "./care-refund-hardening.acceptance.mjs";
 import { verifyTechnicianApplications } from "./technician-applications.acceptance.mjs";
+import { verifyBusinessAccounts } from "./business-accounts.acceptance.mjs";
 
 const database = process.env.GARAGE_CARE_TEST_DATABASE_URL;
 if (!database) {
@@ -177,6 +178,7 @@ before(() => {
     '20261228090000_vehicle_lookup_limits.sql',
     '20261228100000_vehicle_lookup_results.sql',
     '20261228110000_garage_vehicle_looks.sql',
+    '20270103090000_business_accounts.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -456,6 +458,10 @@ test('Refunds stay pending until Stripe confirms them, dashboard refunds are rec
 
 test('Technicians apply from a confirmed account and only staff approval grants access (20261224090000)', async () => {
   await verifyTechnicianApplications({ sql, auth, quote, result, garageCreate, carePayload });
+});
+
+test('Dealers and fleets apply from a customer account, staff approve, and one account books jobs for several cars (20270103090000)', async () => {
+  await verifyBusinessAccounts({ sql, auth, quote, result, garageCreate, carePayload });
 });
 
 test('New requests go to every matching technician (20261224100000)', async () => {

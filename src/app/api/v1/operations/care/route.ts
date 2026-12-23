@@ -1,6 +1,7 @@
 import {operationsAccess,journeyAccess,journeyCommand,journeySnapshot} from '@/server/care/journey/repository';
 import {journeyBoundary,journeyJson,commandBody,identifier,JourneyError} from '@/server/care/journey/http';
 import {emailNotificationsEnabled,kickJourneyNotifications} from '@/server/notifications/run';
+import {businessForRequest} from '@/server/business/account-repository';
 import {kickJobDispatch} from '@/server/care/job-dispatch-run';
 import {releaseCarePayout} from '@/server/care/payouts';
 import {checkCareRefund,refundCarePayment} from '@/server/care/journey/payments';
@@ -15,7 +16,7 @@ export async function GET(request:Request){return journeyBoundary(async()=>{
   if(invitations.error)throw new JourneyError('UNAVAILABLE');
   // Absent for requests made before automatic sending, and until its migration is applied.
   const dispatch=await db.from('care_job_dispatches').select('status').eq('request_id',key).maybeSingle();
-  return journeyJson({...await journeySnapshot(access),technician_invitations:invitations.data,job_dispatch:dispatch.data?.status??null},200,actor);
+  return journeyJson({...await journeySnapshot(access),technician_invitations:invitations.data,job_dispatch:dispatch.data?.status??null,business:await businessForRequest(db,key)},200,actor);
  }
  const [accounts,guests,experts]=await Promise.all([
   db.from('care_requests').select('id,service,description,created_at').order('created_at',{ascending:false}).limit(50),

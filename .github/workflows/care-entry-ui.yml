@@ -66,6 +66,7 @@ jobs:
           node tests/ui/technician-availability-refresh.mjs
           node tests/ui/care-connected-customer.mjs
           node tests/ui/accounts.mjs
+          node tests/ui/business-accounts.mjs
           node tests/ui/technician-profiles.mjs
           node tests/ui/technician-rating.mjs
           node tests/ui/quote-car-scan.mjs
