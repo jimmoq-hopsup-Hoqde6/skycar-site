@@ -21,7 +21,7 @@ export default async function PrivacyPage() {
       {carLookup && <li>If you scan the front of your car or type its number plate for a quote or a clean, we use the photo and plate to find the make and model. We don’t keep the photo or the plate itself.{keepDays && ` We keep a scrambled form of the plate with the make, model and style for ${keepDays} days, then delete it, so the same car isn’t looked up twice.`} If you add the car to your Garage, its plate, style and colour are saved there.</li>}
       <li>What you tell us about the damage or the clean, and any photos you add. Photos can show a number plate or your surroundings, so check them before you send them.</li>
       <li>Your quotes, bookings, messages about a job, payments, refunds and reviews.</li>
-      <li>For technicians: business details, service area, insurance expiry, working hours and payout status.</li>
+      <li>For technicians: business details, service area, insurance expiry, working hours, payout status, and when they set off, pause and arrive for a booking. We don’t track their location.</li>
       {featureEnabled("BUSINESS") && <li>For business accounts: the business name, ABN, and the name and phone number of the person we deal with. Skycar staff use them to check the business.</li>}
       <li>A scrambled form of your network address when you send a request without an account{photoScanEnabled() && " or have a photo checked"}{carLookup && " or have your car looked up"}, so we can stop spam. We don’t keep the address itself.</li>
     </ul>
@@ -33,6 +33,7 @@ export default async function PrivacyPage() {
       <li><strong>Technicians</strong> see the details and photos they need to quote on and complete a job they are invited to or assigned.</li>
       <li><strong>Skycar staff</strong> see requests, bookings and payments so they can run and support them.</li>
       <li><strong>Companies that run parts of Skycar for us:</strong> Supabase (database and photo storage, in Sydney), Vercel (website hosting), Stripe (payments and technician payouts) and Resend (emails).</li>
+      <li><strong>Google Maps:</strong> gets the service address when your technician opens directions to it.</li>
       {photoScanEnabled() && <li><strong>Anthropic, our AI photo check:</strong> when you add a photo on the quote screen, it is sent there to find the damage. We remove hidden details such as where it was taken, and don’t send your name or contact details. Anthropic may keep it for up to 30 days.</li>}
       {carLookup && <li><strong>Companies that find your car, if you use the scan:</strong> Anthropic (its AI reads the plate, style and colour from your photo, and may keep the photo for up to 30 days) and PlateAPI, in Australia (finds the car for a number plate, and keeps a record of the plate for 12 months).</li>}
       <li><strong>The public</strong> can see the star rating and comment you leave for a technician. Leave out anything private.</li>
