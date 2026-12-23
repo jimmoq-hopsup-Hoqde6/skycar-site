@@ -14,11 +14,11 @@ try{
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
  const page=await browser.newPage({viewport:{width:390,height:844}});page.setDefaultTimeout(10000);
  const errors=[];page.on('pageerror',error=>errors.push(error.message));page.on('console',message=>{if(message.type()==='error'&&!/^Failed to load resource: (net::ERR_FAILED|the server responded with a status of (401|403|404))/.test(message.text()))errors.push(message.text());});
- let account='admin-a';let state='review';let completion=[];let quotePublished=false;let failConfirm=true;let postDenial=0,responseAccount=null,failUpload=false;const commands=[];const uploads=[];
+ let account='admin-a';let state='review';let completion=[];let quotePublished=false;let failConfirm=true;let postDenial=0,responseAccount=null,failUpload=false;let payment={status:'not_requested'},failRefund=false;const commands=[];const uploads=[];
  const now=new Date().toISOString();const start=new Date(Date.now()+2*86400000).toISOString();const end=new Date(Date.now()+2*86400000+7200000).toISOString();
  const expert={id:expertId,business_name:'Adelaide Panel Care',description:'Verified mobile repair specialist.',services:['repair'],postcodes:['5000'],insurance_valid_until:'2027-12-31',active:true};
  const queue=()=>[{id,kind:'guest',service:'repair',description:'Visible scratch on the left rear door',created_at:now,state}];
- const snapshot=()=>({id,kind:'guest',state,revision:1,request:{vehicle:'2020 Toyota Corolla',service:'repair',description:'Visible scratch on the left rear door',created_at:now},details:{name:'Synthetic Customer',phone:'0400000000',suburb:'Adelaide',postcode:'5000',...(state==='booking_requested'||!['review','quotes_ready'].includes(state)?{address:'1 Test Street'}:{})},quotes:quotePublished?[{id:quoteId,expert_name:expert.business_name,expert_description:expert.description,scope_summary:'Inspect and repair the left rear door scratch.',total_price_cents:49500,currency:'AUD',status:state==='review'?'issued':state==='quotes_ready'?'issued':'selected',expires_at:new Date(Date.now()+86400000).toISOString(),starts_at:start,ends_at:end}]:[],selected_quote_id:['booking_requested','scheduled','in_progress','completed'].includes(state)?quoteId:null,appointment:['booking_requested','scheduled','in_progress','completed'].includes(state)?{starts_at:start,ends_at:end}:null,events:[],photos:[1],completion_photos:completion,completion_review:{state:state==='completed'?'awaiting_review':null}});
+ const snapshot=()=>({id,kind:'guest',state,revision:1,request:{vehicle:'2020 Toyota Corolla',service:'repair',description:'Visible scratch on the left rear door',created_at:now},details:{name:'Synthetic Customer',phone:'0400000000',suburb:'Adelaide',postcode:'5000',...(state==='booking_requested'||!['review','quotes_ready'].includes(state)?{address:'1 Test Street'}:{})},quotes:quotePublished?[{id:quoteId,expert_name:expert.business_name,expert_description:expert.description,scope_summary:'Inspect and repair the left rear door scratch.',total_price_cents:49500,currency:'AUD',status:state==='review'?'issued':state==='quotes_ready'?'issued':'selected',expires_at:new Date(Date.now()+86400000).toISOString(),starts_at:start,ends_at:end}]:[],selected_quote_id:['booking_requested','scheduled','in_progress','completed'].includes(state)?quoteId:null,appointment:['booking_requested','scheduled','in_progress','completed'].includes(state)?{starts_at:start,ends_at:end}:null,events:[],photos:[1],completion_photos:completion,payment,completion_review:{state:state==='completed'?'awaiting_review':null}});
  await page.route('**/api/v1/operations/care**',async route=>{
   const request=route.request();const url=new URL(request.url());
   if(request.method()==='GET')return route.fulfill({json:{data:url.searchParams.has('id')?snapshot():{queue:queue(),experts:[expert],integrations:{assessment:'Manual expert review — Ravin API not connected',payments:'Not connected — no customer payments taken',notifications:'In-app updates only'}}},headers:{'X-Skycar-Account':account}});
@@ -28,6 +28,8 @@ try{
   if(body.action==='publish_quote'){assert.equal(body.id,id);assert.equal(body.payload.expert_id,expertId);assert.equal(body.payload.total_price_cents,49500);quotePublished=true;state='quotes_ready';}
   if(body.action==='confirm'){assert.deepEqual(body.payload,{availability_confirmed:true});if(failConfirm){failConfirm=false;return route.abort('failed');}state='scheduled';}
   if(body.action==='complete')state='completed';
+  if(body.action==='refund_payment'&&failRefund){failRefund=false;return route.abort('failed');}
+  if(body.action==='check_refund')return route.fulfill({json:{data:{status:payment.status}},headers:{'X-Skycar-Account':account}});
   return route.fulfill({json:{data:{id,state,replayed:false}},headers:{'X-Skycar-Account':account}});
  });
  const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
@@ -76,6 +78,18 @@ try{
   await page.getByRole('heading',{name:'Select a request'}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Remove photo 1'}).count(),0,'same-admin re-entry must not recover denied evidence');
  }
+ // A stale refund page can only check, never approve; an unconfirmed approval is followed by a check.
+ state='scheduled';payment={status:'refunding',amount_cents:49500,source:'skycar'};
+ await page.reload();await page.locator('.operations-queue button').first().click();
+ const check=page.getByRole('button',{name:'Check refund status'});await check.waitFor();
+ payment={status:'held',amount_cents:49500,held_at:now};let sent=commands.length;await check.click();
+ await page.getByText('No refund is in progress. The payment is still held.').waitFor();
+ assert.deepEqual(commands.slice(sent).map(command=>command.body),[{action:'check_refund',id,payload:{}}]);
+ await page.getByLabel('Reason (saved with the refund)').fill('Customer cancelled the booking.');await page.getByLabel(/I understand this refunds/).check();
+ failRefund=true;sent=commands.length;await page.getByRole('button',{name:'Refund customer'}).click();
+ await page.getByRole('button',{name:'Check refund result'}).click();
+ await page.getByText('No refund is in progress. The payment is still held.').waitFor();
+ assert.deepEqual(commands.slice(sent).map(command=>command.body.action),['refund_payment','check_refund'],'an unconfirmed approval is never sent twice');
  assert.deepEqual(errors,[]);
- console.log('PASS: private review, manual quote, explicit confirmation, exact retry, account-switch and denied-write clearing, completion evidence, completion, responsive layout');
+ console.log('PASS: stale refund check, private review, manual quote, explicit confirmation, exact retry, account-switch and denied-write clearing, completion evidence, completion, responsive layout');
 }finally{if(browser)await browser.close();server.kill('SIGTERM');}
