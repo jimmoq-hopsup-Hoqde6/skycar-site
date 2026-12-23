@@ -1,0 +1,31 @@
+// The preliminary AI estimate as an invited technician sees it (#203): their own price before GST.
+const cents = value => value === null || (Number.isSafeInteger(value) && value >= 0 && value <= 10_000_000);
+const range = value => cents(value.low_cents) && cents(value.high_cents) && (value.low_cents === null) === (value.high_cents === null) && (value.low_cents ?? 0) <= (value.high_cents ?? 0);
+const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const text = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max;
+
+export const MIN_REASON = 5;
+export const MAX_REASON = 500;
+
+/** Keeps only what the technician needs. Throws when a stored estimate is not in the expected shape. */
+export function readJobEstimate(value) {
+  if (!object(value) || !['estimated', 'needs_review'].includes(value.status) || !['service', 'preview'].includes(value.source) || !range(value) ||
+    !Array.isArray(value.lines) || value.lines.length < 1 || value.lines.length > 48 ||
+    value.lines.some(line => !object(line) || !text(line.label, 200) || !range(line) || !(line.note === null || text(line.note, 200)))) throw new Error('Unsupported job estimate');
+  return {
+    status: value.status, source: value.source, low_cents: value.low_cents, high_cents: value.high_cents,
+    lines: value.lines.map(({ label, low_cents, high_cents, note }) => ({ label, low_cents, high_cents, note })),
+  };
+}
+
+/** A complete estimate covers every selected area. A partial one is only a guide, so it can't be confirmed. */
+export const isComplete = estimate => Boolean(estimate) && estimate.status === 'estimated' && estimate.low_cents !== null;
+
+/** Starting price for the quote form: the middle of the range, to the whole dollar. */
+export const suggestedPriceCents = estimate => isComplete(estimate) ? Math.round((estimate.low_cents + estimate.high_cents) / 200) * 100 : null;
+
+/** A price inside the range confirms the estimate. Outside it, the technician says why. */
+export function estimateDecision(estimate, priceCents) {
+  if (!isComplete(estimate)) return null;
+  return priceCents >= estimate.low_cents && priceCents <= estimate.high_cents ? 'confirmed' : 'changed';
+}

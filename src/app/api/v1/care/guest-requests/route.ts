@@ -1,6 +1,9 @@
 import { guestCookie } from '@/server/care/journey/access.mjs';
 import { getPublicEnvironment } from '@/server/env';
 import { createHmac } from 'node:crypto';
+import { after } from 'next/server';
+import { requestEstimate } from '@/server/quoting/estimate';
+import { saveJobEstimate } from '@/server/quoting/job-estimates.mjs';
 import { saveGuestIntake } from '@/server/care/guest-intake.mjs';
 import { guestHandler } from '@/server/care/guest-http.mjs';
 import { GuestError } from '@/domain/care/guest.mjs';
@@ -12,7 +15,7 @@ export const runtime = 'nodejs';
 export const POST = guestHandler({
   enabled: () => featureEnabled('CARE'),
   receiptHeaders: (key: string, receipt: {id:string}) => ({'Set-Cookie':guestCookie(requireSupabaseSecretConfig().secretKey,receipt.id,key,getPublicEnvironment()!=='demo')}),
-  save: async (key: string, payload: Record<string,unknown>, request: Request, photos: {bytes: Buffer; mimeType: string; hash: string}[]) => {
+  save: async (key: string, payload: Record<string,unknown>, request: Request, photos: {bytes: Buffer; mimeType: string; hash: string}[], estimateAreas?: unknown) => {
     let secretKey:string;
     try { ({secretKey}=requireSupabaseSecretConfig()); }
     catch(error) {
@@ -24,6 +27,9 @@ export const POST = guestHandler({
     if (!address) throw new GuestError('UNAVAILABLE');
     const fingerprint = createHmac('sha256',secretKey).update(address).digest('hex');
     const client = createSupabaseTrustedServerClient();
-    return saveGuestIntake({client,key,payload,fingerprint,photos});
+    const receipt = await saveGuestIntake({client,key,payload,fingerprint,photos});
+    // After the reply, so a slow quoting service never holds up the customer's confirmation.
+    if (estimateAreas !== undefined && payload.service === 'repair') after(() => saveJobEstimate({ db: client, requestId: receipt.id, areas: estimateAreas, requestEstimate }));
+    return receipt;
   },
 });

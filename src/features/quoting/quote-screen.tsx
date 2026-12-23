@@ -172,7 +172,7 @@ export function QuoteScreen() {
         method: "POST", cache: "no-store", credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         // Only panel names, damage type and photo counts go to the estimate. Photos stay on this device.
-        body: JSON.stringify({ areas: selected.map(area => ({ panel: area.panel, parts: area.parts, damage: area.damage, photos: Math.min(3, photoCount(area)) })) }),
+        body: JSON.stringify({ areas: estimateAreas() }),
         signal: AbortSignal.timeout(15000),
       });
       const envelope = await response.json();
@@ -186,12 +186,17 @@ export function QuoteScreen() {
     setStage("estimate");
   }
 
+  /** The selected damage in the form the estimate needs. No photos. */
+  function estimateAreas() {
+    return selected.map(area => ({ panel: area.panel, parts: area.parts, damage: area.damage, photos: Math.min(3, photoCount(area)) }));
+  }
+
   function sendToTechnicians() {
     const lines = selected.map(area => `${displayName(area, selected)} (${area.damage === "unsure" ? "damage type not sure" : area.damage})`);
     const estimate = outcome?.kind === "estimate" ? outcome.estimate : null;
     const range = estimate && estimate.low_cents !== null && estimate.high_cents !== null ? formatRange(estimate.low_cents, estimate.high_cents) : null;
     const description = `Damage selected on the quote screen: ${lines.join("; ")}.${range ? ` Preliminary estimate ${range}, all fees and GST included.` : ""}`;
-    try { sessionStorage.setItem(QUOTE_HANDOFF_KEY, JSON.stringify({ description: description.slice(0, 2000) })); } catch { /* the form still works without it */ }
+    try { sessionStorage.setItem(QUOTE_HANDOFF_KEY, JSON.stringify({ description: description.slice(0, 2000), areas: estimateAreas() })); } catch { /* the form still works without it */ }
     router.push("/care/request?service=repair&from=quote");
   }
 
