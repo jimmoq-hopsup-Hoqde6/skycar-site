@@ -53,8 +53,7 @@ job.
 Applied by `20261224100000_care_job_dispatch.sql`. Requests made before it are never sent out. Existing
 technicians must confirm their kinds of job once before they are sent anything.
 
-Waiting jobs are tried again whenever another job is sent, declined or updated. For a quiet site, also call
-`GET /api/internal/notifications/dispatch` on a schedule (header `Authorization: Bearer $CRON_SECRET`).
-It works even while email is off.
+Waiting jobs are tried again whenever another job is sent, declined or updated, and every ten minutes by the
+scheduled call in `vercel.json` (it needs `CRON_SECRET`). This works even while email is off.
 
 `select status, count(*) from care_job_dispatches group by status;` shows what is waiting.

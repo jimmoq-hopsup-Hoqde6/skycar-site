@@ -4,18 +4,23 @@ import { after } from 'next/server';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import { createResendSender } from './email-sender.mjs';
 import { dispatchJourneyNotifications, supabaseNotificationStore } from './dispatcher.mjs';
+import { sendStaffAlert } from './staff-alerts.mjs';
 
 export function emailNotificationsEnabled() {
   return process.env.NOTIFICATIONS_EMAIL === 'on' && Boolean(process.env.RESEND_API_KEY) && Boolean(process.env.SKYCAR_PUBLIC_URL);
 }
 
-export async function runJourneyNotifications(limit = 10) {
-  if (!emailNotificationsEnabled()) return { disabled: true };
-  const send = createResendSender({
+function emailSender() {
+  return createResendSender({
     apiKey: process.env.RESEND_API_KEY ?? '',
     from: process.env.NOTIFICATIONS_FROM || 'Skycar <info@skycar.au>',
     replyTo: process.env.NOTIFICATIONS_REPLY_TO || 'info@skycar.au',
   });
+}
+
+export async function runJourneyNotifications(limit = 10) {
+  if (!emailNotificationsEnabled()) return { disabled: true };
+  const send = emailSender();
   const store = supabaseNotificationStore(createSupabaseTrustedServerClient());
   return dispatchJourneyNotifications({
     ...store, send, limit, baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '',
@@ -29,5 +34,17 @@ export function kickJourneyNotifications() {
   if (!emailNotificationsEnabled()) return;
   after(async () => {
     try { await runJourneyNotifications(10); } catch { console.warn(JSON.stringify({ event: 'notification_dispatch_failed' })); }
+  });
+}
+
+// Tell staff about a customer action once the response has been sent. `key` is the customer's own
+// idempotency key. A failure is logged and never affects the customer; the item is still in the queue.
+export function alertStaff(kind: string, requestId: string, key: string) {
+  const to = process.env.NOTIFICATIONS_STAFF_EMAIL?.trim();
+  if (!to || !emailNotificationsEnabled()) return;
+  after(async () => {
+    let outcome = 'failed';
+    try { ({ outcome } = await sendStaffAlert({ kind, requestId, key, to, baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '', send: emailSender() })); } catch { /* logged below */ }
+    if (outcome !== 'sent') console.error(JSON.stringify({ event: 'staff_alert_not_sent', kind, request_id: requestId, outcome }));
   });
 }

@@ -1,0 +1,43 @@
+import type { Metadata } from "next";
+import { connection } from "next/server";
+import { LegalPage } from "@/features/legal/legal-page";
+
+export const metadata: Metadata = { title: "Privacy | Skycar", description: "How Skycar collects, uses and protects your details." };
+
+export default async function PrivacyPage() {
+  await connection();
+  return <LegalPage title="Privacy" other={{ href: "/terms", label: "Terms of service" }}>
+    <p>This page explains what Skycar collects when you ask for a repair or clean, why we need it, and who sees it.</p>
+    <h2>What we collect</h2>
+    <ul>
+      <li>Your name, email, phone number, suburb and postcode.</li>
+      <li>Your car’s details, and its registration if you save it in your Garage.</li>
+      <li>What you tell us about the damage or the clean, and any photos you add. Photos can show a number plate or your surroundings, so check them before you send them.</li>
+      <li>Your quotes, bookings, messages about a job, payments, refunds and reviews.</li>
+      <li>For technicians: business details, service area, insurance expiry, working hours and payout status.</li>
+      <li>A scrambled form of your network address when you send a request without an account, so we can stop spam. We don’t keep the address itself.</li>
+    </ul>
+    <p>We collect these from you. If you leave out the details a form asks for, we may not be able to quote or book the job.</p>
+    <h2>Why we use it</h2>
+    <p>To quote, book, complete and support your job, take payment, pay technicians, keep your car’s history in your Garage, prevent misuse, meet our tax and legal duties, and improve how accurate our price estimates are. We don’t sell your details.</p>
+    <h2>Who sees it</h2>
+    <ul>
+      <li><strong>Technicians</strong> see the details and photos they need to quote on and complete a job they are invited to or assigned.</li>
+      <li><strong>Skycar staff</strong> see requests, bookings and payments so they can run and support them.</li>
+      <li><strong>Companies that run parts of Skycar for us:</strong> Supabase (database and photo storage, in Sydney), Vercel (website hosting), Stripe (payments and technician payouts) and Resend (emails).</li>
+      <li><strong>The public</strong> can see the star rating and comment you leave for a technician. Leave out anything private.</li>
+      <li>Authorities, where the law requires it.</li>
+    </ul>
+    <p>Some of these companies store or handle information outside Australia, including in the United States.</p>
+    <h2>Card details</h2>
+    <p>Stripe collects your card details directly. Skycar never sees or stores your full card number.</p>
+    <h2>Cookies</h2>
+    <p>We use cookies only to keep you signed in and to let you reopen a request you sent without an account. Stripe may set its own cookies to prevent fraud when you pay.</p>
+    <h2>Keeping it safe, and for how long</h2>
+    <p>Photos and account details are private and need the right sign-in to open. We keep information for as long as we need it for your jobs, your Garage and our legal duties, including the five years tax law asks for business records. After that we delete it or remove what identifies you.</p>
+    <h2>See, fix or delete your details</h2>
+    <p>Email us and we’ll show you what we hold, correct it, or delete it where the law lets us. We may need to check that it’s you first.</p>
+    <h2>Complaints</h2>
+    <p>Please tell us first so we can put it right. If you’re not happy with our answer, you can contact the <a href="https://www.oaic.gov.au/privacy/privacy-complaints" rel="noreferrer">Office of the Australian Information Commissioner</a>.</p>
+  </LegalPage>;
+}

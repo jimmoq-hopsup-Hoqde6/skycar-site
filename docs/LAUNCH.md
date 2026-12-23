@@ -1,0 +1,44 @@
+# Going live
+
+What has to be true before real customers and real payments. Issue #8 is the release gate; this is its checklist.
+The investor demo at `skycar.au` is a separate site. Launching the app does not need to replace it: the app can start at
+its own address, such as `app.skycar.au`.
+
+## Blocks launch
+
+- [ ] **Owner's launch decision**, including taking real payments.
+- [ ] **Live database.** A new Supabase project in Sydney with every file in `supabase/migrations`, in order. Never reuse the
+      test database, and create no practice logins (`@skycar.example`) in it. Run the security advisor afterwards and turn on leaked-password protection.
+- [ ] **Live website.** A separate Vercel project with its own settings. `node scripts/ops/launch-check.mjs`, run with those
+      settings loaded, reports no fixes.
+- [ ] **Stripe live mode.** Business verified, Connect enabled, both live webhooks created.
+- [ ] **Practice refund in Stripe test mode.** On the test site: pay, refund, then press "Check refund status" on a stale
+      page, and confirm in Stripe that only one refund exists. The automated refund tests use a stand-in for Stripe.
+- [ ] **Email.** Sending domain verified in Resend, and `NOTIFICATIONS_*` set ([details](NOTIFICATIONS.md)).
+- [ ] **Accounts.** Sign-up and email settings done in Supabase, then `FEATURE_ACCOUNTS=true` ([steps](ACCOUNTS.md)). Try one
+      sign-up, one password reset and one technician application with real inboxes.
+- [ ] **Technicians.** At least three with current insurance, postcodes, published hours and Stripe payouts ready. Each one has
+      confirmed the jobs they can do in their job inbox: nothing is sent to them until then ([rules](JOB_DISPATCH.md)).
+- [ ] **Legal pages.** The owner has approved `/privacy` and `/terms`, ideally after a lawyer's review, then set
+      `SKYCAR_LEGAL_NAME`, `SKYCAR_ABN` and `SKYCAR_LEGAL_EFFECTIVE_DATE`. Until then both say "draft".
+- [ ] **GST.** The accountant has confirmed D-011.
+- [ ] **One full rehearsal on the test site**, on phones: request, quote, booking, test payment, work, confirmation, payout,
+      refund, review, and every email.
+- [ ] **One real job** with a known customer before opening to everyone.
+
+## Can wait
+
+Reminders, push notifications, live tracking, number-plate lookup, service book, rewards, favourites, fleet, community and
+the full admin panel.
+
+## Watching it
+
+Vercel's runtime logs hold one JSON line per failure. Search for: `unhandled_server_error`, `care_payment_needs_refund`,
+`care_payout_pending`, `staff_alert_not_sent`, `notification_not_sent`.
+
+## Rolling back
+
+- **Website:** in Vercel, promote the previous deployment.
+- **Stop new requests:** set `FEATURE_CARE` to `false` and redeploy.
+- **Database:** migrations only move forward; fix with a new one. Restore a Supabase backup only for lost or damaged data,
+  because it also undoes newer bookings and payment records. Reconcile with Stripe afterwards.

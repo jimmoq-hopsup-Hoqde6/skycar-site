@@ -3,3 +3,4 @@
 @media(min-width:721px) and (prefers-reduced-motion:no-preference){.home-car-scene{animation:car-arrive .7s ease-out both}@keyframes car-arrive{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}}
 .home-about{padding:48px 0;border-top:1px solid var(--line)}.home-about h2{font-size:clamp(28px,3vw,36px);font-weight:500;line-height:1.15;letter-spacing:-.04em;margin:12px 0}.home-about p{color:var(--muted);line-height:1.7}.home-contact{display:flex;flex-wrap:wrap;gap:8px 24px}.home-contact a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:600}
 .home-actions .home-example,.home-actions .home-request{display:inline-flex}@media(max-width:720px){.home-actions>.home-primary,.home-actions>.home-example,.home-actions>.home-request{flex:1 1 100%}}
+.home-legal{display:flex;gap:18px}.home-legal a{padding:4px 0}

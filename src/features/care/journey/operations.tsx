@@ -76,7 +76,7 @@ export function CareOperations(){
  const command=(action:string,payload:unknown,id=selected)=>run('/api/v1/operations/care',{action,...(['create_expert','bind_technician','set_exclusive_member'].includes(action)?{}:{id}),payload});
  const state=data?states[data.state]:null;const selectedQuote=data?.quotes.find(q=>q.id===data.selected_quote_id);
  return <main className="journey-shell">
-  <nav className="journey-nav"><Link className="care-entry-wordmark" href="/">skycar<span>●</span></Link><Link href="/garage/jobs">Customer view ↗</Link></nav>
+  <nav className="journey-nav"><Link className="care-entry-wordmark" href="/">skycar<span>●</span></Link><Link href="/operations/technicians">Technician applications</Link><Link href="/garage/jobs">Customer view ↗</Link></nav>
   <header className="journey-header"><p className="eyebrow">PRIVATE OPERATIONS</p><h1>Care command centre.</h1><p>Review requests, issue human-reviewed quotes and record confirmed service work.</p></header>
   {error&&<div className="care-entry-warning" role="alert"><p>{error}</p>{!account&&<Link href="/auth/sign-in?next=%2Foperations%2Fcare">Sign in with an authorised operations account</Link>}</div>}
   {notice&&<div className="operations-success" role="status">{notice}</div>}
