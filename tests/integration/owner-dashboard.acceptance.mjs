@@ -60,7 +60,8 @@ export function verifyOwnerDashboard({ sql, quote }) {
   job('booking_requested', { paid: false, when: at('0 minutes', 1) });
   // Just outside the month on both sides.
   job('completed', { when: at('-1 minutes', 1), payout: { gst: 0 } });
-  const newest = job('completed', { when: at('0 minutes', 0), payout: { gst: 0 } });
+  const paidThisMonth = read('month').money.customers_paid_cents;
+  job('completed', { when: at('0 minutes', 0), payout: { gst: 0 } });
   sql(`insert into public.care_journey_events(journey_id,type,occurred_at) values(${q(half)},'booking_cancelled',${mid});
     insert into public.care_technician_reviews(journey_id,expert_id,stars,comment,created_at) values(${q(registered)},${q(best)},5,'',${mid}),(${q(waiting)},${q(other)},2,'',${mid});
     insert into public.care_work_problems(journey_id,round,details,status,created_at) values(${q(waiting)},1,'Paint is a different shade','support',${mid});
@@ -94,7 +95,7 @@ export function verifyOwnerDashboard({ sql, quote }) {
   assert.equal(month.months.length, 6);
   assert.deepEqual(month.months.slice(3, 5).map(item => item.cents), [25300, 7 * 25300]);
   // The first minute of this month belongs to this month, and everything is in "all".
-  assert.ok(read('month').technicians.some(item => item.name === 'Dashboard best' && item.jobs === 1), newest);
+  assert.equal(read('month').money.customers_paid_cents - paidThisMonth, 25300);
   assert.ok(read('all').money.customers_paid_cents >= 9 * 25300);
   assert.ok(read('week').bookings.requests >= 0);
 }
