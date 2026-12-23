@@ -135,6 +135,128 @@ begin
 end;
 $$;
 
+create function public.care_voucher_remove(p_journey uuid, p_credit uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.care_vouchers where credit_id = p_credit) then raise exception 'VOUCHER_NOT_FOUND' using errcode = 'P0001'; end if;
+  perform public.care_credit_remove(p_journey, p_credit);
+end;
+$$;
+
+-- ---- Bookings a voucher pays for in full ------------------------------------------------------------------
+-- As in 20261229100000, except that vouchers may cover the whole price, so the card pays nothing. Otherwise it
+-- pays at least 50 cents, the smallest amount Stripe takes. A refunded voucher never comes off again.
+create or replace function public.care_credit_plan(p_journey uuid, p_total integer)
+returns table(credit_id uuid, kind text, amount_cents integer)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  item record;
+  remaining integer := p_total;
+  referral_used boolean := false;
+begin
+  for item in
+    select c.id, c.kind, public.care_credit_available(c.id, p_journey) as available
+    from public.care_credits c
+    left join public.care_booking_credits b on b.credit_id = c.id and b.journey_id = p_journey
+    left join public.care_requests r on r.id = p_journey
+    where (b.journey_id is not null or (c.kind = 'referral_reward' and c.owner_user_id = r.customer_id))
+      and b.status is distinct from 'returned'
+      and c.min_total_cents <= p_total
+      and (c.kind <> 'voucher' or c.voided_at is null)
+      -- A checkout already opened with this credit can still be paid, so it keeps it.
+      and ((b.status = 'reserved' and b.reserved_at > clock_timestamp() - public.care_credit_hold())
+        or (c.voided_at is null and c.expires_at > clock_timestamp()))
+    order by case c.kind when 'referral_friend' then 1 when 'referral_reward' then 2 else 3 end, c.expires_at, c.id
+  loop
+    exit when remaining <= 0;
+    continue when item.available <= 0 or (item.kind <> 'voucher' and referral_used);
+    continue when not public.care_credit_allowed(item.id, p_journey);
+    amount_cents := case when item.kind = 'voucher' and item.available >= remaining then remaining else least(item.available, remaining - 50) end;
+    continue when amount_cents <= 0;
+    credit_id := item.id; kind := item.kind;
+    remaining := remaining - amount_cents;
+    referral_used := referral_used or item.kind <> 'voucher';
+    return next;
+  end loop;
+end;
+$$;
+
+-- With nothing to pay by card there is no Stripe payment, and no Stripe refund.
+alter table public.care_payments drop constraint care_payments_amount_cents_check;
+alter table public.care_payments add constraint care_payments_amount_cents_check
+  check (amount_cents between 0 and 100000000 and (amount_cents > 0 or credit_cents > 0));
+alter table public.care_payments drop constraint care_payments_held_check;
+alter table public.care_payments add constraint care_payments_held_check check (
+  (status = 'awaiting_payment' and held_at is null and stripe_payment_intent_id is null)
+  or (status <> 'awaiting_payment' and held_at is not null and (stripe_payment_intent_id is not null) = (amount_cents > 0)
+    and (stripe_checkout_session_id is not null) = (amount_cents > 0))
+);
+alter table public.care_payments drop constraint care_payments_refund_check;
+alter table public.care_payments add constraint care_payments_refund_check check (
+  (status = 'refunded') = ((stripe_refund_id is not null or amount_cents = 0) and refunded_at is not null and refund_reason is not null)
+  and (status in ('refunding', 'refunded') or (refund_reason is null and refunded_by is null and refunded_at is null))
+);
+
+-- Hold a booking its credit pays for in full. An earlier checkout is forgotten, so if its card payment still
+-- arrives, care_payment_mark_held reports it as one to refund.
+create function public.care_payment_hold_without_card(p_payment uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  update public.care_payments set status = 'held', stripe_checkout_session_id = null, held_at = clock_timestamp(), updated_at = clock_timestamp()
+    where id = p_payment and status = 'awaiting_payment' and amount_cents = 0;
+  if not found and not exists (select 1 from public.care_payments where id = p_payment and status = 'held') then
+    raise exception 'INVALID_TRANSITION' using errcode = 'P0001';
+  end if;
+end;
+$$;
+
+-- Staff refund a booking that had no card payment: the credit goes back, by the same trigger as any refund.
+-- Returns null when there was a card payment, which care_refund_begin refunds through Stripe.
+create function public.care_refund_without_card(p_journey uuid, p_actor uuid, p_reason text)
+returns text language plpgsql security definer set search_path = '' as $$
+declare
+  payment public.care_payments;
+begin
+  perform 1 from public.care_journeys where id = p_journey for update;
+  if not found then raise exception 'NOT_FOUND' using errcode = 'P0001'; end if;
+  select * into payment from public.care_payments p where p.journey_id = p_journey for update;
+  if not found or payment.amount_cents > 0 then return null; end if;
+  if payment.status = 'refunded' then return 'refunded'; end if;
+  if payment.status <> 'held' then raise exception 'INVALID_TRANSITION' using errcode = 'P0001'; end if;
+  if p_reason is null or length(btrim(p_reason)) not between 10 and 500 then raise exception 'VALIDATION_FAILED' using errcode = 'P0001'; end if;
+  if exists (select 1 from public.care_payouts o where o.payment_id = payment.id and o.status = 'transferred') then
+    raise exception 'TECHNICIAN_PAID' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.care_payouts o where o.payment_id = payment.id and o.status = 'sending') then
+    raise exception 'PAYOUT_IN_FLIGHT' using errcode = 'P0001';
+  end if;
+  update public.care_payments set status = 'refunded', refund_source = 'skycar', refund_attempt_id = gen_random_uuid(),
+    refunded_by = p_actor, refund_reason = btrim(p_reason), refunded_at = clock_timestamp(), updated_at = clock_timestamp()
+    where id = payment.id;
+  return 'refunded';
+end;
+$$;
+
+-- ---- Payouts larger than the card payment ------------------------------------------------------------------
+-- A transfer drawn on a card charge can't be larger than the charge, so with a voucher the technician may be
+-- paid from Skycar's Stripe balance instead. Stripe can refuse that while the balance is low, and repeats a
+-- refusal for a day to the same idempotency key, so each certain "nothing was sent" moves on to a new key.
+alter table public.care_payouts add column refusals integer not null default 0 check (refusals >= 0);
+create function public.care_payout_count_refusal()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  new.refusals := old.refusals + 1;
+  return new;
+end;
+$$;
+create trigger care_payout_count_refusal before update of status on public.care_payouts
+  for each row when (old.status = 'sending' and new.status = 'pending') execute function public.care_payout_count_refusal();
+
+create function public.care_payout_funding(p_payout uuid)
+returns table(card_cents integer, refusals integer) language sql stable security definer set search_path = '' as $$
+  select p.amount_cents, o.refusals from public.care_payouts o join public.care_payments p on p.id = o.payment_id where o.id = p_payout
+$$;
+
 -- ---- Emails ------------------------------------------------------------------------------------------------
 create function public.care_claim_voucher_emails(p_limit integer)
 returns setof jsonb language plpgsql security definer set search_path = '' as $$
@@ -178,9 +300,10 @@ end;
 $$;
 
 -- ---- Staff -------------------------------------------------------------------------------------------------
+-- Never spent, or given back since, and not set aside by an open checkout.
 create function public.care_voucher_unused(p_credit uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
-  select not exists (select 1 from public.care_booking_credits b where b.credit_id = p_credit and b.status in ('added', 'reserved', 'used'))
+  select public.care_credit_available(c.id, null) = c.amount_cents from public.care_credits c where c.id = p_credit
 $$;
 
 create function public.care_list_vouchers(p_actor uuid, p_search text default null)
@@ -214,8 +337,8 @@ begin
   if not found then raise exception 'NOT_FOUND' using errcode = 'P0001'; end if;
   if voucher.status = 'paid' then
     if p_reason is null or length(btrim(p_reason)) not between 10 and 500 then raise exception 'VALIDATION_FAILED' using errcode = 'P0001'; end if;
-    -- Applying a voucher locks its credit too, so it can't go onto a booking at the same moment.
-    perform 1 from public.care_credits c where c.id = voucher.credit_id for update;
+    -- Checkouts take this lock before setting credit aside, so the voucher can't be spent at the same moment.
+    perform pg_advisory_xact_lock(hashtextextended('care_credits', 0));
     if not public.care_voucher_unused(voucher.credit_id) then raise exception 'VOUCHER_USED' using errcode = 'P0001'; end if;
     update public.care_credits c set voided_at = clock_timestamp() where c.id = voucher.credit_id;
     update public.care_vouchers v set status = 'refunding', refunded_by = p_actor, refund_reason = btrim(p_reason), updated_at = clock_timestamp() where v.id = p_voucher;
@@ -255,6 +378,8 @@ begin
   foreach fn in array array[
     'public.care_voucher_create(text,text,jsonb)', 'public.care_voucher_mark_paid(uuid,text,text,integer,text,boolean)',
     'public.care_voucher_view(text)', 'public.care_voucher_token(text)', 'public.care_voucher_apply(uuid,text)',
+    'public.care_voucher_remove(uuid,uuid)', 'public.care_payment_hold_without_card(uuid)',
+    'public.care_refund_without_card(uuid,uuid,text)', 'public.care_payout_funding(uuid)',
     'public.care_claim_voucher_emails(integer)', 'public.care_finish_voucher_email(uuid,text,text)',
     'public.care_list_vouchers(uuid,text)', 'public.care_voucher_refund_begin(uuid,uuid,text)',
     'public.care_voucher_refund_sync(text,integer,integer,boolean,boolean)'] loop
@@ -263,6 +388,7 @@ begin
   end loop;
 end;
 $$;
-revoke all on function public.care_voucher_json(public.care_vouchers), public.care_voucher_unused(uuid) from public, anon, authenticated, service_role;
+revoke all on function public.care_voucher_json(public.care_vouchers), public.care_voucher_unused(uuid),
+  public.care_payout_count_refusal(), public.care_credit_plan(uuid,integer) from public, anon, authenticated, service_role;
 
 commit;

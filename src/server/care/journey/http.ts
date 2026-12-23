@@ -30,6 +30,9 @@ const errors: Record<string,[number,string]> = {
  DETAILS_REQUIRED:[409,'A contact name, phone and service postcode are needed first. Save the service details, then try again.'],
  PAYLOAD_TOO_LARGE:[413,'Choose up to three smaller photos.'],
  RATE_LIMITED:[429,'Too many photo uploads. Wait a little, then retry the same photos.'],
+ VOUCHER_NOT_FOUND:[404,'We don’t recognise that code. Check it and try again.'],
+ VOUCHER_EXPIRED:[409,'This voucher has expired.'],
+ VOUCHER_EMPTY:[409,'There’s nothing left on this voucher, or another booking is using it.'],
  UNAVAILABLE:[503,'We could not confirm the result. Retry the same action safely.'],
 };
 // Same as submit (src/server/care/http.ts): an unavailable coverage list is a fail-closed answer, not an

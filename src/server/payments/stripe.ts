@@ -83,8 +83,9 @@ export function retrievePaymentIntent(id: string) {
   return stripe<{ id: string; status: string; latest_charge: string | { id: string } | null }>('GET', `payment_intents/${encodeURIComponent(id)}`);
 }
 
-export function createTechnicianTransfer(input: { payoutId: string; journeyId: string; amountCents: number; destination: string; sourceCharge: string }) {
-  return stripe<{ id: string }>('POST', 'transfers', technicianTransferParams(input), `care-payout:${input.payoutId}`);
+export function createTechnicianTransfer(input: { payoutId: string; journeyId: string; amountCents: number; destination: string; sourceCharge?: string; refusals: number }) {
+  // A new key only after Skycar is certain the last one made no transfer: Stripe repeats a refusal for a day.
+  return stripe<{ id: string }>('POST', 'transfers', technicianTransferParams(input), `care-payout:${input.payoutId}${input.refusals ? `:${input.refusals}` : ''}`);
 }
 
 // D-014: full refund of a held Care payment. One idempotency key per approved attempt (review of #197):

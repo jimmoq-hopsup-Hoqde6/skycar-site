@@ -75,7 +75,7 @@ export async function startTechnicianPayoutSetup(userId: string, email: string |
 export type PayoutOutcome = 'transferred' | 'pending' | 'sending' | 'not_confirmed' | 'not_paid' | 'not_technician_completed' | 'no_technician_price' | 'payouts_not_ready';
 
 // Pays the technician once both sides have confirmed. Safe to call repeatedly: the database creates one
-// payout per journey, re-checks eligibility before a retry, and Stripe's idempotency key is fixed per payout.
+// payout per journey, re-checks eligibility before a retry, and looks for an earlier transfer before sending again.
 export async function releaseCarePayout(db: Db, journeyId: string): Promise<PayoutOutcome> {
   try {
     const outcome = await releasePayout({
@@ -83,6 +83,11 @@ export async function releaseCarePayout(db: Db, journeyId: string): Promise<Payo
         const prepared = await db.rpc('care_payout_prepare', { p_journey: id });
         if (prepared.error) fail(prepared.error);
         return ((prepared.data as unknown[] | null) ?? [])[0];
+      },
+      funding: async (payoutId: string) => {
+        const read = await db.rpc('care_payout_funding', { p_payout: payoutId });
+        if (read.error) fail(read.error);
+        return ((read.data as unknown[] | null) ?? [])[0];
       },
       claim: async (payoutId: string) => {
         const claimed = await db.rpc('care_payout_claim', { p_payout: payoutId });

@@ -7,10 +7,11 @@
 // exists: on a fresh claim nothing was ever sent, and on a reconcile claim (the payout was already
 // 'sending') Stripe was asked first and lists no transfer for it. Any uncertainty keeps it 'sending'.
 //   deps.prepare(journeyId)            -> row from care_payout_prepare (blocked reason or payout)
+//   deps.funding(payoutId)             -> {card_cents, refusals}: what the card paid, and sends that made no transfer
 //   deps.claim(payoutId)               -> {outcome: 'claimed'|'transferred'|'blocked'|'busy', claim_token, reconcile, may_send}
 //   deps.findTransfer({payoutId, journeyId}) -> the Stripe Transfer already made for this payout, or null
 //   deps.retrievePaymentIntent(id)     -> Stripe PaymentIntent
-//   deps.createTransfer(input)         -> Stripe Transfer (fixed idempotency key per payout)
+//   deps.createTransfer(input)         -> Stripe Transfer (the same idempotency key until a send certainly made none)
 //   deps.recordAttempt(payoutId, token, transferId, outcome) -> 'transferred' | 'pending' | 'sending'
 //   deps.isDefinitiveFailure(error)    -> true when Stripe definitely refused the request
 const TRANSFER_ID = /^tr_[A-Za-z0-9]{1,250}$/;
@@ -20,9 +21,15 @@ export async function releasePayout(deps, journeyId) {
   if (!row || typeof row !== 'object') throw new Error('UNAVAILABLE');
   if (row.blocked) return row.blocked;
   if (row.status === 'transferred') return 'transferred';
-  if ((row.status !== 'pending' && row.status !== 'sending') || !row.payout_id || !row.stripe_payment_intent_id || !row.stripe_account_id || !Number.isSafeInteger(row.amount_cents)) {
+  if ((row.status !== 'pending' && row.status !== 'sending') || !row.payout_id || !row.stripe_account_id || !Number.isSafeInteger(row.amount_cents)) {
     throw new Error('UNAVAILABLE');
   }
+  const funding = await deps.funding(row.payout_id);
+  if (!Number.isSafeInteger(funding?.card_cents) || !Number.isSafeInteger(funding.refusals)) throw new Error('UNAVAILABLE');
+  // Drawn on the customer's charge when that covers it. A gift voucher can leave the charge smaller than the
+  // payout, and then it comes from Skycar's Stripe balance.
+  const fromCharge = funding.card_cents >= row.amount_cents;
+  if (fromCharge && !row.stripe_payment_intent_id) throw new Error('UNAVAILABLE');
   const claim = await deps.claim(row.payout_id);
   if (claim?.outcome === 'transferred') return 'transferred';
   if (claim?.outcome === 'busy') return 'sending';
@@ -38,15 +45,18 @@ export async function releasePayout(deps, journeyId) {
   }
   // From here no transfer exists for this payout.
   if (!claim.may_send) return record(null, 'not_sent');
-  let intent;
-  try { intent = await deps.retrievePaymentIntent(row.stripe_payment_intent_id); }
-  catch { return record(null, 'not_sent'); }
-  const charge = typeof intent?.latest_charge === 'string' ? intent.latest_charge : intent?.latest_charge?.id;
-  if (intent?.status !== 'succeeded' || !charge) return record(null, 'not_sent');
+  let charge;
+  if (fromCharge) {
+    let intent;
+    try { intent = await deps.retrievePaymentIntent(row.stripe_payment_intent_id); }
+    catch { return record(null, 'not_sent'); }
+    charge = typeof intent?.latest_charge === 'string' ? intent.latest_charge : intent?.latest_charge?.id;
+    if (intent?.status !== 'succeeded' || !charge) return record(null, 'not_sent');
+  }
   let transfer;
   try {
     transfer = await deps.createTransfer({
-      payoutId: row.payout_id, journeyId, amountCents: row.amount_cents, destination: row.stripe_account_id, sourceCharge: charge,
+      payoutId: row.payout_id, journeyId, amountCents: row.amount_cents, destination: row.stripe_account_id, sourceCharge: charge, refusals: funding.refusals,
     });
   } catch (error) {
     return record(null, deps.isDefinitiveFailure(error) ? 'not_sent' : 'unknown');

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { LegalPage } from "@/features/legal/legal-page";
+import { vouchersOnSale } from "@/server/vouchers/vouchers";
 
 export const metadata: Metadata = { title: "Terms of service | Skycar", description: "How quotes, bookings, payments and refunds work with Skycar." };
 
-// The commercial rules here follow docs/DECISIONS.md D-011 to D-014. Change both together.
+// The commercial rules here follow docs/DECISIONS.md D-011 to D-014, and docs/GIFT_VOUCHERS.md. Change both together.
 export default async function TermsPage() {
   await connection();
   return <LegalPage title="Terms of service" other={{ href: "/privacy", label: "Privacy" }}>
@@ -24,6 +25,18 @@ export default async function TermsPage() {
     <p>Report it from your booking or contact us. Our services come with guarantees that cannot be excluded under Australian Consumer Law, including that they are provided with due care and skill. If we don’t meet them, you may be entitled to have the problem fixed, a refund, or compensation, depending on how serious it is.</p>
     <h2>Cancelling and refunds</h2>
     <p>You can ask to cancel from your booking any time before the work starts. If you have already paid and the work hasn’t started, we refund the full amount. If we or the technician cancel, we refund the full amount. Refunds go back to the card you paid with. Only Skycar can issue them.</p>
+    {vouchersOnSale() && <>
+      <h2 id="gift-vouchers">Gift vouchers</h2>
+      <ul>
+        <li>A voucher pays for any Skycar repair or clean. Enter its code before you pay. If the job costs less, the rest stays on the voucher. If it costs more, you pay the difference by card.</li>
+        <li>It works for 3 years after the day it was bought. The last day is shown on the voucher. What is left after that can’t be used.</li>
+        <li>There are no fees, and you can’t top a voucher up.</li>
+        <li>Anyone with the code can use the voucher, so treat it like cash. If you lose it, contact us and we’ll send it to the buyer again.</li>
+        <li>If you change your mind, ask us within 30 days of buying it. If none of it has been used, we refund the card it was bought with.</li>
+        <li>If we refund a booking paid with a voucher, that part goes back on the voucher, with at least 90 days left to use it. The rest goes back to your card.</li>
+        <li>A voucher can’t be swapped for cash, except where the law says so.</li>
+      </ul>
+    </>}
     <h2>What we need from you</h2>
     <ul>
       <li>Accurate details and photos of a car you own or are allowed to have repaired.</li>

@@ -31,6 +31,7 @@ import { verifyStorageReadability } from "./storage-readability.acceptance.mjs";
 import { verifyJourneyEmailOutbox } from "./journey-email-outbox.acceptance.mjs";
 import { verifyCareQuotePricing } from "./care-quote-pricing.acceptance.mjs";
 import { verifyCreditsAndReferrals } from "./credits-referrals.acceptance.mjs";
+import { verifyGiftVouchers } from "./gift-vouchers.acceptance.mjs";
 import { verifyCarePayments } from "./care-payments.acceptance.mjs";
 import { verifyTechnicianReviews } from "./technician-reviews.acceptance.mjs";
 import { verifyJobDispatch } from "./job-dispatch.acceptance.mjs";
@@ -174,6 +175,7 @@ before(() => {
     '20261226090000_care_request_photo_checks.sql',
     '20261229100000_care_credits.sql',
     '20261229110000_care_referrals.sql',
+    '20270104090000_care_gift_vouchers.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -466,4 +468,8 @@ test('A reported problem goes to a fix visit, then to staff, and only the custom
 
 test('Referral rewards and vouchers come off the card payment once, and a refund gives them back (20261229100000, 20261229110000)', async () => {
   await verifyCreditsAndReferrals({ sql, quote, result });
+});
+
+test('Gift vouchers are bought once, pay for all or part of a booking, and are refunded only while unused (20270104090000)', async () => {
+  await verifyGiftVouchers({ sql, quote, result });
 });

@@ -26,6 +26,12 @@ export async function careCheckout(access: JourneyAccess, appOrigin: string) {
   if (!payment) throw new JourneyError('UNAVAILABLE');
   if (payment.status === 'held') return { status: 'held' as const };
   if (payment.previous_checkout_session_id) await expireCheckoutSession(payment.previous_checkout_session_id);
+  if (payment.amount_cents === 0) {
+    // A gift voucher covers the whole price: there is nothing to charge.
+    const held = await access.db.rpc('care_payment_hold_without_card', { p_payment: payment.payment_id });
+    if (held.error) rpcError(held.error);
+    return { status: 'held' as const };
+  }
   let session;
   try {
     session = await createCareCheckoutSession({
@@ -102,16 +108,22 @@ function refundError(error: unknown): never {
   throw new JourneyError('UNAVAILABLE');
 }
 
+function refundRpcError(error: { message?: string }): never {
+  if (error.message === 'TECHNICIAN_PAID' || error.message === 'PAYOUT_IN_FLIGHT') throw new JourneyError(error.message);
+  rpcError(error);
+}
+
 export async function refundCarePayment(db: Db, journeyId: string, actor: string, reason: string) {
+  // Paid entirely with a gift voucher: the value goes back to the voucher and Stripe isn't involved.
+  const withoutCard = await db.rpc('care_refund_without_card', { p_journey: journeyId, p_actor: actor, p_reason: reason });
+  if (withoutCard.error) refundRpcError(withoutCard.error);
+  if (withoutCard.data === 'refunded') return { status: 'refunded' as const, amount_cents: 0 };
   let begun: Begun | undefined;
   const outcome = await runRefund({
     ...refundDeps(db, journeyId),
     begin: async () => {
       const result = await db.rpc('care_refund_begin', { p_journey: journeyId, p_actor: actor, p_reason: reason });
-      if (result.error) {
-        if (result.error.message === 'TECHNICIAN_PAID' || result.error.message === 'PAYOUT_IN_FLIGHT') throw new JourneyError(result.error.message);
-        rpcError(result.error);
-      }
+      if (result.error) refundRpcError(result.error);
       begun = (result.data as Begun[] | null)?.[0];
       return begun;
     },

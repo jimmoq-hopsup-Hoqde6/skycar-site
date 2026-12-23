@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { carScanMode } from "@/server/vehicle/identify-http";
 import { LegalPage } from "@/features/legal/legal-page";
+import { vouchersOnSale } from "@/server/vouchers/vouchers";
 import { photoScanEnabled } from "@/server/quoting/photo-scan-http";
 
 export const metadata: Metadata = { title: "Privacy | Skycar", description: "How Skycar collects, uses and protects your details." };
@@ -18,6 +19,7 @@ export default async function PrivacyPage() {
       {carLookup && <li>If you scan the front of your car or type its number plate for a quote or a clean, we use the photo and plate once to find the make and model. We don’t keep either.</li>}
       <li>What you tell us about the damage or the clean, and any photos you add. Photos can show a number plate or your surroundings, so check them before you send them.</li>
       <li>Your quotes, bookings, messages about a job, payments, refunds and reviews.</li>
+      {vouchersOnSale() && <li>If you buy a gift voucher: your name and email, the name of the person it’s for, your message, and their email if you ask us to send it. We only use their email to send the voucher.</li>}
       <li>For technicians: business details, service area, insurance expiry, working hours and payout status.</li>
       <li>A scrambled form of your network address when you send a request without an account, so we can stop spam. We don’t keep the address itself.</li>
     </ul>
