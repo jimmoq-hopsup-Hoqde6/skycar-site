@@ -28,6 +28,7 @@ try{
   if(body.action==='confirm_completion'&&failConfirm){failConfirm=false;return route.abort('failed');}
   return route.fulfill({json:{data:result},headers:{'X-Skycar-Account':activeAccount}});
  });
+ await page.route(/\/api\/v1\/care\/journey\/[^/]+\/extra-work$/,route=>route.fulfill({json:{data:{enabled:false,items:[]}},headers:{'X-Skycar-Account':activeAccount}}));
  // The reported problem (#183): the technician offers a fix visit, the customer accepts it, then checks the car again.
  let problem={open:null,last:null},loseProblemReply=true;const problemCommands=[];
  await page.route(/\/api\/v1\/care\/journey\/[^/]+\/problem$/,async route=>{

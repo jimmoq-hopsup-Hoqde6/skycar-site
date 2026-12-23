@@ -434,3 +434,21 @@ warranty is built but hidden until Marcel decides who gives it.
 - Neither promise limits the customer's legal rights, which can last longer. The wording follows the ACCC's rules for a
   [written warranty](https://www.accc.gov.au/business/selling-products-and-services/warranties): who gives it, with address
   and contact details, how to claim, who pays, how long it lasts, and the required paragraph about services, word for word.
+
+## D-018 — Pay upfront, a fixed price, and extra work on site
+Date: 2026-12-23
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until `FEATURE_EXTRA_WORK=true`.
+
+- **The accepted price is the full price.** The customer pays it before the work starts, and nothing is added to it later.
+- **Extra work is the only addition, and only with the customer's yes.** On site, the technician taps "Additional work", says
+  what is needed and gives a price before GST. The customer sees one total (D-011) on their booking page, and approves by paying
+  there. The technician is told not to start that work until it is paid.
+- **If the customer says no,** the original job goes ahead at its original price.
+- The technician can take a request back. Finishing or cancelling the job ends an unanswered one. One request waits at a time.
+- A technician can send extra work from one hour before the appointment until they finish the job.
+- Each extra is its own Stripe payment in `care_extra_work`, with its own refund and technician payout. Skycar holds it like the
+  booked payment: an open problem holds it too, and it is released when both sides confirm (D-013).
+- Staff refund one extra, or all of them with the whole job (D-014). A payment that arrives after a request has ended is kept
+  apart as unapproved and raises a staff alert, so staff refund it.
+- **The customer is told how they are protected** next to the pay button: no extra costs, nothing added without their OK,
+  Skycar holds the payment, problems are dealt with before the technician is paid, and the D-017 promises.

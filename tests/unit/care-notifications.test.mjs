@@ -9,7 +9,7 @@ const JOURNEY = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 const BASE = 'https://skycar.au';
 
 test('every kind renders a subject, text and html with a link to the journey page', () => {
-  assert.deepEqual(NOTIFICATION_KINDS, ['quote_ready', 'booking_confirmed', 'job_completed', 'booking_cancelled', 'job_invited', 'fix_needed', 'fix_time_offered', 'fix_booked', 'fix_check']);
+  assert.deepEqual(NOTIFICATION_KINDS, ['quote_ready', 'booking_confirmed', 'job_completed', 'booking_cancelled', 'job_invited', 'fix_needed', 'fix_time_offered', 'fix_booked', 'fix_check', 'extra_work']);
   for (const kind of NOTIFICATION_KINDS) {
     const page = ['job_invited', 'fix_needed', 'fix_booked'].includes(kind) ? 'technician/jobs' : 'care/journey';
     const email = renderJourneyEmail({ kind, journeyId: JOURNEY, service: 'repair' }, { baseUrl: BASE });

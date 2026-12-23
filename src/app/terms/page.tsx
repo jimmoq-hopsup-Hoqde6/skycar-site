@@ -5,14 +5,14 @@ import { LegalPage } from "@/features/legal/legal-page";
 
 export const metadata: Metadata = { title: "Terms of service | Skycar", description: "How quotes, bookings, payments and refunds work with Skycar." };
 
-// The commercial rules here follow docs/DECISIONS.md D-011 to D-017. Change both together.
+// The commercial rules here follow docs/DECISIONS.md D-011 to D-018. Change both together.
 export default async function TermsPage() {
   await connection();
   return <LegalPage title="Terms of service" other={{ href: "/privacy", label: "Privacy" }}>
     <p>These terms apply when you use Skycar to ask for a car repair or clean. Nothing in them takes away your rights under Australian Consumer Law.</p>
     <h2>Estimates and quotes</h2>
     <p>An estimate from photos or selected damage is a guide only. It is not an offer. A technician reviews the job and confirms the price in a quote. The quote shows one total price in Australian dollars, including GST and Skycar’s service fee, and the date it expires.</p>
-    <p>If the technician finds that the job is different from what was described, no extra work is done and no extra amount is charged unless you agree to a new quote first.</p>
+    <p>If the technician finds that the job is different from what was described, no extra work is done and no extra amount is charged unless you agree to a new quote first. You approve and pay for any extra work before it starts. If you say no, your original job stays at the price you accepted.</p>
     <h2>Booking</h2>
     <p>Choosing a quote and time is a booking request. Your booking is confirmed only when Skycar tells you it is.</p>
     <h2>Who does the work</h2>

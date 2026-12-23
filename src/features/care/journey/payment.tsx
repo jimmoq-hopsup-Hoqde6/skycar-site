@@ -1,10 +1,10 @@
 "use client";
 // Care checkout (#54, D-012): pay once Skycar has confirmed the booking; Skycar holds the money until the
 // job is done, the customer has checked the work and both sides agree.
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {api,money,type JourneyPayment} from './types';
 
-type EmbeddedCheckout={mount:(el:HTMLElement)=>void;destroy:()=>void};
+export type EmbeddedCheckout={mount:(el:HTMLElement)=>void;destroy:()=>void};
 type StripeJs={initEmbeddedCheckout:(o:{fetchClientSecret:()=>Promise<string>})=>Promise<EmbeddedCheckout>};
 declare global{interface Window{Stripe?:(key:string)=>StripeJs}}
 
@@ -16,8 +16,17 @@ function loadStripe(){
  return stripeScript;
 }
 const publishableKey=process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+export function requirePayments(){if(!publishableKey)throw new Error('Payments are not switched on yet.');return publishableKey;}
+/** Shows Stripe's payment form for a Checkout Session inside `target`. */
+export async function openCheckout(target:HTMLElement|null,clientSecret:string){
+ const key=requirePayments();
+ await loadStripe();
+ if(!window.Stripe||!target)throw new Error('Secure checkout could not load. Please try again.');
+ const checkout=await window.Stripe(key).initEmbeddedCheckout({fetchClientSecret:async()=>clientSecret});
+ checkout.mount(target);return checkout;
+}
 
-export function JourneyPayment({id,account,payment,confirmed,totalCents,onChanged}:{id:string;confirmed:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
+export function JourneyPayment({id,account,payment,confirmed,totalCents,protection,onChanged}:{id:string;protection:ReactNode;confirmed:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
  const [phase,setPhase]=useState<'idle'|'starting'|'open'|'confirming'>('idle');
  const [error,setError]=useState<string|null>(null);
  const mountRef=useRef<HTMLDivElement>(null);const checkoutRef=useRef<EmbeddedCheckout|null>(null);
@@ -40,16 +49,13 @@ export function JourneyPayment({id,account,payment,confirmed,totalCents,onChange
  async function start(){
   setError(null);setPhase('starting');
   try{
-   if(!publishableKey)throw new Error('Payments are not switched on yet.');
+   requirePayments();
    const {data,account:seen}=await api(`/api/v1/care/journey/${id}/checkout`,{method:'POST'});
    if(seen!==account){setPhase('idle');onChanged();return;}
    if(data?.status==='held'){setPhase('idle');onChanged();return;}
    if(typeof data?.client_secret!=='string')throw new Error('We could not start checkout. Please try again.');
-   await loadStripe();
-   if(!window.Stripe||!mountRef.current)throw new Error('Secure checkout could not load. Please try again.');
    checkoutRef.current?.destroy();
-   const checkout=await window.Stripe(publishableKey).initEmbeddedCheckout({fetchClientSecret:async()=>data.client_secret});
-   checkoutRef.current=checkout;checkout.mount(mountRef.current);setPhase('open');
+   checkoutRef.current=await openCheckout(mountRef.current,data.client_secret);setPhase('open');
   }catch(e){setPhase('idle');setError(e instanceof Error?e.message:'We could not start checkout. Please try again.');}
  }
 
@@ -70,11 +76,7 @@ export function JourneyPayment({id,account,payment,confirmed,totalCents,onChange
  return <section className="journey-panel journey-payment" aria-label="Payment">
   <p className="eyebrow">YOUR BOOKING IS CONFIRMED</p>
   <h2>Pay securely: {money(totalCents)} total</h2>
-  <ul className="journey-payment-promise">
-   <li>Skycar holds your payment — your technician isn’t paid yet.</li>
-   <li>It’s released only after the job is done, you’ve checked the work, and you both agree.</li>
-   <li>If something isn’t right, your technician comes back to fix it first.</li>
-  </ul>
+  {protection}
   {phase==='confirming'&&<p role="status">Confirming your payment…</p>}
   {error&&<p role="alert" className="journey-payment-error">{error}</p>}
   {phase!=='open'&&phase!=='confirming'&&<button className="care-entry-button" type="button" disabled={phase==='starting'} onClick={()=>void start()}>{phase==='starting'?'Opening secure checkout…':`Pay ${money(totalCents)} securely`}</button>}
