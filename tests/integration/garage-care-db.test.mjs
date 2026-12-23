@@ -35,6 +35,7 @@ import { verifyTechnicianReviews } from "./technician-reviews.acceptance.mjs";
 import { verifyJobDispatch } from "./job-dispatch.acceptance.mjs";
 import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
 import { verifyQuotingLessons } from "./quoting-lessons.acceptance.mjs";
+import { verifyWorkProblems } from "./work-problems.acceptance.mjs";
 import { verifyTechnicianProfiles } from "./technician-profiles.acceptance.mjs";
 import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
@@ -165,6 +166,7 @@ before(() => {
     '20261224090000_care_technician_applications.sql',
     '20261224100000_care_job_dispatch.sql',
     '20261225090000_care_quoting_lessons.sql',
+    '20261225110000_care_work_problems.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -441,4 +443,8 @@ test('Technicians apply from a confirmed account and only staff approval grants 
 
 test('New requests go to every matching technician; staff set who is an exclusive member (20261224100000)', async () => {
   await verifyJobDispatch({ sql, quote, result });
+});
+
+test('A reported problem goes to a fix visit, then to staff, and only the customer can close it (20261225110000, #183)', () => {
+  verifyWorkProblems({ sql, quote });
 });
