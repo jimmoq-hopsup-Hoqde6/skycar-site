@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { careCheckoutParams, stripeSecretKey, stripeWebhookSecret, verifyStripeEvent, paidCareCheckout, stripeForm } from "../../src/server/payments/stripe-core.mjs";
+import { careCheckoutParams, stripeSecretKey, stripeWebhookSecret, verifyStripeEvent, paidCareCheckout, stripeFailureLog, stripeForm } from "../../src/server/payments/stripe-core.mjs";
 
 const secret = "whsec_testsecretvalue123";
 const sign = (body, t, key = secret) => `t=${t},v1=${createHmac("sha256", key).update(`${t}.${body}`).digest("hex")}`;
@@ -91,8 +91,12 @@ test("a technician account is ready only when transfers are active and payouts a
 });
 
 test("technician accounts are Australian Express accounts that only receive transfers", () => {
-  assert.equal(decodeURIComponent(stripeForm(technicianAccountParams({ expertId: "e1", email: undefined }))),
-    "country=AU&controller[fees][payer]=application&controller[losses][payments]=application&controller[stripe_dashboard][type]=express&capabilities[transfers][requested]=true&metadata[skycar_expert_id]=e1");
+  assert.deepEqual(technicianAccountParams({ expertId: "e1", email: "tech@skycar.example" }), {
+    contact_email: "tech@skycar.example", dashboard: "express", identity: { country: "AU" },
+    defaults: { responsibilities: { fees_collector: "application", losses_collector: "application" } },
+    configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } },
+    metadata: { skycar_expert_id: "e1" },
+  });
 });
 
 test("payout transfers come from the customer's charge in AUD", () => {
@@ -110,5 +114,19 @@ test("refund activity is read from charges and refunds without relying on the ch
   assert.equal(refundActivityPaymentIntent({ object: "refund", id: "re_1", payment_intent: "pi_abc", status: "pending" }), "pi_abc");
   for (const bad of [{ object: "charge", payment_intent: null }, { object: "payment_intent", id: "pi_abc" }, { object: "refund", payment_intent: "x" }, null]) {
     assert.equal(refundActivityPaymentIntent(bad), null);
+  }
+});
+
+test("a refused Stripe request is logged with its reason but no ids, emails or keys", () => {
+  assert.deepEqual(stripeFailureLog({
+    method: "POST", path: "checkout/sessions/cs_test_a1B2/expire", status: 400, requestId: "req_1",
+    body: { error: { type: "invalid_request_error", code: "email_invalid", message: "Invalid email: a.b@example.com with sk_test_abc123, sorry" } },
+  }), {
+    event: "stripe_request_failed", method: "POST", path: "checkout/sessions/:id/expire", status: 400, type: "invalid_request_error",
+    code: "email_invalid", reason: "Invalid email: [email] with [key], sorry", stripe_request_id: "req_1",
+  });
+  for (const body of [null, "x", {}, { error: "x" }]) {
+    assert.deepEqual(stripeFailureLog({ method: "GET", path: "accounts", status: 500, requestId: null, body }),
+      { event: "stripe_request_failed", method: "GET", path: "accounts", status: 500, type: null, code: null, reason: null, stripe_request_id: null });
   }
 });

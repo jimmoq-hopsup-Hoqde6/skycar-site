@@ -1,7 +1,7 @@
 import 'server-only';
 // Minimal Stripe REST client for Care checkout (#54). Server only: uses STRIPE_SECRET_KEY.
 import { getPublicEnvironment } from '@/server/env';
-import { careCheckoutParams, stripeSecretKey, stripeForm, technicianAccountParams, technicianTransferParams } from './stripe-core.mjs';
+import { careCheckoutParams, stripeFailureLog, stripeSecretKey, stripeForm, technicianAccountParams, technicianTransferParams } from './stripe-core.mjs';
 
 export class StripeRequestError extends Error {
   constructor(readonly status: number) { super(`Stripe request failed (${status})`); }
@@ -9,21 +9,31 @@ export class StripeRequestError extends Error {
 
 type CheckoutSession = { id: string; client_secret?: string | null; status?: string | null; [key: string]: unknown };
 
-async function stripe<T>(method: 'GET' | 'POST', path: string, params?: Record<string, unknown>, idempotencyKey?: string): Promise<T> {
+// Stripe's v2 endpoints take JSON and must name an API version. The v1 calls keep the account's own version.
+const STRIPE_V2_VERSION = '2026-12-16.endive';
+
+async function stripe<T>(method: 'GET' | 'POST', path: string, params?: Record<string, unknown>, idempotencyKey?: string, api: 'v1' | 'v2' = 'v1'): Promise<T> {
   const key = stripeSecretKey(process.env.STRIPE_SECRET_KEY, getPublicEnvironment());
-  const body = params ? stripeForm(params) : undefined;
-  const response = await fetch(`https://api.stripe.com/v1/${path}${method === 'GET' && body ? `?${body}` : ''}`, {
+  const body = params ? (api === 'v2' ? JSON.stringify(params) : stripeForm(params)) : undefined;
+  const response = await fetch(`https://api.stripe.com/${api}/${path}${method === 'GET' && body ? `?${body}` : ''}`, {
     method,
     headers: {
       Authorization: `Bearer ${key}`,
-      ...(method === 'POST' ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
+      ...(method === 'POST' ? { 'Content-Type': api === 'v2' ? 'application/json' : 'application/x-www-form-urlencoded' } : {}),
+      ...(api === 'v2' ? { 'Stripe-Version': STRIPE_V2_VERSION } : {}),
       ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
     },
     body: method === 'POST' ? body : undefined,
     cache: 'no-store',
     signal: AbortSignal.timeout(15000),
   });
-  if (!response.ok) throw new StripeRequestError(response.status);
+  if (!response.ok) {
+    // Callers show a general message, so record why Stripe refused: otherwise a missing Stripe setting is invisible.
+    console.error(JSON.stringify(stripeFailureLog({
+      method, path, status: response.status, requestId: response.headers.get('request-id'), body: await response.json().catch(() => null),
+    })));
+    throw new StripeRequestError(response.status);
+  }
   return response.json() as Promise<T>;
 }
 
@@ -46,9 +56,11 @@ export async function expireCheckoutSession(id: string) {
 
 type StripeAccount = { id: string; object: string; [key: string]: unknown };
 
-// D-013: technician payouts through Stripe Connect.
-export function createTechnicianAccount(input: { expertId: string; email?: string }) {
-  return stripe<StripeAccount>('POST', 'accounts', technicianAccountParams({ expertId: input.expertId, email: input.email }), `care-payout-account:${input.expertId}`);
+// D-013: technician payouts through Stripe Connect. New platforms can only create accounts with Accounts v2
+// (POST /v1/accounts answers 400). The account then works with the v1 calls below and still sends v1
+// account.updated events: https://docs.stripe.com/connect/accounts-v2/account-creation
+export function createTechnicianAccount(input: { expertId: string; email: string }) {
+  return stripe<{ id: string }>('POST', 'core/accounts', technicianAccountParams(input), `care-payout-account-v2:${input.expertId}`, 'v2');
 }
 
 export function createAccountOnboardingLink(input: { account: string; returnUrl: string; refreshUrl: string }) {

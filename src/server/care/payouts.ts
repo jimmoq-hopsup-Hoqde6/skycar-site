@@ -58,6 +58,7 @@ export async function startTechnicianPayoutSetup(userId: string, email: string |
   const existing = await readAccount(db, expertId);
   let accountId = existing?.stripe_account_id;
   if (!accountId) {
+    if (!email) throw new PayoutError('UNAVAILABLE');
     try { accountId = (await createTechnicianAccount({ expertId, email })).id; } catch { throw new PayoutError('UNAVAILABLE'); }
   }
   const saved = await db.rpc('care_payout_account_save', { p_expert: expertId, p_stripe_account: accountId, p_gst_registered: gstRegistered });
