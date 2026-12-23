@@ -49,6 +49,12 @@ export async function verifyStorageReadability({sql, quote, database}) {
     revoke all on schema storage from ${owner}; revoke all on storage.objects from ${owner};
     ${usage ? `grant usage on schema storage to ${owner};` : ''}
     ${select ? `grant select on storage.objects to ${owner};` : ''}
+    -- Lock each table before the grants touch its catalogue row. Otherwise a background ANALYZE that already holds
+    -- the table waits for that row while the owner change waits for the table, and PostgreSQL reports a deadlock.
+    do $l$ declare t record; begin
+      for t in select tablename from pg_tables where schemaname = 'public' order by tablename loop
+        execute format('lock table public.%I in access exclusive mode', t.tablename);
+      end loop; end $l$;
     grant create, usage on schema public to ${owner};
     grant all on all tables in schema public to ${owner};
     -- Hosted: the migration role owns the public tables as well as the functions, so public RLS does not
