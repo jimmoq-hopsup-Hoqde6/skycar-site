@@ -71,7 +71,7 @@ Customer UI after completed evidence:
 
 Acceptance: guest/account positive outcomes; admin/technician/other owner denial; not-completed/missing-evidence/final-state/shape/length/replay/key-conflict/source-transfer negatives; event/audit rollback and real concurrent confirm-vs-issue race; customer/operations projection privacy; mocked browser exact retry/account clearing and responsive states. Independent/hosted/device gates #51/#8 remain HIGH PRIORITY.
 
-## Before photos (D-018)
+## Before photos (D-019)
 
 - `POST /api/v1/technician/jobs/{id}/arrival-photos` and `GET .../arrival-photos/{slot}` follow the completion photo rules
   above (1–3 files, private, write-once, identical retry). They are stored under `care-arrival/{id}`. Uploads need the

@@ -5,6 +5,7 @@ import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import { createResendSender } from './email-sender.mjs';
 import { dispatchJourneyNotifications, supabaseNotificationStore } from './dispatcher.mjs';
 import { sendStaffAlert } from './staff-alerts.mjs';
+import { renderJourneyEmail } from './templates.mjs';
 
 export function emailNotificationsEnabled() {
   return process.env.NOTIFICATIONS_EMAIL === 'on' && Boolean(process.env.RESEND_API_KEY) && Boolean(process.env.SKYCAR_PUBLIC_URL);
@@ -46,5 +47,25 @@ export function alertStaff(kind: string, requestId: string, key: string) {
     let outcome = 'failed';
     try { ({ outcome } = await sendStaffAlert({ kind, requestId, key, to, baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '', send: emailSender() })); } catch { /* logged below */ }
     if (outcome !== 'sent') console.error(JSON.stringify({ event: 'staff_alert_not_sent', kind, request_id: requestId, outcome }));
+  });
+}
+
+// Tell the customer that their technician is waiting for an answer about extra work. One try: the technician is with
+// them, and the request is already on their booking page.
+export function emailExtraWork(db: ReturnType<typeof createSupabaseTrustedServerClient>, journeyId: string, extraWorkId: string) {
+  if (!emailNotificationsEnabled()) return;
+  after(async () => {
+    let outcome = 'failed';
+    try {
+      const guest = await db.from('care_guest_requests').select('payload').eq('id', journeyId).maybeSingle();
+      let to = guest.data?.payload?.email;
+      if (!guest.data) {
+        const request = await db.from('care_requests').select('customer_id').eq('id', journeyId).single();
+        to = (await db.auth.admin.getUserById(request.data?.customer_id)).data.user?.email;
+      }
+      const message = renderJourneyEmail({ kind: 'extra_work', journeyId, service: '', startsAt: null, endsAt: null }, { baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '' });
+      ({ outcome } = await emailSender()({ to, ...message, idempotencyKey: `skycar-extra-work-${extraWorkId}` }));
+    } catch { /* logged below */ }
+    if (outcome !== 'sent') console.warn(JSON.stringify({ event: 'extra_work_email_not_sent', journey_id: journeyId, outcome }));
   });
 }

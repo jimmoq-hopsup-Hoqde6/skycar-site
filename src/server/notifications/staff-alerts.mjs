@@ -7,6 +7,7 @@ const copy = {
   booking_requested: ['Booking to confirm', 'A customer has chosen a quote and time. Confirm the booking so they can pay.'],
   cancellation_requested: ['Cancellation to confirm', 'A customer has asked to cancel. The appointment stays held until you confirm.'],
   completion_issue: ['Problem reported', 'A customer has reported a problem with finished work. The technician is not paid while it is open.'],
+  extra_payment_to_refund: ['Payment to refund', 'A customer paid for extra work that had already ended, or paid twice. Open the job to refund it, or refund it in Stripe if it isn’t listed there.'],
 };
 export const STAFF_ALERT_KINDS = Object.freeze(Object.keys(copy));
 

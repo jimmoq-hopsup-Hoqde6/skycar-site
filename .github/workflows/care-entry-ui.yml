@@ -34,6 +34,8 @@ jobs:
         run: npm run build
         env:
           SKYCAR_ENV: demo
+          # Not a real key: it lets the payment form open against the stand-in in tests/ui/extra-work.mjs.
+          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_synthetic
       - name: Run mounted draft and authority regressions
         run: |
           export HAPPY_DOM_MODULE="$RUNNER_TEMP/skycar-browser/node_modules/happy-dom/lib/index.js"
@@ -65,6 +67,7 @@ jobs:
           node tests/ui/technician-completion.mjs
           node tests/ui/technician-price-reasons.mjs
           node tests/ui/technician-trip.mjs
+          node tests/ui/extra-work.mjs
           node tests/ui/customer-completion-review.mjs
           node tests/ui/photo-picker-refresh.mjs
           node tests/ui/technician-availability-refresh.mjs

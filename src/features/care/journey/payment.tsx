@@ -1,13 +1,13 @@
 "use client";
 // Care checkout (#54, D-012): pay once Skycar has confirmed the booking; Skycar holds the money until the
 // job is done, the customer has checked the work and both sides agree.
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {mountCheckout,requirePaymentsOn,type EmbeddedCheckout} from '@/features/payments/stripe-js';
 import {FriendCode} from '@/features/referrals/friend-code';
 import {VoucherCode} from '@/features/vouchers/voucher-code';
 import {api,money,type Journey,type JourneyPayment} from './types';
 
-export function JourneyPayment({id,account,payment,confirmed,totalCents,credit,friendCodes,giftVouchers,onChanged}:{id:string;credit:NonNullable<Journey['credit']>|null;friendCodes:boolean;giftVouchers:boolean;confirmed:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
+export function JourneyPayment({id,account,payment,confirmed,totalCents,credit,friendCodes,giftVouchers,protection,onChanged}:{id:string;protection:ReactNode;credit:NonNullable<Journey['credit']>|null;friendCodes:boolean;giftVouchers:boolean;confirmed:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
  const [phase,setPhase]=useState<'idle'|'starting'|'open'|'confirming'>('idle');
  const [error,setError]=useState<string|null>(null);
  const mountRef=useRef<HTMLDivElement>(null);const checkoutRef=useRef<EmbeddedCheckout|null>(null);
@@ -69,11 +69,7 @@ export function JourneyPayment({id,account,payment,confirmed,totalCents,credit,f
   <p className="eyebrow">YOUR BOOKING IS CONFIRMED</p>
   <h2>{cardCents?`Pay securely: ${money(cardCents)} total`:'Your gift voucher covers it all'}</h2>
   <CreditLines credit={credit} onRemove={phase==='idle'?removeVoucher:undefined}/>
-  <ul className="journey-payment-promise">
-   <li>Skycar holds your payment — your technician isn’t paid yet.</li>
-   <li>It’s released only after the job is done, you’ve checked the work, and you both agree.</li>
-   <li>If something isn’t right, your technician comes back to fix it first.</li>
-  </ul>
+  {protection}
   {phase==='confirming'&&<p role="status">Confirming your payment…</p>}
   {error&&<p role="alert" className="journey-payment-error">{error}</p>}
   {phase==='idle'&&canEnterCode&&<FriendCode id={id} account={account} onSaved={onChanged}/>}

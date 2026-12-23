@@ -23,7 +23,7 @@ const errors: Record<string,[number,string]> = {
  // A definite answer, not an uncertain one: retrying would approve another refund, so it is not a 5xx.
  REFUND_FAILED:[409,'Stripe refused the refund. The payment is still held. Open the request again before refunding.'],
  PAYOUT_IN_FLIGHT:[409,'The technician’s payout is being sent. Retry the payout until it resolves before refunding.'],
- PAYMENT_REQUIRED:[409,'The customer has not paid yet. Work can be recorded as started once their payment is held by Skycar.'],
+ PAYMENT_REQUIRED:[409,'The customer has not paid yet. Work can start once their payment is held by Skycar.'],
  // docs/REFERRALS.md
  REFERRAL_CODE_UNKNOWN:[404,'We don’t know that code. Check it with your friend.'],
  REFERRAL_OWN_CODE:[409,'You can’t use your own code. Share it with a friend instead.'],
@@ -68,3 +68,4 @@ export async function commandBody(request:Request) {
  return value as Record<string,unknown>;
 }
 export function identifier(value:unknown):string {if(typeof value!=='string'|| !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value))throw new JourneyError('VALIDATION_FAILED');return value.toLowerCase();}
+export function appOrigin(request:Request){const configured=process.env.SKYCAR_APP_ORIGIN;if(configured)return configured.replace(/\/$/,'');if((process.env.SKYCAR_ENV??'demo')!=='demo')throw new JourneyError('UNAVAILABLE');return new URL(request.url).origin;}

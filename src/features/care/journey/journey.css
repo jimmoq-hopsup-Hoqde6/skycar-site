@@ -550,7 +550,6 @@
 /* Care checkout (#54): pay after Skycar confirms; money held until both sides agree. */
 .journey-payment { display: grid; gap: 14px; }
 .journey-payment h2 { margin: 0; }
-.journey-payment-promise { margin: 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.55; }
 .journey-payment-checkout:empty { display: none; }
 .journey-payment-checkout { min-height: 360px; border-radius: 12px; overflow: hidden; background: #fff; }
 .journey-payment-error { margin: 0; color: var(--text); padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
@@ -568,3 +567,12 @@
 
 .journey-credit{margin:0;display:grid;gap:8px;font-size:15px}.journey-credit div{display:flex;align-items:center;justify-content:space-between;gap:16px}.journey-credit dt{color:var(--muted)}.journey-credit dd{margin:0;font-variant-numeric:tabular-nums}.journey-credit div:last-child{border-top:1px solid var(--line);padding-top:8px;font-weight:700}.journey-credit div:last-child dt{color:var(--text)}
 .friend-code summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--accent);font-size:15px}.friend-code form{display:grid;gap:10px}.friend-code .care-field{margin:0}.friend-code input{text-transform:uppercase;letter-spacing:.08em}.friend-code button{justify-self:start}
+/* Extra work and what the customer is promised when paying upfront (D-018). */
+.journey-extra article + article { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line, #dde6e8); }
+.journey-extra .care-entry-button { margin-top: 12px; }
+.journey-extra summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.journey-protection h3 { margin: 0 0 6px; font-size: 18px; }
+.journey-protection p { margin: 0 0 10px; }
+.journey-protection ul { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 10px; line-height: 1.55; }
+.journey-protection-details { margin: 14px 0; }
+.journey-protection-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }

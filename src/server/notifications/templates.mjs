@@ -99,6 +99,13 @@ const copy = {
     path: '/technician/jobs/',
     footer: 'You’re receiving this because you’re a Skycar technician.',
   }),
+  // Sent straight away while the technician is at the car (emailExtraWork), not through the queue.
+  extra_work: () => ({
+    subject: 'Your technician found extra work',
+    heading: 'Your OK is needed for extra work',
+    lines: ['Your technician found something that isn’t in your quote.', 'Open your booking to see the work and its price. It only goes ahead if you approve and pay for it. If you say no, your original job stays at the same price.'],
+    action: 'See the extra work',
+  }),
 };
 
 export const NOTIFICATION_KINDS = Object.freeze(Object.keys(copy));
