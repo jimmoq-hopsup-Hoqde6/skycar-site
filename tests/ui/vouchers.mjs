@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const PORT = 3221, origin = `http://127.0.0.1:${PORT}`, closed = `http://127.0.0.1:${PORT + 1}`, shots = '.garage-qa';
+const PORT = 3231, origin = `http://127.0.0.1:${PORT}`, closed = `http://127.0.0.1:${PORT + 1}`, shots = '.garage-qa';
 const start = (port, env) => spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '-p', String(port)], { stdio: 'ignore', env: { ...process.env, SKYCAR_ENV: 'demo', FEATURE_CARE: 'true', ...env } });
 const servers = [start(PORT, { FEATURE_VOUCHERS: 'true' }), start(PORT + 1, { FEATURE_VOUCHERS: 'false' })];
 let browser;
@@ -34,7 +34,7 @@ try {
   // ---- Buying. ----
   const page = await open();
   await page.goto(`${origin}/vouchers`);
-  await page.getByText('$250', { exact: true }).click();
+  await page.getByRole('radio', { name: '$250' }).check();
   await page.getByLabel('Who is it for?').fill('Sam');
   await page.getByLabel('Your name').fill('Alex');
   await page.getByLabel('Message (optional)').fill('Happy birthday! Time to fix that bumper.');
@@ -44,7 +44,7 @@ try {
   await preview.getByText('$250').waitFor(); await preview.getByText('Happy birthday!').waitFor();
   await fits(page);
   await page.screenshot({ path: `${shots}/voucher-buy.png`, fullPage: true });
-  await page.getByText('Other', { exact: true }).click();
+  await page.getByRole('radio', { name: 'Other' }).check();
   await page.getByLabel('Amount in dollars').fill('75');
   await page.getByRole('button', { name: 'Pay $75' }).waitFor();
 
@@ -102,6 +102,54 @@ try {
   await staff.getByLabel('Name, email or code').fill('Jo');
   await staff.getByRole('button', { name: 'Search' }).click();
   await staff.getByText('$250 for Sam').waitFor({ state: 'detached' });
+
+  // ---- Paying for a booking: the code brings the price down, can come off again, and can cover it all. ----
+  const id = '11111111-1111-4111-8111-111111111111', quote = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', credit_id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', headers = { 'X-Skycar-Account': `guest:${id}` };
+  const at = hours => new Date(Date.now() + hours * 3600000).toISOString();
+  const priced = cents => ({ total_cents: 42000, card_cents: 42000 - cents, credits: cents ? [{ id: credit_id, kind: 'voucher', label: 'Gift voucher', amount_cents: cents }] : [] });
+  let payment = { status: 'not_requested' }, credit = null, on = true, worth = 25000;
+  const sent = [];
+  const job = await open();
+  await job.route(`**/api/v1/care/journey/${id}`, route => route.fulfill({ headers, json: { data: {
+    id, kind: 'guest', state: 'scheduled', revision: 3, request: { vehicle: 'Synthetic Mazda 3', service: 'repair', description: 'Scratch on the rear bumper', created_at: at(-48) },
+    details: { name: 'Synthetic Friend', phone: '0400000000', suburb: 'Adelaide', postcode: '5000', address: '1 Test Street' },
+    quotes: [{ id: quote, expert_name: 'Synthetic Panel Care', expert_description: 'Repairs', scope_summary: 'Repair and repaint the bumper corner.', total_price_cents: 42000, currency: 'AUD', status: 'selected', expires_at: at(24), starts_at: at(48), ends_at: at(52) }],
+    selected_quote_id: quote, appointment: { starts_at: at(48), ends_at: at(52) }, events: [], photos: [], completion_photos: [], completion_review: { state: null }, payment, credit, gift_vouchers: on } } }));
+  await job.route(`**/api/v1/care/journey/${id}/voucher`, route => {
+    const method = route.request().method(), body = route.request().postDataJSON();
+    sent.push([method, body]);
+    if (body.code === 'nope') return route.fulfill({ status: 409, headers, json: { error: { message: 'We can’t find that voucher.', retryable: false } } });
+    credit = method === 'POST' ? priced(worth) : null;
+    return route.fulfill({ headers, json: { data: { saved: true } } });
+  });
+  await job.route(`**/api/v1/care/journey/${id}/checkout`, route => { payment = { status: 'held', amount_cents: 0, held_at: at(0) }; return route.fulfill({ headers, json: { data: { status: 'held' } } }); });
+  await job.goto(`${origin}/care/journey/${id}`);
+  const panel = job.getByRole('region', { name: 'Payment' });
+  const enter = async value => { await panel.getByText('Have a gift voucher?').click(); await panel.getByLabel('Voucher code').fill(value); await panel.getByRole('button', { name: 'Use this voucher' }).click(); };
+  await enter('nope');
+  await panel.getByText('We can’t find that voucher.').waitFor();
+  await panel.getByLabel('Voucher code').fill('SKY-2345-6789-ABCD');
+  await panel.getByRole('button', { name: 'Use this voucher' }).click();
+  await panel.getByRole('button', { name: 'Pay $170.00 securely' }).waitFor();
+  await fits(job);
+  await panel.screenshot({ path: `${shots}/voucher-booking.png` });
+  await panel.getByRole('button', { name: 'Take the $250.00 voucher off' }).click();
+  await panel.getByRole('button', { name: 'Pay $420.00 securely' }).waitFor();
+  worth = 42000;
+  await job.reload(); await enter('SKY-2345-6789-ABCD');
+  await panel.getByRole('heading', { name: 'Your gift voucher covers it all' }).waitFor();
+  await panel.screenshot({ path: `${shots}/voucher-covers.png` });
+  await panel.getByRole('button', { name: 'Pay with your voucher' }).click();
+  await panel.getByRole('heading', { name: 'Paid with your gift voucher' }).waitFor();
+  assert.equal(await panel.getByRole('button').count(), 0);
+  assert.deepEqual(sent.map(([method, body]) => [method, ...Object.values(body)]), [['POST', 'nope'], ['POST', 'SKY-2345-6789-ABCD'], ['DELETE', credit_id], ['POST', 'SKY-2345-6789-ABCD']]);
+  payment = { status: 'refunded', amount_cents: 0, held_at: at(-1), refunded_at: at(0) };
+  await job.reload();
+  await panel.getByText('$420.00 went back onto your gift voucher').waitFor();
+  on = false; payment = { status: 'not_requested' }; credit = null;
+  await job.reload();
+  await panel.getByRole('button', { name: 'Pay $420.00 securely' }).waitFor();
+  assert.equal(await panel.getByText('Have a gift voucher?').count(), 0);
 
   assert.deepEqual(errors, []);
   console.log('PASS: gift vouchers are closed by default, bought, shown, printed and refunded by staff.');

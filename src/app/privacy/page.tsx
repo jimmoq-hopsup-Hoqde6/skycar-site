@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { carScanMode } from "@/server/vehicle/identify-http";
 import { LegalPage } from "@/features/legal/legal-page";
 import { vouchersOnSale } from "@/server/vouchers/vouchers";
+import { referralsOn } from "@/server/referrals/settings.mjs";
 import { photoScanEnabled } from "@/server/quoting/photo-scan-http";
 
 export const metadata: Metadata = { title: "Privacy | Skycar", description: "How Skycar collects, uses and protects your details." };
@@ -20,6 +21,7 @@ export default async function PrivacyPage() {
       <li>What you tell us about the damage or the clean, and any photos you add. Photos can show a number plate or your surroundings, so check them before you send them.</li>
       <li>Your quotes, bookings, messages about a job, payments, refunds and reviews.</li>
       {vouchersOnSale() && <li>If you buy a gift voucher: your name and email, the name of the person it’s for, your message, and their email if you ask us to send it. We only use their email to send the voucher.</li>}
+      {referralsOn() && <li>If you use a friend’s code, whose code it was. We compare your account, email and phone number with earlier bookings to check that you’re new. Your friend sees that someone used their code, not who.</li>}
       <li>For technicians: business details, service area, insurance expiry, working hours and payout status.</li>
       <li>A scrambled form of your network address when you send a request without an account, so we can stop spam. We don’t keep the address itself.</li>
     </ul>

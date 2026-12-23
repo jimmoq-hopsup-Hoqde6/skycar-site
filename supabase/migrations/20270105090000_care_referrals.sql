@@ -135,12 +135,16 @@ begin
     raise exception 'REFERRAL_OWN_CODE' using errcode = 'P0001';
   end if;
   if not public.care_referral_is_new(p_journey) then raise exception 'REFERRAL_NOT_NEW' using errcode = 'P0001'; end if;
+  select * into rules from public.care_referral_rules();
+  if exists (select 1 from public.care_journeys j join public.care_reviewed_quotes q on q.id = j.selected_quote_id
+    where j.id = p_journey and q.total_price_cents < rules.min_total_cents) then
+    raise exception 'REFERRAL_TOO_SMALL' using errcode = 'P0001';
+  end if;
   select * into existing from public.care_referrals f where f.journey_id = p_journey;
   if found then
     update public.care_referrals set referrer_user_id = referrer where journey_id = p_journey;
     return;
   end if;
-  select * into rules from public.care_referral_rules();
   -- Tied to this booking, so it only has to outlast it.
   insert into public.care_credits(kind, amount_cents, min_total_cents, expires_at)
     values ('referral_friend', rules.reward_cents, rules.min_total_cents, clock_timestamp() + make_interval(months => rules.reward_months))

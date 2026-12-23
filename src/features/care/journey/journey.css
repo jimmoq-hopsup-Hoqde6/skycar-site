@@ -547,3 +547,6 @@
 .technician-profile-link { color: var(--accent); text-underline-offset: 4px; font-size: 14px; overflow-wrap: anywhere; }
 .technician-review-link { margin-top: 8px; }
 .journey-problem blockquote{margin:12px 0;padding:12px 16px;border-left:4px solid var(--accent,#29aa91);white-space:pre-wrap;overflow-wrap:anywhere}.journey-problem fieldset{border:0;margin:0;padding:0;min-width:0}.journey-problem .journey-text-button{display:block;margin-top:12px}
+
+.journey-credit{margin:0;display:grid;gap:8px;font-size:15px}.journey-credit div{display:flex;justify-content:space-between;gap:16px}.journey-credit dt{color:var(--muted)}.journey-credit dd{margin:0;font-variant-numeric:tabular-nums}.journey-credit div:last-child{border-top:1px solid var(--line);padding-top:8px;font-weight:700}.journey-credit div:last-child dt{color:var(--text)}
+.friend-code summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--accent);font-size:15px}.friend-code form{display:grid;gap:10px}.friend-code .care-field{margin:0}.friend-code input{text-transform:uppercase;letter-spacing:.08em}.friend-code button{justify-self:start}

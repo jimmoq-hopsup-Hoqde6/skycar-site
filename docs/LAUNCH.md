@@ -28,13 +28,15 @@ its own address, such as `app.skycar.au`.
 
 ## Can wait
 
-Reminders, push notifications, live tracking, switching on [car lookup](VEHICLE_LOOKUP.md), service book, rewards, favourites, fleet, community and
+Reminders, push notifications, live tracking, switching on [car lookup](VEHICLE_LOOKUP.md) or
+[referral rewards](REFERRALS.md), selling [gift vouchers](GIFT_VOUCHERS.md), service book, favourites, fleet, community and
 the full admin panel.
 
 ## Watching it
 
 Vercel's runtime logs hold one JSON line per failure. Search for: `unhandled_server_error`, `care_payment_needs_refund`,
-`care_payout_pending`, `staff_alert_not_sent`, `notification_not_sent`, `stripe_request_failed` (with Stripe's reason).
+`care_payout_pending`, `staff_alert_not_sent`, `notification_not_sent`, `voucher_payment_needs_refund`,
+`voucher_email_not_sent`, `stripe_request_failed` (with Stripe's reason).
 
 ## Rolling back
 

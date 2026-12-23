@@ -1,7 +1,7 @@
 begin;
 
 -- Gift vouchers (docs/GIFT_VOUCHERS.md): buying, emailing, using and refunding them. A paid voucher is a
--- 'voucher' credit from 20261229100000: that table holds its balance and expiry, and takes it off a booking.
+-- 'voucher' credit from 20270104080000: that table holds its balance and expiry, and takes it off a booking.
 -- Only the trusted server can use anything here.
 
 create table public.care_vouchers (
@@ -144,7 +144,7 @@ end;
 $$;
 
 -- ---- Bookings a voucher pays for in full ------------------------------------------------------------------
--- As in 20261229100000, except that vouchers may cover the whole price, so the card pays nothing. Otherwise it
+-- As in 20270104080000, except that vouchers may cover the whole price, so the card pays nothing. Otherwise it
 -- pays at least 50 cents, the smallest amount Stripe takes. A refunded voucher never comes off again.
 create or replace function public.care_credit_plan(p_journey uuid, p_total integer)
 returns table(credit_id uuid, kind text, amount_cents integer)

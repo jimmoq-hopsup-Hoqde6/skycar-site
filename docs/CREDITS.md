@@ -20,7 +20,7 @@ Refunds, Checkout and the Stripe checks use `amount_cents`, so they only ever de
 - `care_credit_summary(booking)` is what the customer sees.
 - A voucher keeps whatever a booking didn't use. `care_credit_available(credit, booking)` says what is left.
 - If credit is taken off while a checkout is open, that checkout's lower amount is refused.
-- The card pays at least 50 cents, the smallest amount Stripe takes. A booking paid entirely with a voucher isn't
-  built here.
-- A payout is a transfer from the card charge, so it can't be larger than the charge. Referral credit can't cause that,
-  because it needs a job of at least $200. Vouchers can, and must handle it before they are switched on.
+- The card pays nothing, or at least 50 cents, the smallest amount Stripe takes. When it pays nothing there is no Stripe
+  payment or Stripe refund: `care_payment_hold_without_card` and `care_refund_without_card` do both in the database.
+- A payout is a transfer from the card charge, so it can't be larger than the charge. When the card paid less than the
+  technician is owed, the payout comes from Skycar's own Stripe balance instead ([GIFT_VOUCHERS.md](GIFT_VOUCHERS.md)).
