@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readServiceScan, scanSummary } from "../../src/domain/quoting/photo-scan.ts";
+import { customerScan, readServiceScan, scanSummary } from "../../src/domain/quoting/photo-scan.ts";
 import { createPhotoScanner, createScanLimiter, photoScanEnabled, photoScanHandlers } from "../../src/server/quoting/photo-scan-http.ts";
 
 const mark = (extra = {}) => ({
@@ -16,20 +16,21 @@ const post = ({ panel = "left-guard", body = jpeg, headers = {} } = {}) => new R
 const api = (options = {}) => photoScanHandlers({ enabled: () => true, scan: async () => readServiceScan(answer()), ...options });
 
 test("the customer's answer keeps the ring and leaves out past prices", () => {
-  assert.deepEqual(readServiceScan(answer()), {
+  assert.deepEqual(customerScan(readServiceScan(answer())), {
     status: "found", retake_reason: null, marks: [{ ring: { cx: 0.4, cy: 0.5, rx: 0.1, ry: 0.2 }, kind: "scratch", sure: true, similar_jobs: 4 }],
   });
 });
 
 test("an answer that doesn't add up is refused instead of drawn", () => {
   for (const bad of [null, [], {}, answer({ marks: [] }), answer({ status: "none_found" }), answer({ status: "retake", marks: [] }), answer({ status: "other" }),
-    answer({ marks: Array(6).fill(mark()) }), answer({ marks: [mark({ kind: "ding" })] }), answer({ marks: [mark({ sure: "yes" })] }), answer({ marks: [mark({ similar: null })] }),
+    answer({ marks: Array(6).fill(mark()) }), answer({ marks: [mark({ kind: "ding" })] }), answer({ marks: [mark({ sure: "yes" })] }), answer({ marks: [mark({ similar: null })] }), answer({ marks: [mark({ size: "big" })] }), answer({ scan_version: "" }),
+    answer({ marks: [mark({ similar: { jobs: 4, low_cents: 5, high_cents: null } })] }), answer({ marks: [mark({ similar: { jobs: 4, low_cents: 5, high_cents: 4 } })] }),
     answer({ marks: [mark({ ring: { cx: 1.2, cy: 0.5, rx: 0.1, ry: 0.1 } })] }), answer({ marks: [mark({ ring: { cx: 0.2, cy: 0.5, rx: 0, ry: 0.1 } })] }),
     answer({ marks: [mark({ ring: { cx: "0.2", cy: 0.5, rx: 0.1, ry: 0.1 } })] })]) assert.throws(() => readServiceScan(bad));
 });
 
 test("the summary says only what the photo check knows", () => {
-  const say = extra => scanSummary(readServiceScan(answer(extra)));
+  const say = extra => scanSummary(customerScan(readServiceScan(answer(extra))));
   const few = { jobs: 2, low_cents: null, high_cents: null };
   assert.equal(say(), "We ringed a scratch. It’s similar to 4 past repairs.");
   assert.equal(say({ marks: [mark({ similar: few })] }), "We ringed a scratch.");

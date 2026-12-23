@@ -50,6 +50,7 @@ jobs:
           node tests/ui/booking-photo-intake.mjs
           node tests/ui/quote-photo-handoff.mjs
           node tests/ui/quote-photo-check.mjs
+          node tests/ui/technician-photo-check.mjs
           node tests/ui/job-matching.mjs
           node tests/ui/membership.mjs
           node tests/ui/care-coverage.mjs

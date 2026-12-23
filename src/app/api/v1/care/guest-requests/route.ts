@@ -4,6 +4,7 @@ import { createHmac } from 'node:crypto';
 import { after } from 'next/server';
 import { requestEstimate } from '@/server/quoting/estimate';
 import { saveJobEstimate } from '@/server/quoting/job-estimates.mjs';
+import { savePhotoChecks } from '@/server/quoting/photo-checks';
 import { sendJobToTechnicians } from '@/server/care/job-dispatch-run';
 import { jobNeeds } from '@/domain/care/job-types.mjs';
 import { readEstimateRequest } from '@/domain/quoting/estimate';
@@ -19,7 +20,7 @@ export const runtime = 'nodejs';
 export const POST = guestHandler({
   enabled: () => featureEnabled('CARE'),
   receiptHeaders: (key: string, receipt: {id:string}) => ({'Set-Cookie':guestCookie(requireSupabaseSecretConfig().secretKey,receipt.id,key,getPublicEnvironment()!=='demo')}),
-  save: async (key: string, payload: Record<string,unknown>, request: Request, photos: {bytes: Buffer; mimeType: string; hash: string}[], estimateAreas?: unknown) => {
+  save: async (key: string, payload: Record<string,unknown>, request: Request, photos: {bytes: Buffer; mimeType: string; hash: string}[], estimateAreas?: unknown, photoChecks?: unknown) => {
     let secretKey:string;
     try { ({secretKey}=requireSupabaseSecretConfig()); }
     catch(error) {
@@ -42,6 +43,7 @@ export const POST = guestHandler({
         try { needs = jobNeeds(readEstimateRequest({ areas: estimateAreas }).areas); } catch { /* unreadable areas: any repair technician can look */ }
         await saveJobEstimate({ db: client, requestId: receipt.id, areas: estimateAreas, requestEstimate });
       }
+      if (payload.service === 'repair') await savePhotoChecks({ db: client, requestId: receipt.id, photos, seals: photoChecks, secret: process.env.QUOTING_SERVICE_KEY });
       await sendJobToTechnicians(receipt.id, needs);
     });
     return receipt;

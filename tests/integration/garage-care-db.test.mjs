@@ -37,6 +37,7 @@ import { seedMembershipBackfill, verifyMemberships } from "./memberships.accepta
 import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
 import { verifyQuotingLessons } from "./quoting-lessons.acceptance.mjs";
 import { verifyWorkProblems } from "./work-problems.acceptance.mjs";
+import { verifyRequestPhotoChecks } from "./request-photo-checks.acceptance.mjs";
 import { verifyTechnicianProfiles } from "./technician-profiles.acceptance.mjs";
 import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
@@ -169,6 +170,7 @@ before(() => {
     '20261225090000_care_quoting_lessons.sql',
     '20261225100000_care_memberships.sql',
     '20261225110000_care_work_problems.sql',
+    '20261226090000_care_request_photo_checks.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -424,6 +426,7 @@ test('Only the booking customer can rate a confirmed repair, independently of pa
   await verifyTechnicianReviews({ sql, quote, run });
   verifyRequestEstimates({ sql, quote });
   verifyQuotingLessons({ sql, quote });
+  verifyRequestPhotoChecks({ sql, quote });
 });
 
 test('Quotes show each technician’s rating, completed jobs and next free day only (20261223110000, #202)', () => {

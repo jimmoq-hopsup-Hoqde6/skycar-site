@@ -6,3 +6,7 @@
 .technician-check input{flex:none;color-scheme:light;accent-color:#277d70}.technician-panel details>summary{min-height:44px;display:flex;align-items:center;color:#277d70;font-weight:750;cursor:pointer}.technician-panel details>summary:focus-visible{outline:3px solid #239a84;outline-offset:4px}
 .technician-menu{flex-wrap:wrap;gap:4px 20px}.technician-menu a{white-space:nowrap;overflow-wrap:normal;min-height:44px;display:flex;align-items:center}
 @media(max-width:700px){.technician-menu .technician-wordmark{flex-basis:100%}}
+.technician-photos .ringed{width:fit-content;max-width:100%;margin:0 auto}
+.technician-photos .ringed img{width:auto;height:auto;max-width:100%;max-height:320px}
+.technician-photos figcaption{font-size:14px;line-height:1.5;margin-top:8px}
+.technician-photos figcaption ol{margin:4px 0 0;padding-left:20px}

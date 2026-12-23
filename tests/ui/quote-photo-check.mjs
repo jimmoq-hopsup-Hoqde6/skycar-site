@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
+import { createHash } from 'node:crypto';
+import { coverageRoute } from './support/coverage-fixture.mjs';
+import { savePhotoChecks } from '../../src/server/quoting/photo-checks.ts';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const mark = (ring, extra = {}) => ({ ring, kind: 'scratch', size: '5_to_15cm', paint: 'surface_only', place: 'flat', sure: true, similar: { jobs: 0, low_cents: null, high_cents: null }, ...extra });
@@ -72,6 +75,36 @@ try {
   await page.getByRole('heading', { name: 'Damage we found in your photos' }).waitFor();
   assert.equal(await page.locator('.ringed').count(), 1, 'only photos with damage found are shown again');
   if (process.env.EVIDENCE) await page.screenshot({ path: `${process.env.EVIDENCE}-estimate.png`, fullPage: true });
+
+  // The check goes with the request, tied to the exact photo that was checked.
+  const coverage = coverageRoute(); await page.route(coverage.pattern, coverage.handler);
+  let sent;
+  await page.route('**/api/v1/care/guest-requests', async route => {
+    const request = route.request();
+    const data = await new Response(request.postDataBuffer(), { headers: { 'content-type': request.headers()['content-type'] } }).formData();
+    sent = { details: JSON.parse(data.get('details')), photos: await Promise.all(data.getAll('photos').map(async file => Buffer.from(await file.arrayBuffer()))) };
+    return route.fulfill({ status: 201, json: { data: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', stage: 'request_received', created_at: new Date().toISOString() } } });
+  });
+  await page.getByRole('button', { name: 'Send to technicians' }).click();
+  await page.getByRole('button', { name: 'Remove photo 3' }).waitFor();
+  await page.getByLabel('Your car', { exact: true }).fill('Synthetic Mazda 3 2020');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByLabel('Suburb', { exact: true }).fill('Adelaide');
+  await page.getByLabel('Postcode', { exact: true }).fill('5000');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Synthetic Tester');
+  await page.getByLabel('Email', { exact: true }).fill('photo-check@example.com');
+  await page.getByLabel('Phone', { exact: true }).fill('0400000000');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Send my request', exact: true }).click();
+  await page.getByRole('heading', { name: 'Request received.', exact: true }).waitFor();
+  const saved = [];
+  await savePhotoChecks({
+    db: { from: () => ({ upsert: async rows => { saved.push(...rows); return { error: null }; } }) }, requestId: 'synthetic', secret: 'test-key', seals: sent.details.photo_checks,
+    photos: sent.photos.map(bytes => ({ hash: createHash('sha256').update(bytes).digest('hex') })),
+  });
+  assert.equal(sent.details.photo_checks.length, 1);
+  assert.equal(saved.length > 0 && saved[0].slot, 1); assert.equal(saved[0].panel, 'front-right-bumper'); assert.equal(saved[0].marks[0].similar.high_cents, 50000);
   assert.deepEqual(errors, []);
   assert.match(await (await fetch(`${on.origin}/privacy`)).text(), /Anthropic/);
 
