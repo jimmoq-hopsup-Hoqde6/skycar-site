@@ -27,6 +27,18 @@ try{
   if(body.action==='confirm_completion'&&failConfirm){failConfirm=false;return route.abort('failed');}
   return route.fulfill({json:{data:result},headers:{'X-Skycar-Account':activeAccount}});
  });
+ // The reported problem (#183): the technician offers a fix visit, the customer accepts it, then checks the car again.
+ let problem={open:null,last:null},loseProblemReply=true;const problemCommands=[];
+ await page.route(/\/api\/v1\/care\/journey\/[^/]+\/problem$/,async route=>{
+  const request=route.request();
+  if(request.method()==='POST'){
+   const body=request.postDataJSON();problemCommands.push({key:request.headers()['idempotency-key'],body});
+   if(body.action==='accept_time')problem={open:{...problem.open,status:'booked'},last:null};
+   if(loseProblemReply){loseProblemReply=false;return route.abort('failed');}
+   return route.fulfill({json:{data:{status:problem.open?.status}},headers:{'X-Skycar-Account':activeAccount}});
+  }
+  return route.fulfill({json:{data:problem},headers:{'X-Skycar-Account':activeAccount}});
+ });
  await page.goto(`${origin}/care/journey/${id}`);await page.getByRole('heading',{name:'How does the completed work look?'}).waitFor();
  await page.getByText(/automatically releases eligible payments/).waitFor();
  assert.equal(await page.getByRole('link',{name:'Review your technician'}).count(),0);
@@ -39,7 +51,14 @@ try{
  reviewState='awaiting_review';issueDetails=undefined;stored.clear();await page.reload();const issue=page.getByLabel('Report an issue privately');await issue.fill('Private paint finish concern that needs review');
  activeAccount=accountB;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.getByRole('heading',{name:'How does the completed work look?'}).waitFor();assert.equal(await issue.inputValue(),'','a replacement account cannot inherit a private issue draft');
  activeAccount=accountA;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await issue.fill('Private concern removed after denied write');postDenial=403;await page.getByRole('button',{name:'Report completion issue'}).click();await page.getByRole('alert').filter({hasText:'Customer access denied'}).waitFor();assert.equal(await page.getByText('Private concern removed after denied write',{exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Check same action'}).count(),0);
- postDenial=0;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.getByRole('heading',{name:'How does the completed work look?'}).waitFor();await issue.fill('  Paint edge needs a closer manual inspection.  ');await page.getByRole('button',{name:'Report completion issue'}).click();await page.getByRole('heading',{name:'Skycar operations review requested'}).waitFor();await page.getByText('Paint edge needs a closer manual inspection.',{exact:true}).waitFor();await page.locator('main').getByText(/No refund or payment change was made automatically/).waitFor();
+ postDenial=0;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.getByRole('heading',{name:'How does the completed work look?'}).waitFor();await issue.fill('  Paint edge needs a closer manual inspection.  ');await page.getByRole('button',{name:'Report completion issue'}).click();await page.getByRole('heading',{name:'You reported a problem'}).waitFor();await page.getByText('Paint edge needs a closer manual inspection.',{exact:true}).waitFor();await page.locator('main').getByText(/Your payment stays held by Skycar/).waitFor();
+ const visit={starts_at:new Date(Date.now()+86400000).toISOString(),ends_at:new Date(Date.now()+93600000).toISOString()};
+ problem={open:{status:'time_offered',details:'Paint edge needs a closer manual inspection.',...visit},last:null};await page.reload();
+ await page.getByRole('heading',{name:'Your technician can come back to fix it'}).waitFor();
+ if(process.env.SKYCAR_SHOTS)await page.screenshot({path:`${process.env.SKYCAR_SHOTS}/fix-offered.png`,fullPage:true});
+ await page.getByRole('button',{name:'Accept this time'}).click();await page.getByRole('button',{name:'Try the same action again'}).click();await page.getByRole('heading',{name:'Your fix visit is booked'}).waitFor();
+ assert.equal(problemCommands.length,2);assert.deepEqual(problemCommands[0],problemCommands[1],'an unconfirmed acceptance repeats the exact key and body');assert.deepEqual(problemCommands[0].body,{action:'accept_time',payload:{starts_at:visit.starts_at}});
+ assert.equal(await page.getByRole('button',{name:'Confirm completed work'}).count(),0,'an open problem can never be confirmed for payout');
  for(const width of [320,390,1440]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
  assert.equal(await page.getByRole('link',{name:'Review your technician'}).count(),0);
  await verifyTechnicianRating(page,origin,id);
