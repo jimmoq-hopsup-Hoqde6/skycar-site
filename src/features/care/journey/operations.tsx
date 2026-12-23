@@ -22,7 +22,7 @@ function readOperations(value:unknown):Operations{
 function dispatchNote(status:NonNullable<Journey['job_dispatch']>,asked:number){
  if(status==='closed')return null;
  if(status==='pending')return 'Skycar is about to send this job to available technicians.';
- if(status==='sent')return `Sent automatically to available technicians. ${asked} can quote now. If too many decline, Skycar asks the next one.`;
+ if(status==='sent')return `Sent automatically to available technicians. ${asked} can quote now. If too many decline or don’t reply within a day, Skycar asks the next one.`;
  return `Only ${asked} available technician${asked===1?'':'s'} found so far. Skycar keeps looking for two weeks. You can also invite someone below.`;
 }
 function localInstant(value:FormDataEntryValue|null){const parsed=new Date(String(value));if(!Number.isFinite(parsed.getTime()))throw new Error('Enter a valid date and time.');return parsed.toISOString();}

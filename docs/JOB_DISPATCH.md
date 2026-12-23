@@ -20,6 +20,8 @@ longest since their last new job.
 - Each technician gets one email with a link to the job (see [NOTIFICATIONS.md](NOTIFICATIONS.md)), and
   the job shows in their list either way.
 - If declines leave fewer than three technicians, the next available ones are asked, back up to four.
+- A technician who hasn't replied within a day no longer counts towards the three, so the next one is asked.
+  They can still quote late.
 - If fewer than three are available, the job stays in line and Skycar tries again every half hour for two
   weeks. The staff page says so on the job.
 - A new postcode sends the job to technicians who cover it.

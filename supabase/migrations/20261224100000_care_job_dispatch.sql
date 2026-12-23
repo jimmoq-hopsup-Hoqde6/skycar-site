@@ -18,7 +18,7 @@ create table public.care_job_dispatches (
   created_at timestamptz not null default clock_timestamp(),
   last_run_at timestamptz
 );
-create index care_job_dispatches_due_idx on public.care_job_dispatches(created_at) where status in ('pending','short');
+create index care_job_dispatches_due_idx on public.care_job_dispatches(created_at) where status <> 'closed';
 alter table public.care_job_dispatches enable row level security;
 revoke all on public.care_job_dispatches from public, anon, authenticated, service_role;
 grant select, update on public.care_job_dispatches to service_role;
@@ -64,7 +64,8 @@ language sql stable security invoker set search_path = '' as $$
 $$;
 
 -- Invites technicians for one request, up to four at a time. Safe to call again: it only fills gaps, never
--- asks the same technician twice, and does nothing once the customer has chosen.
+-- asks the same technician twice, and does nothing once the customer has chosen. A technician who hasn't
+-- replied after a day keeps the job in their list, but no longer counts, so the next one is asked.
 create function public.care_dispatch_job(p_id uuid) returns jsonb
 language plpgsql security invoker set search_path = '' as $$
 declare
@@ -106,10 +107,13 @@ begin
   if journey.state not in ('review','quotes_ready') or journey.expert_id is not null then
     outcome := 'closed';
   else
-    -- Only technicians who can still see the job count: a changed postcode can leave old invitations behind.
+    -- Counts technicians with a current quote, or asked in the last day. They must still be able to see the
+    -- job: a changed postcode can leave old invitations behind.
     select count(*) into asked from public.care_technician_invitations i join public.care_experts e on e.id = i.expert_id
       where i.journey_id = p_id and i.active and e.active and service = any(e.services)
-        and (journey.customer_details->>'postcode') = any(e.postcodes) and e.insurance_valid_until >= today;
+        and (journey.customer_details->>'postcode') = any(e.postcodes) and e.insurance_valid_until >= today
+        and (i.updated_at > clock_timestamp() - interval '1 day' or exists (select 1 from public.care_reviewed_quotes q
+          where q.journey_id = p_id and q.expert_id = i.expert_id and q.status = 'issued' and q.expires_at > clock_timestamp()));
     if asked < enough then
       -- The rules for a manual invitation, plus published hours in the next two weeks: a technician
       -- without them cannot offer a time.
@@ -146,8 +150,8 @@ begin
   return jsonb_build_object('status', outcome, 'asked', asked, 'added', added);
 end $$;
 
--- Requests to try again: a run that never happened (after two minutes), or too few technicians (every
--- half hour, for two weeks).
+-- Requests to try again, for two weeks: a run that never happened (after two minutes), too few technicians
+-- (every half hour), or, since the last run, a technician's day to reply has passed or a quote has expired.
 create function public.care_due_job_dispatches(p_limit integer) returns setof uuid
 language plpgsql stable security invoker set search_path = '' as $$
 begin
@@ -156,7 +160,12 @@ begin
   return query select d.request_id from public.care_job_dispatches d
     where d.created_at > clock_timestamp() - interval '14 days' and (
       (d.status = 'pending' and coalesce(d.last_run_at, d.created_at) < clock_timestamp() - interval '2 minutes') or
-      (d.status = 'short' and d.last_run_at < clock_timestamp() - interval '30 minutes'))
+      (d.status = 'short' and d.last_run_at < clock_timestamp() - interval '30 minutes') or
+      (d.status = 'sent' and (
+        exists (select 1 from public.care_technician_invitations i where i.journey_id = d.request_id and i.active
+          and i.updated_at + interval '1 day' > d.last_run_at and i.updated_at + interval '1 day' <= clock_timestamp())
+        or exists (select 1 from public.care_reviewed_quotes q where q.journey_id = d.request_id and q.status = 'issued'
+          and q.expires_at > d.last_run_at and q.expires_at <= clock_timestamp()))))
     order by coalesce(d.last_run_at, d.created_at), d.request_id limit p_limit;
 end $$;
 

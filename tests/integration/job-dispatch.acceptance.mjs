@@ -98,6 +98,27 @@ export async function verifyJobDispatch({ sql, quote, result }) {
   sql(command(byId[gone], 'decline', first));
   assert.equal(emails(first).find(e => e.email !== null && e.email === byId[gone].email), undefined);
 
+  // ---- No reply within a day: the next technician is asked, and the quiet ones can still quote. ----
+  const quiet = guest();
+  dispatch(quiet);
+  const silent = invited(quiet);
+  const age = (id, experts, hours) => sql(`update public.care_technician_invitations set updated_at=clock_timestamp()-interval '${hours} hours' where journey_id=${q(id)} and expert_id in (${experts.map(q)})`);
+  const lastRun = (id, hours) => sql(`update public.care_job_dispatches set last_run_at=clock_timestamp()-interval '${hours} hours' where request_id=${q(id)}`);
+  const price = `jsonb_build_object('scope_summary','Repair the bumper scratch','total_price_cents',45000,'expires_at',to_jsonb(${tomorrowAt(8)}),'starts_at',to_jsonb(${tomorrowAt(9)}),'ends_at',to_jsonb(${tomorrowAt(12)}))`;
+  sql(command(byId[silent[0]], 'quote', quiet, price));
+  age(quiet, silent, 23); lastRun(quiet, 23);
+  assert.ok(!due().includes(quiet), 'they have a full day');
+  assert.equal(dispatch(quiet).added, 0);
+  age(quiet, silent, 25); lastRun(quiet, 25);
+  assert.ok(due().includes(quiet));
+  assert.deepEqual(dispatch(quiet), { status: 'sent', asked: 3, added: 2 }, 'the one who quoted counts; both remaining technicians are asked');
+  assert.ok(!due().includes(quiet), 'not again until something else changes');
+  assert.equal(invited(quiet).length, 6);
+  sql(command(byId[silent[1]], 'quote', quiet, price));
+  sql(`update public.care_reviewed_quotes set expires_at=clock_timestamp()-interval '1 minute' where journey_id=${q(quiet)} and expert_id=${q(silent[0])}`);
+  lastRun(quiet, 1);
+  assert.ok(due().includes(quiet), 'an expired quote leaves a gap too');
+
   // ---- Preferred time: someone open this week comes before someone who isn't. ----
   const later = closedDays.slice(0, 6);
   const busyNow = technician('dispatch-busy-now', { postcodes: [AWAY], hours: JSON.stringify({ ...JSON.parse(OPEN_WEEK), exceptions: later }) });
