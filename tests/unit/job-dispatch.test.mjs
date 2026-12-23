@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { dispatchJobs } from '../../src/server/care/job-dispatch.mjs';
+import { groupQuotes } from '../../src/domain/care/quote-groups.mjs';
+import { jobNeeds } from '../../src/domain/care/job-types.mjs';
+import { createJobTypesHandlers } from '../../src/server/technician/job-types-http.mjs';
+import { pickRequestPhotos } from '../../src/features/quoting/photo-handoff.ts';
+
+function fakeDb({ due = [], broken = [] } = {}) {
+  const ran = [];
+  return { ran, rpc: async (name, args) => {
+    if (name === 'care_due_job_dispatches') return due instanceof Error ? { data: null, error: due } : { data: due, error: null };
+    ran.push(args.p_id);
+    return broken.includes(args.p_id) ? { data: null, error: { code: '42883' } } : { data: { status: 'sent', asked: 4, added: 4 }, error: null };
+  } };
+}
+
+test('a new job is sent first, then any still waiting, each once', async () => {
+  const db = fakeDb({ due: ['old', 'new'] });
+  assert.deepEqual(await dispatchJobs({ db, id: 'new' }), { ran: 2, invited: 8, failed: 0 });
+  assert.deepEqual(db.ran, ['new', 'old']);
+});
+
+test('a failure never throws and never stops the other jobs', async t => {
+  t.mock.method(console, 'error', () => {});
+  const db = fakeDb({ due: ['bad', 'good'], broken: ['bad'] });
+  assert.deepEqual(await dispatchJobs({ db }), { ran: 1, invited: 4, failed: 1 });
+  assert.equal((await dispatchJobs({ db: fakeDb({ due: new Error('missing') }), id: 'x' })).ran, 1);
+});
+
+test('request photos cover every damaged area before repeating one', () => {
+  assert.deepEqual(pickRequestPhotos([['a1', 'a2', 'a3'], ['b1']]), ['a1', 'b1', 'a2']);
+  assert.deepEqual(pickRequestPhotos([['a1'], ['b1'], ['c1'], ['d1']]), ['a1', 'b1', 'c1']);
+  assert.deepEqual(pickRequestPhotos([]), []);
+});
+
+test('what the damage needs decides who is asked', async () => {
+  const area = (damage, ...parts) => ({ damage, parts });
+  assert.deepEqual(jobNeeds([area('dent', 'bonnet')]), ['pdr']);
+  assert.deepEqual(jobNeeds([area('scratch', 'front-whole'), area('scratch', 'left-guard')]), ['paint']);
+  assert.deepEqual(jobNeeds([area('unsure', 'left-front-door')]), ['dent']);
+  assert.deepEqual(jobNeeds([area('dent', 'roof'), area('scratch', 'left-front-rim'), area('scratch', 'boot')]), ['paint', 'pdr', 'wheels']);
+  const calls = [];
+  await dispatchJobs({ db: { rpc: async (name, args) => { calls.push([name, args]); return { data: name === 'care_due_job_dispatches' ? [] : { added: 0 }, error: null }; } }, id: 'x', needs: ['pdr'] });
+  assert.deepEqual(calls[0], ['care_dispatch_job', { p_id: 'x', p_needs: ['pdr'] }]);
+});
+
+test('three members at most are preferred, and no quote is dropped', () => {
+  const quotes = [1, 2, 3, 4, 5, 6].map(id => ({ id, member: id !== 2 }));
+  const { members, others } = groupQuotes(quotes);
+  assert.deepEqual(members.map(q => q.id), [1, 3, 4]);
+  assert.deepEqual(others.map(q => q.id), [2, 5, 6]);
+  assert.deepEqual(groupQuotes([{ id: 1 }]), { members: [], others: [{ id: 1 }] });
+});
+
+test('a technician saves only known job types, from Skycar', async () => {
+  const saved = [], account = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const handlers = createJobTypesHandlers({
+    read: async () => ({ account, data: { services: ['repair'], job_types: null } }),
+    save: async (types, who) => { saved.push([types, who]); return { account, data: { services: ['repair'], job_types: types } }; },
+  }, { logger: { info() {}, error() {} }, origin: { appOrigin: 'https://skycar.test', environment: 'staging' } });
+  const put = (body, headers = {}) => handlers.save(new Request('https://skycar.test/api/v1/technician/job-types', { method: 'PUT', body: JSON.stringify(body),
+    headers: { origin: 'https://skycar.test', 'content-type': 'application/json', 'x-skycar-account': account, ...headers } }));
+  assert.equal((await put({ job_types: ['paint'] })).status, 200);
+  assert.equal((await put({ job_types: ['paint'] }, { origin: 'https://elsewhere.test' })).status, 403);
+  for (const bad of [{ job_types: [] }, { job_types: ['welding'] }, { job_types: ['paint', 'paint'] }, { job_types: ['paint'], extra: 1 }, null]) assert.equal((await put(bad)).status, 400);
+  assert.deepEqual(saved, [[['paint'], account]]);
+  const read = await handlers.read(new Request('https://skycar.test/api/v1/technician/job-types'));
+  assert.equal(read.headers.get('x-skycar-account'), account);
+  assert.equal((await read.json()).data.job_types, null);
+});

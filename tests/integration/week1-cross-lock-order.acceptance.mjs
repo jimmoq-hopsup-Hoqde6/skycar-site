@@ -84,7 +84,7 @@ export async function verifyCrossLockOrder({sql, quote, result}) {
    insert into public.care_requests(id,customer_id,vehicle_id,service,description,preferred_window,next_update_at,escalation_minutes)
     values(${quote(f.id)},${quote(f.customer)},${quote(f.vehicle)},'repair','Synthetic cross lock order','flexible',clock_timestamp()+interval '1 hour',30);
    insert into public.care_journeys(id,account_request_id,customer_details,state,expert_id,starts_at,ends_at)
-    values(${quote(f.id)},${quote(f.id)},'{"postcode":"5000"}','booking_requested',${quote(f.expert)},${tomorrowAt(10)},${tomorrowAt(11)});
+    values(${quote(f.id)},${quote(f.id)},'{"name":"Synthetic Owner","phone":"0400000000","postcode":"5000"}','booking_requested',${quote(f.expert)},${tomorrowAt(10)},${tomorrowAt(11)});
    insert into public.care_reviewed_quotes(id,journey_id,expert_id,expert_name,expert_description,scope_summary,total_price_cents,status,expires_at,starts_at,ends_at)
     values(${quote(f.quoteId)},${quote(f.id)},${quote(f.expert)},'Cross lock technician','Synthetic isolated expert','Synthetic repair',10000,'selected',clock_timestamp()+interval '1 hour',${tomorrowAt(10)},${tomorrowAt(11)});
    update public.care_journeys set selected_quote_id=${quote(f.quoteId)} where id=${quote(f.id)};`);

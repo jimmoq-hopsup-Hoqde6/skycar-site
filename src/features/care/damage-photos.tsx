@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- Local blob previews are never sent to the image optimizer. */
 import { useEffect, useRef, useState } from 'react';
+import { preparePhoto } from './prepare-photo';
 
 function PhotoPreview({file,label}: {file: File; label: string}) {
   const image = useRef<HTMLImageElement>(null);
@@ -28,19 +29,7 @@ export function DamagePhotos({purpose='damage',files,disabled,onChange,onProcess
       const next: File[] = [];
       for (const file of selected) {
         if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 15_000_000) throw new Error('Use JPEG, PNG or WebP photos under 15 MB. Export HEIC photos as JPEG first.');
-        const bitmap = await createImageBitmap(file);
-        try {
-          if (bitmap.width * bitmap.height > 60_000_000) throw new Error('This photo is too large. Choose a smaller copy.');
-          const scale = Math.min(1,1200 / Math.max(bitmap.width,bitmap.height));
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1,Math.round(bitmap.width*scale)); canvas.height = Math.max(1,Math.round(bitmap.height*scale));
-          const context = canvas.getContext('2d');
-          if (!context) throw new Error('Could not prepare this photo. Try another image.');
-          context.fillStyle = '#fff'; context.fillRect(0,0,canvas.width,canvas.height); context.drawImage(bitmap,0,0,canvas.width,canvas.height);
-          const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve,'image/jpeg',0.78));
-          if (!blob || blob.size < 128 || blob.size > 900_000) throw new Error('Could not prepare this photo. Try a smaller image.');
-          next.push(new File([blob],`${purpose}-${files.length+next.length+1}.jpg`,{type:'image/jpeg'}));
-        } finally { bitmap.close(); }
+        next.push(await preparePhoto(file,`${purpose}-${files.length+next.length+1}.jpg`));
       }
       if (active.current) onChange([...files,...next]);
     } catch (caught) { if (active.current) setError(caught instanceof Error ? caught.message : 'Could not read this photo. Please try another.'); }

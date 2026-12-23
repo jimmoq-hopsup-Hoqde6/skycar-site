@@ -32,6 +32,7 @@ import { verifyJourneyEmailOutbox } from "./journey-email-outbox.acceptance.mjs"
 import { verifyCareQuotePricing } from "./care-quote-pricing.acceptance.mjs";
 import { verifyCarePayments } from "./care-payments.acceptance.mjs";
 import { verifyTechnicianReviews } from "./technician-reviews.acceptance.mjs";
+import { verifyJobDispatch } from "./job-dispatch.acceptance.mjs";
 import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
 import { verifyTechnicianProfiles } from "./technician-profiles.acceptance.mjs";
 import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
@@ -161,6 +162,7 @@ before(() => {
     '20261223090000_care_request_estimates.sql',
     '20261223110000_care_technician_profiles.sql',
     '20261224090000_care_technician_applications.sql',
+    '20261224100000_care_job_dispatch.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -432,4 +434,8 @@ test('Refunds stay pending until Stripe confirms them, dashboard refunds are rec
 
 test('Technicians apply from a confirmed account and only staff approval grants access (20261224090000)', async () => {
   await verifyTechnicianApplications({ sql, auth, quote, result, garageCreate, carePayload });
+});
+
+test('New requests go to every matching technician; staff set who is an exclusive member (20261224100000)', async () => {
+  await verifyJobDispatch({ sql, quote, result });
 });

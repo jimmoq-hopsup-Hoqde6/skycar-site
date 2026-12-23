@@ -27,7 +27,7 @@ const errors: Record<string,[number,string]> = {
  // 20261115100000: update_details re-checks the service area with the same codes as submit.
  OUT_OF_AREA:[422,'Skycar does not cover that postcode yet. Your service details were not changed.'],
  COVERAGE_UNAVAILABLE:[503,"We can't check your service area right now. Your service details were not changed. Please try again in a moment."],
- DETAILS_REQUIRED:[409,'The customer must save a service postcode before a technician is invited.'],
+ DETAILS_REQUIRED:[409,'A contact name, phone and service postcode are needed first. Save the service details, then try again.'],
  PAYLOAD_TOO_LARGE:[413,'Choose up to three smaller photos.'],
  RATE_LIMITED:[429,'Too many photo uploads. Wait a little, then retry the same photos.'],
  UNAVAILABLE:[503,'We could not confirm the result. Retry the same action safely.'],

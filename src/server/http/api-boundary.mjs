@@ -19,6 +19,7 @@ export const API_ROUTE_TEMPLATES = Object.freeze({
   garageVehiclePhoto: '/api/v1/garage/vehicles/[vehicleId]/photo',
   technicianApplication: '/api/v1/technician/application',
   technicianAvailability: '/api/v1/technician/availability',
+  technicianJobTypes: '/api/v1/technician/job-types',
   technicianJobs: '/api/v1/technician/jobs',
   technicianJob: '/api/v1/technician/jobs/[jobId]',
   technicianCompletionPhotos: '/api/v1/technician/jobs/[jobId]/completion-photos',

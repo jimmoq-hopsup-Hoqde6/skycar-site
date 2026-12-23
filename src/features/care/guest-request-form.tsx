@@ -7,7 +7,9 @@ import { checkCoverage, isPostcodeShape, normalisePostcode, type CoverageOutcome
 import { guestReceipt } from '@/domain/care/guest.mjs';
 import type { SupportContact } from '@/domain/care/support-contact';
 import { CoverageConfirmed, CoverageNotice, CoveragePostcodeError } from './coverage-notice';
+import { heldPhotos, holdPhotos } from '../quoting/photo-handoff';
 import { DamagePhotos } from './damage-photos';
+import { preparePhoto } from './prepare-photo';
 import { AppIcon } from '@/components/app-icon';
 import './request-form.css';
 import './guest-request-form.css';
@@ -34,7 +36,27 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
   const [step, setStep] = useState(0);
   const [photos,setPhotos] = useState<File[]>([]);
   const [preparing,setPreparing] = useState(false);
+  const [photoNote,setPhotoNote] = useState('');
   const [summary,setSummary] = useState<Record<string,string>>({});
+  // The photos taken on the quote screen come along, so the customer never adds them twice.
+  useEffect(() => {
+    if (!fromQuote) return;
+    let current = true, taken = 0;
+    try { taken = Number(JSON.parse(sessionStorage.getItem(QUOTE_HANDOFF_KEY) ?? 'null')?.photos) || 0; } catch { /* nothing to compare with */ }
+    void (async () => {
+      const held = heldPhotos(), ready: File[] = [];
+      if (held.length) setPreparing(true);
+      for (const photo of held) {
+        try { ready.push(await preparePhoto(photo, `damage-${ready.length + 1}.jpg`)); } catch { /* counted in the note below */ }
+        if (!current) return;
+      }
+      if (held.length) { setPhotos(ready); setPreparing(false); }
+      if (taken > 0 && !ready.length) setPhotoNote('Your photos from the quote screen couldn’t be brought across. Please add them again so technicians can see the damage.');
+      else if (ready.length < held.length) setPhotoNote('Some of your photos couldn’t be brought across. Check the ones below and add any that are missing.');
+      else if (ready.length < taken) setPhotoNote(`A request holds ${ready.length} photos, so we chose ${ready.length} of your ${taken}. Remove one to swap it for another.`);
+    })();
+    return () => { current = false; };
+  }, [fromQuote]);
   const [service, setService] = useState(initialService);
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
@@ -141,7 +163,7 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
           : typeof result.error?.message === 'string' ? result.error.message : 'Your request has not been confirmed.');
         return;
       }
-      setReceipt(guestReceipt(result.data)); attempt.current = null; setUncertain(false);
+      setReceipt(guestReceipt(result.data)); holdPhotos([]); attempt.current = null; setUncertain(false);
     } catch {
       setUncertain(true); setMessage('We could not confirm whether your request was saved. Retry the same request to check it safely.');
     } finally { sending.current = false; setBusy(false); }
@@ -157,7 +179,7 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
         <div className="guest-service-options">{(['repair', 'cleaning'] as const).map(value => <label key={value} className="guest-service-choice"><input type="radio" name="service" value={value} checked={service === value} onChange={() => { serviceNow.current = value; setService(value); clearArea(); }}/><AppIcon name={value === 'repair' ? 'garage' : 'care'}/><strong>{value === 'repair' ? 'Repair' : 'Cleaning'}</strong><span>{value === 'repair' ? 'Scratches & dents' : 'Detail & refresh'}</span><span className="guest-choice-check"><AppIcon name="check"/></span></label>)}</div>
         <div className="booking-vehicle-choice"><div><p className="eyebrow">CHOOSE YOUR CAR</p><strong>Enter your car below</strong><span>Get started without an account</span></div><Link href="/care/request/garage"><AppIcon name="garage"/><strong>Choose from Garage</strong><span>Use a saved vehicle · sign-in required</span></Link></div><label className="care-field">Your car<input name="vehicle" required minLength={3} maxLength={160} placeholder="Make, model and year" autoComplete="off"/></label>
         <label className="care-field">What would you like done?<textarea ref={description} name="description" required minLength={10} maxLength={2000} rows={4} placeholder={service === 'repair' ? 'e.g. A scratch on the rear bumper and a small dent on the door.' : 'e.g. A full interior clean and an exterior detail.'}/></label>
-        <DamagePhotos files={photos} disabled={busy || uncertain} onChange={setPhotos} onProcessing={setPreparing}/><label className="care-field">When suits you?<select name="preferred_window" defaultValue="flexible"><option value="flexible">I’m flexible</option><option value="one_to_two_business_days">Within 1–2 business days</option><option value="seven_to_fourteen_days">Within 7–14 days</option></select></label><p className="care-help">Your preferred timing helps us review the request in Australia/Adelaide. It isn’t a reserved appointment.</p>
+        {photoNote && <p className="care-help" role="status">{photoNote}</p>}<DamagePhotos files={photos} disabled={busy || uncertain || preparing} onChange={setPhotos} onProcessing={setPreparing}/><label className="care-field">When suits you?<select name="preferred_window" defaultValue="flexible"><option value="flexible">I’m flexible</option><option value="one_to_two_business_days">Within 1–2 business days</option><option value="seven_to_fourteen_days">Within 7–14 days</option></select></label><p className="care-help">Your preferred timing helps us review the request in Australia/Adelaide. It isn’t a reserved appointment.</p>
       </fieldset>
       <fieldset data-step="1" hidden={step !== 1} disabled={busy || uncertain || checking}><legend className="sr-only">Service area</legend><label className="care-field">Suburb<input name="suburb" required minLength={2} maxLength={100} placeholder="Your service suburb" autoComplete="address-level2"/></label><label className="care-field">Postcode<input ref={postcodeInput} name="postcode" required pattern="[0-9]{4}" maxLength={4} inputMode="numeric" placeholder="4-digit postcode" autoComplete="postal-code" onChange={clearArea} aria-invalid={postcodeError} aria-describedby={postcodeError ? 'guest-postcode-error' : undefined}/></label>{postcodeError && <CoveragePostcodeError id="guest-postcode-error"/>}{coverage && step === 1 && <CoverageNotice outcome={coverage} contact={supportContact} busy={checking} onRetry={() => void gateArea()} onChangePostcode={() => postcodeInput.current?.focus()}/>}<div className="guest-trust-note"><AppIcon name="shield"/><p>We’ll confirm coverage before arranging your service.</p></div></fieldset>
       <fieldset data-step="2" hidden={step !== 2} disabled={busy || uncertain}><legend className="sr-only">Contact details</legend><section className="booking-summary" aria-label="Request summary"><p className="eyebrow">YOUR REQUEST AT A GLANCE</p><strong>{summary.vehicle}</strong><p>{service === "repair" ? "Repair" : "Cleaning"} · {summary.suburb} {summary.postcode} · {photos.length} photo{photos.length !== 1 ? "s" : ""}</p><p>{summary.description}</p><p>{windowLabels[summary.preferred_window] ?? 'Preferred timing recorded'} · Australia/Adelaide</p><p className="care-help">This preference is not a confirmed appointment.</p>{areaStatus && <CoverageConfirmed postcode={areaStatus.postcode}/>}<button type="button" onClick={() => moveTo(0)}>Edit car and details</button></section><label className="care-field">Name<input name="name" required minLength={2} maxLength={100} autoComplete="name" placeholder="Your name"/></label><label className="care-field">Email<input type="email" name="email" required maxLength={254} autoComplete="email" placeholder="you@example.com"/></label><label className="care-field">Phone<input type="tel" name="phone" required minLength={8} maxLength={24} autoComplete="tel" placeholder="Your contact number"/></label><label className="guest-consent"><input type="checkbox" name="consent" required/> I agree that Skycar may contact me about this service request.</label><div className="guest-trust-note"><AppIcon name="shield"/><p>Saved privately with your request. Submitting does not create an account. Our <a href="/terms" target="_blank">terms</a> and <a href="/privacy" target="_blank">privacy page</a> apply.</p></div></fieldset>

@@ -129,6 +129,25 @@
   font-weight: 500;
   letter-spacing: -0.03em;
 }
+.journey-quote-group + .journey-quote-group {
+  margin-top: 32px;
+}
+.journey-quote-group > h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+.journey-shell .journey-quote-group > summary {
+  min-height: 48px;
+  padding: 13px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.journey-quote-group > .journey-quote-grid {
+  margin-top: 14px;
+}
 .journey-quote-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
