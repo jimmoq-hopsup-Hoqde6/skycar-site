@@ -64,6 +64,17 @@
 .quote-screen .cam-record img{width:48px;height:40px;object-fit:cover;border-radius:5px}
 .quote-screen .cam-record span{flex:1}
 .quote-screen .cam-record button,.quote-screen .add-mark{font:inherit;font-size:12px;color:inherit;background:transparent;border:0;text-decoration:underline;min-height:44px;padding:0}
+.quote-screen .scan-notice{font-size:12px}
+.quote-screen .photo-check{margin:8px 0 14px}
+.quote-screen .photo-check p{font-size:13px;margin:6px 0 0}
+.quote-screen .ringed{position:relative;border-radius:10px;overflow:hidden}
+.quote-screen .ringed img{display:block;width:100%;height:auto}
+.quote-screen .ringed svg{position:absolute;inset:0;width:100%;height:100%}
+.quote-screen .ringed ellipse{fill:none;vector-effect:non-scaling-stroke}
+.quote-screen .ringed .ring-edge{stroke:#0b1c28;stroke-width:6px;opacity:.55}
+.quote-screen .ringed .ring{stroke:#ffd43b;stroke-width:3px}
+.quote-screen .ringed .ring[data-sure="no"]{stroke-dasharray:7 5}
+.quote-screen .ringed-photos h2{font-size:15px}
 .quote-screen .damage-list{border-top:1px solid light-dark(#d2dde4,#3b5264);border-bottom:1px solid light-dark(#d2dde4,#3b5264);padding:10px 0;margin:8px 0 12px}
 .quote-screen .damage-list h2{font-size:15px}
 .quote-screen .damage-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px}

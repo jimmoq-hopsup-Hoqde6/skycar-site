@@ -38,9 +38,7 @@ without changing the app, as long as this contract stays the same.
 
 1–12 areas. The same panel can appear twice when the customer marks two separate marks on it.
 
-**Not sent:** photos, customer name, phone, email, address, number plate or vehicle. Photos stay on the
-customer's device on this screen. Sending photos to the service is a later step and must go through
-private storage with short-lived links (see #204 and the handoff in `docs/ai-quoting/`).
+**Not sent with an estimate:** photos, customer name, phone, email, address, number plate or vehicle.
 
 ## Response: service → app
 
@@ -87,6 +85,44 @@ included". Example: a door the service prices at A$600–700 shows the customer 
 
 The app labels every figure as a **preliminary estimate**. Technicians confirm it or send their own price
 with a reason, and a technician always confirms the final price.
+
+## Photo check: ringing the damage
+
+Off unless the app has `QUOTING_PHOTO_SCAN=on`. When it is on, each photo a customer adds on the quote screen is checked
+straight away and the damage is ringed on it. The customer can carry on without waiting, and nothing depends on the answer.
+
+```
+Customer's phone ──► Skycar app  POST /api/v1/quoting/photo-scans?panel=…  ──► service  POST {QUOTING_SERVICE_URL}/v1/photos/scan
+ (shrinks the photo,       (one JPEG, up to 1 MB)                                  { "panel": "left-guard", "image": "<base64 JPEG>" }
+  drops hidden details)
+```
+
+```json
+{
+  "status": "found",
+  "retake_reason": null,
+  "marks": [{
+    "ring": { "cx": 0.42, "cy": 0.55, "rx": 0.12, "ry": 0.08 },
+    "kind": "scratch", "size": "5_to_15cm", "paint": "surface_only", "place": "flat", "sure": true,
+    "similar": { "jobs": 4, "low_cents": 38000, "high_cents": 50000 }
+  }],
+  "scan_version": "scan-2026-12-a", "library_version": "…", "scan_id": "scan_…"
+}
+```
+
+| Field | Rules |
+| --- | --- |
+| `status` | `found` (1–5 marks), `none_found`, or `retake` with a `retake_reason`: `too_blurry`, `too_dark`, `too_far` or `wrong_subject`. |
+| `ring` | An oval, as shares of the upright photo: `cx` and `rx` of its width, `cy` and `ry` of its height. |
+| `sure` | `false` draws a dashed ring and says "might be". |
+| `similar` | Past jobs with similar damage. Prices are the technician's price before GST. The app shows customers only how many jobs there are. |
+
+**The photo is passed on, not stored.** Neither the app nor the service saves or logs it, so there is no storage link to
+protect. The service sends it to Anthropic, which may keep it for up to 30 days. The customer is told this before adding a
+photo, and the privacy page says so while the check is on. No name, contact details or location go with it.
+
+A failure, a timeout (50 s) or an answer that breaks these rules shows a short note and changes nothing else. Results are not
+saved with the job yet, so technicians don't see the rings.
 
 ## After the customer sends the job (#203)
 
