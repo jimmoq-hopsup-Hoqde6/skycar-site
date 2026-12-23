@@ -20,7 +20,7 @@ Refunds, Checkout and the Stripe checks use `amount_cents`, so they only ever de
 - `care_credit_summary(booking)` is what the customer sees.
 - A voucher keeps whatever a booking didn't use. `care_credit_available(credit, booking)` says what is left.
 - If credit is taken off while a checkout is open, that checkout's lower amount is refused.
-- The card pays at least 50 cents, the smallest amount Stripe takes. A booking paid entirely with a voucher isn't
-  built here.
+- The card pays at least 50 cents, the smallest amount Stripe takes. A booking paid entirely with a voucher is part of the
+  gift voucher work, not built here.
 - A payout is a transfer from the card charge, so it can't be larger than the charge. Referral credit can't cause that,
   because it needs a job of at least $200. Vouchers can, and must handle it before they are switched on.

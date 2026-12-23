@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-// 20261229100000_care_credits.sql and 20261229110000_care_referrals.sql. Disposable database only.
+// 20270104080000_care_credits.sql and 20270105090000_care_referrals.sql. Disposable database only.
 export async function verifyCreditsAndReferrals({ sql, quote, result }) {
   const q = value => `${quote(value)}::uuid`;
   const service = statement => `begin;set local role service_role;${statement};commit;`;
@@ -81,7 +81,8 @@ export async function verifyCreditsAndReferrals({ sql, quote, result }) {
   // ---- A new friend gets $20 off, typed any way; the reward waits for the finished work. ----
   const friend = booking({ email: 'friend@skycar.example', phone: '0411 111 111' });
   reject(enter(friend, 'NOTACODE'), 'REFERRAL_CODE_UNKNOWN');
-  reject(enter(friend, null ?? ''), 'REFERRAL_CODE_UNKNOWN');
+  reject(enter(friend, ''), 'REFERRAL_CODE_UNKNOWN');
+  reject(enter(booking({ total: 19999 }), code), 'REFERRAL_TOO_SMALL');
   call(enter(friend, ` ${code.slice(0, 4).toLowerCase()}-${code.slice(4)} `));
   call(enter(friend, code));
   assert.deepEqual(summary(friend), [40000, 38000, 'referral_friend:2000']);

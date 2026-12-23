@@ -172,8 +172,8 @@ before(() => {
     '20261225100000_care_memberships.sql',
     '20261225110000_care_work_problems.sql',
     '20261226090000_care_request_photo_checks.sql',
-    '20261229100000_care_credits.sql',
-    '20261229110000_care_referrals.sql',
+    '20270104080000_care_credits.sql',
+    '20270105090000_care_referrals.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -464,6 +464,6 @@ test('A reported problem goes to a fix visit, then to staff, and only the custom
   verifyWorkProblems({ sql, quote });
 });
 
-test('Referral rewards and vouchers come off the card payment once, and a refund gives them back (20261229100000, 20261229110000)', async () => {
+test('Referral rewards and vouchers come off the card payment once, and a refund gives them back (20270104080000, 20270105090000)', async () => {
   await verifyCreditsAndReferrals({ sql, quote, result });
 });

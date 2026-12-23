@@ -28,7 +28,8 @@ its own address, such as `app.skycar.au`.
 
 ## Can wait
 
-Reminders, push notifications, live tracking, switching on [car lookup](VEHICLE_LOOKUP.md), service book, rewards, favourites, fleet, community and
+Reminders, push notifications, live tracking, switching on [car lookup](VEHICLE_LOOKUP.md) or
+[referral rewards](REFERRALS.md), service book, favourites, fleet, community and
 the full admin panel.
 
 ## Watching it
