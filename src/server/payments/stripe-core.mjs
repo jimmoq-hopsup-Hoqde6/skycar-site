@@ -129,3 +129,16 @@ export function refundActivityPaymentIntent(object) {
   const intent = typeof object.payment_intent === 'string' ? object.payment_intent : object.payment_intent?.id;
   return /^pi_[A-Za-z0-9]{1,250}$/.test(intent ?? '') ? intent : null;
 }
+
+// What to log when Stripe refuses a request. Never the parameters sent; ids are left out of the path, and
+// emails and keys out of Stripe's own explanation.
+const shortText = (value, max) => (typeof value === 'string' && value ? value.slice(0, max) : null);
+export function stripeFailureLog({ method, path, status, requestId, body }) {
+  const error = body && typeof body === 'object' && body.error && typeof body.error === 'object' ? body.error : {};
+  const reason = typeof error.message === 'string'
+    ? error.message.replace(/[^\s@]+@[^\s@]+/g, '[email]').replace(/\b(?:sk|rk|pk|whsec)_[^\s,;]+/g, '[key]') : null;
+  return {
+    event: 'stripe_request_failed', method, path: path.split('/').map(part => (/^[a-z]+(_[a-z]+)*$/.test(part) ? part : ':id')).join('/'),
+    status, type: shortText(error.type, 60), code: shortText(error.code, 80), reason: shortText(reason, 300), stripe_request_id: shortText(requestId, 80),
+  };
+}

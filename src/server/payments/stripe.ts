@@ -1,7 +1,7 @@
 import 'server-only';
 // Minimal Stripe REST client for Care checkout (#54). Server only: uses STRIPE_SECRET_KEY.
 import { getPublicEnvironment } from '@/server/env';
-import { careCheckoutParams, stripeSecretKey, stripeForm, technicianAccountParams, technicianTransferParams } from './stripe-core.mjs';
+import { careCheckoutParams, stripeFailureLog, stripeSecretKey, stripeForm, technicianAccountParams, technicianTransferParams } from './stripe-core.mjs';
 
 export class StripeRequestError extends Error {
   constructor(readonly status: number) { super(`Stripe request failed (${status})`); }
@@ -23,7 +23,13 @@ async function stripe<T>(method: 'GET' | 'POST', path: string, params?: Record<s
     cache: 'no-store',
     signal: AbortSignal.timeout(15000),
   });
-  if (!response.ok) throw new StripeRequestError(response.status);
+  if (!response.ok) {
+    // Callers show a general message, so record why Stripe refused: otherwise a missing Stripe setting is invisible.
+    console.error(JSON.stringify(stripeFailureLog({
+      method, path, status: response.status, requestId: response.headers.get('request-id'), body: await response.json().catch(() => null),
+    })));
+    throw new StripeRequestError(response.status);
+  }
   return response.json() as Promise<T>;
 }
 
