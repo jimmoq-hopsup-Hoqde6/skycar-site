@@ -4,7 +4,7 @@ import 'server-only';
 import { JourneyError } from './http';
 import type { JourneyAccess } from './repository';
 import { createCareCheckoutSession, retrieveCheckoutSession, expireCheckoutSession, createFullRefund, retrieveRefund, listRefunds } from '@/server/payments/stripe';
-import { runRefund, readRefunds, isDefinitiveStripeFailure } from '@/server/care/refund-flow.mjs';
+import { runRefund, runRefundCheck, readRefunds, isDefinitiveStripeFailure } from '@/server/care/refund-flow.mjs';
 import { paidCareCheckout } from '@/server/payments/stripe-core.mjs';
 import { paymentAllowsWorkStart } from '@/domain/care/payment-rules.mjs';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
@@ -82,19 +82,9 @@ async function syncRefunds(db: Db, paymentIntent: string, refunds: SyncRefund[],
   return synced.data as string;
 }
 
-export async function refundCarePayment(db: Db, journeyId: string, actor: string, reason: string) {
-  type Begun = { payment_id: string; stripe_payment_intent_id: string; amount_cents: number; requested_cents: number | null; stripe_refund_id: string | null; attempt_id: string | null; source: string; resumed: boolean };
-  let begun: Begun | undefined;
-  const outcome = await runRefund({
-    begin: async () => {
-      const result = await db.rpc('care_refund_begin', { p_journey: journeyId, p_actor: actor, p_reason: reason });
-      if (result.error) {
-        if (result.error.message === 'TECHNICIAN_PAID' || result.error.message === 'PAYOUT_IN_FLIGHT') throw new JourneyError(result.error.message);
-        rpcError(result.error);
-      }
-      begun = (result.data as Begun[] | null)?.[0];
-      return begun;
-    },
+type Begun = { payment_id: string; stripe_payment_intent_id: string; amount_cents: number; requested_cents: number | null; stripe_refund_id: string | null; attempt_id: string | null; source: string; resumed: boolean };
+function refundDeps(db: Db, journeyId: string) {
+  return {
     createRefund: ({ paymentId, paymentIntent, attemptId }: { paymentId: string; paymentIntent: string; attemptId: string }) => createFullRefund({ paymentId, journeyId, paymentIntent, attemptId }),
     retrieveRefund,
     listRefunds,
@@ -105,10 +95,54 @@ export async function refundCarePayment(db: Db, journeyId: string, actor: string
     },
     sync: (paymentIntent: string, refunds: SyncRefund[], attemptNotCreated: boolean) => syncRefunds(db, paymentIntent, refunds, attemptNotCreated),
     isDefinitiveFailure: isDefinitiveStripeFailure,
-  }).catch((error: unknown) => { if (error instanceof JourneyError) throw error; throw new JourneyError('UNAVAILABLE'); });
+  };
+}
+function refundError(error: unknown): never {
+  if (error instanceof JourneyError) throw error;
+  throw new JourneyError('UNAVAILABLE');
+}
+
+export async function refundCarePayment(db: Db, journeyId: string, actor: string, reason: string) {
+  let begun: Begun | undefined;
+  const outcome = await runRefund({
+    ...refundDeps(db, journeyId),
+    begin: async () => {
+      const result = await db.rpc('care_refund_begin', { p_journey: journeyId, p_actor: actor, p_reason: reason });
+      if (result.error) {
+        if (result.error.message === 'TECHNICIAN_PAID' || result.error.message === 'PAYOUT_IN_FLIGHT') throw new JourneyError(result.error.message);
+        rpcError(result.error);
+      }
+      begun = (result.data as Begun[] | null)?.[0];
+      return begun;
+    },
+  }).catch(refundError);
   if (outcome === 'held' || outcome === 'partial') throw new JourneyError('REFUND_FAILED');
   if (outcome !== 'refunded' && outcome !== 'refunding') throw new JourneyError('UNAVAILABLE');
   return { status: outcome, amount_cents: begun?.requested_cents ?? begun?.amount_cents ?? null };
+}
+
+// Staff "Check refund status". Can only resume the refund already in progress: care_refund_begin refuses to
+// start one without a reason, under the same lock it resumes with, so a page left open after the refund
+// failed can't start another.
+export async function checkCareRefund(db: Db, journeyId: string, actor: string) {
+  const status = await runRefundCheck({
+    ...refundDeps(db, journeyId),
+    resume: async () => {
+      const result = await db.rpc('care_refund_begin', { p_journey: journeyId, p_actor: actor, p_reason: null });
+      if (result.error?.message === 'VALIDATION_FAILED') return null;
+      if (result.error) rpcError(result.error);
+      const row = (result.data as Begun[] | null)?.[0];
+      if (!row) throw new JourneyError('UNAVAILABLE');
+      return row;
+    },
+    currentStatus: async () => {
+      const summary = await db.rpc('care_payment_summary', { p_journey: journeyId });
+      if (summary.error) throw new JourneyError('UNAVAILABLE');
+      return (summary.data as { status: string }[] | null)?.[0]?.status ?? 'not_requested';
+    },
+  }).catch(refundError);
+  if (!['held', 'refunding', 'refunded', 'awaiting_payment', 'not_requested'].includes(status)) throw new JourneyError('UNAVAILABLE');
+  return { status };
 }
 
 // Refund changes reported by Stripe for a payment intent (refund.* and charge.refunded webhooks, including
