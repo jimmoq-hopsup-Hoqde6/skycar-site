@@ -42,7 +42,7 @@ function PriceFields({estimate}:{estimate:JobEstimate|null}){
   try{decision=estimateDecision(estimate,quotePriceCents(price));}catch{/* the price is still being typed */}
   return <>
     <label>Your price before GST (AUD)<input name="total_price" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" placeholder="200.00" value={price} onChange={event=>setPrice(event.currentTarget.value)}/></label>
-    {suggested!==null&&<p className="care-help" role="status">{decision==='changed'?'Your price is outside the AI estimate, so please say why.':decision==='confirmed'?'Your price is within the AI estimate. Sending it confirms the estimate.':'Enter your price.'}</p>}
+    {suggested!==null&&<p className="care-help" role="status">{decision==='changed'?'Your price is outside the AI estimate, so please say why. The customer sees what you write.':decision==='confirmed'?'Your price is within the AI estimate. Sending it confirms the estimate.':'Enter your price.'}</p>}
     {decision==='changed'&&<PriceReason name="estimate_reason"/>}
   </>;
 }

@@ -136,7 +136,8 @@ and depth, and a note that the AI can be wrong. It never fills in or changes a p
   and does not affect the request.
 - Invited technicians see the estimate with its lines, and their price field starts at the middle of the range.
 - A price inside the range is saved as `confirmed`. Outside it, the technician must give a reason, saved as `changed`
-  (`care_quote_estimate_decisions`). The reason is not shown to the customer yet.
+  (`care_quote_estimate_decisions`). The customer sees the technician's own words
+  on that quote.
 - When some parts have no price, the technician sees the partial figures as a guide only: nothing is filled in and no
   reason is needed.
 
