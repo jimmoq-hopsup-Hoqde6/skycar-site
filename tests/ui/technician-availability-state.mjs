@@ -24,8 +24,9 @@ function compile(source, imports = {}) {
   return compiled.exports;
 }
 const journey = compile(await readFile(new URL('../../src/features/care/journey/types.ts', import.meta.url), 'utf8'), {'@/domain/care/technician-profile.mjs': await import('../../src/domain/care/technician-profile.mjs')});
+const nav = compile(await readFile(new URL('../../src/features/technician/nav.tsx', import.meta.url), 'utf8'), {'next/link': 'a'});
 const componentFile = process.env.AVAILABILITY_COMPONENT || new URL('../../src/features/technician/availability.tsx', import.meta.url);
-const {TechnicianAvailability} = compile(await readFile(componentFile, 'utf8'), {'next/link': 'a', '@/features/care/journey/types': journey, '@/domain/technician/availability.mjs': availabilityDomain});
+const {TechnicianAvailability} = compile(await readFile(componentFile, 'utf8'), {'next/link': 'a', './nav': nav, '@/features/care/journey/types': journey, '@/domain/technician/availability.mjs': availabilityDomain});
 const accountA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const accountB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const fresh = (revision = 3, starts_at = '09:00') => ({revision, timezone: 'Australia/Adelaide', weekly_windows: [{weekday: 1, starts_at, ends_at: '17:00'}], exceptions: [], evaluated_at: new Date().toISOString()});

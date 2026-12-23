@@ -148,7 +148,7 @@ begin
 
   -- Checked after the locks, so an access change while waiting still counts.
   if p_actor is not null then
-    if not exists (select 1 from public.user_roles where user_id = p_actor and role = wanted_role) then
+    if not exists (select 1 from public.user_roles where user_id = p_actor and role::text = wanted_role) then
       raise exception using errcode = 'P0001', message = case when wanted_role = 'admin' then 'FORBIDDEN' else 'NOT_FOUND' end; end if;
     if wanted_role = 'customer' and (not is_account or p_actor <> source_customer
       or exists (select 1 from public.user_roles where user_id = p_actor and role in ('admin', 'technician'))) then

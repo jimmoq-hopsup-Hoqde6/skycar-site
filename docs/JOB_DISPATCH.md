@@ -31,11 +31,11 @@ still invite anyone by hand.
 
 ## What the customer sees
 
-Every quote is shown. Up to three from exclusive members come first as "Preferred technicians", lowest price
+Every quote is shown. Up to three from members come first as "Preferred technicians", lowest price
 first. The rest are under "Further technicians". If no member has quoted, all quotes are in one list.
 
-Staff switch membership on or off in the expert registry on the operations page. It never changes who is sent a
-job.
+Technicians ask to join and staff approve them: see [MEMBERSHIP.md](MEMBERSHIP.md). Membership never changes who is
+sent a job.
 
 ## What happens next
 
