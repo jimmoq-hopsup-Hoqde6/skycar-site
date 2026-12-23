@@ -27,7 +27,8 @@ test('incomplete, extra or backwards details are refused', () => {
 
 test('a visit is only shown as offered or booked when it has a time', () => {
   const open = { status: 'booked', details: 'The edge is rough.', starts_at: start, ends_at: end };
-  assert.deepEqual(readProblemView({ open, last: null }), { open, last: null });
+  assert.deepEqual(readProblemView({ open, last: null }), { open, last: null, confirmed_before: false });
+  assert.equal(readProblemView({ open, last: null, confirmed_before: true }).confirmed_before, true);
   assert.deepEqual(readProblemView({ open: null, last: { outcome: 'fixed', note: 'Polished.' } }).last, { outcome: 'fixed', note: 'Polished.' });
   for (const status of ['time_offered', 'booked']) assert.throws(() => readProblemView({ open: { ...open, status, starts_at: null, ends_at: null }, last: null }), /Unsupported/);
   assert.throws(() => readProblemView({ open: { ...open, status: 'closed' }, last: null }), /Unsupported/);

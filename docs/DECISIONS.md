@@ -415,3 +415,22 @@ Status: Built for #183 with these defaults. Marcel can change any of them.
   technician nor staff can confirm for them.
 - Money back is always a staff refund (D-014). A refund closes the problem, and cancels a booking that hasn't started.
 - A fix visit takes up the technician's time, so new bookings can't overlap it.
+
+## D-017 — Promises after the job
+Date: 2026-12-23
+Status: The guarantee and both periods are Marcel's decisions. The details below are defaults Marcel can change. The
+warranty is built but hidden until Marcel decides who gives it.
+
+- **7-day satisfaction guarantee, every service.** The customer has 7 days from the job being finished to say they aren't
+  happy, even after confirming the work. The technician comes back and puts it right at no extra cost. After a fix, the
+  7 days start again. Call it "Satisfaction guarantee", not a free touch-up.
+- **2-year workmanship warranty, scratch and dent repairs only.** Counted from the job being finished. Written as given by
+  Skycar, because the terms say the customer buys the service from Skycar. Switched on with `FEATURE_REPAIR_WARRANTY`, and
+  shown only when the legal name and business address are set.
+- A report uses D-016's fix visits. Reporting confirmed work counts as a new problem, so the technician gets the first
+  chance again; a technician who has left goes straight to support.
+- The technician is still paid when the customer confirms, so they may already have the money when a claim comes in. An unsent
+  payout waits until the customer confirms again.
+- Neither promise limits the customer's legal rights, which can last longer. The wording follows the ACCC's rules for a
+  [written warranty](https://www.accc.gov.au/business/selling-products-and-services/warranties): who gives it, with address
+  and contact details, how to claim, who pays, how long it lasts, and the required paragraph about services, word for word.

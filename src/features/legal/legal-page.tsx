@@ -12,7 +12,7 @@ export function LegalPage({ title, other, children }: { title: string; other: { 
     {business.draft ? <p className="legal-draft" role="note">This is a draft. It is not in force yet.</p> : <p>In force from {effective}.</p>}
     {children}
     <section className="legal-details" aria-label="Business details">
-      <p>{business.legalName ?? "Skycar"}{business.abn && <> · ABN {business.abn}</>}</p>
+      <p>{business.legalName ?? "Skycar"}{business.abn && <> · ABN {business.abn}</>}{business.address && <> · {business.address}</>}</p>
       <p>{contact.email && <a href={`mailto:${contact.email}`}>{contact.email}</a>}{contact.email && contact.phone && " · "}{contact.phone && <a href={telHref(contact.phone)}>{contact.phone}</a>}</p>
     </section>
   </main>;

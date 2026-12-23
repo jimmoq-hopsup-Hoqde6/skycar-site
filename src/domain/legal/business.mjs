@@ -25,7 +25,8 @@ export function readEffectiveDate(value) {
  */
 export function readBusiness(env) {
   const legalName = env.SKYCAR_LEGAL_NAME?.trim().slice(0, 120) || null;
+  const address = env.SKYCAR_BUSINESS_ADDRESS?.trim().slice(0, 200) || null;
   const abn = readAbn(env.SKYCAR_ABN);
   const effectiveDate = readEffectiveDate(env.SKYCAR_LEGAL_EFFECTIVE_DATE);
-  return { legalName, abn, effectiveDate, draft: !legalName || !abn || !effectiveDate };
+  return { legalName, address, abn, effectiveDate, draft: !legalName || !abn || !effectiveDate };
 }
