@@ -25,9 +25,9 @@ export async function GET(request:Request){return boundary(request,async()=>{
 });}
 export async function POST(request:Request){return boundary(request,async()=>{
  if(!isTrustedWriteOrigin(request))fault(new PayoutError('CSRF_FAILED'));
- const {actor}=await sessionAccess();
+ const {actor,email}=await sessionAccess();
  let body:unknown;try{body=await request.json();}catch{fault(new PayoutError('VALIDATION_FAILED'));}
  const gst=(body as {gst_registered?:unknown}|null)?.gst_registered;
  if(typeof gst!=='boolean'||Object.keys(body as object).some(k=>k!=='gst_registered'))fault(new PayoutError('VALIDATION_FAILED'));
- try{return apiResult(await startTechnicianPayoutSetup(actor,undefined,gst as boolean,appOrigin(request)));}catch(error){fault(error);}
+ try{return apiResult(await startTechnicianPayoutSetup(actor,email,gst as boolean,appOrigin(request)));}catch(error){fault(error);}
 });}

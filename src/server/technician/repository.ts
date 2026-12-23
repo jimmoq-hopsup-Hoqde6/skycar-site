@@ -20,7 +20,7 @@ export async function sessionAccess() {
   if(roles.error)throw technicianFault('UNAVAILABLE');
   if(!roles.data?.length)throw technicianFault('FORBIDDEN');
   const db=createSupabaseTrustedServerClient();
-  return {db,actor};
+  return {db,actor,email:auth.data.user.email};
 }
 async function access(id?:string,expectedAccount?:string) {
   const {db,actor}=await sessionAccess();if(expectedAccount!==undefined)requireTechnicianAccount(actor,expectedAccount);
