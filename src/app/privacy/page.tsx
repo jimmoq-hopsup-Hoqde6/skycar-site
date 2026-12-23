@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { lookupKeepDays } from "@/server/vehicle/lookup-results";
 import { carScanMode } from "@/server/vehicle/identify-http";
 import { LegalPage } from "@/features/legal/legal-page";
 import { photoScanEnabled } from "@/server/quoting/photo-scan-http";
@@ -8,6 +9,7 @@ export const metadata: Metadata = { title: "Privacy | Skycar", description: "How
 
 export default async function PrivacyPage() {
   await connection();
+  const keepDays = lookupKeepDays();
   const carLookup = carScanMode() === "on";
   return <LegalPage title="Privacy" other={{ href: "/terms", label: "Terms of service" }}>
     <p>This page explains what Skycar collects when you ask for a repair or clean, why we need it, and who sees it.</p>
@@ -15,7 +17,7 @@ export default async function PrivacyPage() {
     <ul>
       <li>Your name, email, phone number, suburb and postcode.</li>
       <li>Your car’s details, and its registration if you save it in your Garage.</li>
-      {carLookup && <li>If you scan the front of your car or type its number plate for a quote or a clean, we use the photo and plate once to find the make and model. We don’t keep either.</li>}
+      {carLookup && <li>If you scan the front of your car or type its number plate for a quote or a clean, we use the photo and plate to find the make and model. We don’t keep the photo or the plate itself.{keepDays && ` We keep a scrambled form of the plate with the make, model and style for ${keepDays} days, then delete it, so the same car isn’t looked up twice.`} If you add the car to your Garage, its plate, style and colour are saved there.</li>}
       <li>What you tell us about the damage or the clean, and any photos you add. Photos can show a number plate or your surroundings, so check them before you send them.</li>
       <li>Your quotes, bookings, messages about a job, payments, refunds and reviews.</li>
       <li>For technicians: business details, service area, insurance expiry, working hours and payout status.</li>

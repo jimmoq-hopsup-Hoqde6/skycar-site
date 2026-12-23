@@ -1,6 +1,7 @@
 export type Vehicle = {
   id: string; make: string; model: string; variant: string | null; year: number | null;
-  registration: string | null; registration_state: string | null; revision: number;
+  registration: string | null; registration_state: string | null;
+  year_to?: number | null; body_style?: string | null; colour?: string | null; revision: number;
   archived_at: string | null; created_at: string; updated_at: string;
 };
 export type Page<T> = { items: T[]; nextCursor: string | null };

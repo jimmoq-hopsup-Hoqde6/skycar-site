@@ -23,3 +23,10 @@
 .quote-screen .damage-spot button.spot-photo{position:relative;display:block;width:100%;padding:0;border:0;border-radius:10px;overflow:hidden;background:none;cursor:crosshair}
 .quote-screen .damage-spot img{display:block;width:100%;height:auto}
 .quote-screen .spot-ring{position:absolute;width:20%;aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #ffb300;outline:1.5px solid #fff;border-radius:50%;pointer-events:none}
+
+/* Cars from the customer's Garage */
+.quote-screen .car-saved{display:grid;gap:8px}
+.quote-screen .car-saved button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:56px;padding:10px 14px;border:1px solid light-dark(#bccdd7,#4c677b);border-radius:11px;background:light-dark(#eef6fa,#223646);color:inherit;font:15px system-ui;text-align:left;cursor:pointer}
+.quote-screen .car-saved span{font-size:13px;opacity:.8}
+.quote-screen .garage-add button{width:100%}
+.quote-screen .garage-add p{margin:6px 0 0;color:light-dark(#8a2c12,#ffc2ae)}

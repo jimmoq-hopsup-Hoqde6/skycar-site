@@ -3,6 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { dispatchJobs } from '@/server/care/job-dispatch.mjs';
 import { emailNotificationsEnabled, runJourneyNotifications } from '@/server/notifications/run';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
+import { forgetOldLookups } from '@/server/vehicle/lookup-results';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +19,9 @@ export async function GET(request: Request) {
   const headers = { 'Cache-Control': 'no-store' };
   if (!authorised(request)) return Response.json({ error: { code: 'UNAUTHENTICATED' } }, { status: 401, headers });
   try {
-    const jobs = await dispatchJobs({ db: createSupabaseTrustedServerClient(), limit: 25 });
+    const db = createSupabaseTrustedServerClient();
+    const jobs = await dispatchJobs({ db, limit: 25 });
+    await forgetOldLookups(db);
     if (!emailNotificationsEnabled()) return Response.json({ data: { disabled: true, jobs } }, { headers });
     return Response.json({ data: { ...await runJourneyNotifications(25), jobs } }, { headers });
   } catch {

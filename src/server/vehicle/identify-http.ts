@@ -45,6 +45,9 @@ export function createPlateApiLookup({ key, fetch: fetcher = fetch, timeoutMs = 
   };
 }
 
+/** Remembers the car a plate belongs to, so the same plate isn't paid for twice. See lookup-results.ts. */
+export type SavedLookups = { read: (plate: Plate) => Promise<Found | null>; save: (plate: Plate, found: Found) => Promise<void> };
+
 /**
  * Slows down anyone trying plate after plate. Counts live in this server's memory, so several servers each allow this
  * much. The daily limits in lookup-limit.ts are shared by all servers. PlateAPI's plan also stops at its monthly allowance.
@@ -95,8 +98,8 @@ async function readBytes(request: Request, limit: number) {
   return Buffer.concat(chunks);
 }
 
-export function identifyHandlers({ enabled, readPhoto, lookup, allow = createLookupLimiter(), take = async () => "ok", now = Date.now }: {
-  enabled: () => boolean; readPhoto: PhotoReader; lookup: PlateLookup; allow?: (address: string) => boolean; take?: TakeCheck; now?: () => number;
+export function identifyHandlers({ enabled, readPhoto, lookup, allow = createLookupLimiter(), take = async () => "ok", saved, now = Date.now }: {
+  enabled: () => boolean; readPhoto: PhotoReader; lookup: PlateLookup; allow?: (address: string) => boolean; take?: TakeCheck; saved?: SavedLookups; now?: () => number;
 }) {
   return {
     create: async (request: Request) => {
@@ -118,8 +121,12 @@ export function identifyHandlers({ enabled, readPhoto, lookup, allow = createLoo
         // Vercel owns this header, so a visitor can't choose it. The address is only counted, never logged.
         const address = request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || "unknown";
         if (!allow(address)) throw new LookupHttpError("RATE_LIMITED");
-        let taken: Awaited<ReturnType<TakeCheck>>;
-        try { taken = await take(address); } catch { throw new LookupHttpError("LOOKUP_UNAVAILABLE"); }
+        // Trouble with the saved lookups only means paying for this one again.
+        const recall = async (asked: Plate | null) => { try { return asked && saved ? await saved.read(asked) : null; } catch { return null; } };
+        let known = await recall(plate);
+        // A plate that is already known costs nothing, so only the rest count towards the daily limits.
+        let taken: Awaited<ReturnType<TakeCheck>> = "ok";
+        try { if (!known) taken = await take(address); } catch { throw new LookupHttpError("LOOKUP_UNAVAILABLE"); }
         if (taken !== "ok") {
           // So we notice when real customers run into a limit. Never says who.
           console.warn(JSON.stringify({ event: "vehicle_lookup_limit", requestId, limit: taken }));
@@ -134,20 +141,22 @@ export function identifyHandlers({ enabled, readPhoto, lookup, allow = createLoo
           photoMs = now() - started;
           looks = { style: reading.style, colour: reading.colour };
           plate = reading.plate && { text: reading.plate.text, state: reading.plate.state ?? HOME_STATE };
+          known = await recall(plate);
         }
         let result: Identified, lookupMs: number | null = null;
         if (!plate) result = { status: "unreadable", plate, cars: [], ...looks };
         else {
           const asked = now();
           try {
-            const found = await lookup(plate);
+            const found = known ?? await lookup(plate);
+            if (found && !known && saved) try { await saved.save(plate, found); } catch { console.warn(JSON.stringify({ event: "vehicle_lookup_not_saved", requestId })); }
             result = found ? { status: "found", plate, cars: found.cars, style: found.style ?? looks.style, colour: looks.colour } : { status: "not_found", plate, cars: [], ...looks };
           } catch { result = { status: "lookup_unavailable", plate, cars: [], ...looks }; }
           lookupMs = now() - asked;
         }
         // Real waiting times, for checking the promise of a quick answer. Never the plate, the car or the photo.
         const timing = { photo_ms: photoMs, lookup_ms: lookupMs };
-        console.info(JSON.stringify({ event: "vehicle_lookup", requestId, status: result.status, ...timing }));
+        console.info(JSON.stringify({ event: "vehicle_lookup", requestId, status: result.status, saved: known !== null, ...timing }));
         return json({ data: result }, 200, { timing });
       } catch (error) {
         const code: Code = error instanceof LookupHttpError ? error.code : "INTERNAL_ERROR";

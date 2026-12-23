@@ -21,11 +21,27 @@ The area is checked after the photos and before any price.
 2. PlateAPI turns the plate into a make, model and year range. When the photo doesn't show the state, SA is assumed.
 3. The customer confirms, because a plate can be misread and one plate can match several cars.
 
-If the plate can't be read or looked up, the style and colour are still used. Neither the plate nor the photo is saved or
-logged. Each lookup logs `vehicle_lookup` with its real waiting times (`photo_ms`, `lookup_ms`).
+If the plate can't be read or looked up, the style and colour are still used. The photo and the readable plate are never
+saved or logged by the lookup. Each lookup logs `vehicle_lookup` with its real waiting times (`photo_ms`, `lookup_ms`) and whether
+the answer was a saved one.
+
+**Saved lookups.** Off until PlateAPI agrees in writing (see below); then set `VEHICLE_LOOKUP_KEEP_DAYS`, for example to `30`
+(at most 90). A car PlateAPI finds is then kept for that many days in `vehicle_lookup_results` (migration `20261229090000`), so the
+same plate isn't paid for again. The row holds a keyed hash of the plate and state, the makes, models, years and style: no
+plate, customer, photo or colour. Old rows are ignored at once and
+deleted by the ten-minute sweep, which needs `CRON_SECRET`. Blanking the setting deletes them all. A plate with no match
+isn't saved. A saved answer to a typed plate doesn't count towards the daily limits; a photo always does, because reading it
+costs money. If the table can't be reached, the plate is looked up as usual.
+
+**Garage.** A signed-in customer sees their saved cars first and can pick one, which skips the photo and the lookup. Repairs
+still need damage photos, and cleaning still needs photos of the inside. After a scan, "Add to your Garage for quick
+checkout" saves the make, model, years, plate, style and colour (migration `20261229100000`). It is also offered after the
+request is sent; a signed-out customer can sign in first when accounts are open, and the car waits in that browser tab.
+Cars added by hand have no style, so the customer picks one before marking damage. The request to technicians never includes
+the plate.
 
 **Limits.** One visitor can look up 8 cars in 10 minutes and 15 in 24 hours, and all visitors together 50 in 24 hours. Every
-try counts, even when the plate can't be read. The 24-hour counts are shared by all servers through `vehicle_lookup_take` in
+try counts, even when the plate can't be read, except a typed plate that is already saved. The 24-hour counts are shared by all servers through `vehicle_lookup_take` in
 the database (migration `20261228090000`, needed before `on`), under a scrambled network address. Rows older than a day are
 deleted at the next lookup. Change the numbers in `src/server/vehicle/lookup-limit.ts`, and check them against the PlateAPI
 plan: 50 a day would use up 200 lookups in four days. If the count can't be kept, no lookup is made. At a limit the customer
@@ -42,6 +58,10 @@ To use another provider, write one more function of the type `PlateLookup` in `s
 - **Ask before paying:** its terms allow using the data "within your own applications", but say the plans under $249 are for
   "direct, single-business usage" and passing access or raw data to end users needs the $249 plan. Get PlateAPI's
   written answer that showing a customer their own car is fine on the smaller plan.
+- **Ask about saving too:** its terms (3 November 2026) say nothing about keeping results, but forbid copying "the vehicle
+  database, in whole or in substantial part" and compiling "databases of personal information linked to vehicle
+  registrations". PlateAPI itself keeps a found result for up to 3 days. Ask for
+  written permission to keep our own lookups for 30 days, or how many days they allow.
 
 ## The coloured cars
 

@@ -18,7 +18,7 @@ const servers = [];
 let browser;
 try {
   const practice = await start(3210, { VEHICLE_LOOKUP: 'practice' }); servers.push(practice.server);
-  const on = await start(3211, { VEHICLE_LOOKUP: 'on', PLATEAPI_KEY: 'test-key', QUOTING_SERVICE_URL: 'http://127.0.0.1:9' }); servers.push(on.server);
+  const on = await start(3211, { VEHICLE_LOOKUP: 'on', PLATEAPI_KEY: 'test-key', VEHICLE_LOOKUP_KEEP_DAYS: '30', QUOTING_SERVICE_URL: 'http://127.0.0.1:9' }); servers.push(on.server);
   const off = await start(3212, {}); servers.push(off.server);
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   const errors = [];
@@ -121,7 +121,7 @@ try {
   reply = { status: 503, json: { error: { message: 'We can’t look up your car right now.' } } };
   await live.getByRole('button', { name: 'Change car' }).click(); await scan(live);
   await live.getByRole('alert').filter({ hasText: 'We can’t look up your car right now.' }).waitFor();
-  assert.match(await (await fetch(`${on.origin}/privacy`)).text(), /PlateAPI/);
+  const policy = await (await fetch(`${on.origin}/privacy`)).text(); assert.match(policy, /PlateAPI/); assert.match(policy, /scrambled form of the plate with the make, model and style for 30 days/);
 
   // Switched off: the quote opens on the damage, as before.
   const quiet = await open(`${off.origin}/care/quote`);
