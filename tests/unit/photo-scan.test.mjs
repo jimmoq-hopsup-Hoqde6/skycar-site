@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { customerScan, readServiceScan, scanSummary } from "../../src/domain/quoting/photo-scan.ts";
+import { createSharedLimit, visitorOf } from "../../src/server/quoting/photo-check-limit.ts";
 import { createPhotoScanner, createScanLimiter, photoScanEnabled, photoScanHandlers } from "../../src/server/quoting/photo-scan-http.ts";
 
 const mark = (extra = {}) => ({
@@ -78,6 +79,44 @@ test("too many photos from one address are slowed down without blocking others",
   assert.deepEqual(["a", "a", "a", "b", "b", "c"].map(allow), [true, true, false, true, true, false]);
   time += 1000;
   assert.equal(allow("a"), true);
+});
+
+test("a daily limit stops the check before it costs anything, and says so", async t => {
+  const logged = [];
+  t.mock.method(console, "warn", line => logged.push(line));
+  t.mock.method(console, "error", () => {});
+  let scans = 0;
+  const scan = async () => { scans++; return readServiceScan(answer()); };
+  for (const reached of ["visitor_reached", "total_reached"]) {
+    const response = await api({ scan, take: async () => reached }).create(post({ headers: { "x-vercel-forwarded-for": "203.0.113.9" } }));
+    assert.equal(response.status, 429);
+    const { error } = await response.json();
+    assert.equal(error.code, "DAILY_LIMIT_REACHED"); assert.equal(error.retryable, false);
+  }
+  assert.equal(logged.length, 2); assert.ok(!logged.join().includes("203.0.113.9"));
+  assert.equal((await api({ scan, take: async () => { throw new Error("down"); } }).create(post())).status, 503);
+  assert.equal(scans, 0);
+  assert.equal((await api({ scan, take: async () => "ok" }).create(post())).status, 200);
+});
+
+test("the shared limit counts a scrambled address and refuses to guess when the count fails", async () => {
+  const calls = [];
+  let reply = { data: "ok", error: null };
+  const take = createSharedLimit({ db: () => ({ rpc: async (...call) => { calls.push(call); return reply; } }), secret: () => "s" });
+  assert.equal(await take("203.0.113.9"), "ok");
+  const [name, args] = calls[0];
+  assert.equal(name, "photo_check_take"); assert.match(args.p_visitor, /^[0-9a-f]{64}$/);
+  assert.deepEqual([args.p_per_visitor, args.p_total], [60, 500]);
+  for (reply of [{ data: null, error: { message: "x" } }, { data: "other", error: null }]) await assert.rejects(take("203.0.113.9"));
+});
+
+test("one home's IPv6 addresses count as one visitor", () => {
+  assert.equal(visitorOf("203.0.113.9"), "203.0.113.9");
+  assert.equal(visitorOf("2001:db8:0:12::1"), "2001:db8:0:12");
+  assert.equal(visitorOf("2001:DB8::12:a:b:c:d"), "2001:db8:0:12");
+  assert.equal(visitorOf("2001:0db8:0000:0012:a:b:c:d"), "2001:db8:0:12");
+  assert.equal(visitorOf("2001:db8::1"), "2001:db8:0:0");
+  assert.equal(visitorOf("::ffff:203.0.113.9"), "::ffff:203.0.113.9");
 });
 
 test("the service gets the panel and photo with the key, over HTTPS only", async () => {
