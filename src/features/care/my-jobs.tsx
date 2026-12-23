@@ -142,7 +142,7 @@ export function MyJobs() {
       <Link className="jobs-wordmark" href="/">skycar<span>●</span></Link>
       <div><Link href="/garage">Garage</Link><Link href="/care/request/garage">Request care</Link><span aria-current="page">My Jobs</span></div>
     </nav>
-    <header className="jobs-header"><div><p className="eyebrow">GARAGE · MY JOBS</p><h1>Your care.<br /><span>All together.</span></h1><p>See what Skycar has recorded and what needs to happen next.</p></div></header>
+    <header className="jobs-header"><div><p className="eyebrow">GARAGE · MY JOBS</p><h1>Your care.<br /><span>All together.</span></h1><p>See what Skycar has recorded and what needs to happen next.</p><p><Link href="/care/technicians">Your saved technicians</Link></p></div></header>
 
     <section className="jobs-controls" aria-label="Request controls">
       <label htmlFor="vehicle-filter">Vehicle</label>

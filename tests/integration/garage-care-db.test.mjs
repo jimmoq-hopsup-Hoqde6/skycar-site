@@ -42,6 +42,7 @@ import { verifyTechnicianProfiles } from "./technician-profiles.acceptance.mjs";
 import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
 import { verifyCareRefundHardening } from "./care-refund-hardening.acceptance.mjs";
+import { verifySavedTechnicians } from "./saved-technicians.acceptance.mjs";
 import { verifyTechnicianApplications } from "./technician-applications.acceptance.mjs";
 
 const database = process.env.GARAGE_CARE_TEST_DATABASE_URL;
@@ -171,6 +172,7 @@ before(() => {
     '20261225100000_care_memberships.sql',
     '20261225110000_care_work_problems.sql',
     '20261226090000_care_request_photo_checks.sql',
+    '20261230090000_care_saved_technicians.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -459,4 +461,8 @@ test('Preferred technicians ask to join, staff approve, and membership ends afte
 
 test('A reported problem goes to a fix visit, then to staff, and only the customer can close it (20261225110000, #183)', () => {
   verifyWorkProblems({ sql, quote });
+});
+
+test('Customers keep a technician after a finished job and can ask them first next time (20261230090000)', async () => {
+  await verifySavedTechnicians({ sql, quote });
 });

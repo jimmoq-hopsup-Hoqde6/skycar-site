@@ -1,10 +1,11 @@
 import { kickJobDispatch } from "@/server/care/job-dispatch-run";
 import { careApi } from "@/server/care/repository";
+import { askSavedTechnicianFirst } from "@/server/care/saved-technicians";
 import { alertStaff } from "@/server/notifications/run";
 export const dynamic = "force-dynamic";
 export const GET = careApi.list;
 export async function POST(request: Request) {
-  const response = await careApi.submit(request);
+  const response = await careApi.submit(request, (id, expert) => askSavedTechnicianFirst(request, id, expert));
   if (response.ok) {
     const { data } = await response.clone().json();
     kickJobDispatch(data.request.id);

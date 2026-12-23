@@ -6,6 +6,8 @@ import {forgetCheckedPostcode,readCheckedPostcode} from '../checked-postcode';
 import {PrivateJourneyPhoto} from './private-photo';
 import {JourneyPayment} from './payment';
 import {WorkProblem} from './work-problem';
+import {RateTechnician} from './technician-review';
+import {AskedFirstPanel} from '../saved-technicians';
 import {TechnicianProfileFacts} from './technician-profile';
 import {api,readJourney,states,events,problemReported,money,date,JourneyApiError,type Journey,type Quote} from './types';
 import {groupQuotes} from '@/domain/care/quote-groups.mjs';
@@ -31,7 +33,7 @@ export function CustomerJourney({id}:{id:string}){
  const setPhotoRecovery=useCallback((value:boolean)=>{recovering.current=value;setRecoveringPhotos(value);},[]);
  const[files,setFiles]=useState<File[]>([]);const[preparing,setPreparing]=useState(false);const[chosen,setChosen]=useState<Quote|null>(null);
  const[quoteTime,setQuoteTime]=useState(0);
- const[issueDetails,setIssueDetails]=useState('');const[verified,setVerified]=useState(false);
+ const[issueDetails,setIssueDetails]=useState('');const[verified,setVerified]=useState(false);const[justConfirmed,setJustConfirmed]=useState(false);
  const canAct=useRef(false);const[photoRevision,setPhotoRevision]=useState(0);
  const verifiedScope=useRef('');const attempt=useRef<Attempt|null>(null);const epoch=useRef(0);const authority=useRef(0);const locked=useRef(false);const read=useRef<AbortController|null>(null);
  const clearPrivate=useCallback((cancelRead=false)=>{
@@ -85,7 +87,7 @@ export function CustomerJourney({id}:{id:string}){
    if(version!==authority.current)return;if(result.account!==account)throw new JourneyApiError('Your account changed. Refresh before continuing.',403,false);
    if(original.photos&&(!result.data||Object.keys(result.data).length!==1||result.data.stored!==original.photos.length))throw new Error('We could not verify that every selected photo was saved. Retry the same upload.');
    if(original.action==='confirm_completion'||original.action==='report_completion_issue')readCustomerCompletionReviewResult(result.data,id,original.action);
-   attempt.current=null;setUncertain(false);if(original.photos){setFiles([]);setPhotoRecovery(false);}setIssueDetails('');if(original.action==='update_details')forgetCheckedPostcode(id);await load();
+   attempt.current=null;setUncertain(false);if(original.photos){setFiles([]);setPhotoRecovery(false);}setIssueDetails('');if(original.action==='update_details')forgetCheckedPostcode(id);if(original.action==='confirm_completion')setJustConfirmed(true);await load();
   }catch(e){
    if(version!==authority.current)return;
    if(e instanceof JourneyApiError&&[401,403,404].includes(e.status))clearPrivate(true);
@@ -98,6 +100,8 @@ export function CustomerJourney({id}:{id:string}){
  const refunded=data?.payment.status==='refunded'&&['booking_requested','scheduled'].includes(data.state);
  const state=data?refunded?{...states[data.state],title:'Your booking was refunded',detail:'Skycar refunded your payment, so this appointment won’t go ahead.'}:states[data.state]:null;const selected=data?.quotes.find(q=>q.id===data.selected_quote_id);
  const reported=data?problemReported(data):false;const reportedBefore=!!data?.events.some(event=>event.type==='completion_issue_reported');
+ // The job is done, confirmed and paid, so ask for the rating first thing. Hidden while a problem or refund is open.
+ const rate=data?.completion_review.state==='confirmed'&&data.payment.status==='held'&&(data.technician_review==='available'||data.technician_review==='submitted');
  const quoteGroups=groupQuotes(availableQuotes);
  const quoteCard=(q:Quote)=>data&&<article className="journey-quote journey-booking-card" key={q.id} aria-label={`Quote from ${q.expert_name}`}>
     <div className="technician-quote-header"><p className="eyebrow">YOUR QUOTE · {q.expert_name}</p>
@@ -123,6 +127,8 @@ export function CustomerJourney({id}:{id:string}){
   {data&&state&&<div key={`${data.id}:${account}`} hidden={!visible} inert={!visible}>
    <ol className="journey-progress" aria-label="Service progress">{['Review','Quote','Appointment','Service','Complete'].map((label,index)=><li key={label} aria-current={index===state.step?'step':undefined} data-done={index<state.step}><span>{index<state.step?'✓':index+1}</span>{label}</li>)}</ol>
    <section className="journey-status"><p className="eyebrow">{data.request.service==='repair'?'REPAIR':'CLEANING'} · {data.kind==='guest'?'GUEST REQUEST':'GARAGE REQUEST'}</p><h2>{state.title}</h2><p>{state.detail}</p>{data.appointment&&!refunded&&data.state!=='cancelled'&&<div className="journey-appointment"><strong>{date(data.appointment.starts_at)}</strong><span>Until {date(data.appointment.ends_at)} · Adelaide time</span><span>{['scheduled','in_progress','completed'].includes(data.state)?'Confirmed appointment':'Proposed appointment — confirmation required'}</span></div>}</section>
+   {rate&&<RateTechnician id={id} focus={justConfirmed}/>}
+   {data.asked_first&&account&&['review','quotes_ready'].includes(data.state)&&<AskedFirstPanel id={id} account={account} asked={data.asked_first} quoted={availableQuotes.length>0} onChanged={load}/>}
    {data.state==='review'&&<section className="journey-review-callout" aria-label="Quote status"><div className="journey-review-callout-badge"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><h2>Needs technician review</h2><p>A technician will check your photos before confirming a price.</p></div></div><h3>What happens next</h3><p>We’ll let you know when your quote is ready to book.</p></section>}
    {data.state==='quotes_ready'&&<section className="journey-section"><div className="journey-section-title"><div><p className="eyebrow">YOUR OPTIONS</p><h2>Choose the care that suits you.</h2></div></div>{!availableQuotes.length?<p role="status">There are no current quotes to select. Refresh to check for an updated quote.</p>:quoteGroups.members.length?<>
     <section className="journey-quote-group" aria-labelledby="member-quotes"><h3 id="member-quotes">Preferred technicians</h3><p className="care-help">Selected by Skycar from its exclusive members.</p><div className="journey-quote-grid">{quoteGroups.members.map(quoteCard)}</div></section>
@@ -149,14 +155,14 @@ export function CustomerJourney({id}:{id:string}){
    <section className="journey-panel"><p className="eyebrow">WHERE &amp; WHO</p><h2>Service details</h2>{['review','quotes_ready'].includes(data.state)?<form key={JSON.stringify(data.details)} onSubmit={e=>{e.preventDefault();void send('update_details',Object.fromEntries(new FormData(e.currentTarget)));}}><fieldset disabled={busy||uncertain}><label className="care-field">Contact name<input name="name" required minLength={2} maxLength={100} defaultValue={data.details.name||''} autoComplete="name"/></label><label className="care-field">Phone<input name="phone" type="tel" required minLength={8} maxLength={24} defaultValue={data.details.phone||''} autoComplete="tel"/></label><label className="care-field">Suburb<input name="suburb" required minLength={2} maxLength={100} defaultValue={data.details.suburb||''} autoComplete="address-level2"/></label><label className="care-field">Postcode<input name="postcode" required pattern="[0-9]{4}" maxLength={4} defaultValue={data.details.postcode||suggestedPostcode} autoComplete="postal-code"/></label>{!data.details.postcode&&suggestedPostcode&&<p className="care-help" data-testid="postcode-prefill">Filled in from the postcode you used for the area check. Check it, then save.</p>}<button className="care-entry-button" type="submit">Save service details</button></fieldset></form>:<p>{data.details.name}<br/>{data.details.phone}<br/>{data.details.suburb} {data.details.postcode}</p>}<p className="care-help">{data.kind==='guest'?'Keep this link in this browser to return without an account.':'This request is connected to your Garage vehicle.'}</p></section></div>
    {!!data.completion_photos.length&&<section className="journey-panel"><p className="eyebrow">THE RESULT</p><h2>Completion photos</h2><div className="journey-private-photos">{data.completion_photos.map(slot=><PrivateJourneyPhoto key={`${account}:complete:${slot}:${photoRevision}`} id={id} slot={slot} account={account} completion/>)}</div></section>}
    {reported&&account&&<WorkProblem role="customer" id={id} account={account} revision={photoRevision} onChanged={load}/>}
-   {data.state==='completed'&&data.completion_review.state==='awaiting_review'&&<section className="journey-panel journey-completion-review"><p className="eyebrow">CHECK THE WORK</p><h2>How does the completed work look?</h2><p>Check the completion photos first. Once you and your technician confirm, Skycar automatically releases eligible payments. Reporting an issue puts the payout on hold.</p>
+   {data.state==='completed'&&data.completion_review.state==='awaiting_review'&&<section className="journey-panel journey-completion-review"><p className="eyebrow">CHECK THE WORK</p><h2>How does the completed work look?</h2><p>Check the completion photos first. Once you and your technician confirm, Skycar automatically releases eligible payments. Reporting an issue puts the payout on hold. Next, you can rate your technician.</p>
     <form onSubmit={event=>{event.preventDefault();void send('confirm_completion',{});}}><fieldset disabled={busy||uncertain}><label className="journey-review-choice"><input type="checkbox" required/> The completed work looks good and I confirm this service record.</label><button className="care-entry-button" type="submit">Confirm completed work</button></fieldset></form>
     <form onSubmit={event=>{event.preventDefault();void send('report_completion_issue',{details:issueDetails});}}><fieldset disabled={busy||uncertain}><label className="care-field">Report an issue privately<textarea value={issueDetails} onChange={event=>setIssueDetails(event.target.value)} minLength={10} maxLength={2000} required placeholder="Describe what isn’t right."/></label><p className="care-help">{reportedBefore?'Skycar support will contact you to sort it out.':'Your technician sees this and offers a time to come back and fix it. If it still isn’t right, Skycar support steps in.'} Your payment stays held.</p><button className="journey-text-button" type="submit">Report completion issue</button></fieldset></form>
    </section>}
    {data.state==='completed'&&data.completion_review.state==='confirmed'&&<section className="journey-panel journey-completion-outcome"><p className="eyebrow">CONFIRMATION SAVED</p><h2>Completed work confirmed</h2>
      <p>Your confirmation is saved. Skycar handles the technician’s payout automatically once all checks pass.</p>
-     {data.technician_review==='available'&&<Link className="care-entry-button technician-review-link" href={'/care/journey/'+id+'/review'}>Review your technician</Link>}
-     {data.technician_review==='submitted'&&<p role="status">Your verified booking review is published.</p>}
+     {!rate&&data.technician_review==='available'&&<Link className="care-entry-button technician-review-link" href={'/care/journey/'+id+'/review'}>Review your technician</Link>}
+     {!rate&&data.technician_review==='submitted'&&<p role="status">Your verified booking review is published.</p>}
      {data.technician_review==='unavailable'&&<p role="status">We couldn’t check your technician review. Refresh to try again.</p>}
    </section>}
    {data.state==='completed'&&data.completion_review.state==='issue_reported'&&<section className="journey-panel journey-completion-outcome"><p className="eyebrow">REPORT SAVED</p><h2>You reported a problem</h2><blockquote>{data.completion_review.issue_details}</blockquote><p className="care-help">Your payment stays held by Skycar. Only you, your technician and Skycar can see this.</p></section>}

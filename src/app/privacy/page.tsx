@@ -17,7 +17,7 @@ export default async function PrivacyPage() {
       <li>Your car’s details, and its registration if you save it in your Garage.</li>
       {carLookup && <li>If you scan the front of your car or type its number plate for a quote or a clean, we use the photo and plate once to find the make and model. We don’t keep either.</li>}
       <li>What you tell us about the damage or the clean, and any photos you add. Photos can show a number plate or your surroundings, so check them before you send them.</li>
-      <li>Your quotes, bookings, messages about a job, payments, refunds and reviews.</li>
+      <li>Your quotes, bookings, messages about a job, payments, refunds, reviews and the technicians you keep for next time.</li>
       <li>For technicians: business details, service area, insurance expiry, working hours and payout status.</li>
       <li>A scrambled form of your network address when you send a request without an account, so we can stop spam. We don’t keep the address itself.</li>
     </ul>
@@ -38,7 +38,7 @@ export default async function PrivacyPage() {
     <h2>Card details</h2>
     <p>Stripe collects your card details directly. Skycar never sees or stores your full card number.</p>
     <h2>Cookies</h2>
-    <p>We use cookies only to keep you signed in and to let you reopen a request you sent without an account. Stripe may set its own cookies to prevent fraud when you pay.</p>
+    <p>We use cookies only to keep you signed in to let you reopen a request you sent without an account, and to remember technicians you keep without an account. Stripe may set its own cookies to prevent fraud when you pay.</p>
     <h2>Keeping it safe, and for how long</h2>
     <p>Photos and account details are private and need the right sign-in to open. We keep information for as long as we need it for your jobs, your Garage and our legal duties, including the five years tax law asks for business records. After that we delete it or remove what identifies you.</p>
     <h2>See, fix or delete your details</h2>

@@ -68,6 +68,7 @@ jobs:
           node tests/ui/accounts.mjs
           node tests/ui/technician-profiles.mjs
           node tests/ui/technician-rating.mjs
+          node tests/ui/saved-technicians.mjs
           node tests/ui/quote-car-scan.mjs
           npm run start -- --hostname 127.0.0.1 -p 3100 > "$RUNNER_TEMP/skycar-garage.log" 2>&1 &
           server_pid=$!
