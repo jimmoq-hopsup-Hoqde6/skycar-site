@@ -3,7 +3,8 @@
 
 import { isTrustedWriteOrigin } from "../http/request-origin.mjs";
 import { isPart, parentPart } from "../../domain/quoting/panels.ts";
-import { readServiceScan, type PhotoScan } from "../../domain/quoting/photo-scan.ts";
+import { customerScan, readServiceScan, type ServiceScan } from "../../domain/quoting/photo-scan.ts";
+import { sealPhotoCheck } from "./photo-checks.ts";
 import { serviceEndpoint } from "./service-endpoint.ts";
 
 const errors = {
@@ -24,7 +25,7 @@ class ScanHttpError extends Error {
 
 const MAX_PHOTO_BYTES = 1_000_000; // the browser shrinks photos to under 900 kB first
 
-export type PhotoScanner = (input: { panel: string; photo: Uint8Array }) => Promise<PhotoScan>;
+export type PhotoScanner = (input: { panel: string; photo: Uint8Array }) => Promise<ServiceScan>;
 
 /** Off unless QUOTING_PHOTO_SCAN is "on" and the service has an address: every check costs money and shares a photo. */
 export const photoScanEnabled = (env: Record<string, string | undefined> = process.env) => env.QUOTING_PHOTO_SCAN === "on" && Boolean(env.QUOTING_SERVICE_URL);
@@ -77,7 +78,7 @@ async function readPhoto(request: Request) {
   return photo;
 }
 
-export function photoScanHandlers({ enabled, scan, allow = createScanLimiter() }: { enabled: () => boolean; scan: PhotoScanner; allow?: (address: string) => boolean }) {
+export function photoScanHandlers({ enabled, scan, sealSecret, allow = createScanLimiter() }: { enabled: () => boolean; scan: PhotoScanner; sealSecret?: string; allow?: (address: string) => boolean }) {
   return {
     create: async (request: Request) => {
       const requestId = crypto.randomUUID();
@@ -93,10 +94,12 @@ export function photoScanHandlers({ enabled, scan, allow = createScanLimiter() }
         const photo = await readPhoto(request);
         // Vercel owns this header, so a visitor can't choose it. The address is only counted, never logged.
         if (!allow(request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || "unknown")) throw new ScanHttpError("RATE_LIMITED");
-        let result: PhotoScan;
+        let result: ServiceScan;
         try { result = await scan({ panel, photo }); }
         catch { throw new ScanHttpError("SCAN_UNAVAILABLE"); }
-        return json({ data: result }, 200);
+        // The seal travels with the customer's request, so technicians get the full check without paying for a second one.
+        const seal = sealSecret && result.status === "found" ? { seal: sealPhotoCheck(photo, { panel, scan: result }, sealSecret) } : {};
+        return json({ data: { ...customerScan(result), ...seal } }, 200);
       } catch (error) {
         const code: Code = error instanceof ScanHttpError ? error.code : "INTERNAL_ERROR";
         const { status, message } = errors[code];

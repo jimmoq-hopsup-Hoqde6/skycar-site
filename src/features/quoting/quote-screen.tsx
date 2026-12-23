@@ -232,13 +232,15 @@ export function QuoteScreen({ demo = false, photoScan = false }: { demo?: boolea
 
   function sendToTechnicians() {
     // The demo's sample photo has no file, so it is never sent with a real request.
-    const photos = selected.map(area => Object.values(area.photos).flatMap(photo => photo.file ?? []));
+    const photos = selected.map(area => Object.values(area.photos).filter(photo => photo.file));
+    const chosen = pickRequestPhotos(photos);
+    const checks = chosen.flatMap(photo => (typeof photo.check === "object" && photo.check.seal) || []);
     const lines = selected.map(area => `${displayName(area, selected)} (${area.damage === "unsure" ? "damage type not sure" : area.damage})`);
     const estimate = outcome?.kind === "estimate" ? outcome.estimate : null;
     const range = estimate && estimate.low_cents !== null && estimate.high_cents !== null ? formatRange(estimate.low_cents, estimate.high_cents) : null;
     const description = `Damage selected on the quote screen: ${lines.join("; ")}.${range ? ` Preliminary estimate ${range}, all fees and GST included.` : ""}`;
-    try { sessionStorage.setItem(QUOTE_HANDOFF_KEY, JSON.stringify({ description: description.slice(0, 2000), areas: estimateAreas(), photos: photos.flat().length })); } catch { /* the form still works without it */ }
-    holdPhotos(pickRequestPhotos(photos));
+    try { sessionStorage.setItem(QUOTE_HANDOFF_KEY, JSON.stringify({ description: description.slice(0, 2000), areas: estimateAreas(), photos: photos.flat().length, checks })); } catch { /* the form still works without it */ }
+    holdPhotos(chosen.flatMap(photo => photo.file ?? []));
     router.push("/care/request?service=repair&from=quote");
   }
 

@@ -9,6 +9,7 @@ import {verifyCompletionEvidence} from '@/server/care/completion-evidence.mjs';
 import {photoManifest,journeyPhoto} from '@/server/care/journey/repository';
 import {estimateDecision} from '@/domain/quoting/job-estimate.mjs';
 import {readSavedEstimate,saveEstimateDecision} from '@/server/quoting/job-estimates.mjs';
+import {readSavedPhotoChecks} from '@/server/quoting/photo-checks';
 import {readTechnicianJob,readTechnicianProfile} from '@/domain/technician/inbox.mjs';
 
 export async function sessionAccess() {
@@ -40,9 +41,10 @@ export async function readTechnician(id?:string) {
   const quotes=await result.db.from('care_reviewed_quotes').select('id,scope_summary,technician_price_cents,total_price_cents,currency,status,expires_at,starts_at,ends_at').eq('journey_id',id).eq('expert_id',result.data.profile.expert_id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(20);
   if(quotes.error)throw technicianFault('UNAVAILABLE');
   const estimate=result.data.job.kind==='guest'?await readSavedEstimate(result.db,id):null;
+  const photo_checks=result.data.job.kind==='guest'?await readSavedPhotoChecks(result.db,id,photos.map(p=>p.slot)):[];
   let completion=result.data.job.access==='selected'&&['in_progress','completed'].includes(result.data.job.state)?await photoManifest(result.media,true):[];
   if(completion.length){try{await verifyCompletionEvidence(completion,(slot:number)=>journeyPhoto(result.media,slot,true));}catch{if(result.data.job.state==='in_progress')completion=[];else throw technicianFault('UNAVAILABLE');}}
-  return {account:result.actor,data:{...result.data,completion_photos:completion.map(p=>p.slot),job:{...result.data.job,photos:photos.map(p=>p.slot)},own_quotes:quotes.data,estimate}};
+  return {account:result.actor,data:{...result.data,completion_photos:completion.map(p=>p.slot),job:{...result.data.job,photos:photos.map(p=>p.slot)},own_quotes:quotes.data,estimate,photo_checks}};
 }
 export async function readTechnicianPhoto(id:string,slot:number) {
   const result=await detailAccess(id);

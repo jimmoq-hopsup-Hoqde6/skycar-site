@@ -7,6 +7,8 @@ import {readTechnicianInbox,readTechnicianDetail} from '@/domain/technician/inbo
 import {quotePriceCents,quoteInstant,quoteTimeOptions,readTechnicianCommand,readTechnicianCommandResult} from '@/domain/technician/commands.mjs';
 import {api,states,date,money,JourneyApiError} from '@/features/care/journey/types';
 import {MAX_REASON,MIN_REASON,estimateDecision,suggestedPriceCents} from '@/domain/quoting/job-estimate.mjs';
+import {markDetails,type JobPhotoCheck} from '@/domain/quoting/photo-scan';
+import {Rings} from '@/features/quoting/rings';
 import {TechnicianJobTypes} from './job-types';
 import './inbox.css';
 
@@ -15,7 +17,7 @@ type Job={id:string;kind:'account'|'guest';vehicle:string;service:'repair'|'clea
 type Inbox={profile:Profile;jobs:Job[];has_more:boolean};
 type OwnQuote={id:string;scope_summary:string;technician_price_cents?:number|null;total_price_cents:number;currency:string;status:string;expires_at:string;starts_at:string;ends_at:string};
 type JobEstimate={status:'estimated'|'needs_review';source:'service'|'preview';low_cents:number|null;high_cents:number|null;lines:{label:string;low_cents:number|null;high_cents:number|null;note:string|null}[]};
-type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];completion_photos?:number[];estimate?:JobEstimate|null};
+type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];completion_photos?:number[];estimate?:JobEstimate|null;photo_checks?:JobPhotoCheck[]};
 type Attempt={key:string;account:string;id:string;action:'quote'|'decline'|'start'|'complete'|'upload';body?:string;files?:File[]};
 
 function QuoteTimeField({name,label}:{name:string;label:string}){
@@ -68,7 +70,11 @@ function PriceFields({estimate}:{estimate:JobEstimate|null}){
   </>;
 }
 
-function PrivatePhoto({id,slot,account,completion=false}:{id:string;slot:number;account:string;completion?:boolean}){
+function PhotoCheckNote({check}:{check:JobPhotoCheck}){
+  return <figcaption><strong>AI photo check · {check.label}</strong><ol>{check.marks.map((mark,index)=><li key={index}>{markDetails(mark)}{mark.similar.low_cents!==null&&`. ${mark.similar.jobs} similar past repairs: ${estimateRange(mark.similar.low_cents,mark.similar.high_cents)} before GST`}</li>)}</ol></figcaption>;
+}
+
+function PrivatePhoto({id,slot,account,completion=false,check}:{id:string;slot:number;account:string;completion?:boolean;check?:JobPhotoCheck}){
   const element=useRef<HTMLImageElement>(null);const[failed,setFailed]=useState(false);
   useEffect(()=>{const controller=new AbortController();let url:string|undefined;const image=element.current;
     void fetch(`/api/v1/technician/jobs/${id}/${completion?'completion-photos':'photos'}/${slot}`,{cache:'no-store',credentials:'same-origin',signal:controller.signal}).then(async response=>{
@@ -77,7 +83,7 @@ function PrivatePhoto({id,slot,account,completion=false}:{id:string;slot:number;
     }).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
     return()=>{controller.abort();if(image)image.removeAttribute('src');if(url)URL.revokeObjectURL(url);};
   },[id,slot,account,completion]);
-  return <figure>{failed?<figcaption>Private photo unavailable. Refresh to retry.</figcaption>:<img ref={element} alt={`${completion?'Completion':'Request'} photo ${slot}`}/>}</figure>;
+  return <figure>{failed?<figcaption>Private photo unavailable. Refresh to retry.</figcaption>:check?<><div className="ringed"><img ref={element} alt={`Request photo ${slot} with the damage ringed`}/><Rings marks={check.marks} numbered/></div><PhotoCheckNote check={check}/></>:<img ref={element} alt={`${completion?'Completion':'Request'} photo ${slot}`}/>}</figure>;
 }
 
 export function TechnicianInbox({id}:{id?:string}){
@@ -178,7 +184,7 @@ export function TechnicianInbox({id}:{id?:string}){
         </>}
         {job.state==='completed'&&<p>The completed work and photos are saved on the customer’s journey.</p>}
       </section>}
-      <section className="technician-panel"><h2>Private request photos</h2>{job.photos?.length?<div className="technician-photos">{job.photos.map(slot=><PrivatePhoto key={`${account}:${id}:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot}/>)}</div>:<p>No request photos are saved.</p>}</section>
+      <section className="technician-panel"><h2>Private request photos</h2>{!!detail?.photo_checks?.length&&<p>The AI ringed the damage it could see. It can miss marks or get them wrong, so check each photo yourself.</p>}{job.photos?.length?<div className="technician-photos">{job.photos.map(slot=><PrivatePhoto key={`${account}:${id}:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot} check={detail?.photo_checks?.find(item=>item.slot===slot)}/>)}</div>:<p>No request photos are saved.</p>}</section>
       <section className="technician-panel"><h2>Service contact</h2>{job.contact?<address>{job.contact.name}<br/>{job.contact.phone}<br/>{job.contact.address}<br/>{job.contact.suburb} {job.contact.postcode}</address>:<p>Contact and street address are shared with the selected technician after appointment confirmation.</p>}</section>
       <section className="technician-panel"><h2>Expected payout</h2><p>Unavailable. A technician payout has not been recorded for this job.</p></section>
       <p className="technician-note">An invitation and proposal do not reserve an appointment. Work updates and completion photos stay with this job.</p>

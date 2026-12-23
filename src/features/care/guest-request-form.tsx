@@ -24,12 +24,14 @@ const windowLabels: Record<string, string> = {
 export function GuestRequestForm({ initialService = 'repair', supportContact = null, fromQuote = false }: { initialService?: 'repair' | 'cleaning'; supportContact?: SupportContact | null; fromQuote?: boolean }) {
   const description = useRef<HTMLTextAreaElement>(null);
   const estimateAreas = useRef<unknown[] | null>(null);
+  const photoChecks = useRef<unknown[]>([]);
   // Arriving from the quote screen (#205): start the description with the damage the customer selected there.
   useEffect(() => {
     if (!fromQuote) return;
     try {
       const handoff = JSON.parse(sessionStorage.getItem(QUOTE_HANDOFF_KEY) ?? 'null');
       if (Array.isArray(handoff?.areas)) estimateAreas.current = handoff.areas;
+      if (Array.isArray(handoff?.checks)) photoChecks.current = handoff.checks;
       if (typeof handoff?.description === 'string' && description.current && !description.current.value) description.current.value = handoff.description.slice(0, 2000);
     } catch { /* the customer can still describe the damage themselves */ }
   }, [fromQuote]);
@@ -140,7 +142,7 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
       for (let index = 0; index < steps.length; index++) if (!validate(index)) return;
       if (!decided.current.has(areaKey())) { moveTo(1); return; }
       const fields = Object.fromEntries(new FormData(event.currentTarget));
-      attempt.current = { key: crypto.randomUUID(), body: JSON.stringify({ ...fields, consent: fields.consent === 'on', ...(estimateAreas.current && fields.service === 'repair' ? { estimate_areas: estimateAreas.current } : {}) }), photos: [...photos] };
+      attempt.current = { key: crypto.randomUUID(), body: JSON.stringify({ ...fields, consent: fields.consent === 'on', ...(estimateAreas.current && fields.service === 'repair' ? { estimate_areas: estimateAreas.current } : {}), ...(photoChecks.current.length && photos.length && fields.service === 'repair' ? { photo_checks: photoChecks.current } : {}) }), photos: [...photos] };
     }
     sending.current = true; setBusy(true); setMessage('');
     try {

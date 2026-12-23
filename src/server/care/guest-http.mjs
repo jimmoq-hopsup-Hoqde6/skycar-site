@@ -43,10 +43,10 @@ export function guestHandler({enabled, save, receiptHeaders = (key,receipt) => {
       }
       catch { throw new GuestError('VALIDATION_FAILED'); }
       const key = guestKey(request.headers.get('idempotency-key'));
-      // Damage selected on the quote screen travels beside the request details and is checked where it is used (#203).
-      let estimateAreas;
-      if (input && typeof input === 'object' && !Array.isArray(input)) ({ estimate_areas: estimateAreas, ...input } = input);
-      const receipt = guestReceipt(await save(key,guestInput(input),request,photos,estimateAreas));
+      // Damage selected on the quote screen, and the check of its photos, travel beside the request details and are checked where they are used (#203).
+      let estimateAreas, photoChecks;
+      if (input && typeof input === 'object' && !Array.isArray(input)) ({ estimate_areas: estimateAreas, photo_checks: photoChecks, ...input } = input);
+      const receipt = guestReceipt(await save(key,guestInput(input),request,photos,estimateAreas,photoChecks));
       const response=json({data:receipt},201);
       for(const [name,value] of Object.entries(receiptHeaders(key,receipt))) response.headers.set(name,String(value));
       return response;

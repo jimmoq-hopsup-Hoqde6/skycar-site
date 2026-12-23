@@ -3,6 +3,7 @@ import { createPhotoScanner, photoScanEnabled, photoScanHandlers } from "@/serve
 
 export const photoScanApi = photoScanHandlers({
   enabled: () => photoScanEnabled(),
+  sealSecret: process.env.QUOTING_SERVICE_KEY || undefined,
   scan: createPhotoScanner({
     serviceUrl: process.env.QUOTING_SERVICE_URL || undefined,
     serviceKey: process.env.QUOTING_SERVICE_KEY || undefined,

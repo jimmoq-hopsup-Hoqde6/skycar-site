@@ -115,14 +115,19 @@ Customer's phone ──► Skycar app  POST /api/v1/quoting/photo-scans?panel=�
 | `status` | `found` (1–5 marks), `none_found`, or `retake` with a `retake_reason`: `too_blurry`, `too_dark`, `too_far` or `wrong_subject`. |
 | `ring` | An oval, as shares of the upright photo: `cx` and `rx` of its width, `cy` and `ry` of its height. |
 | `sure` | `false` draws a dashed ring and says "might be". |
-| `similar` | Past jobs with similar damage. Prices are the technician's price before GST. The app shows customers only how many jobs there are. |
+| `similar` | Past jobs with similar damage. Prices are the technician's price before GST. The app shows customers only how many jobs there are, and technicians the price range too. |
 
 **The photo is passed on, not stored.** Neither the app nor the service saves or logs it, so there is no storage link to
 protect. The service sends it to Anthropic, which may keep it for up to 30 days. The customer is told this before adding a
 photo, and the privacy page says so while the check is on. No name, contact details or location go with it.
 
-A failure, a timeout (50 s) or an answer that breaks these rules shows a short note and changes nothing else. Results are not
-saved with the job yet, so technicians don't see the rings.
+A failure, a timeout (50 s) or an answer that breaks these rules shows a short note and changes nothing else.
+
+**Technicians see the rings too.** When the customer sends the request, the rings go with it and are kept in
+`care_request_photo_checks`. The customer's browser carries the check until then as a sealed value (`seal`), encrypted with a
+key made from `QUOTING_SERVICE_KEY`. It holds the photo's fingerprint, so it can only be attached to that exact photo, and it
+saves paying for a second check. If the customer swaps a photo, its ring is dropped. Technicians see each mark's kind, size
+and depth, and a note that the AI can be wrong. It never fills in or changes a price.
 
 ## After the customer sends the job (#203)
 
