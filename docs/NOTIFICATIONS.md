@@ -1,7 +1,8 @@
 # Customer email updates
 
 Skycar emails the customer when their quote is ready, their booking is confirmed, the job is done,
-or the booking is cancelled. Off until switched on.
+or the booking is cancelled. Technicians get one when they are asked to quote a job
+([JOB_DISPATCH.md](JOB_DISPATCH.md)). Off until switched on.
 
 ## How it works
 
@@ -27,7 +28,7 @@ or the booking is cancelled. Off until switched on.
 | `NOTIFICATIONS_REPLY_TO` | optional, default `info@skycar.au` |
 | `CRON_SECRET` | optional, 32+ random characters, only for the retry route |
 
-4. Apply migration `20261207090000_care_journey_email_outbox.sql` to the database first.
+4. Apply migrations `20261207090000_care_journey_email_outbox.sql` and `20261223100000_care_job_dispatch.sql` to the database first.
 
 To switch off, set `NOTIFICATIONS_EMAIL` to anything other than `on`. Queued rows wait and send
 when it is switched back on.

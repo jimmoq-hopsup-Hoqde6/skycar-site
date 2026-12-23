@@ -1,4 +1,5 @@
-// Customer email wording for journey updates (#52). Plain, short, no prices or addresses: the
+// Email wording for journey updates (#52): customers, plus technicians asked to quote (job_invited).
+// Plain, short, no prices or addresses: the
 // journey page shows the details after the customer signs in or opens it on their device.
 
 const SERVICE = { repair: 'scratch and dent repair', cleaning: 'car cleaning' };
@@ -42,6 +43,14 @@ const copy = {
     lines: ['Your booking has been cancelled. No further action is needed.', 'If this wasn’t expected, reply to this email and we’ll help.'],
     action: 'View your booking',
   }),
+  job_invited: () => ({
+    subject: 'New Skycar job to quote',
+    heading: 'A new job is ready for your quote',
+    lines: ['A customer in your area has sent a job, and you’re one of the technicians asked to quote.', 'Open it to see the photos and details, then send your price and a time, or decline.'],
+    action: 'View the job',
+    path: '/technician/jobs/',
+    footer: 'You’re receiving this because you’re a Skycar technician.',
+  }),
 };
 
 export const NOTIFICATION_KINDS = Object.freeze(Object.keys(copy));
@@ -51,8 +60,8 @@ export function renderJourneyEmail({ kind, journeyId, service, startsAt, endsAt 
   if (!/^[0-9a-f-]{36}$/i.test(journeyId)) throw new Error('INVALID_JOURNEY');
   const base = new URL(baseUrl);
   if (base.protocol !== 'https:' && base.hostname !== 'localhost') throw new Error('INVALID_BASE_URL');
-  const link = new URL(`/care/journey/${journeyId.toLowerCase()}`, base).toString();
   const message = copy[kind]({ appointment: formatAppointment(startsAt, endsAt) });
+  const link = new URL(`${message.path ?? '/care/journey/'}${journeyId.toLowerCase()}`, base).toString();
   const serviceLine = SERVICE[service] ? `Service: ${SERVICE[service]}` : null;
   const body = [...message.lines, ...(serviceLine ? [serviceLine] : [])];
   const text = [`${message.heading}`, '', ...body, '', `${message.action}: ${link}`, '', '— Skycar car care'].join('\n');
@@ -63,7 +72,7 @@ export function renderJourneyEmail({ kind, journeyId, service, startsAt, endsAt 
 <tr><td style="padding-top:16px;font-size:22px;font-weight:700">${escapeHtml(message.heading)}</td></tr>
 ${body.map(line => `<tr><td style="padding-top:12px;font-size:16px;line-height:1.5">${escapeHtml(line)}</td></tr>`).join('\n')}
 <tr><td style="padding-top:24px"><a href="${escapeHtml(link)}" style="display:inline-block;background:#4f46e5;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">${escapeHtml(message.action)}</a></td></tr>
-<tr><td style="padding-top:28px;font-size:13px;color:#6b7280">Skycar car care · You’re receiving this because you booked a service with Skycar.</td></tr>
+<tr><td style="padding-top:28px;font-size:13px;color:#6b7280">Skycar car care · ${message.footer ?? 'You’re receiving this because you booked a service with Skycar.'}</td></tr>
 </table></td></tr></table></body></html>`;
   return { subject: message.subject, text, html };
 }

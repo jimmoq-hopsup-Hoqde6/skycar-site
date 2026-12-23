@@ -1,0 +1,25 @@
+// Sends jobs to available technicians. The database picks them (care_dispatch_job); this only asks it to run.
+const log = (event, fields = {}) => console.error(JSON.stringify({ event, ...fields }));
+
+/**
+ * Runs one request (when given), then any that are waiting for another try. Never throws: the customer's
+ * request is already saved, and a failed run is picked up again later.
+ * @param {{ db: any, id?: string | null, limit?: number }} options
+ */
+export async function dispatchJobs({ db, id = null, limit = 5 }) {
+  const summary = { ran: 0, invited: 0, failed: 0 };
+  const run = async requestId => {
+    try {
+      const { data, error } = await db.rpc('care_dispatch_job', { p_id: requestId });
+      if (error || !data) throw new Error('DISPATCH_FAILED');
+      summary.ran++; summary.invited += data.added;
+    } catch { summary.failed++; log('job_dispatch_failed', { id: requestId }); }
+  };
+  if (id) await run(id);
+  try {
+    const { data, error } = await db.rpc('care_due_job_dispatches', { p_limit: limit });
+    if (error || !Array.isArray(data)) throw new Error('DUE_FAILED');
+    for (const due of data) if (due !== id) await run(due);
+  } catch { summary.failed++; log('job_dispatch_sweep_failed'); }
+  return summary;
+}

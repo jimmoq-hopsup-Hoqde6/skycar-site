@@ -116,7 +116,7 @@ export async function verifyCareJourneyLockOrder({sql, quote, result}) {
    insert into public.care_requests(id,customer_id,vehicle_id,service,description,preferred_window,next_update_at,escalation_minutes,fulfilment_state)
     values(${quote(f.id)},${quote(f.customer)},${quote(f.vehicle)},'repair','Synthetic journey lock order','flexible',clock_timestamp()+interval '1 hour',30,${requestFulfilment ? quote(requestFulfilment) : 'null'});
    insert into public.care_journeys(id,account_request_id,customer_details,state,expert_id,starts_at,ends_at,completion_evidence)
-    values(${quote(f.id)},${quote(f.id)},'{"postcode":"5000"}',${quote(state === 'quotes_ready' ? 'review' : insertState)},${hasExpert ? quote(f.expert) : 'null'},${hasExpert ? startsAt : 'null'},${hasExpert ? endsAt : 'null'},
+    values(${quote(f.id)},${quote(f.id)},'{"name":"Synthetic Owner","phone":"0400000000","postcode":"5000"}',${quote(state === 'quotes_ready' ? 'review' : insertState)},${hasExpert ? quote(f.expert) : 'null'},${hasExpert ? startsAt : 'null'},${hasExpert ? endsAt : 'null'},
      ${state === 'completed' ? `'${JSON.stringify(EVIDENCE)}'::jsonb` : 'null'});
    insert into public.care_reviewed_quotes(id,journey_id,expert_id,expert_name,expert_description,scope_summary,total_price_cents,status,expires_at,starts_at,ends_at)
     values(${quote(f.quoteId)},${quote(f.id)},${quote(f.expert)},'Lock order technician','Synthetic isolated expert','Synthetic repair',10000,${quote(quoteStatus)},${expiresAt},${future ? startsAt : "clock_timestamp()-interval '1 hour'"},${future ? endsAt : "clock_timestamp()+interval '1 hour'"});

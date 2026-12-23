@@ -32,6 +32,7 @@ import { verifyJourneyEmailOutbox } from "./journey-email-outbox.acceptance.mjs"
 import { verifyCareQuotePricing } from "./care-quote-pricing.acceptance.mjs";
 import { verifyCarePayments } from "./care-payments.acceptance.mjs";
 import { verifyTechnicianReviews } from "./technician-reviews.acceptance.mjs";
+import { verifyJobDispatch } from "./job-dispatch.acceptance.mjs";
 import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
 import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
@@ -157,6 +158,7 @@ before(() => {
     '20261215090000_care_refund_reconciliation.sql',
     '20261216090000_care_reviews_exclude_refunds.sql',
     '20261223090000_care_request_estimates.sql',
+    '20261223100000_care_job_dispatch.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -420,4 +422,8 @@ test('Skycar staff refund held payments with a recorded reason, never after the 
 
 test('Refunds stay pending until Stripe confirms them, dashboard refunds are recorded, payouts and refunds cannot both go through, and work start re-checks payment (20261214090000, 20261215090000, #197 reviews)', async () => {
   await verifyCareRefundHardening({ sql, quote });
+});
+
+test('New requests go to up to four available technicians, with declines replaced (20261223100000)', async () => {
+  await verifyJobDispatch({ sql, quote, result });
 });

@@ -4,6 +4,7 @@ import { createHmac } from 'node:crypto';
 import { after } from 'next/server';
 import { requestEstimate } from '@/server/quoting/estimate';
 import { saveJobEstimate } from '@/server/quoting/job-estimates.mjs';
+import { sendJobToTechnicians } from '@/server/care/job-dispatch-run';
 import { saveGuestIntake } from '@/server/care/guest-intake.mjs';
 import { guestHandler } from '@/server/care/guest-http.mjs';
 import { GuestError } from '@/domain/care/guest.mjs';
@@ -29,7 +30,11 @@ export const POST = guestHandler({
     const client = createSupabaseTrustedServerClient();
     const receipt = await saveGuestIntake({client,key,payload,fingerprint,photos});
     // After the reply, so a slow quoting service never holds up the customer's confirmation.
-    if (estimateAreas !== undefined && payload.service === 'repair') after(() => saveJobEstimate({ db: client, requestId: receipt.id, areas: estimateAreas, requestEstimate }));
+    // The estimate comes first: technicians should find it on the job when they open it.
+    after(async () => {
+      if (estimateAreas !== undefined && payload.service === 'repair') await saveJobEstimate({ db: client, requestId: receipt.id, areas: estimateAreas, requestEstimate });
+      await sendJobToTechnicians(receipt.id);
+    });
     return receipt;
   },
 });

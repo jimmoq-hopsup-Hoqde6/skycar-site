@@ -1,6 +1,7 @@
 import {operationsAccess,journeyAccess,journeyCommand,journeySnapshot} from '@/server/care/journey/repository';
 import {journeyBoundary,journeyJson,commandBody,identifier,JourneyError} from '@/server/care/journey/http';
 import {kickJourneyNotifications} from '@/server/notifications/run';
+import {kickJobDispatch} from '@/server/care/job-dispatch-run';
 import {releaseCarePayout} from '@/server/care/payouts';
 import {refundCarePayment} from '@/server/care/journey/payments';
 import {workStartPaymentHeld} from '@/server/care/journey/payments';
@@ -11,7 +12,9 @@ export async function GET(request:Request){return journeyBoundary(async()=>{
   const key=identifier(id);const access=await journeyAccess(request,key,true);
   const invitations=await db.from('care_technician_invitations').select('expert_id,active').eq('journey_id',key);
   if(invitations.error)throw new JourneyError('UNAVAILABLE');
-  return journeyJson({...await journeySnapshot(access),technician_invitations:invitations.data},200,actor);
+  // Absent for requests made before automatic sending, and until its migration is applied.
+  const dispatch=await db.from('care_job_dispatches').select('status').eq('request_id',key).maybeSingle();
+  return journeyJson({...await journeySnapshot(access),technician_invitations:invitations.data,job_dispatch:dispatch.data?.status??null},200,actor);
  }
  const [accounts,guests,experts]=await Promise.all([
   db.from('care_requests').select('id,service,description,created_at').order('created_at',{ascending:false}).limit(50),
@@ -37,6 +40,8 @@ export async function POST(request:Request){return journeyBoundary(async()=>{
   if(action==='bind_technician'&&Object.hasOwn(body,'id'))throw new JourneyError('VALIDATION_FAILED');
   const result=await db.rpc('care_technician_admin_command',{p_actor:actor,p_key:key,p_action:action,p_id:action==='bind_technician'?null:identifier(body.id),p_payload:body.payload});
   if(result.error)throw new JourneyError(result.error.code==='P0001'?result.error.message:'UNAVAILABLE');
+  if(action==='invite_technician')kickJourneyNotifications();
+  if(action==='revoke_technician_invitation')kickJobDispatch(identifier(body.id));
   return journeyJson(result.data,200,actor);
  }
  if(action==='create_expert'){
