@@ -9,7 +9,7 @@ import {
 const MAX_BODY_BYTES = 8192;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const JOURNEY_RETURN_PATH = /^\/care\/journey\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const OPERATIONS_RETURN_PATHS = ['/operations/care', '/operations/technicians'];
+const OPERATIONS_RETURN_PATHS = ['/operations/care', '/operations/dashboard', '/operations/technicians'];
 const SAFE_RETURN_ROOTS = ['/garage', '/care/request', '/care/requests', '/technician'];
 
 export function fault(code, status, message, options = {}) {

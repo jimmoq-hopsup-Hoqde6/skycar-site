@@ -1,0 +1,33 @@
+.technician-menu a[aria-current=page]{font-weight:750}
+.dashboard-periods{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
+.technician-shell .dashboard-periods button[aria-pressed=true]{background:#172537;border-color:#172537;color:#fff;font-weight:700}
+.dashboard-todo,.dashboard-open,.dashboard-technicians{margin:0;padding:0;list-style:none}
+.dashboard-todo li+li,.dashboard-open li+li,.dashboard-technicians li+li{border-top:1px solid #dde6e8}
+.dashboard-todo a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:8px 0;color:#1f6a5f;font-weight:700}
+.dashboard-todo a:after{content:"›";font-size:22px}
+.dashboard-money{margin:0}
+.dashboard-money>div{display:grid;grid-template-columns:1fr auto;gap:2px 16px;padding:14px 0;border-top:1px solid #dde6e8}
+.dashboard-money>div:first-child{border-top:0;padding-top:4px}
+.dashboard-money dt{font-weight:750;font-size:17px}
+.dashboard-money dd{margin:0}
+.dashboard-amount{font-size:20px;font-weight:800;white-space:nowrap}
+.dashboard-meaning{grid-column:1/-1;color:#47636a;font-size:15px;line-height:1.5}
+.dashboard-held{margin-top:16px;padding:16px;border-radius:14px;background:#edf5f3}
+.technician-shell .dashboard-held h3{margin:0 0 6px}
+.dashboard-held p{margin:0}
+.dashboard-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:0 0 16px}
+.dashboard-tiles div{display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:16px;border-radius:14px;background:#edf5f3}
+.dashboard-tiles dt{font-size:14px;line-height:1.4;color:#47636a}
+.dashboard-tiles dd{margin:0;font-size:26px;font-weight:800;letter-spacing:-.02em}
+.dashboard-rows{margin:0}
+.dashboard-rows div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid #dde6e8}
+.dashboard-rows dd{margin:0;font-weight:750}
+.dashboard-open li,.dashboard-technicians li{padding:14px 0}
+.dashboard-open p,.dashboard-technicians p{margin:4px 0 0}
+.dashboard-open a{display:inline-flex;align-items:center;min-height:44px;color:#1f6a5f;font-weight:700}
+.dashboard-months{margin:0}
+.dashboard-months div{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:12px;min-height:36px}
+.dashboard-months dt{font-size:14px;color:#47636a}
+.dashboard-months dd{margin:0;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;white-space:nowrap}
+.dashboard-bar{flex:0 1 60%}
+.dashboard-bar i{display:block;height:16px;border-radius:0 4px 4px 0;background:#277d70}

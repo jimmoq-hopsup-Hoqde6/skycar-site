@@ -1,0 +1,84 @@
+// The staff dashboard on a phone: figures, periods, links, refusal and empty state (mock API).
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const PORT = 3224, origin = `http://127.0.0.1:${PORT}`, shots = '.garage-qa';
+const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '-p', String(PORT)], { stdio: 'ignore' });
+let browser;
+try {
+  let ready = false;
+  for (let i = 0; i < 150 && !ready; i++) { try { ready = (await fetch(origin)).ok; } catch { /* starting */ } if (!ready) await new Promise(done => setTimeout(done, 100)); }
+  assert.ok(ready);
+  await mkdir(shots, { recursive: true });
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const page = await context.newPage(), errors = [], asked = [];
+  page.on('pageerror', error => errors.push(error.message));
+
+  const request = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const sample = {
+    period: 'month', generated_at: '2027-01-11T02:00:00Z', practice: true,
+    money: { customers_paid_cents: 721050, payments: 11, refunded_cents: 53130, refunds: 1, technicians_paid_cents: 418000, jobs_paid_out: 8, kept_cents: 66000, gst_cents: 9500, held_now_cents: 183920 },
+    months: [['2026-08', 0], ['2026-09', 126500], ['2026-10', 303600], ['2026-11', 480700], ['2026-12', 594550], ['2027-01', 721050]].map(([month, cents]) => ({ month, cents })),
+    bookings: { requests: 19, confirmed: 12, finished: 9, cancelled: 2 },
+    now: { waiting_for_quotes: 3, customer_choosing: 2, to_confirm: 1, booked: 4, under_way: 1, cancellations: 0 },
+    waiting: { payouts: 1, refunds: 0, applications: 2, memberships: 0 },
+    technicians: [{ name: 'Synthetic Panel Care', jobs: 5, value_cents: 316250, rating: 4.8, ratings: 4, problems: 0 }, { name: 'Example Dent Repair', jobs: 3, value_cents: 189750, rating: 4, ratings: 2, problems: 1 }],
+    complaints: { reported: 2, low_ratings: 1, rating: 4.5, ratings: 6, with_support: 1, being_fixed: 0, open: [{ request_id: request, technician: 'Example Dent Repair', details: 'The new paint is a slightly different shade.', with_support: true, reported_at: '2027-01-09T02:00:00Z' }] },
+  };
+  const none = value => Array.isArray(value) ? [] : typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, none(inner)])) : 0;
+  const empty = { ...none(sample), period: 'week', generated_at: sample.generated_at, practice: false, months: sample.months.map(item => ({ ...item, cents: 0 })), complaints: { ...none(sample.complaints), rating: null } };
+  let status = 200;
+  await page.route('**/api/v1/operations/dashboard?**', async route => {
+    const period = new URL(route.request().url()).searchParams.get('period'); asked.push(period);
+    if (status !== 200) return route.fulfill({ status, json: { error: { message: status === 403 ? 'Only Skycar staff can open the dashboard.' : 'The dashboard could not be loaded. Please try again.' } } });
+    // The slow answer for a period that is no longer chosen must not replace the current one.
+    if (period === 'all') await new Promise(done => setTimeout(done, 600));
+    return route.fulfill({ json: { data: period === 'week' ? empty : { ...sample, period } } }).catch(() => {});
+  });
+
+  await page.goto(`${origin}/operations/dashboard`);
+  await page.getByRole('heading', { name: 'Money this month' }).waitFor();
+  for (const text of ['$7,210.50', '$531.30', '$4,180.00', '$660.00', 'Held right now: $1,839.20', 'Practice payments only: no real money has moved.']) await page.getByText(text).first().waitFor();
+  await page.getByText('leaves $565.00 before Stripe’s card fees').waitFor();
+  assert.deepEqual(await page.locator('.dashboard-todo a').allTextContents(), ['1 complaint needs Skycar support', '1 booking to confirm', '1 finished job where the technician hasn’t been paid yet', '2 technicians applying to join Skycar']);
+  for (const width of [320, 1440, 390]) { await page.setViewportSize({ width, height: 844 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `width ${width}`); }
+  await page.screenshot({ path: `${shots}/owner-dashboard.png`, fullPage: true });
+  assert.equal(await page.getByRole('link', { name: 'Open this job' }).getAttribute('href'), `/operations/care?request=${request}`);
+
+  await page.getByRole('button', { name: 'All time' }).click();
+  await page.getByRole('button', { name: '7 days' }).click();
+  await page.getByText('Nothing is waiting for you.').waitFor();
+  await page.waitForTimeout(800);
+  await page.getByRole('heading', { name: 'Money in the last 7 days' }).waitFor();
+  assert.equal(await page.getByText('Practice payments only').count(), 0);
+  await page.getByText('No open complaints.').waitFor();
+  assert.deepEqual([asked[0], ...asked.slice(-2)], ['month', 'all', 'week']);
+
+  status = 503;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.getByRole('button', { name: 'Try again' }).waitFor();
+  await page.getByRole('heading', { name: 'Money in the last 7 days' }).waitFor();
+  status = 403;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.getByRole('link', { name: 'Sign in with a Skycar staff account' }).waitFor();
+  assert.equal(await page.getByText('Held right now').count(), 0, 'figures are cleared once access is refused');
+
+  // A complaint opens its own job on the requests page.
+  const opened = [];
+  await page.route('**/api/v1/operations/care**', route => {
+    const id = new URL(route.request().url()).searchParams.get('id'); if (id) opened.push(id);
+    const headers = { 'X-Skycar-Account': 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' };
+    return route.fulfill({ headers, json: { data: id ? { id, kind: 'guest', state: 'review', revision: 0, request: { vehicle: 'Synthetic Mazda 3', service: 'repair', description: 'Scratch on the bumper', created_at: sample.generated_at }, details: { name: 'Test Customer' }, quotes: [], selected_quote_id: null, appointment: null, events: [], photos: [], completion_photos: [], completion_review: { state: null }, payment: { status: 'not_requested' } }
+      : { queue: [], experts: [], integrations: { assessment: 'Synthetic', payments: 'Synthetic', notifications: 'Synthetic' } } } });
+  });
+  await page.goto(`${origin}/operations/care?request=${request}`);
+  await page.getByRole('heading', { name: 'Synthetic Mazda 3' }).waitFor();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.waitForTimeout(300);
+  assert.deepEqual(opened, [request], 'opened once, not again on every refresh');
+  assert.deepEqual(errors, []);
+  console.log('Owner dashboard UI passed');
+} finally { await browser?.close(); server.kill(); }
