@@ -25,7 +25,7 @@ test('codes can be typed any way, and are shown in two halves', () => {
 test('credit is shown only when it adds up', () => {
   const credit = { total_cents: 40000, card_cents: 33000, credits: [{ id: 'x', kind: 'referral_friend', amount_cents: 2000 }, { id: 'y', kind: 'voucher', amount_cents: 5000 }] };
   assert.deepEqual(readCredit(credit).credits.map(item => item.label), ['Friend discount', 'Gift voucher']);
-  assert.equal(JSON.stringify(readCredit(credit)).includes('"id"'), false);
+  assert.deepEqual(readCredit(credit).credits.map(item => item.id), [undefined, 'y'], 'only a voucher can be taken off');
   for (const bad of [null, undefined, { ...credit, credits: [] }, { ...credit, card_cents: 32000 }, { ...credit, credits: [{ kind: 'gold', amount_cents: 7000 }] }]) assert.equal(readCredit(bad), null);
 });
 

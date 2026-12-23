@@ -34,6 +34,9 @@ export const API_ROUTE_TEMPLATES = Object.freeze({
   technicianMembership: '/api/v1/technician/membership',
   operationsMemberships: '/api/v1/operations/memberships',
   technicianPayouts: '/api/v1/technician/payouts',
+  vouchers: '/api/v1/vouchers',
+  voucherView: '/api/v1/vouchers/view',
+  operationsVouchers: '/api/v1/operations/vouchers',
 });
 
 const REGISTERED_ROUTE_TEMPLATES = new Set(Object.values(API_ROUTE_TEMPLATES));

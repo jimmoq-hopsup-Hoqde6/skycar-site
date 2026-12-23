@@ -17,13 +17,14 @@ export const showCode = code => `${code.slice(0, 4)}-${code.slice(4)}`;
 
 /**
  * What comes off a booking, or null when there is nothing to show or the numbers don't add up.
+ * Only a voucher keeps its id, which the customer needs to take it off again.
  * @param {any} value
- * @returns {{ total_cents: number, card_cents: number, credits: { kind: string, label: string, amount_cents: number }[] } | null}
+ * @returns {{ total_cents: number, card_cents: number, credits: { id?: string, kind: string, label: string, amount_cents: number }[] } | null}
  */
 export function readCredit(value) {
   if (!object(value) || !count(value.total_cents) || !count(value.card_cents) || !Array.isArray(value.credits) || !value.credits.length) return null;
   if (!value.credits.every(item => object(item) && Object.hasOwn(LABELS, item.kind) && count(item.amount_cents) && item.amount_cents > 0)) return null;
-  const credits = value.credits.map(item => ({ kind: item.kind, label: LABELS[item.kind], amount_cents: item.amount_cents }));
+  const credits = value.credits.map(item => ({ ...(item.kind === 'voucher' ? { id: item.id } : {}), kind: item.kind, label: LABELS[item.kind], amount_cents: item.amount_cents }));
   if (credits.reduce((sum, item) => sum + item.amount_cents, value.card_cents) !== value.total_cents) return null;
   return { total_cents: value.total_cents, card_cents: value.card_cents, credits };
 }

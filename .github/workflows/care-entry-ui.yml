@@ -53,6 +53,7 @@ jobs:
           node tests/ui/technician-photo-check.mjs
           node tests/ui/job-matching.mjs
           node tests/ui/membership.mjs
+          node tests/ui/vouchers.mjs
           node tests/ui/referrals.mjs
           node tests/ui/care-coverage.mjs
           node tests/ui/care-coverage-stale.mjs

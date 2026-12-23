@@ -13,6 +13,11 @@ gets one when a fix time is offered and when the fix is finished (D-016). Off un
 4. Failures retry after 1, 4, 9 and 16 minutes, then stop. Anything left behind is picked up by the
    retry route `GET /api/internal/notifications/dispatch` (header `Authorization: Bearer $CRON_SECRET`).
 
+## Gift vouchers
+
+A paid voucher queues one email to the buyer and, if asked for, one to the person it is for ([GIFT_VOUCHERS.md](GIFT_VOUCHERS.md)).
+They use the same sender, retries and retry route. Nothing is queued while emails are switched off.
+
 ## Staff alerts
 
 Staff get an email when a customer sends a request, picks a quote and time, asks to cancel, or reports a problem. It holds

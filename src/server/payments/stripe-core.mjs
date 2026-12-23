@@ -108,8 +108,9 @@ export function technicianAccountParams({ expertId, email }) {
   };
 }
 
-// Transfer of a technician's payout from the held customer charge. The idempotency key is stable per
-// payout, so retries can never pay the technician twice.
+// Transfer of a technician's payout from the held customer charge, or from Skycar's balance when no charge is
+// given. The metadata lets an earlier transfer be found, so retries can never pay the technician twice.
+/** @param {{ payoutId: string, journeyId: string, amountCents: number, destination: string, sourceCharge?: string }} input */
 export function technicianTransferParams({ payoutId, journeyId, amountCents, destination, sourceCharge }) {
   return {
     amount: amountCents,

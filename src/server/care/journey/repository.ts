@@ -162,7 +162,7 @@ export async function journeySnapshot(access:JourneyAccess) {
   ...(aftercare?{aftercare}:{}),
   assessment:{mode:'expert_review'},payment:results[3].error?{status:'unavailable' as const}:paymentSummary(results[3].data),
   // An extra: without it the booking shows the full price, and the card is still charged the right amount.
-  ...(!results[5].error&&results[5].data?{credit:results[5].data}:{}),friend_codes:referralsOn(),
+  ...(!results[5].error&&results[5].data?{credit:results[5].data}:{}),friend_codes:referralsOn(),gift_vouchers:featureEnabled('VOUCHERS'),
   ...(access.admin?{payout:results[4].error?{status:'unavailable' as const}:payoutRow(results[4].data)}:{})};
 }
 export async function journeyCommand(access:JourneyAccess,action:string,key:string,payload:unknown) {
