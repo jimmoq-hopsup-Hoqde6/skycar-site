@@ -121,6 +121,12 @@ Customer's phone ──► Skycar app  POST /api/v1/quoting/photo-scans?panel=�
 protect. The service sends it to Anthropic, which may keep it for up to 30 days. The customer is told this before adding a
 photo, and the privacy page says so while the check is on. No name, contact details or location go with it.
 
+**Limits.** One visitor can check 20 photos in 10 minutes and 60 in 24 hours, and all visitors together 500 in 24 hours
+(about US$6.50). The 24-hour counts are shared by all servers through `photo_check_take` in the database, under a scrambled
+network address that is deleted after a day. Change the numbers in `src/server/quoting/photo-check-limit.ts`. If the count
+can't be kept, the photo isn't checked. At a limit the customer carries on as usual and a technician looks at the photo.
+The demo has no database, so only the 10-minute limits apply there.
+
 A failure, a timeout (50 s) or an answer that breaks these rules shows a short note and changes nothing else.
 
 **Technicians see the rings too.** When the customer sends the request, the rings go with it and are kept in
@@ -136,7 +142,8 @@ and depth, and a note that the AI can be wrong. It never fills in or changes a p
   and does not affect the request.
 - Invited technicians see the estimate with its lines, and their price field starts at the middle of the range.
 - A price inside the range is saved as `confirmed`. Outside it, the technician must give a reason, saved as `changed`
-  (`care_quote_estimate_decisions`). The reason is not shown to the customer yet.
+  (`care_quote_estimate_decisions`). The customer sees the technician's own words
+  on that quote.
 - When some parts have no price, the technician sees the partial figures as a guide only: nothing is filled in and no
   reason is needed.
 

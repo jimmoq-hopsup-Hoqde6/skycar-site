@@ -5,6 +5,7 @@ import { isTrustedWriteOrigin } from "../http/request-origin.mjs";
 import { isPart, parentPart } from "../../domain/quoting/panels.ts";
 import { customerScan, readServiceScan, type ServiceScan } from "../../domain/quoting/photo-scan.ts";
 import { sealPhotoCheck } from "./photo-checks.ts";
+import type { TakeCheck } from "./photo-check-limit.ts";
 import { serviceEndpoint } from "./service-endpoint.ts";
 
 const errors = {
@@ -14,6 +15,7 @@ const errors = {
   PAYLOAD_TOO_LARGE: { status: 413, message: "This photo is too large." },
   UNSUPPORTED_MEDIA_TYPE: { status: 415, message: "Use image/jpeg." },
   RATE_LIMITED: { status: 429, message: "That’s a lot of photos. Please wait a few minutes." },
+  DAILY_LIMIT_REACHED: { status: 429, message: "No more photo checks today. You can still send your photos: a technician will look at them." },
   SCAN_UNAVAILABLE: { status: 503, message: "The photo check isn’t available right now." },
   INTERNAL_ERROR: { status: 500, message: "Unable to check this photo." },
 } as const;
@@ -47,7 +49,7 @@ export function createPhotoScanner({ serviceUrl, serviceKey, environment = "demo
 
 /**
  * Slows down anyone sending photo after photo. Counts live in this server's memory, so several servers each allow this
- * much: it stops accidents and simple abuse, and the prepaid credit on the AI account is the hard limit on cost.
+ * much. The daily limits in photo-check-limit.ts are shared by all servers and cap the cost.
  */
 export function createScanLimiter({ perAddress = 20, total = 300, windowMs = 10 * 60_000, now = Date.now } = {}) {
   let started = 0, all = 0;
@@ -78,7 +80,7 @@ async function readPhoto(request: Request) {
   return photo;
 }
 
-export function photoScanHandlers({ enabled, scan, sealSecret, allow = createScanLimiter() }: { enabled: () => boolean; scan: PhotoScanner; sealSecret?: string; allow?: (address: string) => boolean }) {
+export function photoScanHandlers({ enabled, scan, sealSecret, allow = createScanLimiter(), take = async () => "ok" }: { enabled: () => boolean; scan: PhotoScanner; sealSecret?: string; allow?: (address: string) => boolean; take?: TakeCheck }) {
   return {
     create: async (request: Request) => {
       const requestId = crypto.randomUUID();
@@ -93,7 +95,16 @@ export function photoScanHandlers({ enabled, scan, sealSecret, allow = createSca
         if (!isPart(panel) || parentPart(panel) !== panel) throw new ScanHttpError("VALIDATION_FAILED");
         const photo = await readPhoto(request);
         // Vercel owns this header, so a visitor can't choose it. The address is only counted, never logged.
-        if (!allow(request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || "unknown")) throw new ScanHttpError("RATE_LIMITED");
+        const address = request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || "unknown";
+        if (!allow(address)) throw new ScanHttpError("RATE_LIMITED");
+        let taken: Awaited<ReturnType<TakeCheck>>;
+        try { taken = await take(address); }
+        catch { throw new ScanHttpError("SCAN_UNAVAILABLE"); }
+        if (taken !== "ok") {
+          // So we notice when real customers run into a limit. Never says who.
+          console.warn(JSON.stringify({ event: "photo_check_limit", requestId, limit: taken }));
+          throw new ScanHttpError("DAILY_LIMIT_REACHED");
+        }
         let result: ServiceScan;
         try { result = await scan({ panel, photo }); }
         catch { throw new ScanHttpError("SCAN_UNAVAILABLE"); }
@@ -104,7 +115,7 @@ export function photoScanHandlers({ enabled, scan, sealSecret, allow = createSca
         const code: Code = error instanceof ScanHttpError ? error.code : "INTERNAL_ERROR";
         const { status, message } = errors[code];
         if (status >= 500) console.error(JSON.stringify({ event: "quoting_photo_scan_failure", requestId, code }));
-        return json({ error: { code, message, fieldErrors: {}, retryable: status === 503 || status === 429 } }, status);
+        return json({ error: { code, message, fieldErrors: {}, retryable: status === 503 || code === "RATE_LIMITED" } }, status);
       }
     },
   };

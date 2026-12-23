@@ -108,6 +108,7 @@ export function CustomerJourney({id}:{id:string}){
     <p className="journey-booking-meta">{data.request.vehicle}{data.details.suburb?<><br/><span className="journey-booking-place">At your address in {data.details.suburb}</span></>:null}</p>
     <div className="journey-booking-scope">{!!data.photos.length&&<PrivateJourneyPhoto key={`${account}:quote:${q.id}:${data.photos[0]}:${photoRevision}`} id={id} slot={data.photos[0]} account={account}/>}<div><h4>What’s included</h4><p>{q.scope_summary}</p></div></div>
     <div className="journey-booking-total"><strong className="journey-price">{money(q.total_price_cents)} total</strong><span>All fees included</span></div>
+    {q.price_reason&&<div className="journey-booking-change"><h4>Why the price differs from the AI estimate</h4><p>{q.price_reason}</p></div>}
     <div className="journey-booking-change"><h4>If the damage is different in person</h4><p>Your technician will explain what’s changed and ask you to approve a revised quote before any extra work starts.</p></div>
     <dl><dt>Proposed time</dt><dd>{date(q.starts_at)}<br/>to {date(q.ends_at)}</dd><dt>Quote valid until</dt><dd>{date(q.expires_at)}</dd></dl>
     <button className="care-entry-button journey-booking-button" disabled={busy||uncertain} onClick={()=>{if(checkCurrentQuote(q,Date.now()))setChosen(q);}}>Choose a time →</button>

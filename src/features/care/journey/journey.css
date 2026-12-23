@@ -517,7 +517,7 @@
 .journey-booking-scope { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; align-items: start; padding-top: 16px; border-top: 1px solid var(--line); }
 .journey-booking-scope:not(:has(figure)) { grid-template-columns: 1fr; }
 .journey-booking-scope figure { margin: 0; }
-.journey-booking-scope img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; display: block; }
+.journey-booking-scope img { width: 100%; height: auto; border-radius: 12px; display: block; }
 .journey-booking-scope h4, .journey-booking-change h4 { margin: 0 0 6px; font-size: 17px; }
 .journey-booking-scope p, .journey-booking-change p { margin: 0; line-height: 1.6; }
 .journey-booking-total { display: grid; gap: 4px; padding-top: 16px; border-top: 1px solid var(--line); }

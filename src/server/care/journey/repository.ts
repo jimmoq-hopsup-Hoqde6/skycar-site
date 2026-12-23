@@ -119,10 +119,16 @@ export async function journeySnapshot(access:JourneyAccess) {
   const result=await access.db.rpc('care_active_members',{p_experts:[...new Set(visibleQuotes.map(q=>q.expert_id))]});
   if(!result.error&&Array.isArray(result.data))for(const id of result.data)members.add(id);
  }
+ // Why a technician's price is outside the AI estimate. An extra too: never block the quotes without it.
+ const reasons=new Map<string,string>();
+ if(visibleQuotes.length){
+  const result=await access.db.from('care_quote_estimate_decisions').select('quote_id,reason').eq('decision','changed').in('quote_id',visibleQuotes.map(q=>q.id));
+  for(const row of result.data??[])if(row.reason)reasons.set(row.quote_id,row.reason);
+ }
  const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await photoManifest(access,true):[];
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details:j?.customer_details||access.initialDetails,revision:j?.revision||0,
   ...(technicianReview?{technician_review:technicianReview}:{}),
-  quotes:visibleQuotes.map(q=>({...q,...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),member:members.has(q.expert_id)})),
+  quotes:visibleQuotes.map(q=>({...q,...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{})})),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
   events:results[2].data||[],photos:photos.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),
   completion_review:{state:j?.completion_review_state||null,...(j?.completion_review_state==='issue_reported'?{issue_details:j.completion_issue_details}: {})},

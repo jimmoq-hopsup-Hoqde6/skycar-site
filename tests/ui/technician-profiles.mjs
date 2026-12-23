@@ -4,14 +4,14 @@ import assert from 'node:assert/strict';
 export async function verifyTechnicianProfiles(page, origin, screenshots) {
   const id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', account = 'guest:' + id;
   const later = hours => new Date(Date.now() + hours * 3600000).toISOString();
-  const quote = (n, expert_name, total_price_cents, technician) => ({
+  const quote = (n, expert_name, total_price_cents, technician, price_reason) => ({
     id: `${n}0000000-0000-4000-8000-000000000000`, expert_id: `${n}1111111-1111-4111-8111-111111111111`,
     expert_name, expert_description: 'Synthetic repairer', scope_summary: 'Sand, fill and repaint the rear bumper scratch.',
-    total_price_cents, currency: 'AUD', status: 'issued', expires_at: later(24), starts_at: '2027-01-08T00:00:00Z', ends_at: '2027-01-08T04:00:00Z', technician,
+    total_price_cents, currency: 'AUD', status: 'issued', expires_at: later(24), starts_at: '2027-01-08T00:00:00Z', ends_at: '2027-01-08T04:00:00Z', technician, price_reason,
   });
   const quotes = [
     quote(1, 'New Panel Studio', 48000, { rating_average: null, rating_count: 0, jobs_completed: 0, next_available: null }),
-    quote(2, 'Experienced Paint Co', 56500, { rating_average: 4.8, rating_count: 12, jobs_completed: 34, next_available: '2027-01-07' }),
+    quote(2, 'Experienced Paint Co', 56500, { rating_average: 4.8, rating_count: 12, jobs_completed: 34, next_available: '2027-01-07' }, 'The dent runs into the back door.'),
     quote(3, 'Unverified Details Repairs', 61000, { rating_average: 9, rating_count: 3, jobs_completed: 5, next_available: null }),
   ];
   await page.route('**/api/v1/care/journey/' + id, route => route.fulfill({
@@ -30,6 +30,8 @@ export async function verifyTechnicianProfiles(page, origin, screenshots) {
   assert.match(await experienced.locator('.technician-facts').innerText(), /4\.8/);
   await card('New Panel Studio').getByText('No reviews yet').waitFor();
   await card('New Panel Studio').getByText('New to Skycar').waitFor();
+  await experienced.getByText('The dent runs into the back door.').waitFor();
+  assert.equal(await card('New Panel Studio').getByText('Why the price differs from the AI estimate').count(), 0, 'a confirmed price needs no reason');
   const unverified = card('Unverified Details Repairs');
   assert.equal(await unverified.locator('.technician-facts').count(), 0, 'details that fail checks are left out');
   await unverified.getByRole('button', { name: 'Choose a time →' }).waitFor();
