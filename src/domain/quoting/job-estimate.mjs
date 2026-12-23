@@ -7,6 +7,18 @@ const text = (value, max) => typeof value === 'string' && value.length > 0 && va
 export const MIN_REASON = 5;
 export const MAX_REASON = 500;
 
+/** Main reason for a different price. Only the code reaches the quoting service (#204), never the technician's own words. */
+export const PRICE_REASONS = Object.freeze({
+  more_damage: 'Worse than selected',
+  less_damage: 'Smaller than selected',
+  more_panels: 'More panels need work',
+  different_repair: 'Different repair method',
+  paint_or_parts: 'Special paint or new parts',
+  other: 'Something else',
+});
+export const isPriceReason = value => typeof value === 'string' && Object.hasOwn(PRICE_REASONS, value);
+export const isReasonText = value => typeof value === 'string' && value.trim().length >= MIN_REASON && value.trim().length <= MAX_REASON;
+
 /** Keeps only what the technician needs. Throws when a stored estimate is not in the expected shape. */
 export function readJobEstimate(value) {
   if (!object(value) || !['estimated', 'needs_review'].includes(value.status) || !['service', 'preview'].includes(value.source) || !range(value) ||

@@ -4,10 +4,16 @@ import Link from 'next/link';
 import {DamagePhotos} from '@/features/care/damage-photos';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {readTechnicianInbox,readTechnicianDetail} from '@/domain/technician/inbox.mjs';
-import {quotePriceCents,quoteInstant,quoteTimeOptions,readTechnicianCommand,readTechnicianCommandResult} from '@/domain/technician/commands.mjs';
+import {quotePriceCents,quoteInstant,readTechnicianCommand,readTechnicianCommandResult} from '@/domain/technician/commands.mjs';
 import {api,states,date,money,JourneyApiError} from '@/features/care/journey/types';
-import {MAX_REASON,MIN_REASON,estimateDecision,suggestedPriceCents} from '@/domain/quoting/job-estimate.mjs';
+import {MAX_REASON,MIN_REASON,PRICE_REASONS,estimateDecision,suggestedPriceCents} from '@/domain/quoting/job-estimate.mjs';
+import {markDetails,type JobPhotoCheck} from '@/domain/quoting/photo-scan';
+import {Rings} from '@/features/quoting/rings';
 import {TechnicianJobTypes} from './job-types';
+import {MembershipNotice} from './membership';
+import {TechnicianNav} from './nav';
+import {QuoteTimeField} from './quote-time-field';
+import {WorkProblem} from '@/features/care/journey/work-problem';
 import './inbox.css';
 
 type Profile={expert_id:string;business_name:string;description:string;services:string[];postcodes:string[];insurance_valid_until:string};
@@ -15,35 +21,8 @@ type Job={id:string;kind:'account'|'guest';vehicle:string;service:'repair'|'clea
 type Inbox={profile:Profile;jobs:Job[];has_more:boolean};
 type OwnQuote={id:string;scope_summary:string;technician_price_cents?:number|null;total_price_cents:number;currency:string;status:string;expires_at:string;starts_at:string;ends_at:string};
 type JobEstimate={status:'estimated'|'needs_review';source:'service'|'preview';low_cents:number|null;high_cents:number|null;lines:{label:string;low_cents:number|null;high_cents:number|null;note:string|null}[]};
-type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];completion_photos?:number[];estimate?:JobEstimate|null};
+type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];completion_photos?:number[];estimate?:JobEstimate|null;photo_checks?:JobPhotoCheck[]};
 type Attempt={key:string;account:string;id:string;action:'quote'|'decline'|'start'|'complete'|'upload';body?:string;files?:File[]};
-
-function QuoteTimeField({name,label}:{name:string;label:string}){
-  const [entry,setEntry]=useState<{value:string;options:string[]}>({value:'',options:[]});
-  const skipped=Boolean(entry.value)&&entry.options.length===0;
-  const hint='This time is skipped when the clocks move forward. Choose a time before or after the change.';
-  return <div>
-    <label>{label}<input type="datetime-local" name={name} required
-      aria-invalid={skipped||undefined} aria-describedby={skipped?`${name}-hint`:undefined}
-      onChange={event=>{
-        const {value}=event.currentTarget;
-        const options=quoteTimeOptions(value);
-        event.currentTarget.setCustomValidity(value&&options.length===0?hint:'');
-        setEntry({value,options});
-      }}/></label>
-    {skipped&&<p id={`${name}-hint`} role="status">{hint}</p>}
-    {entry.options.length>1&&<label>{label} occurrence
-      <select key={entry.value} name={`${name}_occurrence`} required defaultValue="">
-        <option value="">Choose an occurrence</option>
-        {entry.options.map((value,index)=>{
-          const parts=new Intl.DateTimeFormat('en-AU',{timeZoneName:'longOffset'}).formatToParts(new Date(value));
-          const offset=parts.find(part=>part.type==='timeZoneName')?.value;
-          return <option key={value} value={value}>{index===0?'First':'Second'} occurrence ({offset})</option>;
-        })}
-      </select>
-    </label>}
-  </div>;
-}
 
 const estimateRange=(low:number|null,high:number|null)=>low===null||high===null?'You price this part':low===high?money(low):`${money(low)} to ${money(high)}`;
 
@@ -64,11 +43,35 @@ function PriceFields({estimate}:{estimate:JobEstimate|null}){
   return <>
     <label>Your price before GST (AUD)<input name="total_price" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" placeholder="200.00" value={price} onChange={event=>setPrice(event.currentTarget.value)}/></label>
     {suggested!==null&&<p className="care-help" role="status">{decision==='changed'?'Your price is outside the AI estimate, so please say why.':decision==='confirmed'?'Your price is within the AI estimate. Sending it confirms the estimate.':'Enter your price.'}</p>}
-    {decision==='changed'&&<label>Reason for a different price<textarea name="estimate_reason" required minLength={MIN_REASON} maxLength={MAX_REASON} placeholder="For example: the dent is deeper than it looks"/></label>}
+    {decision==='changed'&&<PriceReason name="estimate_reason"/>}
   </>;
 }
 
-function PrivatePhoto({id,slot,account,completion=false}:{id:string;slot:number;account:string;completion?:boolean}){
+function PriceReason({name}:{name:string}){
+  return <>
+    <label>Main reason for a different price<select name={`${name}_code`} required defaultValue=""><option value="" disabled>Choose a reason</option>{Object.entries(PRICE_REASONS).map(([code,label])=><option key={code} value={code}>{label}</option>)}</select></label>
+    <label>In your own words<textarea name={name} required minLength={MIN_REASON} maxLength={MAX_REASON} placeholder="For example: the dent is deeper than it looks"/></label>
+  </>;
+}
+
+// Optional. Teaches the quoting AI; the customer's price and the technician's payout stay as booked.
+function OnsitePrice(){
+  const [different,setDifferent]=useState(false);
+  return <>
+    <label className="technician-check"><input type="checkbox" checked={different} onChange={event=>setDifferent(event.currentTarget.checked)}/> This job was worth a different price than I quoted.</label>
+    {different&&<>
+      <p className="care-help">This helps the AI estimate the next job better. It doesn’t change what the customer pays or what you’re paid.</p>
+      <label>What the job was worth, before GST (AUD)<input name="onsite_price" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?"/></label>
+      <PriceReason name="onsite_reason"/>
+    </>}
+  </>;
+}
+
+function PhotoCheckNote({check}:{check:JobPhotoCheck}){
+  return <figcaption><strong>AI photo check · {check.label}</strong><ol>{check.marks.map((mark,index)=><li key={index}>{markDetails(mark)}{mark.similar.low_cents!==null&&`. ${mark.similar.jobs} similar past repairs: ${estimateRange(mark.similar.low_cents,mark.similar.high_cents)} before GST`}</li>)}</ol></figcaption>;
+}
+
+function PrivatePhoto({id,slot,account,completion=false,check}:{id:string;slot:number;account:string;completion?:boolean;check?:JobPhotoCheck}){
   const element=useRef<HTMLImageElement>(null);const[failed,setFailed]=useState(false);
   useEffect(()=>{const controller=new AbortController();let url:string|undefined;const image=element.current;
     void fetch(`/api/v1/technician/jobs/${id}/${completion?'completion-photos':'photos'}/${slot}`,{cache:'no-store',credentials:'same-origin',signal:controller.signal}).then(async response=>{
@@ -77,7 +80,7 @@ function PrivatePhoto({id,slot,account,completion=false}:{id:string;slot:number;
     }).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
     return()=>{controller.abort();if(image)image.removeAttribute('src');if(url)URL.revokeObjectURL(url);};
   },[id,slot,account,completion]);
-  return <figure>{failed?<figcaption>Private photo unavailable. Refresh to retry.</figcaption>:<img ref={element} alt={`${completion?'Completion':'Request'} photo ${slot}`}/>}</figure>;
+  return <figure>{failed?<figcaption>Private photo unavailable. Refresh to retry.</figcaption>:check?<><div className="ringed"><img ref={element} alt={`Request photo ${slot} with the damage ringed`}/><Rings marks={check.marks} numbered/></div><PhotoCheckNote check={check}/></>:<img ref={element} alt={`${completion?'Completion':'Request'} photo ${slot}`}/>}</figure>;
 }
 
 export function TechnicianInbox({id}:{id?:string}){
@@ -138,7 +141,7 @@ export function TechnicianInbox({id}:{id?:string}){
   const visible=verified&&!loading&&(id?job?.id===id||(!job&&!!notice):!!inbox);
   const next=id?`/technician/jobs/${id}`:'/technician/jobs';
   return <main className="technician-shell">
-    <nav className="technician-nav" aria-label="Technician navigation"><Link className="technician-wordmark" href="/technician/jobs">skycar<span>●</span></Link><Link href="/technician/jobs" aria-current={id ? undefined : 'page'}>My work</Link><Link href="/technician/availability">Availability</Link><Link href="/technician/payouts">Payouts</Link><Link href="/auth/sign-out">Sign out</Link></nav>
+    <TechnicianNav current={id?undefined:'/technician/jobs'}/>
     <header><p className="technician-eyebrow">TECHNICIAN WORKSPACE</p><h1>{id?'Job review':'Your job inbox'}</h1><p>Review the work Skycar has shared with your account.</p></header>
     <div className="technician-toolbar"><span role="status">{loading?'Verifying your account and jobs…':visible?'Latest saved status':'Access not verified'}</span><button type="button" disabled={loading||busy} onClick={()=>void load()}>Refresh jobs</button></div>
     {error&&<section className="technician-error" role="alert"><h2>{status===403?'Technician access required':status===404?'Job unavailable':'Unable to load technician jobs'}</h2><p>{error}</p>{[401,403].includes(status)&&<Link href={`/auth/sign-in?next=${encodeURIComponent(next)}`}>Sign in as a technician</Link>}{status===404&&<Link href="/technician/jobs">Return to your inbox</Link>}</section>}
@@ -147,6 +150,7 @@ export function TechnicianInbox({id}:{id?:string}){
     {uncertain&&<section className="technician-panel" role="status"><p>The previous action has not been confirmed. Its original details are kept for a safe retry.</p><button disabled={busy||loading||!account} onClick={()=>void send()}>Retry same action</button></section>}
     {profile&&<section className="technician-profile"><h2>{profile.business_name}</h2><p>{profile.description}</p><p>{profile.services.map(service=>service==='repair'?'Repair':'Cleaning').join(' · ')} · Service postcodes: {profile.postcodes.join(', ')}</p></section>}
     {inbox&&account&&<TechnicianJobTypes key={account} account={account}/>}
+    {inbox&&account&&<MembershipNotice key={`membership:${account}`} account={account}/>}
     {inbox&&<section aria-label="Your technician jobs">{inbox.jobs.length===0?<div className="technician-panel"><h2>No jobs shared yet</h2><p>Skycar sends you jobs that match the work you can do, your postcodes and your open hours. Keep your availability up to date so you’re asked.</p></div>:<ul className="technician-jobs">{inbox.jobs.map(item=><li key={item.id}><Link href={`/technician/jobs/${item.id}`}><span className="technician-eyebrow">{item.service==='repair'?'REPAIR':'CLEANING'} · {item.access==='invited'?'INVITED TO REVIEW':'SELECTED EXPERT'}</span><h2>{item.vehicle}</h2><p>{item.description}</p><strong>{states[item.state].title}</strong><span>Service postcode {item.postcode}</span><span className="technician-open">Review job →</span></Link></li>)}</ul>}{inbox.has_more&&<p>Showing your latest 50 jobs. Ask operations about older work.</p>}</section>}
     {job&&<>
       <section className="technician-panel"><p className="technician-eyebrow">{job.access==='invited'?'INVITATION TO REVIEW — NO BOOKING':'YOUR SELECTED JOB'}</p><h2>{job.vehicle}</h2><h3>{states[job.state].title}</h3><p>{states[job.state].detail}</p><p className="technician-description">{job.description}</p><p>Service postcode {job.postcode}</p>{job.appointment&&<p><strong>{date(job.appointment.starts_at)}</strong><br/>Until {date(job.appointment.ends_at)} · Adelaide time<br/>{['scheduled','in_progress','completed'].includes(job.state)?'Confirmed appointment':'Appointment requires confirmation'}</p>}</section>
@@ -154,7 +158,7 @@ export function TechnicianInbox({id}:{id?:string}){
       {job.access==='invited'&&detail?.estimate&&<JobEstimatePanel estimate={detail.estimate}/>}
       {job.access==='invited'&&<section className="technician-panel"><h2>Propose your work and appointment</h2><p>Submit the complete AUD price and a time you can offer. Skycar operations confirms capacity after the customer selects a proposal.</p><form key={`${account}:${id}`} onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);
         const time=(name:string)=>quoteInstant(form.get(name),String(form.get(`${name}_occurrence`)??''));
-        try{void send('quote',{scope_summary:form.get('scope_summary'),total_price_cents:quotePriceCents(form.get('total_price')),...(form.has('estimate_reason')?{estimate_reason:String(form.get('estimate_reason')).trim()}:{}),expires_at:time('expires_at'),starts_at:time('starts_at'),ends_at:time('ends_at')});}catch(caught){setError(caught instanceof Error?caught.message:'Check your proposal.');}}}>
+        try{void send('quote',{scope_summary:form.get('scope_summary'),total_price_cents:quotePriceCents(form.get('total_price')),...(form.has('estimate_reason')?{estimate_reason:String(form.get('estimate_reason')).trim(),estimate_reason_code:form.get('estimate_reason_code')}:{}),expires_at:time('expires_at'),starts_at:time('starts_at'),ends_at:time('ends_at')});}catch(caught){setError(caught instanceof Error?caught.message:'Check your proposal.');}}}>
         <fieldset disabled={busy||uncertain||loading}><label>Work and inspection scope<textarea name="scope_summary" required minLength={10} maxLength={2000}/></label><PriceFields estimate={detail?.estimate??null}/><p className="care-help">Skycar adds its 15% service fee and GST, and the customer sees one total. You are paid your full price, plus GST if you are GST-registered.</p><div className="technician-form-grid">
           <QuoteTimeField name="expires_at" label="Quote valid until"/>
           <QuoteTimeField name="starts_at" label="Proposed appointment start"/>
@@ -169,18 +173,21 @@ export function TechnicianInbox({id}:{id?:string}){
           <p>Save one to three clear photos of your finished work. The saved set cannot be replaced; select the original files in the same order to retry an interrupted upload.</p>
           <DamagePhotos key={`${account}:${id}:completion`} purpose="completion" files={files} disabled={busy||uncertain} onChange={setFiles} onProcessing={setPreparing}/>
           <button disabled={!files.length||busy||uncertain||loading||preparing} onClick={()=>void send('upload')}>Save completion photos</button>
-          <form key={`${account}:${id}:complete`} onSubmit={event=>{event.preventDefault();void send('complete',{});}}>
+          <form key={`${account}:${id}:complete`} onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);
+            try{void send('complete',form.has('onsite_price')?{onsite:{price_cents:quotePriceCents(form.get('onsite_price')),reason_code:form.get('onsite_reason_code'),reason:String(form.get('onsite_reason')).trim()}}:{});}catch(caught){setError(caught instanceof Error?caught.message:'Check the price.');}}}>
             <fieldset disabled={!detail?.completion_photos?.length||busy||uncertain||loading||preparing}>
               <label className="technician-check"><input type="checkbox" required/> I have finished the confirmed work and saved its completion photos.</label>
+              <OnsitePrice/>
               <button type="submit">Complete work</button>
             </fieldset>
           </form>
         </>}
         {job.state==='completed'&&<p>The completed work and photos are saved on the customer’s journey.</p>}
       </section>}
-      <section className="technician-panel"><h2>Private request photos</h2>{job.photos?.length?<div className="technician-photos">{job.photos.map(slot=><PrivatePhoto key={`${account}:${id}:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot}/>)}</div>:<p>No request photos are saved.</p>}</section>
+      {job.access==='selected'&&job.state==='completed'&&<WorkProblem key={`${account}:${id}:problem`} role="technician" id={job.id} account={account} revision={photoRevision} onChanged={load}/>}
+      <section className="technician-panel"><h2>Private request photos</h2>{!!detail?.photo_checks?.length&&<p>The AI ringed the damage it could see. It can miss marks or get them wrong, so check each photo yourself.</p>}{job.photos?.length?<div className="technician-photos">{job.photos.map(slot=><PrivatePhoto key={`${account}:${id}:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot} check={detail?.photo_checks?.find(item=>item.slot===slot)}/>)}</div>:<p>No request photos are saved.</p>}</section>
       <section className="technician-panel"><h2>Service contact</h2>{job.contact?<address>{job.contact.name}<br/>{job.contact.phone}<br/>{job.contact.address}<br/>{job.contact.suburb} {job.contact.postcode}</address>:<p>Contact and street address are shared with the selected technician after appointment confirmation.</p>}</section>
-      <section className="technician-panel"><h2>Expected payout</h2><p>Unavailable. A technician payout has not been recorded for this job.</p></section>
+      <section className="technician-panel"><h2>Expected payout</h2><p>Skycar pays you your quoted price, plus GST if you’re registered, once you’ve completed the job and the customer has confirmed the work.</p></section>
       <p className="technician-note">An invitation and proposal do not reserve an appointment. Work updates and completion photos stay with this job.</p>
     </>}
     </div>

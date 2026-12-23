@@ -403,3 +403,15 @@ Branch settings for `main` that put this into effect:
 2. Require review from Code Owners: on. Required approving reviews: 0. Keep "dismiss
    stale approvals" and "require approval of the most recent push".
 3. Repository setting "Allow auto-merge": on.
+
+## D-016 — A reported problem is fixed before anyone is paid
+Date: 2026-12-23
+Status: Built for #183 with these defaults. Marcel can change any of them.
+
+- When a customer reports a problem with finished work, the same technician gets the first chance to come back and
+  fix it at no extra cost. They offer a time; the customer accepts it or asks for another.
+- If the customer reports a problem again after the fix, Skycar support takes over. Staff can also take over earlier.
+- The technician's payout stays on hold throughout. Only the customer confirming the work can release it. Neither the
+  technician nor staff can confirm for them.
+- Money back is always a staff refund (D-014). A refund closes the problem, and cancels a booking that hasn't started.
+- A fix visit takes up the technician's time, so new bookings can't overlap it.

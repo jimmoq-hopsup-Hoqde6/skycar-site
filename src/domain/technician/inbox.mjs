@@ -1,5 +1,6 @@
 import {readOwnTechnicianQuotes} from './commands.mjs';
 import {readJobEstimate} from '../quoting/job-estimate.mjs';
+import {readJobPhotoChecks} from '../quoting/photo-scan.ts';
 export const technicianStates = Object.freeze(['review','quotes_ready','booking_requested','scheduled','in_progress','completed','cancellation_requested']);
 const uuid = value => typeof value==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const object = value => value!==null && typeof value==='object' && !Array.isArray(value);
@@ -32,6 +33,6 @@ export function readTechnicianInbox(value) {
   return value;
 }
 export function readTechnicianDetail(value,id) {
-  if(!exact(value,['profile','job',...(Object.hasOwn(value??{},'own_quotes')?['own_quotes']:[]),...(Object.hasOwn(value??{},'completion_photos')?['completion_photos']:[]),...(Object.hasOwn(value??{},'estimate')?['estimate']:[])]))throw new Error('Unsupported technician detail');
-  readTechnicianProfile(value.profile);readTechnicianJob(value.job,{id,detail:true});if(Object.hasOwn(value,'completion_photos')){const slots=value.completion_photos;if(!Array.isArray(slots)||slots.length>3||slots.some((n,i)=>n!==i+1)||(slots.length&&!(value.job.access==='selected'&&['in_progress','completed'].includes(value.job.state))))throw new Error('Unsupported completion photos');}if(Object.hasOwn(value,'own_quotes'))readOwnTechnicianQuotes(value.own_quotes);if(Object.hasOwn(value,'estimate')&&value.estimate!==null)readJobEstimate(value.estimate);return value;
+  if(!exact(value,['profile','job',...(Object.hasOwn(value??{},'own_quotes')?['own_quotes']:[]),...(Object.hasOwn(value??{},'completion_photos')?['completion_photos']:[]),...(Object.hasOwn(value??{},'estimate')?['estimate']:[]),...(Object.hasOwn(value??{},'photo_checks')?['photo_checks']:[])]))throw new Error('Unsupported technician detail');
+  readTechnicianProfile(value.profile);readTechnicianJob(value.job,{id,detail:true});if(Object.hasOwn(value,'completion_photos')){const slots=value.completion_photos;if(!Array.isArray(slots)||slots.length>3||slots.some((n,i)=>n!==i+1)||(slots.length&&!(value.job.access==='selected'&&['in_progress','completed'].includes(value.job.state))))throw new Error('Unsupported completion photos');}if(Object.hasOwn(value,'own_quotes'))readOwnTechnicianQuotes(value.own_quotes);if(Object.hasOwn(value,'estimate')&&value.estimate!==null)readJobEstimate(value.estimate);if(Object.hasOwn(value,'photo_checks'))readJobPhotoChecks(value.photo_checks,value.job.photos);return value;
 }

@@ -51,6 +51,34 @@ const copy = {
     path: '/technician/jobs/',
     footer: 'You’re receiving this because you’re a Skycar technician.',
   }),
+  fix_needed: () => ({
+    subject: 'A customer reported a problem with your Skycar job',
+    heading: 'Please offer a time to fix it',
+    lines: ['A customer has told us something isn’t right with work you finished.', 'Open the job to read what they said and offer a time to come back. Your payout is on hold until they confirm the work.'],
+    action: 'View the job',
+    path: '/technician/jobs/',
+    footer: 'You’re receiving this because you’re a Skycar technician.',
+  }),
+  fix_time_offered: ({ appointment }) => ({
+    subject: 'Your technician can come back to fix it',
+    heading: 'Does this time suit you?',
+    lines: [appointment ? `Your technician can come back on ${appointment}.` : 'Your technician has offered a time to come back.', 'Open your booking to accept it or ask for another time.'],
+    action: 'Answer now',
+  }),
+  fix_booked: ({ appointment }) => ({
+    subject: appointment ? `Fix visit booked: ${appointment}` : 'Fix visit booked',
+    heading: 'Your fix visit is booked',
+    lines: [appointment ? `The customer accepted ${appointment}.` : 'The customer accepted your time.', 'When you’ve finished, open the job and say what you did.'],
+    action: 'View the job',
+    path: '/technician/jobs/',
+    footer: 'You’re receiving this because you’re a Skycar technician.',
+  }),
+  fix_check: () => ({
+    subject: 'Please check your car again',
+    heading: 'Please check the work again',
+    lines: ['The problem you reported has been worked on.', 'Take a look, then confirm everything is right or tell us if something still isn’t.'],
+    action: 'Check the work',
+  }),
 };
 
 export const NOTIFICATION_KINDS = Object.freeze(Object.keys(copy));

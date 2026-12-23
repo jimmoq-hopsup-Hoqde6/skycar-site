@@ -49,7 +49,10 @@ jobs:
           node tests/ui/guest-photo-recovery.mjs
           node tests/ui/booking-photo-intake.mjs
           node tests/ui/quote-photo-handoff.mjs
+          node tests/ui/quote-photo-check.mjs
+          node tests/ui/technician-photo-check.mjs
           node tests/ui/job-matching.mjs
+          node tests/ui/membership.mjs
           node tests/ui/care-coverage.mjs
           node tests/ui/care-coverage-stale.mjs
           node tests/ui/care-journey-privacy.mjs
@@ -57,6 +60,7 @@ jobs:
           node tests/ui/technician-inbox.mjs
           node tests/ui/technician-quotes.mjs
           node tests/ui/technician-completion.mjs
+          node tests/ui/technician-price-reasons.mjs
           node tests/ui/customer-completion-review.mjs
           node tests/ui/photo-picker-refresh.mjs
           node tests/ui/technician-availability-refresh.mjs
@@ -64,6 +68,7 @@ jobs:
           node tests/ui/accounts.mjs
           node tests/ui/technician-profiles.mjs
           node tests/ui/technician-rating.mjs
+          node tests/ui/quote-car-scan.mjs
           npm run start -- --hostname 127.0.0.1 -p 3100 > "$RUNNER_TEMP/skycar-garage.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid"' EXIT

@@ -8,7 +8,8 @@ import {storeCarePhotos} from '@/server/care/guest-photos.mjs';
 import {verifyCompletionEvidence} from '@/server/care/completion-evidence.mjs';
 import {photoManifest,journeyPhoto} from '@/server/care/journey/repository';
 import {estimateDecision} from '@/domain/quoting/job-estimate.mjs';
-import {readSavedEstimate,saveEstimateDecision} from '@/server/quoting/job-estimates.mjs';
+import {readSavedEstimate,saveEstimateDecision,saveOnsitePrice} from '@/server/quoting/job-estimates.mjs';
+import {readSavedPhotoChecks} from '@/server/quoting/photo-checks';
 import {readTechnicianJob,readTechnicianProfile} from '@/domain/technician/inbox.mjs';
 
 export async function sessionAccess() {
@@ -33,6 +34,9 @@ async function detailAccess(id:string,expectedAccount?:string) {
   try{readTechnicianProfile(result.data.profile);readTechnicianJob(result.data.job,{id,detail:true,withPhotos:false});}catch{throw technicianFault('UNAVAILABLE');}
   return {...result,media:{db:result.db,id,kind:result.data.job.kind as 'account'|'guest'}};
 }
+export async function technicianJobAccess(id:string){
+  const result=await detailAccess(id);return {db:result.db,account:result.actor,selected:result.data.job.access==='selected'};
+}
 export async function readTechnician(id?:string) {
   if(!id){const result=await access();return {account:result.actor,data:result.data};}
   const result=await detailAccess(id);let photos;
@@ -40,9 +44,10 @@ export async function readTechnician(id?:string) {
   const quotes=await result.db.from('care_reviewed_quotes').select('id,scope_summary,technician_price_cents,total_price_cents,currency,status,expires_at,starts_at,ends_at').eq('journey_id',id).eq('expert_id',result.data.profile.expert_id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(20);
   if(quotes.error)throw technicianFault('UNAVAILABLE');
   const estimate=result.data.job.kind==='guest'?await readSavedEstimate(result.db,id):null;
+  const photo_checks=result.data.job.kind==='guest'?await readSavedPhotoChecks(result.db,id,photos.map(p=>p.slot)):[];
   let completion=result.data.job.access==='selected'&&['in_progress','completed'].includes(result.data.job.state)?await photoManifest(result.media,true):[];
   if(completion.length){try{await verifyCompletionEvidence(completion,(slot:number)=>journeyPhoto(result.media,slot,true));}catch{if(result.data.job.state==='in_progress')completion=[];else throw technicianFault('UNAVAILABLE');}}
-  return {account:result.actor,data:{...result.data,completion_photos:completion.map(p=>p.slot),job:{...result.data.job,photos:photos.map(p=>p.slot)},own_quotes:quotes.data,estimate}};
+  return {account:result.actor,data:{...result.data,completion_photos:completion.map(p=>p.slot),job:{...result.data.job,photos:photos.map(p=>p.slot)},own_quotes:quotes.data,estimate,photo_checks}};
 }
 export async function readTechnicianPhoto(id:string,slot:number) {
   const result=await detailAccess(id);
@@ -70,6 +75,7 @@ export async function readTechnicianCompletionPhoto(id:string,slot:number){
 export async function technicianCommand(id:string,key:string,body:{action:string;payload:Record<string,unknown>},expectedAccount:string) {
   const {db,actor}=await sessionAccess();requireTechnicianAccount(actor,expectedAccount);
   let payload=body.payload;
+  const onsite=body.action==='complete'?payload.onsite as {price_cents:number;reason_code:string;reason:string}|undefined:undefined;
   if(body.action==='complete'){
    const detail=await db.rpc('care_technician_read',{p_actor:actor,p_id:id});
    if(detail.error)throw technicianFault(detail.error.code==='P0001'?detail.error.message:'UNAVAILABLE');
@@ -88,19 +94,20 @@ export async function technicianCommand(id:string,key:string,body:{action:string
    });
    if(blocked)throw technicianFault(blocked);
   }
-  let answer:{estimate:Awaited<ReturnType<typeof readSavedEstimate>>;priceCents:number;reason:string|undefined}|null=null;
+  let answer:{estimate:Awaited<ReturnType<typeof readSavedEstimate>>;priceCents:number;reason:string|undefined;reasonCode:unknown}|null=null;
   if(body.action==='quote'){
-   const {estimate_reason,...quote}=payload;payload=quote;
+   const {estimate_reason,estimate_reason_code:reasonCode,...quote}=payload;payload=quote;
    // Access first: only a technician who can open this job may learn anything about its estimate.
    const {data}=await detailAccess(id,expectedAccount);
    const estimate=data.job.kind==='guest'?await readSavedEstimate(db,id):null;
    const priceCents=Number(quote.total_price_cents),reason=typeof estimate_reason==='string'?estimate_reason.trim():undefined;
    if(estimateDecision(estimate,priceCents)==='changed'&&!reason)throw technicianFault('ESTIMATE_REASON_REQUIRED');
-   answer={estimate,priceCents,reason};
+   answer={estimate,priceCents,reason,reasonCode};
   }
   const result=await db.rpc(['start','complete'].includes(body.action)?'care_technician_work_command':'care_technician_job_command',{p_actor:actor,p_key:key,p_action:body.action,p_id:id,p_payload:payload});
   if(result.error)throw technicianFault(result.error.code==='P0001'?result.error.message:'UNAVAILABLE');
   // The quote is saved. Retrying the same action replays it and only fills in a missing answer.
   if(answer&&!await saveEstimateDecision({db,quoteId:result.data.quote_id,...answer}))throw technicianFault('UNAVAILABLE');
+  if(onsite&&!await saveOnsitePrice({db,journeyId:id,onsite}))throw technicianFault('UNAVAILABLE');
   return {account:actor,data:result.data};
 }

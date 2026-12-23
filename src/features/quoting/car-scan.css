@@ -1,0 +1,25 @@
+/* First step of a repair quote: scan the front of the car. Shares the quote screen's buttons and scan effect. */
+.quote-screen .car-scan main{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.quote-screen .car-scan h1:focus{outline:none}
+.quote-screen .car-stage{position:relative;background:#c7c8ca}
+.quote-screen .car-stage svg{display:block;width:100%;height:auto}
+.quote-screen .car-scan form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.quote-screen .car-photo-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.quote-screen .car-photo-actions .cam-file{min-height:48px;text-align:center}
+.quote-screen .car-field{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:550}
+.quote-screen .car-field input{flex:0 1 63%;min-width:0;min-height:44px;padding:6px 10px;font:650 18px system-ui;letter-spacing:.08em;text-transform:uppercase;border:1px solid light-dark(#bdcbd4,#435663);border-radius:8px;background:light-dark(#fff,#1c2f40);color:inherit}
+.quote-screen .car-field input.plain{font:16px system-ui;letter-spacing:0;text-transform:none}
+.quote-screen .car-scan .coverage-notice{margin-top:0}
+.quote-screen .car-scan .coverage-field-error{color:light-dark(#8a2c12,#ffb4a8)}
+.quote-screen .car-note{color:light-dark(#8a2c12,#ffc2ae)}
+.quote-screen .car-practice{padding:8px 12px;border-radius:8px;background:light-dark(#fff3d6,#4a3a12);color:light-dark(#5b4304,#ffe9b0);font-size:13px}
+.quote-screen .car-options{display:grid;gap:8px}
+.quote-screen .car-link{min-height:44px;border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+.quote-screen .car-known{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1d3346;color:#fff;padding:4px 19px;font-size:14px}
+.quote-screen .car-known .car-link{flex:none;color:#cfe6f3}
+
+/* Tap the damage on your own photo */
+.quote-screen .damage-spot{margin:10px 0 0;display:grid;gap:6px}
+.quote-screen .damage-spot button.spot-photo{position:relative;display:block;width:100%;padding:0;border:0;border-radius:10px;overflow:hidden;background:none;cursor:crosshair}
+.quote-screen .damage-spot img{display:block;width:100%;height:auto}
+.quote-screen .spot-ring{position:absolute;width:20%;aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #ffb300;outline:1.5px solid #fff;border-radius:50%;pointer-events:none}

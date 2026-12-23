@@ -25,6 +25,12 @@ export async function verifyStorageReadability({sql, quote, database}) {
     if not exists (select 1 from pg_roles where rolname='photo_owner_plain') then create role photo_owner_plain nologin nosuperuser nobypassrls; end if;
     if not exists (select 1 from pg_roles where rolname='photo_owner_bypass') then create role photo_owner_bypass nologin nosuperuser bypassrls; end if;
   end $$;`);
+  // The scenarios below change every table's owner, which deadlocks with a background ANALYZE of the same
+  // table. Each change here also waits for one already running. This database is thrown away afterwards.
+  sql(`do $o$ declare t record; begin
+    for t in select schemaname, tablename from pg_tables where schemaname = 'public' or (schemaname, tablename) = ('storage', 'objects') loop
+      execute format('alter table %I.%I set (autovacuum_enabled = false)', t.schemaname, t.tablename);
+    end loop; end $o$;`);
   // One guest request with a complete two-photo set in Storage metadata, and no marker.
   const guest = randomUUID();
   sql(`insert into public.care_guest_requests(id,idempotency_key,fingerprint,payload) values(${quote(guest)},gen_random_uuid(),${quote('d'.repeat(64))},
@@ -43,6 +49,12 @@ export async function verifyStorageReadability({sql, quote, database}) {
     revoke all on schema storage from ${owner}; revoke all on storage.objects from ${owner};
     ${usage ? `grant usage on schema storage to ${owner};` : ''}
     ${select ? `grant select on storage.objects to ${owner};` : ''}
+    -- Lock each table before the grants touch its catalogue row. Otherwise a background ANALYZE that already holds
+    -- the table waits for that row while the owner change waits for the table, and PostgreSQL reports a deadlock.
+    do $l$ declare t record; begin
+      for t in select tablename from pg_tables where schemaname = 'public' order by tablename loop
+        execute format('lock table public.%I in access exclusive mode', t.tablename);
+      end loop; end $l$;
     grant create, usage on schema public to ${owner};
     grant all on all tables in schema public to ${owner};
     -- Hosted: the migration role owns the public tables as well as the functions, so public RLS does not

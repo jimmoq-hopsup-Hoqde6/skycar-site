@@ -1,9 +1,9 @@
 "use client";
 // Technician payout setup (#54, D-013): connect a Stripe account to be paid automatically once the
 // customer confirms the work. Stripe collects ID and bank details; Skycar never sees them.
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, JourneyApiError } from "@/features/care/journey/types";
+import { TechnicianNav } from "./nav";
 import "./inbox.css";
 
 type Status = { state: "not_started" } | { state: "in_progress" | "ready"; gst_registered: boolean };
@@ -40,7 +40,7 @@ export function TechnicianPayouts() {
   }
 
   return <main className="technician-shell">
-    <nav className="technician-nav" aria-label="Technician navigation"><Link className="technician-wordmark" href="/technician/jobs">skycar<span>●</span></Link><Link href="/technician/jobs">My work</Link><Link href="/technician/availability">Availability</Link><Link href="/technician/payouts" aria-current="page">Payouts</Link><Link href="/auth/sign-out">Sign out</Link></nav>
+    <TechnicianNav current="/technician/payouts" />
     <section className="technician-panel">
       <p className="technician-eyebrow">PAYOUTS</p>
       <h1>{status?.state === "ready" ? "You’re set up to get paid" : "Get paid for your Skycar jobs"}</h1>

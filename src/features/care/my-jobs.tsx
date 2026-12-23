@@ -177,6 +177,6 @@ export function MyJobs() {
       })}
     </section>}
     {nextCursor && access === "ready" && <button className="jobs-load-more" type="button" disabled={loadingMore} onClick={() => void load({ cursor: nextCursor })}>{loadingMore ? "Loading more…" : "Load more requests"}</button>}
-    <p className="jobs-boundary">A requested appointment is not confirmed until its status says “Appointment confirmed”. Payments are not connected in this test version.<br /><Link href="/auth/sign-out">Sign out on this device</Link></p>
+    <p className="jobs-boundary">A requested appointment is not confirmed until its status says “Appointment confirmed”. You pay in the booking once it is confirmed.<br /><Link href="/auth/sign-out">Sign out on this device</Link></p>
   </main>;
 }

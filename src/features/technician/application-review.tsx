@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { date } from '@/features/care/journey/types';
 import { applicationApi, ApplicationApiError, isApplication, serviceNames, type ReviewApplication } from './application-api';
+import { MembershipReview } from './membership-review';
 import './inbox.css';
 import './application.css';
 
@@ -48,11 +49,12 @@ export function TechnicianApplications() {
   const decided = list?.filter(item => item.status !== 'pending') ?? [];
   return <main className="technician-shell">
     <nav className="technician-nav application-nav" aria-label="Operations navigation"><Link className="technician-wordmark" href="/operations/care">skycar<span>●</span></Link><Link href="/operations/care">Requests</Link><Link href="/operations/technicians" aria-current="page">Technicians</Link><Link href="/auth/sign-out">Sign out</Link></nav>
-    <header><p className="technician-eyebrow">PRIVATE OPERATIONS</p><h1>Technician applications</h1><p>Nobody can see or take jobs until you approve them here.</p></header>
+    <header><p className="technician-eyebrow">PRIVATE OPERATIONS</p><h1>Technicians</h1><p>Nobody can see or take jobs until you approve them here.</p></header>
     {error && <section className="technician-error" role="alert"><p>{error}</p>{denied && <Link href="/auth/sign-in?next=%2Foperations%2Ftechnicians">Sign in with a Skycar staff account</Link>}</section>}
     {notice && <section className="technician-panel" role="status"><p>{notice}</p></section>}
     {!list && !error && <p role="status">Loading applications…</p>}
-    {list && !pending.length && <section className="technician-panel"><h2>Nothing to review</h2><p>New applications appear here.</p></section>}
+    {list && <h2>Applications</h2>}
+    {list && !pending.length && <section className="technician-panel"><h3>Nothing to review</h3><p>New applications appear here.</p></section>}
     {pending.map(item => <article className="technician-panel" key={`${item.id}:${item.revision}`} aria-label={item.business_name}>
       <p className="technician-eyebrow">APPLIED {date(item.submitted_at)}</p><h2>{item.business_name}</h2><p>{item.description}</p>
       <dl className="application-details">
@@ -71,5 +73,6 @@ export function TechnicianApplications() {
       </form>
     </article>)}
     {!!decided.length && <section className="technician-panel"><h2>Already decided</h2><ul>{decided.map(item => <li key={item.id}>{item.business_name}: {item.status}{item.decision_note && ` (${item.decision_note})`}</li>)}</ul></section>}
+    {list && <MembershipReview />}
   </main>;
 }

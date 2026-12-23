@@ -2,7 +2,8 @@
 
 Skycar emails the customer when their quote is ready, their booking is confirmed, the job is done,
 or the booking is cancelled. Technicians get one when they are asked to quote a job
-([JOB_DISPATCH.md](JOB_DISPATCH.md)). Off until switched on.
+([JOB_DISPATCH.md](JOB_DISPATCH.md)), when a customer reports a problem, and when a fix visit is booked. The customer also
+gets one when a fix time is offered and when the fix is finished (D-016). Off until switched on.
 
 ## How it works
 
@@ -35,7 +36,7 @@ times; a failure is logged as `staff_alert_not_sent`, and the item is still in t
 | `NOTIFICATIONS_STAFF_EMAIL` | the inbox for staff alerts; blank sends none |
 | `CRON_SECRET` | 32+ random characters. Vercel calls the retry route with it every 10 minutes (`vercel.json`) |
 
-4. Apply migrations `20261207090000_care_journey_email_outbox.sql` and `20261224100000_care_job_dispatch.sql` to the database first.
+4. Apply every migration in `supabase/migrations` to the database first.
 
 To switch off, set `NOTIFICATIONS_EMAIL` to anything other than `on`. Queued rows wait and send
 when it is switched back on.
