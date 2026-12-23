@@ -16,7 +16,7 @@ export function verifyQuotingLessons({ sql, quote }) {
 
   const [job, first, second] = [key(), key(), key()];
   const [replaced, picked, passed] = [key(), key(), key()];
-  const secret = ['Zephyrine Quill', '0400 111 222', 'zq@example.com', '9 Hidden Lane', 'S123ABC', 'Mazda', '"5083', 'Secret studio', 'Ask for Zephyrine'];
+  const secret = ['Zephyrine Quill', '0400 111 222', 'zq@example.com', '9 Hidden Lane', 'S123ABC', 'Mazda', '"5083"', 'Secret studio', 'Ask for Zephyrine'];
   const contact = JSON.stringify({ name: secret[0], phone: secret[1], email: secret[2], address: secret[3], vehicle: `Mazda ${secret[4]}`, description: secret[8], service: 'repair', postcode: '5083' });
   const row = (id, expert, price, status, minutes) => `(${id},${job},${expert},'Secret studio','Repairer','Ask for Zephyrine',${price},'${status}',now()+interval '1 day',now()+interval '2 days',now()+interval '3 days',now()-interval '${minutes} minutes')`;
   sql(`insert into public.care_guest_requests(id,idempotency_key,fingerprint,payload) values(${job},${key()},repeat('e',64),${quote(contact)});

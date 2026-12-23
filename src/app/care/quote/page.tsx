@@ -1,11 +1,16 @@
 import { QuoteScreen } from "@/features/quoting/quote-screen";
+import { readSupportContact } from "@/domain/care/support-contact";
 import { getPublicEnvironment } from "@/server/env";
 import { photoScanEnabled } from "@/server/quoting/photo-scan-http";
+import { carScanMode } from "@/server/vehicle/identify-http";
 
 export const metadata = { title: "Get a repair estimate | Skycar" };
 export const dynamic = "force-dynamic";
 
-export default function CareQuotePage() {
+export default async function CareQuotePage({ searchParams }: { searchParams: Promise<{ for?: string | string[] }> }) {
+  // The service chosen on the home page, so the customer doesn't pick scratch or dent twice.
+  const { for: service } = await searchParams;
+  const wanted = service === "scratch" || service === "dent" ? service : "unsure";
   // The sample photo and sample technician offers exist only in the demo.
-  return <QuoteScreen demo={getPublicEnvironment() === "demo"} photoScan={photoScanEnabled()}/>;
+  return <QuoteScreen demo={getPublicEnvironment() === "demo"} photoScan={photoScanEnabled()} carScan={carScanMode()} wanted={wanted} supportContact={readSupportContact(process.env)}/>;
 }
