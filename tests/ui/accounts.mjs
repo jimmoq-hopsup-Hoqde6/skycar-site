@@ -1,0 +1,113 @@
+// Built app in a real browser against a synthetic local Supabase: sign-up, reset, technician
+// application and staff approval. Not proof of hosted email delivery.
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { mkdir } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+const origin = 'http://127.0.0.1:3197';
+const people = {
+  '11111111-1111-4111-8111-111111111111': { email: 'new@example.test', roles: ['customer'] },
+  '22222222-2222-4222-8222-222222222222': { email: 'staff@example.test', roles: ['admin'] },
+};
+const [applicant, staff] = Object.keys(people);
+const sent = []; const passwords = { [staff]: 'staff synthetic password' }; let application = null; const verified = [];
+const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+function session(id, method) {
+  const now = Math.floor(Date.now() / 1000);
+  const body = `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ sub: id, aud: 'authenticated', role: 'authenticated', email: people[id].email, iat: now, exp: now + 3600, amr: [{ method, timestamp: now }] })}`;
+  return { access_token: `${body}.${createHmac('sha256', 'test-only').update(body).digest('base64url')}`, refresh_token: id, expires_in: 3600, expires_at: now + 3600, token_type: 'bearer', user: { id, aud: 'authenticated', email: people[id].email, created_at: new Date().toISOString() } };
+}
+const stub = createServer(async (req, res) => {
+  let raw = ''; for await (const chunk of req) raw += chunk;
+  const body = raw ? JSON.parse(raw) : null; const url = new URL(req.url, 'http://stub'); const reply = (value, status = 200) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(value)); };
+  const bearer = req.headers.authorization?.split(' ')[1]?.split('.')[1];
+  const actor = bearer ? JSON.parse(Buffer.from(bearer, 'base64url')).sub : null;
+  if (url.pathname === '/auth/v1/signup' || url.pathname === '/auth/v1/recover') { sent.push({ path: url.pathname, email: body.email, link: url.searchParams.get('redirect_to') }); return reply(url.pathname.endsWith('signup') ? { id: applicant, email: body.email } : {}); }
+  if (url.pathname === '/auth/v1/verify') {
+    if (verified.includes(body.token_hash)) return reply({ code: 403, error_code: 'otp_expired', msg: 'private provider detail' }, 403);
+    verified.push(body.token_hash); return reply(session(applicant, 'otp'));
+  }
+  if (url.pathname === '/auth/v1/token') { const id = Object.keys(people).find(key => people[key].email === body.email); return passwords[id] === body.password ? reply(session(id, 'password')) : reply({ error_code: 'invalid_credentials', msg: 'x' }, 400); }
+  if (url.pathname === '/auth/v1/user') { if (req.method === 'PUT') passwords[actor] = body.password; return reply(session(actor, 'otp').user); }
+  if (url.pathname === '/auth/v1/logout') { res.writeHead(204); return res.end(); }
+  if (url.pathname === '/rest/v1/user_roles') return reply(people[url.searchParams.get('user_id').slice(3)].roles.map(role => ({ user_id: url.searchParams.get('user_id').slice(3), role })));
+  if (url.pathname === '/rest/v1/care_technician_applications') return reply(application ? [application] : []);
+  if (url.pathname === '/rest/v1/rpc/care_submit_technician_application') { application = { ...body.p_payload, id: '33333333-3333-4333-8333-333333333333', email: people[body.p_actor].email, status: 'pending', revision: (application?.revision ?? 0) + 1, submitted_at: new Date().toISOString(), decision_note: null }; return reply({ status: 'pending' }); }
+  if (url.pathname === '/rest/v1/rpc/care_list_technician_applications') { assert.equal(body.p_actor, staff); return reply(application ? [application] : []); }
+  if (url.pathname === '/rest/v1/rpc/care_decide_technician_application') { assert.equal(body.p_revision, application.revision); application = { ...application, status: body.p_decision, decision_note: body.p_note }; if (body.p_decision === 'approved') people[applicant].roles = ['technician']; return reply({ status: body.p_decision }); }
+  return reply({ message: `Unexpected ${req.url}` }, 500);
+});
+stub.listen(0, '127.0.0.1'); await once(stub, 'listening');
+const start = (port, accounts) => spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '-p', String(port)], { stdio: 'ignore',
+  env: { ...process.env, SKYCAR_ENV: 'demo', FEATURE_ACCOUNTS: accounts, NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${stub.address().port}`, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'synthetic-only', SUPABASE_SECRET_KEY: `sb_secret_${'x'.repeat(24)}` } });
+const servers = [start(3197, 'true'), start(3198, 'false')];
+let browser;
+try {
+  for (const base of [origin, 'http://127.0.0.1:3198']) {
+    let ready = false; for (let i = 0; i < 150 && !ready; i++) { try { ready = (await fetch(base)).ok; } catch { await new Promise(resolve => setTimeout(resolve, 100)); } } assert.ok(ready, 'server started');
+  }
+  // Switched off: no links, closed pages, and the API refuses.
+  assert.doesNotMatch(await (await fetch('http://127.0.0.1:3198/auth/sign-in')).text(), /href="\/auth\/sign-up/);
+  assert.match(await (await fetch('http://127.0.0.1:3198/auth/sign-up')).text(), /Not open just yet/);
+  assert.equal((await fetch('http://127.0.0.1:3198/api/v1/auth/sign-up', { method: 'POST', headers: { origin: 'http://127.0.0.1:3198', 'content-type': 'application/json' }, body: '{"email":"a@example.test"}' })).status, 403);
+  assert.equal(sent.length, 0);
+
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  const open = async () => { const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage(); page.setDefaultTimeout(10000); page.on('pageerror', error => errors.push(error.message)); return page; };
+  const errors = []; const page = await open();
+  await mkdir('.garage-qa', { recursive: true });
+  const shot = async (target, name) => { assert.ok(await target.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: no sideways scroll`); await target.screenshot({ path: `.garage-qa/accounts-${name}.png`, fullPage: true }); };
+
+  // A technician starts signed out, signs up, and lands back on the application.
+  await page.goto(`${origin}/technician/apply`);
+  await page.getByRole('link', { name: 'Create an account' }).click();
+  await page.getByLabel('Email').fill('New@Example.test'); for (const path of ['/terms', '/privacy']) assert.equal(await page.locator(`.auth-form a[href="${path}"]`).count(), 1); await shot(page, 'sign-up');
+  await page.getByRole('button', { name: 'Email me a link' }).click();
+  await page.getByRole('heading', { name: 'Check your email' }).waitFor();
+  assert.equal(sent[0].email, 'new@example.test');
+  const link = `${sent[0].link}&token_hash=pkce_synthetic_token_one`;
+  assert.ok(link.startsWith(`${origin}/auth/confirm?flow=signup&next=`));
+  await page.goto(link); assert.equal(verified.length, 0, 'opening the page alone does not use the link');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('New password').fill('correct horse battery'); await shot(page, 'choose-password');
+  await page.getByRole('button', { name: 'Save password and continue' }).click();
+  await page.waitForURL(`${origin}/technician/apply`); assert.equal(passwords[applicant], 'correct horse battery');
+
+  await page.getByRole('button', { name: 'Send application' }).click();
+  await page.getByText('Check your ABN. It has 11 digits.').waitFor(); assert.equal(application, null);
+  for (const [label, value] of [['Your full name', 'Sam Example'], ['Phone', '0400 000 000'], ['Business name', 'Example Repairs'], ['ABN', '51 824 753 556'], ['What you do', 'Mobile bumper and scratch repair'], ['Postcodes you’ll travel to', '5000, 5006'], ['Insurance company', 'Example Insurance'], ['Policy number', 'PL-1'], ['Insured until', '2099-12-31']]) await page.getByLabel(label).fill(value);
+  await page.getByLabel('Scratch and dent repair').check(); assert.equal(await page.locator('.application-error').count(), 0, 'corrected fields clear their messages'); await shot(page, 'apply');
+  await page.getByRole('button', { name: 'Send application' }).click();
+  await page.getByRole('heading', { name: 'We’re reviewing your application' }).waitFor(); await shot(page, 'pending');
+
+  // The applicant cannot open the staff page; staff approve.
+  await page.goto(`${origin}/operations/technicians`); await page.getByRole('link', { name: 'Sign in with a Skycar staff account' }).waitFor();
+  assert.equal(await page.getByText('Example Repairs').count(), 0);
+  const desk = await open();
+  await desk.goto(`${origin}/auth/sign-in?next=%2Foperations%2Ftechnicians`); await shot(desk, 'sign-in');
+  await desk.getByLabel('Email').fill('staff@example.test'); await desk.getByLabel('Password').fill(passwords[staff]); await desk.getByRole('button', { name: 'Sign in securely' }).click();
+  await desk.getByRole('heading', { name: 'Example Repairs' }).waitFor(); await shot(desk, 'review');
+  await desk.getByRole('button', { name: 'Approve technician' }).click(); assert.equal(application.status, 'pending', 'the checks must be ticked first');
+  await desk.getByLabel(/I checked their identity/).check(); await desk.getByRole('button', { name: 'Approve technician' }).click();
+  await desk.getByText('Example Repairs is approved and can now be invited to jobs.').waitFor();
+  await page.goto(`${origin}/technician/apply`); await page.getByRole('heading', { name: 'You’re approved' }).waitFor();
+
+  // Forgotten password, and a used link explains itself.
+  await desk.goto(`${origin}/auth/forgot-password`); await desk.getByLabel('Email').fill('new@example.test'); await desk.getByRole('button', { name: 'Email me a reset link' }).click();
+  await desk.getByRole('heading', { name: 'Check your email' }).waitFor(); assert.equal(sent.at(-1).path, '/auth/v1/recover');
+  await desk.goto(`${sent.at(-1).link}&token_hash=pkce_synthetic_token_one`); await desk.getByRole('button', { name: 'Continue' }).click();
+  await desk.getByText('This link has expired or was already used. Request a new one.').waitFor(); await shot(desk, 'used-link');
+  await desk.goto(`${sent.at(-1).link}&token_hash=pkce_synthetic_token_two`); await desk.getByRole('button', { name: 'Continue' }).click();
+  await desk.getByLabel('New password').fill('a different long password'); await desk.getByRole('button', { name: 'Save password and continue' }).click();
+  await desk.waitForURL(`${origin}/technician/jobs`); assert.equal(passwords[applicant], 'a different long password');
+  // An ordinary password sign-in can't change the password.
+  await desk.goto(`${origin}/auth/sign-in`); await desk.getByLabel('Email').fill('new@example.test'); await desk.getByLabel('Password').fill('a different long password'); await desk.getByRole('button', { name: 'Sign in securely' }).click(); await desk.waitForURL(`${origin}/technician/jobs`);
+  await desk.goto(`${origin}/auth/update-password`); await desk.getByLabel('New password').fill('stolen browser change'); await desk.getByRole('button', { name: 'Save password and continue' }).click();
+  await desk.getByText('Open a fresh link from your email before choosing a password.').waitFor(); assert.equal(passwords[applicant], 'a different long password');
+  assert.deepEqual(errors, []);
+  console.log('PASS: sign-up, emailed link, password, technician application, staff approval, reset, used links, switched-off state');
+} finally { await browser?.close(); for (const server of servers) server.kill('SIGTERM'); await new Promise(resolve => stub.close(resolve)); }

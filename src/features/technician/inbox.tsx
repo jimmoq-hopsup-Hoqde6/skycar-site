@@ -6,13 +6,15 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {readTechnicianInbox,readTechnicianDetail} from '@/domain/technician/inbox.mjs';
 import {quotePriceCents,quoteInstant,quoteTimeOptions,readTechnicianCommand,readTechnicianCommandResult} from '@/domain/technician/commands.mjs';
 import {api,states,date,money,JourneyApiError} from '@/features/care/journey/types';
+import {MAX_REASON,MIN_REASON,estimateDecision,suggestedPriceCents} from '@/domain/quoting/job-estimate.mjs';
 import './inbox.css';
 
 type Profile={expert_id:string;business_name:string;description:string;services:string[];postcodes:string[];insurance_valid_until:string};
 type Job={id:string;kind:'account'|'guest';vehicle:string;service:'repair'|'cleaning';description:string;postcode:string;state:string;access:'invited'|'selected';created_at:string;appointment:{starts_at:string;ends_at:string}|null;contact:Record<string,string>|null;photos?:number[]};
 type Inbox={profile:Profile;jobs:Job[];has_more:boolean};
 type OwnQuote={id:string;scope_summary:string;technician_price_cents?:number|null;total_price_cents:number;currency:string;status:string;expires_at:string;starts_at:string;ends_at:string};
-type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];completion_photos?:number[]};
+type JobEstimate={status:'estimated'|'needs_review';source:'service'|'preview';low_cents:number|null;high_cents:number|null;lines:{label:string;low_cents:number|null;high_cents:number|null;note:string|null}[]};
+type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];completion_photos?:number[];estimate?:JobEstimate|null};
 type Attempt={key:string;account:string;id:string;action:'quote'|'decline'|'start'|'complete'|'upload';body?:string;files?:File[]};
 
 function QuoteTimeField({name,label}:{name:string;label:string}){
@@ -40,6 +42,29 @@ function QuoteTimeField({name,label}:{name:string;label:string}){
       </select>
     </label>}
   </div>;
+}
+
+const estimateRange=(low:number|null,high:number|null)=>low===null||high===null?'You price this part':low===high?money(low):`${money(low)} to ${money(high)}`;
+
+function JobEstimatePanel({estimate}:{estimate:JobEstimate}){
+  return <section className="technician-panel"><h2>Preliminary AI estimate</h2>
+    {estimate.source==='preview'&&<p><strong>Test preview.</strong> Typical prices, not the AI quoting service.</p>}
+    <p><strong>{estimateRange(estimate.low_cents,estimate.high_cents)}</strong>{estimate.low_cents===null?'':estimate.status==='estimated'?' before GST and Skycar’s fee':' before GST and Skycar’s fee, for the parts it could price'}</p>
+    <ul>{estimate.lines.map((line,index)=><li key={index}>{line.label}: {estimateRange(line.low_cents,line.high_cents)}{line.note&&line.low_cents!==null?`. ${line.note}`:''}</li>)}</ul>
+    <p>It is based on the damage the customer selected, not on their photos. You confirm the final price.</p>
+  </section>;
+}
+
+function PriceFields({estimate}:{estimate:JobEstimate|null}){
+  const suggested=suggestedPriceCents(estimate);
+  const [price,setPrice]=useState(suggested===null?'':(suggested/100).toFixed(2));
+  let decision:'confirmed'|'changed'|null=null;
+  try{decision=estimateDecision(estimate,quotePriceCents(price));}catch{/* the price is still being typed */}
+  return <>
+    <label>Your price before GST (AUD)<input name="total_price" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" placeholder="200.00" value={price} onChange={event=>setPrice(event.currentTarget.value)}/></label>
+    {suggested!==null&&<p className="care-help" role="status">{decision==='changed'?'Your price is outside the AI estimate, so please say why.':decision==='confirmed'?'Your price is within the AI estimate. Sending it confirms the estimate.':'Enter your price.'}</p>}
+    {decision==='changed'&&<label>Reason for a different price<textarea name="estimate_reason" required minLength={MIN_REASON} maxLength={MAX_REASON} placeholder="For example: the dent is deeper than it looks"/></label>}
+  </>;
 }
 
 function PrivatePhoto({id,slot,account,completion=false}:{id:string;slot:number;account:string;completion?:boolean}){
@@ -124,10 +149,11 @@ export function TechnicianInbox({id}:{id?:string}){
     {job&&<>
       <section className="technician-panel"><p className="technician-eyebrow">{job.access==='invited'?'INVITATION TO REVIEW — NO BOOKING':'YOUR SELECTED JOB'}</p><h2>{job.vehicle}</h2><h3>{states[job.state].title}</h3><p>{states[job.state].detail}</p><p className="technician-description">{job.description}</p><p>Service postcode {job.postcode}</p>{job.appointment&&<p><strong>{date(job.appointment.starts_at)}</strong><br/>Until {date(job.appointment.ends_at)} · Adelaide time<br/>{['scheduled','in_progress','completed'].includes(job.state)?'Confirmed appointment':'Appointment requires confirmation'}</p>}</section>
       {!!detail?.own_quotes?.length&&<section className="technician-panel"><h2>Your saved proposals</h2><p>Only your expert’s quotes are shown. A proposal does not reserve a slot.</p>{detail.own_quotes.map(quote=><article key={quote.id} className="technician-saved-quote"><strong>{quote.technician_price_cents?`Your price ${money(quote.technician_price_cents)} before GST`:money(quote.total_price_cents)} · {quote.status}</strong>{quote.technician_price_cents?<p>Customer total {money(quote.total_price_cents)}, including Skycar’s service fee and GST.</p>:null}<p>{quote.scope_summary}</p><p>{date(quote.starts_at)} to {date(quote.ends_at)} · Adelaide time<br/>Valid until {date(quote.expires_at)}</p></article>)}</section>}
+      {job.access==='invited'&&detail?.estimate&&<JobEstimatePanel estimate={detail.estimate}/>}
       {job.access==='invited'&&<section className="technician-panel"><h2>Propose your work and appointment</h2><p>Submit the complete AUD price and a time you can offer. Skycar operations confirms capacity after the customer selects a proposal.</p><form key={`${account}:${id}`} onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);
         const time=(name:string)=>quoteInstant(form.get(name),String(form.get(`${name}_occurrence`)??''));
-        try{void send('quote',{scope_summary:form.get('scope_summary'),total_price_cents:quotePriceCents(form.get('total_price')),expires_at:time('expires_at'),starts_at:time('starts_at'),ends_at:time('ends_at')});}catch(caught){setError(caught instanceof Error?caught.message:'Check your proposal.');}}}>
-        <fieldset disabled={busy||uncertain||loading}><label>Work and inspection scope<textarea name="scope_summary" required minLength={10} maxLength={2000}/></label><label>Your price before GST (AUD)<input name="total_price" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" placeholder="200.00"/></label><p className="care-help">Skycar adds its 15% service fee and GST, and the customer sees one total. You are paid your full price, plus GST if you are GST-registered.</p><div className="technician-form-grid">
+        try{void send('quote',{scope_summary:form.get('scope_summary'),total_price_cents:quotePriceCents(form.get('total_price')),...(form.has('estimate_reason')?{estimate_reason:String(form.get('estimate_reason')).trim()}:{}),expires_at:time('expires_at'),starts_at:time('starts_at'),ends_at:time('ends_at')});}catch(caught){setError(caught instanceof Error?caught.message:'Check your proposal.');}}}>
+        <fieldset disabled={busy||uncertain||loading}><label>Work and inspection scope<textarea name="scope_summary" required minLength={10} maxLength={2000}/></label><PriceFields estimate={detail?.estimate??null}/><p className="care-help">Skycar adds its 15% service fee and GST, and the customer sees one total. You are paid your full price, plus GST if you are GST-registered.</p><div className="technician-form-grid">
           <QuoteTimeField name="expires_at" label="Quote valid until"/>
           <QuoteTimeField name="starts_at" label="Proposed appointment start"/>
           <QuoteTimeField name="ends_at" label="Proposed appointment end"/>

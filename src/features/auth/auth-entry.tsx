@@ -5,11 +5,11 @@ import { useState } from "react";
 import "./auth-entry.css";
 
 type AuthEnvelope = {
-  data?: { redirectTo?: unknown };
+  data?: { redirectTo?: unknown; emailSent?: unknown };
   error?: { message?: unknown };
 };
 
-async function postAuth(path: string, body: object): Promise<string> {
+async function postAuthData(path: string, body: object): Promise<NonNullable<AuthEnvelope["data"]>> {
   const response = await fetch(path, {
     method: "POST",
     cache: "no-store",
@@ -26,13 +26,25 @@ async function postAuth(path: string, body: object): Promise<string> {
       ? envelope.error.message
       : "Unable to complete this request. Please try again.");
   }
-  if (typeof envelope.data?.redirectTo !== "string") {
-    throw new Error("Skycar returned an unreadable response. Please try again.");
-  }
-  return envelope.data.redirectTo;
+  return envelope.data ?? {};
 }
 
-export function SignInForm({ nextPath }: { nextPath?: string | string[] }) {
+export async function postAuth(path: string, body: object): Promise<string> {
+  const { redirectTo } = await postAuthData(path, body);
+  if (typeof redirectTo !== "string") throw new Error("Skycar returned an unreadable response. Please try again.");
+  return redirectTo;
+}
+
+export async function requestAuthEmail(path: string, body: object): Promise<void> {
+  if ((await postAuthData(path, body)).emailSent !== true) throw new Error("Skycar returned an unreadable response. Please try again.");
+}
+
+// Keeps the page the person was heading for while they move between account screens.
+export function withNext(path: string, next?: string | string[]) {
+  return typeof next === "string" && next ? `${path}?next=${encodeURIComponent(next)}` : path;
+}
+
+export function SignInForm({ nextPath, accountsOpen = false }: { nextPath?: string | string[]; accountsOpen?: boolean }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -64,7 +76,10 @@ export function SignInForm({ nextPath }: { nextPath?: string | string[] }) {
     </label>
     {message && <p className="auth-error" role="alert">{message}</p>}
     <button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in securely"}</button>
-    <p className="auth-help">Garage sign-in is available to invited testers. Use your test account details.</p>
+    {accountsOpen ? <>
+      <p className="auth-links"><Link href={withNext("/auth/forgot-password", nextPath)}>Forgot your password?</Link><Link href={withNext("/auth/sign-up", nextPath)}>Create an account</Link></p>
+      <p className="auth-help">Repair or clean cars for a living? <Link href="/technician/apply">Apply to work with Skycar</Link>.</p>
+    </> : <p className="auth-help">Garage sign-in is available to invited testers. Use your test account details.</p>}
     <p className="auth-help"><Link href="/care/request">Request a repair or cleaning service without an account</Link>.</p>
   </form>;
 }

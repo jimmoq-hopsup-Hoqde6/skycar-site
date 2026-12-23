@@ -11,6 +11,12 @@ or the booking is cancelled. Off until switched on.
 4. Failures retry after 1, 4, 9 and 16 minutes, then stop. Anything left behind is picked up by the
    retry route `GET /api/internal/notifications/dispatch` (header `Authorization: Bearer $CRON_SECRET`).
 
+## Staff alerts
+
+Staff get an email when a customer sends a request, picks a quote and time, asks to cancel, or reports a problem. It holds
+only the request reference and a link to `/operations/care`. It is sent straight after the customer's action and tried three
+times; a failure is logged as `staff_alert_not_sent`, and the item is still in the queue.
+
 ## Switching it on
 
 1. Create a Resend account, add the domain `skycar.au`, and add the DNS records Resend shows at the
@@ -25,7 +31,8 @@ or the booking is cancelled. Off until switched on.
 | `SKYCAR_PUBLIC_URL` | the site address, e.g. `https://skycar.au` |
 | `NOTIFICATIONS_FROM` | optional, default `Skycar <info@skycar.au>` |
 | `NOTIFICATIONS_REPLY_TO` | optional, default `info@skycar.au` |
-| `CRON_SECRET` | optional, 32+ random characters, only for the retry route |
+| `NOTIFICATIONS_STAFF_EMAIL` | the inbox for staff alerts; blank sends none |
+| `CRON_SECRET` | 32+ random characters. Vercel calls the retry route with it every 10 minutes (`vercel.json`) |
 
 4. Apply migration `20261207090000_care_journey_email_outbox.sql` to the database first.
 
