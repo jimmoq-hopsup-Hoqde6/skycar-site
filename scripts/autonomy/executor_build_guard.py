@@ -139,7 +139,7 @@ def policy_digest(root, sha):
         if hashlib.sha256(raw).hexdigest() != digest:
             raise PilotError('Build configuration changed since policy review')
         if path in workflows: guarded_jobs(raw)
-        elif path == 'vercel.json' and json.dumps(decode(raw).get('git'), sort_keys=True) != json.dumps({'deploymentEnabled': {'agent/**': False}}, sort_keys=True):
+        elif path == 'vercel.json' and json.dumps(decode(raw), sort_keys=True) != json.dumps({'git': {'deploymentEnabled': {'agent/**': False}}}, sort_keys=True):
             raise PilotError('Vercel generated-branch builds are not disabled')
     return hashlib.sha256(json.dumps(policy, sort_keys=True).encode()).hexdigest()
 
