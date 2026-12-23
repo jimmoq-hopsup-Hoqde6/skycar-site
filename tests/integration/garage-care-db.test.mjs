@@ -43,6 +43,8 @@ import { verifyRainAlerts } from "./rain-alerts.acceptance.mjs";
 import { verifyOwnerDashboard } from "./owner-dashboard.acceptance.mjs";
 import { verifyWorkProblems } from "./work-problems.acceptance.mjs";
 import { verifyTechnicianTrips } from "./technician-trips.acceptance.mjs";
+import { verifyTechnicianBlockedTimes } from "./technician-blocked-times.acceptance.mjs";
+import { verifyGoogleCalendar } from "./google-calendar.acceptance.mjs";
 import { verifyRequestPhotoChecks } from "./request-photo-checks.acceptance.mjs";
 import { verifySavedCars } from "./saved-cars.acceptance.mjs";
 import { verifySharedLimits } from "./photo-check-limits.acceptance.mjs";
@@ -195,6 +197,8 @@ before(() => {
     '20270106090000_care_rain_alerts.sql',
     '20270108090000_care_technician_trips.sql',
     '20270111090000_care_owner_dashboard.sql',
+    '20270107090000_care_technician_blocked_times.sql',
+    '20270107100000_care_google_calendar.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -512,4 +516,12 @@ test('Gift vouchers are bought once, pay for all or part of a booking, and are r
 
 test('The dashboard adds up bookings, money, technicians and complaints for staff only (20270111090000)', () => {
   verifyOwnerDashboard({ sql, quote });
+});
+
+test('Technicians block days and times, and nothing can be sent, quoted or booked over them (20270107090000)', async () => {
+  await verifyTechnicianBlockedTimes({ sql, quote, result });
+});
+
+test('A connected Google Calendar only blocks time and lists Skycar jobs, and disconnecting forgets it (20270107100000)', () => {
+  verifyGoogleCalendar({ sql, quote });
 });

@@ -23,6 +23,8 @@ export const API_ROUTE_TEMPLATES = Object.freeze({
   quotingLessons: '/api/v1/quoting/lessons',
   technicianApplication: '/api/v1/technician/application',
   technicianAvailability: '/api/v1/technician/availability',
+  technicianCalendar: '/api/v1/technician/calendar',
+  technicianGoogleCalendar: '/api/v1/technician/google-calendar',
   technicianJobTypes: '/api/v1/technician/job-types',
   technicianJobs: '/api/v1/technician/jobs',
   technicianJob: '/api/v1/technician/jobs/[jobId]',

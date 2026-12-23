@@ -1,7 +1,6 @@
 # Technician availability API
 
-Status: implemented schedule contract for issue #53. This does not change quote
-submission or operations confirmation, and it does not take the booking locks.
+Status: implemented schedule contract for issue #53. Saving hours does not take the booking locks.
 
 `care_journeys` in `scheduled`, `in_progress` or `cancellation_requested` remains
 the only capacity ledger. Saving hours does not reserve, move, or cancel a job.
@@ -83,13 +82,10 @@ linked expert with the same key returns `IDEMPOTENCY_CONFLICT`. A stale
   `care:technician-availability-schedule:`. They are not
   `care:expert-capacity:` and the commands do not lock `care_journeys`.
 
-## Not in this slice
+## Blocked time
 
-Quote submission and operations confirmation do not yet reject a slot that sits
-outside the saved hours. That check needs its own reviewed change to the
-existing journey command. Rescheduling is not implemented. No provider, payment,
-notification, hosted credential, or protected environment is changed.
+Days and times a technician blocks are kept separately and taken out of these hours. See
+[TECHNICIAN_CALENDAR.md](TECHNICIAN_CALENDAR.md). Quoting, choosing a quote and confirming a booking all check both.
 
-The basic screen is `/technician/availability`. It edits weekly hours and one
-replacement window per date. A date that already has several windows is kept
-when the first window is unchanged.
+The screen is `/technician/availability`. It edits weekly hours and one replacement window per date. A date that
+already has several windows is kept when the first window is unchanged.

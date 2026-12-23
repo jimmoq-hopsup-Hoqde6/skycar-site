@@ -10,7 +10,7 @@ A technician is asked only if all of these are true:
 - they do that service, in that postcode
 - they have confirmed the kinds of job they can do, and this job is one of them
 - their insurance is current and their login is linked and active
-- they have published open hours in the next two weeks
+- they have published open hours in the next two weeks that they haven't [blocked](TECHNICIAN_CALENDAR.md)
 - they haven't already been asked for this job
 
 A customer who has saved a technician can ask them first, for up to 24 hours: see
