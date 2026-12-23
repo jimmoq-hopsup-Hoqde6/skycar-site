@@ -1,4 +1,5 @@
 import {MAX_TECHNICIAN_PRICE_CENTS} from '../care/pricing.mjs';
+import {MAX_REASON,MIN_REASON} from '../quoting/job-estimate.mjs';
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const exact=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(k=>keys.includes(k))&&keys.every(k=>Object.hasOwn(value,k));
 const instant=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}:\d{2}(?:[.]\d{1,6})?(?:[Zz]|[+-]\d{2}:\d{2})$/.test(value)&&Number.isFinite(Date.parse(value));
@@ -6,7 +7,9 @@ export function readTechnicianCommand(value){
   if(!exact(value,['action','payload'])||!['quote','decline','start','complete'].includes(value.action))throw new Error('Unsupported technician command');
   const p=value.payload;
   if(['decline','start','complete'].includes(value.action)){if(!exact(p,[]))throw new Error('Unsupported command payload');return value;}
-  if(!exact(p,['scope_summary','total_price_cents','expires_at','starts_at','ends_at'])||typeof p.scope_summary!=='string'||p.scope_summary.trim().length<10||p.scope_summary.trim().length>2000||
+  // Why the price differs from the AI estimate (#203). The server decides whether it is needed.
+  if(p&&Object.hasOwn(p,'estimate_reason')&&(typeof p.estimate_reason!=='string'||p.estimate_reason.trim().length<MIN_REASON||p.estimate_reason.trim().length>MAX_REASON))throw new Error('Unsupported estimate reason');
+  if(!exact(p,['scope_summary','total_price_cents','expires_at','starts_at','ends_at',...(Object.hasOwn(p??{},'estimate_reason')?['estimate_reason']:[])])||typeof p.scope_summary!=='string'||p.scope_summary.trim().length<10||p.scope_summary.trim().length>2000||
     !Number.isInteger(p.total_price_cents)||p.total_price_cents<1||p.total_price_cents>MAX_TECHNICIAN_PRICE_CENTS||![p.expires_at,p.starts_at,p.ends_at].every(instant)||
     Date.parse(p.expires_at)>Date.parse(p.starts_at)||Date.parse(p.ends_at)<=Date.parse(p.starts_at)||Date.parse(p.ends_at)-Date.parse(p.starts_at)>7*86400000)throw new Error('Unsupported quote');
   return value;

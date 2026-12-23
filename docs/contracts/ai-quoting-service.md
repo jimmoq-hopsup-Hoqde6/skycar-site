@@ -88,6 +88,17 @@ included". Example: a door the service prices at A$600–700 shows the customer 
 The app labels every figure as a **preliminary estimate**. Technicians confirm it or send their own price
 with a reason, and a technician always confirms the final price.
 
+## After the customer sends the job (#203)
+
+- The request form sends the selected damage again, never the price. After the request is saved, the server asks for the
+  estimate again and keeps it in `care_request_estimates`, at the technician's price before GST. A failure here is logged
+  and does not affect the request.
+- Invited technicians see the estimate with its lines, and their price field starts at the middle of the range.
+- A price inside the range is saved as `confirmed`. Outside it, the technician must give a reason, saved as `changed`
+  (`care_quote_estimate_decisions`). The reason is not shown to the customer yet.
+- When some parts have no price, the technician sees the partial figures as a guide only: nothing is filled in and no
+  reason is needed.
+
 ## Without the service
 
 Until `QUOTING_SERVICE_URL` is set:
