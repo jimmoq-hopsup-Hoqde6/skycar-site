@@ -15,7 +15,8 @@ its own address, such as `app.skycar.au`.
 - [ ] **Practice refund in Stripe test mode.** On the test site: pay, refund, then press "Check refund status" on a stale
       page, and confirm in Stripe that only one refund exists. The automated refund tests use a stand-in for Stripe.
 - [ ] **Email.** Sending domain verified in Resend, and `NOTIFICATIONS_*` set ([details](NOTIFICATIONS.md)).
-- [ ] **Accounts.** Customers and technicians can sign up and reset a password without staff help.
+- [ ] **Accounts.** Sign-up and email settings done in Supabase, then `FEATURE_ACCOUNTS=true` ([steps](ACCOUNTS.md)). Try one
+      sign-up, one password reset and one technician application with real inboxes.
 - [ ] **Technicians.** At least three with current insurance, postcodes, published hours and Stripe payouts ready.
 - [ ] **Legal pages.** The owner has approved `/privacy` and `/terms`, ideally after a lawyer's review, then set
       `SKYCAR_LEGAL_NAME`, `SKYCAR_ABN` and `SKYCAR_LEGAL_EFFECTIVE_DATE`. Until then both say "draft".
