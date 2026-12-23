@@ -30,6 +30,28 @@ export async function readRefunds(listRefunds, paymentIntent) {
   return (await listRefunds(paymentIntent)).map(readRefund);
 }
 
+// What a staff command may do. Only 'refund_payment' can approve a refund; 'check_refund' never can. Pages
+// opened before 'check_refund' existed sent their status check as a refund with this fixed reason, so that
+// exact text is a check too. Returns null for an invalid payload.
+export const LEGACY_CHECK_REASON = 'Re-checking the refund already approved.';
+export function readRefundCommand(action, payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const keys = Object.keys(payload);
+  if (action === 'check_refund') return keys.length === 0 ? { kind: 'check' } : null;
+  if (action !== 'refund_payment' || keys.some(key => key !== 'reason') || typeof payload.reason !== 'string') return null;
+  return payload.reason.trim() === LEGACY_CHECK_REASON ? { kind: 'check' } : { kind: 'refund', reason: payload.reason };
+}
+
+// Re-check the refund already in progress. deps.resume() returns that refund, or null when there is none (for
+// example it failed after the page was opened): then nothing is sent and the current status is reported.
+export async function runRefundCheck({ resume, currentStatus, ...deps }) {
+  const row = await resume();
+  if (!row) return currentStatus();
+  if (!row.resumed) throw new Error('UNAVAILABLE');
+  const outcome = await runRefund({ ...deps, begin: async () => row });
+  return outcome === 'partial' ? 'held' : outcome;
+}
+
 export async function runRefund(deps) {
   const row = await deps.begin();
   if (!row?.payment_id || !row.stripe_payment_intent_id || !Number.isSafeInteger(row.amount_cents)) throw new Error('UNAVAILABLE');
@@ -43,6 +65,15 @@ export async function runRefund(deps) {
   // A refund started outside Skycar: staff can only re-check it.
   if (row.source !== 'skycar') return reconcile();
   if (!row.attempt_id) throw new Error('UNAVAILABLE');
+
+  // Resuming without a known refund id: look before sending. Stripe forgets idempotency keys after about a
+  // day, so re-sending an attempt Stripe already has could otherwise create another refund.
+  if (row.resumed && !row.stripe_refund_id) {
+    let refunds;
+    try { refunds = await readRefunds(deps.listRefunds, pi); }
+    catch { return 'refunding'; }
+    if (refunds.some(known => known.attempt === row.attempt_id)) return deps.sync(pi, refunds, false);
+  }
 
   let refund = null, error = null;
   try {

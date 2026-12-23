@@ -69,7 +69,10 @@ export async function verifyCareRefundHardening({sql, quote}) {
   equal(sync(b, [['re_partb', 'succeeded', 10000, null]]), 'refunding', 'an older partial refund never settles the attempt');
   equal(sync(b, [['re_oldb', 'failed', 25300, OLD]], true), 'held', 'Stripe refused the create and lists nothing for this attempt');
   equal(status(b), 'held,-,-,false,-', 'reverting clears the attempt, approver and reason');
+  fails(`select * from public.care_refund_begin(${quote(b.id)}::uuid,${quote(admin)}::uuid,null)`, 'VALIDATION_FAILED', 'a status check on a stale page cannot start a refund');
+  equal(status(b), 'held,-,-,false,-', 'the stale check changed nothing');
   begin(b); const firstAttempt = b.attempt;
+  equal(sql(`select concat_ws(',',attempt_id,resumed) from public.care_refund_begin(${quote(b.id)}::uuid,${quote(admin)}::uuid,null)`), `${firstAttempt},t`, 'a status check resumes the refund in progress');
   apply(b, 're_newb', 'pending', 25300);
   equal(sync(b, [['re_newb', 'pending', 25300, 'me']], true), 'refunding', 'not_created cannot override a known refund');
   equal(sync(b, [['re_newb', 'failed', 25300, 'me']]), 'held', 'delayed failure of this attempt restores held');
