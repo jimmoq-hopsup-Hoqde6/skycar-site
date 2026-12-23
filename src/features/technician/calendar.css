@@ -6,7 +6,7 @@
 .calendar-row span{margin-top:3px;color:#386d68}
 .is-shut .calendar-row span{color:#5b6b73}
 .calendar-actions,.calendar-form>div{display:flex;gap:8px;flex-wrap:wrap}
-.technician-shell .calendar .calendar-main{background:#172537;border-color:#172537;color:#fff}
+.technician-shell :is(.calendar,.google-calendar) .calendar-main{background:#172537;border-color:#172537;color:#fff}
 .calendar-items li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:44px;margin-top:8px;padding:6px 12px;border-radius:12px;background:#f1f4f5}
 .calendar-items .is-booked,.calendar-items .is-fix,.calendar-items .is-requested{background:#e3f3ee}
 .calendar-items a{color:inherit;font-weight:700}

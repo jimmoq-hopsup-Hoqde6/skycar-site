@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { carScanMode } from "@/server/vehicle/identify-http";
 import { LegalPage } from "@/features/legal/legal-page";
+import { googleCalendarMode } from "@/server/google/settings.mjs";
 import { photoScanEnabled } from "@/server/quoting/photo-scan-http";
 
 export const metadata: Metadata = { title: "Privacy | Skycar", description: "How Skycar collects, uses and protects your details." };
 
 export default async function PrivacyPage() {
   await connection();
-  const carLookup = carScanMode() === "on";
+  const carLookup = carScanMode() === "on", googleCalendar = googleCalendarMode() === "on";
   return <LegalPage title="Privacy" other={{ href: "/terms", label: "Terms of service" }}>
     <p>This page explains what Skycar collects when you ask for a repair or clean, why we need it, and who sees it.</p>
     <h2>What we collect</h2>
@@ -18,7 +19,8 @@ export default async function PrivacyPage() {
       {carLookup && <li>If you scan the front of your car or type its number plate for a quote or a clean, we use the photo and plate once to find the make and model. We don’t keep either.</li>}
       <li>What you tell us about the damage or the clean, and any photos you add. Photos can show a number plate or your surroundings, so check them before you send them.</li>
       <li>Your quotes, bookings, messages about a job, payments, refunds and reviews.</li>
-      <li>For technicians: business details, service area, insurance expiry, working hours and payout status.</li>
+      <li>For technicians: business details, service area, insurance expiry, working hours, blocked times and payout status.</li>
+      {googleCalendar && <li>For technicians who connect Google Calendar: the times they’re busy in their main calendar for the next 60 days. Google doesn’t tell us what the events are.</li>}
       <li>A scrambled form of your network address when you send a request without an account, so we can stop spam. We don’t keep the address itself.</li>
     </ul>
     <p>We collect these from you. If you leave out the details a form asks for, we may not be able to quote or book the job.</p>
@@ -31,6 +33,7 @@ export default async function PrivacyPage() {
       <li><strong>Companies that run parts of Skycar for us:</strong> Supabase (database and photo storage, in Sydney), Vercel (website hosting), Stripe (payments and technician payouts) and Resend (emails).</li>
       {photoScanEnabled() && <li><strong>Anthropic, our AI photo check:</strong> when you add a photo on the quote screen, it is sent there to find the damage. We remove hidden details such as where it was taken, and don’t send your name or contact details. Anthropic may keep it for up to 30 days.</li>}
       {carLookup && <li><strong>Companies that find your car, if you use the scan:</strong> Anthropic (its AI reads the plate, style and colour from your photo, and may keep the photo for up to 30 days) and PlateAPI, in Australia (finds the car for a number plate, and keeps a record of the plate for 12 months).</li>}
+      {googleCalendar && <li><strong>Google, if a technician connects Google Calendar:</strong> we add their Skycar jobs to a “Skycar jobs” calendar in their own Google account, with the type of job, time, postcode and a link. We don’t send customers’ names, phone numbers, addresses or photos. We use what Google sends us only to block those times. We don’t share it, use it for ads or train AI with it, and we delete it when the technician disconnects. Our use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noreferrer">Google API Services User Data Policy</a>, including its Limited Use requirements.</li>}
       <li><strong>The public</strong> can see the star rating and comment you leave for a technician. Leave out anything private.</li>
       <li>Authorities, where the law requires it.</li>
     </ul>

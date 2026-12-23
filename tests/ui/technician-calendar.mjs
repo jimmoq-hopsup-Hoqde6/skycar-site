@@ -45,6 +45,16 @@ try {
     }
     return route.fulfill({ headers, json: { data: calendar(days) } });
   });
+  let google = { available: false, practice: false, connection: null };
+  const asked = [];
+  await page.route('**/api/v1/technician/google-calendar', route => {
+    if (route.request().method() === 'POST') {
+      const { action } = route.request().postDataJSON(); asked.push(action);
+      if (action === 'connect') { google = { ...google, connection: { status: 'connected', practice: true, checked_at: '2027-02-01T01:00:00Z' } }; blocks.push({ id: googleId, source: 'google', from: date(4), to: date(4), starts: '09:00', ends: '11:00' }); }
+      if (action === 'disconnect') { google = { ...google, connection: null }; blocks = blocks.filter(b => b.source !== 'google'); }
+    }
+    return route.fulfill({ headers, json: { data: google } });
+  });
   const fits = async () => { for (const width of [320, 1440, 390]) { await page.setViewportSize({ width, height: 844 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `width ${width}`); } };
   const region = page.getByRole('region', { name: 'Your calendar' });
   const day = name => region.getByRole('listitem', { name, exact: true });
@@ -112,6 +122,35 @@ try {
   fail = '';
   await region.getByRole('button', { name: /^Show days after/ }).click();
   await day('Sunday 28 February').waitFor();
+
+  // Google Calendar: hidden while it is off, then connected, needing permission again, and disconnected.
+  const panel = page.getByRole('region', { name: 'Google Calendar', exact: true });
+  assert.equal(await panel.count(), 0);
+  blocks = []; google = { available: true, practice: true, connection: null };
+  await page.goto(`${origin}/technician/availability?google=partial`);
+  await panel.getByText('Skycar needs both permissions.').waitFor();
+  assert.equal(new URL(page.url()).search, '');
+  await fits();
+  await panel.screenshot({ path: `${shots}/google-calendar-connect.png` });
+  await panel.getByRole('button', { name: 'Connect Google Calendar' }).click();
+  await panel.getByText('Connected. Last checked').waitFor();
+  await day(friday).getByText('Open 8 am to 9 am, 11 am to 4 pm').waitFor();
+  await panel.screenshot({ path: `${shots}/google-calendar-connected.png` });
+  await panel.getByRole('button', { name: 'Check now' }).click();
+  await panel.getByText('Checked.').waitFor();
+  google.connection.status = 'reconnect';
+  await page.reload();
+  await panel.getByText('Google needs your permission again.').waitFor();
+  await panel.getByRole('button', { name: 'Reconnect' }).waitFor();
+  google.available = false;
+  await page.reload();
+  await panel.getByText('switched off in Skycar for now').waitFor();
+  assert.equal(await panel.getByRole('button').count(), 1);
+  page.once('dialog', dialog => dialog.accept());
+  await panel.getByRole('button', { name: 'Disconnect' }).click();
+  await panel.waitFor({ state: 'detached' });
+  await day(friday).getByText('Open 8 am to 4 pm').waitFor();
+  assert.deepEqual(asked, ['connect', 'check', 'disconnect']);
   assert.deepEqual(errors, []);
-  console.log('PASS: usual hours in two taps, one-tap block and open, part days, holidays, booked work warnings and safe retries (mock API).');
+  console.log('PASS: usual hours in two taps, one-tap block and open, part days, holidays, booked work warnings, safe retries and the Google Calendar panel (mock API).');
 } finally { await browser?.close(); server.kill('SIGTERM'); }
