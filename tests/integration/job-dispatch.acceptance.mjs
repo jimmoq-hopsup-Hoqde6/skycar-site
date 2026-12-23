@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { OPEN_WEEK, publishAvailability, tomorrowAt } from './availability-fixture.mjs';
 
-// 20261223100000_care_job_dispatch.sql: each new request goes to up to four available technicians.
+// 20261224100000_care_job_dispatch.sql: each new request goes to up to four available technicians.
 export async function verifyJobDispatch({ sql, quote, result }) {
   const q = value => `${quote(value)}::uuid`;
   const service = statement => `begin;set local role service_role;${statement};commit;`;

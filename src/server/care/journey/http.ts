@@ -19,7 +19,8 @@ const errors: Record<string,[number,string]> = {
  AVAILABILITY_SLOT_UNAVAILABLE:[409,'That appointment is outside the expert’s published availability. Choose another time.'],
  EVIDENCE_REQUIRED:[409,'Upload completion evidence before marking the work complete.'],
  TECHNICIAN_PAID:[409,'The technician has already been paid. Reverse their transfer in Stripe before refunding the customer.'],
- REFUND_FAILED:[502,'Stripe refused the refund and has no refund for this payment. The payment is still held.'],
+ // A definite answer, not an uncertain one: retrying would approve another refund, so it is not a 5xx.
+ REFUND_FAILED:[409,'Stripe refused the refund. The payment is still held. Open the request again before refunding.'],
  PAYOUT_IN_FLIGHT:[409,'The technician’s payout is being sent. Retry the payout until it resolves before refunding.'],
  PAYMENT_REQUIRED:[409,'The customer has not paid yet. Work can be recorded as started once their payment is held by Skycar.'],
  LINK_CONFLICT:[409,'This technician account or expert already has a different link.'],

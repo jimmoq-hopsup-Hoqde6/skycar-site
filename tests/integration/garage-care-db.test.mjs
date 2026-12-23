@@ -158,7 +158,7 @@ before(() => {
     '20261215090000_care_refund_reconciliation.sql',
     '20261216090000_care_reviews_exclude_refunds.sql',
     '20261223090000_care_request_estimates.sql',
-    '20261223100000_care_job_dispatch.sql',
+    '20261224100000_care_job_dispatch.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -424,6 +424,6 @@ test('Refunds stay pending until Stripe confirms them, dashboard refunds are rec
   await verifyCareRefundHardening({ sql, quote });
 });
 
-test('New requests go to up to four available technicians, with declines replaced (20261223100000)', async () => {
+test('New requests go to up to four available technicians, with declines replaced (20261224100000)', async () => {
   await verifyJobDispatch({ sql, quote, result });
 });

@@ -28,7 +28,7 @@ longest since their last new job.
 
 ## Running it
 
-Applied by `20261223100000_care_job_dispatch.sql`. Requests made before it are never sent out.
+Applied by `20261224100000_care_job_dispatch.sql`. Requests made before it are never sent out.
 
 Waiting jobs are tried again whenever another job is sent, declined or updated. For a quiet site, also call
 `GET /api/internal/notifications/dispatch` on a schedule (header `Authorization: Bearer $CRON_SECRET`).

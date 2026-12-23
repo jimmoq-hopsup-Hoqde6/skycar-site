@@ -11,7 +11,8 @@ import './journey.css';
 type QueueItem={id:string;kind:'guest'|'account';service:'repair'|'cleaning';description:string;created_at:string;state:string};
 type Expert={id:string;business_name:string;description:string;services:string[];postcodes:string[];insurance_valid_until:string;active:boolean;technician_account_linked?:boolean};
 type Operations={queue:QueueItem[];experts:Expert[];integrations:{assessment:string;payments:string;notifications:string}};
-type Attempt={key:string;account:string;url:string;body?:string;files?:File[]};
+type Attempt={key:string;account:string;url:string;body?:string;files?:File[];refundCheck?:boolean};
+const refundNotices:Record<string,string>={held:'No refund is in progress. The payment is still held.',refunding:'Stripe hasn’t confirmed the refund yet.',refunded:'Stripe has confirmed the refund.'};
 
 function readOperations(value:unknown):Operations{
  const d=value as Operations;
@@ -26,13 +27,14 @@ function dispatchNote(status:NonNullable<Journey['job_dispatch']>,asked:number){
 }
 function localInstant(value:FormDataEntryValue|null){const parsed=new Date(String(value));if(!Number.isFinite(parsed.getTime()))throw new Error('Enter a valid date and time.');return parsed.toISOString();}
 function priceCents(value:FormDataEntryValue|null){const text=String(value).trim();if(!/^\d{1,8}(\.\d{1,2})?$/.test(text))throw new Error('Enter a valid technician price with no more than two decimal places.');const cents=Math.round(Number(text)*100);if(!Number.isSafeInteger(cents)||cents<1||cents>79_000_000)throw new Error('Enter a technician price between $0.01 and $790,000.');return cents;}
+const refundApproval=(attempt:Attempt)=>{try{return JSON.parse(attempt.body||'null')?.action==='refund_payment';}catch{return false;}};
 
 export function CareOperations(){
  const[list,setList]=useState<Operations|null>(null);const[data,setData]=useState<Journey|null>(null);const[selected,setSelected]=useState('');const[account,setAccount]=useState('');
- const[loading,setLoading]=useState(true);const[busy,setBusy]=useState(false);const[error,setError]=useState('');const[notice,setNotice]=useState('');const[uncertain,setUncertain]=useState(false);
+ const[loading,setLoading]=useState(true);const[busy,setBusy]=useState(false);const[error,setError]=useState('');const[notice,setNotice]=useState('');const[uncertain,setUncertain]=useState(false);const[refundUncertain,setRefundUncertain]=useState(false);
  const[files,setFiles]=useState<File[]>([]);const[preparing,setPreparing]=useState(false);const[availability,setAvailability]=useState(false);
  const epoch=useRef(0);const read=useRef<AbortController|null>(null);const attempt=useRef<Attempt|null>(null);const locked=useRef(false);const verifiedAccount=useRef('');
- const clearPrivate=useCallback(()=>{setData(null);setSelected('');setFiles([]);setAvailability(false);attempt.current=null;setUncertain(false);},[]);
+ const clearPrivate=useCallback(()=>{setData(null);setSelected('');setFiles([]);setAvailability(false);attempt.current=null;setUncertain(false);setRefundUncertain(false);},[]);
  const clearAccess=useCallback(()=>{
   verifiedAccount.current='';setAccount('');setList(null);setNotice('');setPreparing(false);clearPrivate();
  },[clearPrivate]);
@@ -50,18 +52,22 @@ export function CareOperations(){
  useEffect(()=>{const refresh=()=>{void load();};const visible=()=>{if(document.visibilityState==='visible')refresh();};queueMicrotask(refresh);window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);document.addEventListener('visibilitychange',visible);return()=>{invalidate();window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);document.removeEventListener('visibilitychange',visible);};},[load,invalidate]);
  async function run(url:string,body?:unknown,uploadFiles?:File[]){
   if(locked.current||!account||preparing)return;
-  if(!attempt.current)attempt.current={key:crypto.randomUUID(),account,url,...(uploadFiles?{files:[...uploadFiles]}:{body:JSON.stringify(body)})};
+  if(!attempt.current)attempt.current={key:crypto.randomUUID(),account,url,...(uploadFiles?{files:[...uploadFiles]}:{body:JSON.stringify(body)}),refundCheck:(body as {action?:unknown}|undefined)?.action==='check_refund'};
   const original=attempt.current;if(original.account!==account)return;locked.current=true;setBusy(true);setError('');setNotice('');const version=epoch.current;
   try{
    let requestBody:BodyInit=original.body||'';const headers:Record<string,string>={'Idempotency-Key':original.key};
    if(original.files){const form=new FormData();original.files.forEach(file=>form.append('photos',file));requestBody=form;}else headers['Content-Type']='application/json';
    const result=await api(original.url,{method:'POST',headers,body:requestBody});if(version!==epoch.current)return;if(result.account!==account)throw new JourneyApiError('Your operations account changed. Refresh before continuing.',403,false);
-   attempt.current=null;setUncertain(false);setFiles([]);setAvailability(false);setNotice(original.files?'Completion evidence saved privately.':'The operations record was updated.');
+   const refundStatus=original.refundCheck?String((result.data as {status?:unknown}|null)?.status):'';
+   attempt.current=null;setUncertain(false);setRefundUncertain(false);setFiles([]);setAvailability(false);setNotice(original.files?'Completion evidence saved privately.':refundNotices[refundStatus]||'The operations record was updated.');
    if(selected)await load(selected);await load();
   }catch(caught){
    if(version!==epoch.current)return;
    if(caught instanceof JourneyApiError&&[401,403,404].includes(caught.status))clearAccess();
-   else{const retry=caught instanceof JourneyApiError?caught.retryable:true;if(!retry)attempt.current=null;setUncertain(retry);}
+   else{const retry=caught instanceof JourneyApiError?caught.retryable:true;if(!retry)attempt.current=null;
+    // Never re-send a refund approval: if the first one has since failed, that would start another refund.
+    else if(refundApproval(original))attempt.current={key:crypto.randomUUID(),account,url:original.url,body:JSON.stringify({action:'check_refund',id:selected,payload:{}}),refundCheck:true};
+    setUncertain(retry);setRefundUncertain(attempt.current?.refundCheck===true);}
    setError(caught instanceof Error?caught.message:'The action could not be confirmed.');
   }
   finally{locked.current=false;setBusy(false);if(attempt.current)setUncertain(true);}
@@ -73,7 +79,7 @@ export function CareOperations(){
   <header className="journey-header"><p className="eyebrow">PRIVATE OPERATIONS</p><h1>Care command centre.</h1><p>Review requests, issue human-reviewed quotes and record confirmed service work.</p></header>
   {error&&<div className="care-entry-warning" role="alert"><p>{error}</p>{!account&&<Link href="/auth/sign-in?next=%2Foperations%2Fcare">Sign in with an authorised operations account</Link>}</div>}
   {notice&&<div className="operations-success" role="status">{notice}</div>}
-  {uncertain&&<div className="care-entry-warning" role="status"><p>The result is not confirmed. The exact original request is held for a safe retry.</p><button type="button" disabled={busy} onClick={()=>void run('')}>Retry same action</button></div>}
+  {uncertain&&<div className="care-entry-warning" role="status"><p>{refundUncertain?'The refund result is not confirmed. Check its status before doing anything else. Checking never starts a new refund.':'The result is not confirmed. The exact original request is held for a safe retry.'}</p><button type="button" disabled={busy} onClick={()=>void run('')}>{refundUncertain?'Check refund result':'Retry same action'}</button></div>}
   {!list&&!loading&&account&&<button className="journey-text-button" onClick={()=>void load()}>Reload operations</button>}
   {list&&<>
    <section className="operations-integrations" aria-label="Integration status"><strong>Current test-version boundaries</strong><span>{list.integrations.assessment}</span><span>{list.integrations.payments}</span><span>{list.integrations.notifications}</span></section>
@@ -91,7 +97,7 @@ export function CareOperations(){
     {data.state==='booking_requested'&&<section className="journey-panel operations-confirm"><p className="eyebrow">CAPACITY CHECK REQUIRED</p><h2>Requested, not confirmed</h2><p>Contact or check the expert’s real availability outside this test version. The database will also reject overlapping confirmed work.</p><label><input type="checkbox" checked={availability} onChange={event=>setAvailability(event.target.checked)} disabled={busy||uncertain}/> I checked this expert and window, and availability is confirmed.</label><button className="care-entry-button" type="button" disabled={!availability||busy||uncertain} onClick={()=>void command('confirm',{availability_confirmed:true})}>Confirm appointment</button></section>}
     {data.state==='scheduled'&&<section className="journey-panel"><h2>Confirmed appointment</h2><p>Only record work as started when the vehicle is with the expert, the appointment time has begun and the customer’s payment is held by Skycar.</p><button className="care-entry-button" type="button" disabled={busy||uncertain} onClick={()=>void command('start',{})}>Record work started</button></section>}
     {data.state==='in_progress'&&<section className="journey-panel"><p className="eyebrow">COMPLETION EVIDENCE</p><h2>Record the result</h2>{data.completion_photos.length?<><div className="journey-private-photos">{data.completion_photos.map(slot=><PrivateJourneyPhoto key={`${account}:${data.id}:complete:${slot}`} id={data.id} slot={slot} account={account} completion/>)}</div><button className="care-entry-button" type="button" disabled={busy||uncertain} onClick={()=>void command('complete',{})}>Complete job with this evidence</button></>:<><DamagePhotos files={files} disabled={busy||uncertain} onChange={setFiles} onProcessing={setPreparing}/><button className="care-entry-button" type="button" disabled={!files.length||preparing||busy||uncertain} onClick={()=>void run(`/api/v1/care/journey/${data.id}/photos?kind=completion`,undefined,files)}>Save completion evidence</button></>}</section>}
-    <OperationsRefund payment={data.payment} payout={data.payout} busy={busy||uncertain} onRefund={reason=>void command('refund_payment',{reason})}/>
+    <OperationsRefund payment={data.payment} payout={data.payout} busy={busy||uncertain} onRefund={reason=>void command('refund_payment',{reason})} onCheck={()=>void command('check_refund',{})}/>
     {data.state==='completed'&&data.completion_review.state==='confirmed'&&data.payout&&<section className="journey-panel" aria-label="Technician payout"><p className="eyebrow">TECHNICIAN PAYOUT</p>{data.payout.status==='transferred'?<><h2>Technician paid {money(data.payout.amount_cents)}</h2><p>{data.payout.gst_cents>0?`Includes ${money(data.payout.gst_cents)} GST. `:''}Sent automatically after both sides confirmed{data.payout.transferred_at?` on ${date(data.payout.transferred_at)}`:''}.</p></>:<><h2>{data.payout.status==='pending'?`Payout of ${money(data.payout.amount_cents)} pending`:data.payout.status==='sending'?`Payout of ${money(data.payout.amount_cents)} being sent`:data.payout.status==='unavailable'?'Payout status unavailable':'Payout not sent yet'}</h2><p>{data.payout.status==='sending'?'Stripe hasn’t confirmed this transfer yet. Retry to check — it uses the same Stripe request, so it can never pay twice. Refunds stay blocked until it resolves.':data.payout.status==='pending'?`The automatic transfer has not gone through yet (${data.payout.attempts} attempt${data.payout.attempts===1?'':'s'}). Retrying never pays twice.`:'Both sides have confirmed. If the technician has finished Stripe payout setup, retry to send their payout.'}</p><button className="care-entry-button" type="button" disabled={busy||uncertain} onClick={()=>void command('release_payout',{})}>Retry technician payout</button></>}</section>}
     {data.state==='completed'&&<section className="journey-panel"><p className="eyebrow">CUSTOMER COMPLETION REVIEW</p><h2>{data.completion_review.state==='confirmed'?'Customer confirmed the completed work':data.completion_review.state==='issue_reported'?'Customer reported an issue':'Waiting for customer review'}</h2>{data.completion_review.state==='issue_reported'&&<><p>Private customer report:</p><blockquote>{data.completion_review.issue_details}</blockquote><p className="care-help">Follow up manually. No refund, payout or external notification was created.</p></>}</section>}
     {!['completed','cancelled','in_progress'].includes(data.state)&&<div className="operations-actions"><button className="journey-text-button" type="button" disabled={busy||uncertain} onClick={()=>void command('cancel',{})}>Cancel request or booking</button></div>}
@@ -102,10 +108,10 @@ export function CareOperations(){
 }
 
 // D-014: full refund by Skycar staff, with a reason; not once the technician has been paid.
-function OperationsRefund({payment,payout,busy,onRefund}:{payment:JourneyPayment;payout?:JourneyPayout;busy:boolean;onRefund:(reason:string)=>void}){
+function OperationsRefund({payment,payout,busy,onRefund,onCheck}:{payment:JourneyPayment;payout?:JourneyPayout;busy:boolean;onRefund:(reason:string)=>void;onCheck:()=>void}){
  const [reason,setReason]=useState('');const [sure,setSure]=useState(false);
  if(payment.status==='refunded')return <section className="journey-panel" aria-label="Customer refund"><p className="eyebrow">CUSTOMER REFUND</p><h2>Refunded {money(payment.amount_cents)}</h2><p>{payment.refunded_at?`Stripe confirmed the refund on ${date(payment.refunded_at)}.`:'Refund recorded.'}</p></section>;
- if(payment.status==='refunding')return <section className="journey-panel" aria-label="Customer refund"><p className="eyebrow">CUSTOMER REFUND</p><h2>Refund of {money(payment.amount_cents)} in progress</h2><p>{payment.source==='stripe_dashboard'?'This refund was started directly in the Stripe dashboard. Stripe hasn’t confirmed it yet. Payouts and work stay blocked. Checking only reads its status from Stripe.':'Stripe hasn’t confirmed this refund yet. Payouts and work stay blocked. Checking again uses the same Stripe request, so it can never refund twice.'}</p><button className="care-entry-button" type="button" disabled={busy} onClick={()=>onRefund('Re-checking the refund already approved.')}>Check refund status</button></section>;
+ if(payment.status==='refunding')return <section className="journey-panel" aria-label="Customer refund"><p className="eyebrow">CUSTOMER REFUND</p><h2>Refund of {money(payment.amount_cents)} in progress</h2><p>{payment.source==='stripe_dashboard'?'This refund was started directly in the Stripe dashboard. Stripe hasn’t confirmed it yet. Payouts and work stay blocked. Checking only reads its status from Stripe.':'Stripe hasn’t confirmed this refund yet. Payouts and work stay blocked. Checking only follows up this refund. It never starts a new one.'}</p><button className="care-entry-button" type="button" disabled={busy} onClick={onCheck}>Check refund status</button></section>;
  if(payment.status!=='held')return null;
  const partial=payment.partial_refunded_cents?<p role="alert">A partial refund of {money(payment.partial_refunded_cents)} was made directly in Stripe. Follow up with the customer and technician before any payout.</p>:null;
  if(payout?.status==='transferred')return <section className="journey-panel" aria-label="Customer refund"><p className="eyebrow">CUSTOMER REFUND</p>{partial}<p>The technician has already been paid, so this booking can’t be refunded here. Reverse their transfer in Stripe first.</p></section>;
