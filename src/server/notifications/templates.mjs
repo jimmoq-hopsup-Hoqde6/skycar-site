@@ -51,6 +51,12 @@ const copy = {
     path: '/technician/jobs/',
     footer: 'You’re receiving this because you’re a Skycar technician.',
   }),
+  technician_on_the_way: () => ({
+    subject: 'Your Skycar technician is on the way',
+    heading: 'Your technician is on the way',
+    lines: ['They’ve set off for your booking today.', 'Open your booking to see when they expect to arrive.'],
+    action: 'See arrival time',
+  }),
   fix_needed: () => ({
     subject: 'A customer reported a problem with your Skycar job',
     heading: 'Please offer a time to fix it',

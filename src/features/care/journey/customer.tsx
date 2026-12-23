@@ -6,6 +6,7 @@ import {forgetCheckedPostcode,readCheckedPostcode} from '../checked-postcode';
 import {PrivateJourneyPhoto} from './private-photo';
 import {JourneyPayment} from './payment';
 import {WorkProblem} from './work-problem';
+import {TechnicianTrip} from './technician-trip';
 import {TechnicianProfileFacts} from './technician-profile';
 import {api,readJourney,states,events,problemReported,money,date,JourneyApiError,type Journey,type Quote} from './types';
 import {groupQuotes} from '@/domain/care/quote-groups.mjs';
@@ -123,6 +124,7 @@ export function CustomerJourney({id}:{id:string}){
   {data&&state&&<div key={`${data.id}:${account}`} hidden={!visible} inert={!visible}>
    <ol className="journey-progress" aria-label="Service progress">{['Review','Quote','Appointment','Service','Complete'].map((label,index)=><li key={label} aria-current={index===state.step?'step':undefined} data-done={index<state.step}><span>{index<state.step?'✓':index+1}</span>{label}</li>)}</ol>
    <section className="journey-status"><p className="eyebrow">{data.request.service==='repair'?'REPAIR':'CLEANING'} · {data.kind==='guest'?'GUEST REQUEST':'GARAGE REQUEST'}</p><h2>{state.title}</h2><p>{state.detail}</p>{data.appointment&&!refunded&&data.state!=='cancelled'&&<div className="journey-appointment"><strong>{date(data.appointment.starts_at)}</strong><span>Until {date(data.appointment.ends_at)} · Adelaide time</span><span>{['scheduled','in_progress','completed'].includes(data.state)?'Confirmed appointment':'Proposed appointment — confirmation required'}</span></div>}</section>
+   {data.state==='scheduled'&&!refunded&&data.appointment&&selected&&account&&<TechnicianTrip key={`${account}:trip`} id={id} account={account} name={selected.expert_name} appointment={data.appointment} onStarted={load}/>}
    {data.state==='review'&&<section className="journey-review-callout" aria-label="Quote status"><div className="journey-review-callout-badge"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><h2>Needs technician review</h2><p>A technician will check your photos before confirming a price.</p></div></div><h3>What happens next</h3><p>We’ll let you know when your quote is ready to book.</p></section>}
    {data.state==='quotes_ready'&&<section className="journey-section"><div className="journey-section-title"><div><p className="eyebrow">YOUR OPTIONS</p><h2>Choose the care that suits you.</h2></div></div>{!availableQuotes.length?<p role="status">There are no current quotes to select. Refresh to check for an updated quote.</p>:quoteGroups.members.length?<>
     <section className="journey-quote-group" aria-labelledby="member-quotes"><h3 id="member-quotes">Preferred technicians</h3><p className="care-help">Selected by Skycar from its exclusive members.</p><div className="journey-quote-grid">{quoteGroups.members.map(quoteCard)}</div></section>
