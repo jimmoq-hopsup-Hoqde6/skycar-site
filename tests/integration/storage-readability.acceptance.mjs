@@ -25,6 +25,12 @@ export async function verifyStorageReadability({sql, quote, database}) {
     if not exists (select 1 from pg_roles where rolname='photo_owner_plain') then create role photo_owner_plain nologin nosuperuser nobypassrls; end if;
     if not exists (select 1 from pg_roles where rolname='photo_owner_bypass') then create role photo_owner_bypass nologin nosuperuser bypassrls; end if;
   end $$;`);
+  // The scenarios below change every table's owner, which deadlocks with a background ANALYZE of the same
+  // table. Each change here also waits for one already running. This database is thrown away afterwards.
+  sql(`do $o$ declare t record; begin
+    for t in select schemaname, tablename from pg_tables where schemaname = 'public' or (schemaname, tablename) = ('storage', 'objects') loop
+      execute format('alter table %I.%I set (autovacuum_enabled = false)', t.schemaname, t.tablename);
+    end loop; end $o$;`);
   // One guest request with a complete two-photo set in Storage metadata, and no marker.
   const guest = randomUUID();
   sql(`insert into public.care_guest_requests(id,idempotency_key,fingerprint,payload) values(${quote(guest)},gen_random_uuid(),${quote('d'.repeat(64))},
