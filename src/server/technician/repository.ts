@@ -6,10 +6,12 @@ import {featureEnabled} from '@/server/env';
 import {technicianFault,requireTechnicianAccount} from './http.mjs';
 import {storeCarePhotos} from '@/server/care/guest-photos.mjs';
 import {verifyCompletionEvidence} from '@/server/care/completion-evidence.mjs';
-import {photoManifest,journeyPhoto} from '@/server/care/journey/repository';
+import {photoManifest,journeyPhoto,recordArrivalPhotos,type PhotoSet} from '@/server/care/journey/repository';
 import {estimateDecision} from '@/domain/quoting/job-estimate.mjs';
 import {readSavedEstimate,saveEstimateDecision,saveOnsitePrice} from '@/server/quoting/job-estimates.mjs';
 import {readSavedPhotoChecks} from '@/server/quoting/photo-checks';
+import {bookingForecast,rainOutlook} from '@/domain/weather/forecast';
+import {pageForecast,savedForecasts} from '@/server/weather/run';
 import {readTechnicianJob,readTechnicianProfile} from '@/domain/technician/inbox.mjs';
 
 export async function sessionAccess() {
@@ -37,17 +39,32 @@ async function detailAccess(id:string,expectedAccount?:string) {
 export async function technicianJobAccess(id:string){
   const result=await detailAccess(id);return {db:result.db,account:result.actor,selected:result.data.job.access==='selected'};
 }
+type ListedJob={id:string;state:string;postcode:string;appointment:{starts_at:string;ends_at:string}|null};
+/** Confirmed jobs in the list that have rain likely, from forecasts already saved. */
+async function rainJobs(jobs:ListedJob[]) {
+  const booked=jobs.filter(job=>job.state==='scheduled'&&job.appointment);if(!booked.length)return [];
+  const forecasts=await savedForecasts(booked.map(job=>job.postcode));
+  return booked.filter(job=>{const forecast=bookingForecast(forecasts.get(job.postcode),job.appointment!.starts_at,job.appointment!.ends_at);return forecast?.status==='ready'&&forecast.rain==='likely';}).map(job=>job.id);
+}
 export async function readTechnician(id?:string) {
-  if(!id){const result=await access();return {account:result.actor,data:result.data};}
+  if(!id){const result=await access();return {account:result.actor,data:{...result.data,rain_jobs:await rainJobs(result.data.jobs)}};}
   const result=await detailAccess(id);let photos;
   try{photos=await photoManifest(result.media);}catch{throw technicianFault('UNAVAILABLE');}
   const quotes=await result.db.from('care_reviewed_quotes').select('id,scope_summary,technician_price_cents,total_price_cents,currency,status,expires_at,starts_at,ends_at').eq('journey_id',id).eq('expert_id',result.data.profile.expert_id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(20);
   if(quotes.error)throw technicianFault('UNAVAILABLE');
+  // A returning customer asked this technician before anyone else. An extra: the job opens without it.
+  const first=result.data.job.access==='invited'?await result.db.from('care_job_dispatches').select('asked_first_until').eq('request_id',id).eq('status','first').eq('asked_first',result.data.profile.expert_id).maybeSingle():null;
   const estimate=result.data.job.kind==='guest'?await readSavedEstimate(result.db,id):null;
   const photo_checks=result.data.job.kind==='guest'?await readSavedPhotoChecks(result.db,id,photos.map(p=>p.slot)):[];
-  let completion=result.data.job.access==='selected'&&['in_progress','completed'].includes(result.data.job.state)?await photoManifest(result.media,true):[];
-  if(completion.length){try{await verifyCompletionEvidence(completion,(slot:number)=>journeyPhoto(result.media,slot,true));}catch{if(result.data.job.state==='in_progress')completion=[];else throw technicianFault('UNAVAILABLE');}}
-  return {account:result.actor,data:{...result.data,completion_photos:completion.map(p=>p.slot),job:{...result.data.job,photos:photos.map(p=>p.slot)},own_quotes:quotes.data,estimate,photo_checks}};
+  let completion=result.data.job.access==='selected'&&['in_progress','completed'].includes(result.data.job.state)?await photoManifest(result.media,'completion'):[];
+  if(completion.length){try{await verifyCompletionEvidence(completion,(slot:number)=>journeyPhoto(result.media,slot,'completion'));}catch{if(result.data.job.state==='in_progress')completion=[];else throw technicianFault('UNAVAILABLE');}}
+  let arrival=result.data.job.access==='selected'&&['scheduled','in_progress','completed'].includes(result.data.job.state)?await photoManifest(result.media,'arrival'):[];
+  // Until work starts, an interrupted upload reads as not saved, so the technician can send the same photos again.
+  if(arrival.length&&result.data.job.state==='scheduled'){try{await verifyCompletionEvidence(arrival,(slot:number)=>journeyPhoto(result.media,slot,'arrival'));}catch{arrival=[];}}
+  const {job}=result.data;
+  const forecast=job.access==='invited'||['booking_requested','scheduled'].includes(job.state)?await pageForecast(job.postcode):undefined;
+  const weather=forecast===undefined?{}:job.access==='invited'?{rain_outlook:rainOutlook(forecast)}:job.appointment?{weather:bookingForecast(forecast,job.appointment.starts_at,job.appointment.ends_at)}:{};
+  return {account:result.actor,data:{...result.data,arrival_photos:arrival.map(p=>p.slot),...weather,completion_photos:completion.map(p=>p.slot),job:{...result.data.job,photos:photos.map(p=>p.slot)},own_quotes:quotes.data,estimate,photo_checks,asked_first_until:first?.data?.asked_first_until??null}};
 }
 export async function readTechnicianPhoto(id:string,slot:number) {
   const result=await detailAccess(id);
@@ -59,17 +76,30 @@ function requireCompletionJob(job:{access:string;state:string},upload=false){
  if(job.access!=='selected')throw technicianFault('NOT_FOUND');
  if(!(upload?job.state==='in_progress':['in_progress','completed'].includes(job.state)))throw technicianFault('INVALID_TRANSITION');
 }
-export async function uploadTechnicianCompletion(id:string,photos:{bytes:Buffer;mimeType:string;hash:string}[],expectedAccount:string){
- const result=await detailAccess(id,expectedAccount);requireCompletionJob(result.data.job,true);
- const permission=await result.db.rpc('care_technician_completion_upload_access',{p_actor:result.actor,p_id:id});
+type UploadedPhotos={bytes:Buffer;mimeType:string;hash:string}[];
+async function storeJobPhotos(db:Awaited<ReturnType<typeof sessionAccess>>['db'],set:PhotoSet,id:string,photos:UploadedPhotos,permission:{data:unknown;error:{code?:string;message:string}|null}){
  if(permission.error)throw technicianFault(permission.error.code==='P0001'?permission.error.message:'UNAVAILABLE');if(permission.data!==true)throw technicianFault('UNAVAILABLE');
- try{await storeCarePhotos(result.db.storage.from('private-media'),`care-completion/${id}`,photos);}
+ try{await storeCarePhotos(db.storage.from('private-media'),`care-${set}/${id}`,photos);}
  catch(error){throw technicianFault(error instanceof Error&&'code' in error?String(error.code):'UNAVAILABLE');}
+}
+export async function uploadTechnicianArrival(id:string,photos:UploadedPhotos,expectedAccount:string){
+ const result=await detailAccess(id,expectedAccount);
+ await storeJobPhotos(result.db,'arrival',id,photos,await result.db.rpc('care_arrival_photos',{p_actor:result.actor,p_id:id}));
  return {account:result.actor,stored:photos.length};
+}
+export async function uploadTechnicianCompletion(id:string,photos:UploadedPhotos,expectedAccount:string){
+ const result=await detailAccess(id,expectedAccount);requireCompletionJob(result.data.job,true);
+ await storeJobPhotos(result.db,'completion',id,photos,await result.db.rpc('care_technician_completion_upload_access',{p_actor:result.actor,p_id:id}));
+ return {account:result.actor,stored:photos.length};
+}
+export async function readTechnicianArrivalPhoto(id:string,slot:number){
+ const result=await detailAccess(id);if(result.data.job.access!=='selected')throw technicianFault('NOT_FOUND');
+ try{const photo=await journeyPhoto(result.media,slot,'arrival');return {...photo,account:result.actor};}
+ catch(error){throw technicianFault(error instanceof Error&&'code' in error?String(error.code):'UNAVAILABLE');}
 }
 export async function readTechnicianCompletionPhoto(id:string,slot:number){
  const result=await detailAccess(id);requireCompletionJob(result.data.job);
- try{const photo=await journeyPhoto(result.media,slot,true);return {...photo,account:result.actor};}
+ try{const photo=await journeyPhoto(result.media,slot,'completion');return {...photo,account:result.actor};}
  catch(error){throw technicianFault(error instanceof Error&&'code' in error?String(error.code):'UNAVAILABLE');}
 }
 export async function technicianCommand(id:string,key:string,body:{action:string;payload:Record<string,unknown>},expectedAccount:string) {
@@ -82,17 +112,20 @@ export async function technicianCommand(id:string,key:string,body:{action:string
    try{readTechnicianProfile(detail.data.profile);readTechnicianJob(detail.data.job,{id,detail:true,withPhotos:false});}catch{throw technicianFault('UNAVAILABLE');}
    requireCompletionJob(detail.data.job);
    const media={db,id,kind:detail.data.job.kind as 'account'|'guest'};
-   try{payload={evidence:await verifyCompletionEvidence(await photoManifest(media,true),(slot:number)=>journeyPhoto(media,slot,true))};}
+   try{payload={evidence:await verifyCompletionEvidence(await photoManifest(media,'completion'),(slot:number)=>journeyPhoto(media,slot,'completion'))};}
    catch(error){throw technicianFault(error instanceof Error&&'code' in error?String(error.code):'UNAVAILABLE');}
   }
   if(body.action==='start'){
    // Assignment first, then payment (#194 review): unassigned technicians must not learn payment status.
    // The database command keeps its own assignment and timing checks.
+   const job=await detailAccess(id,expectedAccount);
    const blocked=await technicianStartGate({
-    readAccess:async()=>(await detailAccess(id,expectedAccount)).data.job.access,
+    readAccess:async()=>job.data.job.access,
     readPayment:()=>workStartPaymentHeld(db,id),
    });
    if(blocked)throw technicianFault(blocked);
+   try{await recordArrivalPhotos(job.media,actor);}
+   catch(error){throw technicianFault(error instanceof Error&&'code' in error?String(error.code):'UNAVAILABLE');}
   }
   let answer:{estimate:Awaited<ReturnType<typeof readSavedEstimate>>;priceCents:number;reason:string|undefined;reasonCode:unknown}|null=null;
   if(body.action==='quote'){

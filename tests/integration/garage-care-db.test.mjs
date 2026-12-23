@@ -12,6 +12,7 @@ import { verifyCompletionLockReview } from "./completion-lock-review.acceptance.
 import { verifyCompletionLockOrder } from "./completion-lock-order.acceptance.mjs";
 import { verifyCustomerTechnicianRace } from "./customer-technician-race.acceptance.mjs";
 import { verifyCareJourneyLockOrder } from "./care-journey-lock-order.acceptance.mjs";
+import { verifyArrivalPhotos } from "./arrival-photos.acceptance.mjs";
 import { verifyTechnicianWorkStart } from "./technician-work-start.acceptance.mjs";
 import { verifyTechnicianQuotes } from "./technician-quotes.acceptance.mjs";
 import { verifyTechnicianInbox } from "./technician-inbox.acceptance.mjs";
@@ -30,20 +31,32 @@ import { verifyBookingAvailabilityEnforcement } from "./booking-availability-enf
 import { verifyStorageReadability } from "./storage-readability.acceptance.mjs";
 import { verifyJourneyEmailOutbox } from "./journey-email-outbox.acceptance.mjs";
 import { verifyCareQuotePricing } from "./care-quote-pricing.acceptance.mjs";
+import { verifyCreditsAndReferrals } from "./credits-referrals.acceptance.mjs";
+import { verifyGiftVouchers } from "./gift-vouchers.acceptance.mjs";
 import { verifyCarePayments } from "./care-payments.acceptance.mjs";
 import { verifyTechnicianReviews } from "./technician-reviews.acceptance.mjs";
 import { verifyJobDispatch } from "./job-dispatch.acceptance.mjs";
 import { seedMembershipBackfill, verifyMemberships } from "./memberships.acceptance.mjs";
 import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
 import { verifyQuotingLessons } from "./quoting-lessons.acceptance.mjs";
+import { verifyRainAlerts } from "./rain-alerts.acceptance.mjs";
+import { verifyOwnerDashboard } from "./owner-dashboard.acceptance.mjs";
+import { verifyExtraWork } from "./extra-work.acceptance.mjs";
 import { verifyWorkProblems } from "./work-problems.acceptance.mjs";
+import { verifyTechnicianTrips } from "./technician-trips.acceptance.mjs";
+import { verifyTechnicianBlockedTimes } from "./technician-blocked-times.acceptance.mjs";
+import { verifyGoogleCalendar } from "./google-calendar.acceptance.mjs";
 import { verifyRequestPhotoChecks } from "./request-photo-checks.acceptance.mjs";
-import { verifyPhotoCheckLimits } from "./photo-check-limits.acceptance.mjs";
+import { verifySavedCars } from "./saved-cars.acceptance.mjs";
+import { verifySharedLimits } from "./photo-check-limits.acceptance.mjs";
 import { verifyTechnicianProfiles } from "./technician-profiles.acceptance.mjs";
 import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
 import { verifyCareRefundHardening } from "./care-refund-hardening.acceptance.mjs";
+import { verifySavedTechnicians } from "./saved-technicians.acceptance.mjs";
+import { verifyInvoices } from "./invoices.acceptance.mjs";
 import { verifyTechnicianApplications } from "./technician-applications.acceptance.mjs";
+import { verifyBusinessAccounts } from "./business-accounts.acceptance.mjs";
 
 const database = process.env.GARAGE_CARE_TEST_DATABASE_URL;
 if (!database) {
@@ -173,6 +186,23 @@ before(() => {
     '20261225110000_care_work_problems.sql',
     '20261226090000_care_request_photo_checks.sql',
     '20261227090000_photo_check_limits.sql',
+    '20261228090000_vehicle_lookup_limits.sql',
+    '20261228100000_vehicle_lookup_results.sql',
+    '20261228110000_garage_vehicle_looks.sql',
+    '20261229090000_care_aftercare.sql',
+    '20261230090000_care_saved_technicians.sql',
+    '20270102090000_care_arrival_photos.sql',
+    '20270103090000_business_accounts.sql',
+    '20270104080000_care_credits.sql',
+    '20270104090000_care_gift_vouchers.sql',
+    '20270105090000_care_referrals.sql',
+    '20270106090000_care_rain_alerts.sql',
+    '20270107090000_care_technician_blocked_times.sql',
+    '20270107100000_care_google_calendar.sql',
+    '20270108090000_care_technician_trips.sql',
+    '20270109090000_care_extra_work.sql',
+    '20270110090000_care_invoices.sql',
+    '20270111090000_care_owner_dashboard.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -358,6 +388,7 @@ test('Technician identity and inbox permissions follow invitations and selected 
 
 test('Technician proposals share customer quote state and safely withdraw/replay',async()=>{await verifyTechnicianQuotes({sql,auth,quote,result,waitForQuery});});
 
+test('No job starts without photos of the car on arrival',()=>{verifyArrivalPhotos({sql,quote});});
 test('Selected technicians start confirmed work on the shared journey',async()=>{await verifyTechnicianWorkStart({sql,auth,quote,result,waitForQuery});});
 
 test('Technician completion shares evidence and writes account history atomically',async()=>{await verifyTechnicianCompletion({sql,auth,quote,result,waitForQuery});});
@@ -429,7 +460,9 @@ test('Only the booking customer can rate a confirmed repair, independently of pa
   verifyRequestEstimates({ sql, quote });
   verifyQuotingLessons({ sql, quote });
   verifyRequestPhotoChecks({ sql, quote });
-  await verifyPhotoCheckLimits({ sql, run });
+  await verifySharedLimits({ sql, run, table: 'public.photo_check_uses', name: 'public.photo_check_take' });
+  await verifySharedLimits({ sql, run, table: 'public.vehicle_lookup_uses', name: 'public.vehicle_lookup_take' });
+  verifySavedCars({ sql, quote, auth });
 });
 
 test('Quotes show each technician’s rating, completed jobs and next free day only (20261223110000, #202)', () => {
@@ -452,6 +485,10 @@ test('Technicians apply from a confirmed account and only staff approval grants 
   await verifyTechnicianApplications({ sql, auth, quote, result, garageCreate, carePayload });
 });
 
+test('Dealers and fleets apply from a customer account, staff approve, and one account books jobs for several cars (20270103090000)', async () => {
+  await verifyBusinessAccounts({ sql, auth, quote, result, garageCreate, carePayload });
+});
+
 test('New requests go to every matching technician (20261224100000)', async () => {
   await verifyJobDispatch({ sql, quote, result });
 });
@@ -462,4 +499,41 @@ test('Preferred technicians ask to join, staff approve, and membership ends afte
 
 test('A reported problem goes to a fix visit, then to staff, and only the customer can close it (20261225110000, #183)', () => {
   verifyWorkProblems({ sql, quote });
+  verifyRainAlerts({ sql, quote });
+});
+
+test('The technician on a paid booking says when they set off, pause and arrive, and the customer is told once (20270108090000)', () => {
+  verifyTechnicianTrips({ sql, quote });
+});
+
+test('Customers keep a technician after a finished job and can ask them first next time (20261230090000)', async () => {
+  await verifySavedTechnicians({ sql, quote });
+});
+
+test('Referral rewards and vouchers come off the card payment once, and a refund gives them back (20270104080000, 20270105090000)', async () => {
+  await verifyCreditsAndReferrals({ sql, quote, result });
+});
+
+test('Gift vouchers are bought once, pay for all or part of a booking, and are refunded only while unused (20270104090000)', async () => {
+  await verifyGiftVouchers({ sql, quote, result });
+});
+
+test('The dashboard adds up bookings, money, technicians and complaints for staff only (20270111090000)', () => {
+  verifyOwnerDashboard({ sql, quote });
+});
+
+test('Technicians block days and times, and nothing can be sent, quoted or booked over them (20270107090000)', async () => {
+  await verifyTechnicianBlockedTimes({ sql, quote, result });
+});
+
+test('A connected Google Calendar only blocks time and lists Skycar jobs, and disconnecting forgets it (20270107100000)', () => {
+  verifyGoogleCalendar({ sql, quote });
+});
+
+test('Extra work goes ahead only once the customer has paid, with its own refund and payout (20270109090000, D-018)', async () => {
+  await verifyExtraWork({ sql, quote, result });
+});
+
+test('Finished jobs get one numbered invoice and refunds get one adjustment note', async () => {
+  await verifyInvoices({ sql, quote, result, garageCreate, carePayload, auth });
 });

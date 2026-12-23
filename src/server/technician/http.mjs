@@ -4,13 +4,15 @@ import {readTechnicianCommand,readTechnicianCommandResult} from '../../domain/te
 import {ApiFault,API_ROUTE_TEMPLATES,apiResult,withApiBoundary} from '../http/api-boundary.mjs';
 import {readTechnicianInbox,readTechnicianDetail} from '../../domain/technician/inbox.mjs';
 export function technicianFault(code) {
-  const errors={ESTIMATE_REASON_REQUIRED:[400,'Your price is outside the AI estimate. Add a short reason.'],EVIDENCE_REQUIRED:[409,'Save completion photos before completing this work.'],PAYMENT_REQUIRED:[409,'The customer has not paid yet. You can start once Skycar shows their payment as held.'],UNAUTHENTICATED:[401,'Sign in with your invited technician account.'],FORBIDDEN:[403,'An active, linked technician account is required.'],NOT_FOUND:[404,'This job is unavailable to your technician account.'],VALIDATION_FAILED:[400,'Check the job, scope, price and appointment times.'],CSRF_FAILED:[403,'Submit this action from Skycar.'],PAYLOAD_TOO_LARGE:[413,'The command is too large.'],INVALID_TRANSITION:[409,'This job has changed. Refresh before continuing.'],IDEMPOTENCY_CONFLICT:[409,'This key was already used with different details.'],EXPERT_UNAVAILABLE:[409,'Your service area, insurance or invitation needs review.'],EXPERT_ACCOUNT_REQUIRED:[409,'This expert has no active technician login linked. Ask operations to link your account.'],AVAILABILITY_REQUIRED:[409,'Publish your availability before quoting a time.'],AVAILABILITY_SLOT_UNAVAILABLE:[409,'That time is outside the availability you published. Choose a time inside your hours.']};
+  const errors={ESTIMATE_REASON_REQUIRED:[400,'Your price is outside the AI estimate. Add a short reason.'],ARRIVAL_PHOTOS_REQUIRED:[409,'Save your before photos first, then start work.'],EVIDENCE_REQUIRED:[409,'Save completion photos before completing this work.'],PAYMENT_REQUIRED:[409,'The customer has not paid yet. You can start once Skycar shows their payment as held.'],UNAUTHENTICATED:[401,'Sign in with your invited technician account.'],FORBIDDEN:[403,'An active, linked technician account is required.'],NOT_FOUND:[404,'This job is unavailable to your technician account.'],VALIDATION_FAILED:[400,'Check the job, scope, price and appointment times.'],CSRF_FAILED:[403,'Submit this action from Skycar.'],PAYLOAD_TOO_LARGE:[413,'The command is too large.'],INVALID_TRANSITION:[409,'This job has changed. Refresh before continuing.'],IDEMPOTENCY_CONFLICT:[409,'This key was already used with different details.'],EXPERT_UNAVAILABLE:[409,'Your service area, insurance or invitation needs review.'],EXPERT_ACCOUNT_REQUIRED:[409,'This expert has no active technician login linked. Ask operations to link your account.'],AVAILABILITY_REQUIRED:[409,'Publish your availability before quoting a time.'],AVAILABILITY_SLOT_UNAVAILABLE:[409,'That time is outside your open hours, or you blocked it. Choose another time or change your availability.']};
   const [status,message]=errors[code]||[503,'Technician access could not be verified. Please retry.'];
   return new ApiFault(Object.hasOwn(errors,code)?code:'TECHNICIAN_UNAVAILABLE',status,message);
 }
 export function requireTechnicianAccount(actual,expected){if(actual!==expected)throw technicianFault('FORBIDDEN');}
 function identifier(value){if(typeof value!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value))throw technicianFault('VALIDATION_FAILED');return value.toLowerCase();}
 function query(request){if(new URL(request.url).search)throw technicianFault('VALIDATION_FAILED');}
+// 'arrival' photos are taken before work starts, 'completion' photos after it finishes. 'request' photos are the customer's.
+const photoRoutes={request:'technicianJobPhoto',arrival:'technicianArrivalPhoto',completion:'technicianCompletionPhoto'};
 export function createTechnicianHandlers(dependencies,options={}) {
   const boundary=async(request,route,action)=>{const response=await withApiBoundary(request,route,action,options);response.headers.set('Vary','Cookie');return response;};
   const read=(request,id)=>boundary(request,id?API_ROUTE_TEMPLATES.technicianJob:API_ROUTE_TEMPLATES.technicianJobs,async()=>{
@@ -36,7 +38,7 @@ export function createTechnicianHandlers(dependencies,options={}) {
       let data;try{data=readTechnicianCommandResult(result.data,key,body.action);}catch{throw technicianFault('UNAVAILABLE');}
       return apiResult(data,{headers:{Vary:'Cookie','X-Skycar-Account':result.account}});
     }),
-    upload:(request,id)=>boundary(request,API_ROUTE_TEMPLATES.technicianCompletionPhotos,async()=>{
+    upload:(request,id,set)=>boundary(request,API_ROUTE_TEMPLATES[`${photoRoutes[set]}s`],async()=>{
       query(request);const key=identifier(id),expected=identifier(request.headers.get('x-skycar-account'));
       if(!isTrustedWriteOrigin(request,options.origin))throw technicianFault('CSRF_FAILED');
       if(request.headers.get('content-type')?.split(';')[0].trim()!=='multipart/form-data')throw technicianFault('VALIDATION_FAILED');
@@ -52,14 +54,14 @@ export function createTechnicianHandlers(dependencies,options={}) {
       if(result.stored!==photos.length)throw technicianFault('UNAVAILABLE');
       return apiResult({stored:result.stored},{status:201,headers:{Vary:'Cookie','X-Skycar-Account':result.account}});
     }),
-    async photo(request,id,slot,completion=false){
+    async photo(request,id,slot,set='request'){
       // Binary replies still recheck the session/link/job before reading private storage.
       try{
         query(request);const key=identifier(id);if(!/^[1-3]$/.test(slot))throw technicianFault('VALIDATION_FAILED');
-        const result=await (completion?dependencies.completionPhoto:dependencies.photo)(key,Number(slot));try{identifier(result.account);}catch{throw technicianFault('UNAVAILABLE');}
+        const result=await dependencies.photo(key,Number(slot));try{identifier(result.account);}catch{throw technicianFault('UNAVAILABLE');}
         if(!['image/jpeg','image/png','image/webp'].includes(result.mime)||!result.bytes||result.bytes.byteLength<128||result.bytes.byteLength>900000)throw technicianFault('UNAVAILABLE');
         return new Response(result.bytes,{headers:{'Content-Type':result.mime,'Cache-Control':'private, no-store',Vary:'Cookie','X-Content-Type-Options':'nosniff','X-Skycar-Account':result.account}});
-      }catch(error){return boundary(request,completion?API_ROUTE_TEMPLATES.technicianCompletionPhoto:API_ROUTE_TEMPLATES.technicianJobPhoto,()=>{throw error;});}
+      }catch(error){return boundary(request,API_ROUTE_TEMPLATES[photoRoutes[set]],()=>{throw error;});}
     },
   };
 }

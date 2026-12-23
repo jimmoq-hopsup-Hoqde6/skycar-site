@@ -1,8 +1,13 @@
-// Retry sweep for jobs still waiting for technicians, then for journey emails (#52). Call on a schedule with `Authorization: Bearer $CRON_SECRET`.
+// Technicians' connected Google Calendars, then a retry sweep for jobs still waiting for technicians, then old plate lookups, rain alerts, and invoices and journey and voucher emails.
+// Call on a schedule with `Authorization: Bearer $CRON_SECRET`.
 import { timingSafeEqual } from 'node:crypto';
 import { dispatchJobs } from '@/server/care/job-dispatch.mjs';
-import { emailNotificationsEnabled, runJourneyNotifications } from '@/server/notifications/run';
+import { checkGoogleCalendars } from '@/server/google/calendar';
+import { emailNotificationsEnabled, runInvoices, runJourneyNotifications } from '@/server/notifications/run';
+import { runVoucherEmails } from '@/server/vouchers/vouchers';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
+import { forgetOldLookups } from '@/server/vehicle/lookup-results';
+import { runRainAlerts } from '@/server/weather/run';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -18,9 +23,15 @@ export async function GET(request: Request) {
   const headers = { 'Cache-Control': 'no-store' };
   if (!authorised(request)) return Response.json({ error: { code: 'UNAUTHENTICATED' } }, { status: 401, headers });
   try {
-    const jobs = await dispatchJobs({ db: createSupabaseTrustedServerClient(), limit: 25 });
-    if (!emailNotificationsEnabled()) return Response.json({ data: { disabled: true, jobs } }, { headers });
-    return Response.json({ data: { ...await runJourneyNotifications(25), jobs } }, { headers });
+    const db = createSupabaseTrustedServerClient();
+    const calendars = await checkGoogleCalendars();
+    const jobs = await dispatchJobs({ db, limit: 25 });
+    await forgetOldLookups(db);
+    const rain = await runRainAlerts();
+    // A problem with invoices must not stop the other emails.
+    const invoices = await runInvoices(25).catch(() => { console.error(JSON.stringify({ event: 'invoice_run_failed' })); return { failed: true }; });
+    if (!emailNotificationsEnabled()) return Response.json({ data: { disabled: true, jobs, rain, calendars, invoices } }, { headers });
+    return Response.json({ data: { ...await runJourneyNotifications(25), vouchers: await runVoucherEmails(25), jobs, rain, calendars, invoices } }, { headers });
   } catch {
     return Response.json({ error: { code: 'UNAVAILABLE' } }, { status: 503, headers });
   }

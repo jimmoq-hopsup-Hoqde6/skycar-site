@@ -72,6 +72,9 @@ cross-tab or hard-reload command persistence.
 
 `make` and `model`: trimmed 1–80 characters. `variant`: trimmed string up to 120 or
 null. `year`: integer 1886–2200 or null (foundation range; not VIN verification).
+Optional, set by the car scan: `year_to` (last year of a range, not before `year`), `body_style` (`sedan`, `hatch`, `suv`,
+`ute`) and `colour` (3–20 lowercase letters). Left out of a PATCH, they stay while the make and model are the same;
+`year_to` also goes when `year` changes.
 `registration`: trimmed 1–16 letters/digits/spaces/hyphens or null, uppercased.
 `registration_state`: ACT/NSW/NT/QLD/SA/TAS/VIC/WA or null. Empty optional form
 fields are sent as null. At the API, empty strings and invalid types are rejected.

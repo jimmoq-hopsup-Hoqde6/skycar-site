@@ -114,9 +114,10 @@ function harness({ access = async (_request, requestId) => accountAccess(owner, 
     releaseQuota: async (_value, reservation) => { events.push('release'); return releasePhotoSlot(state.db, reservation); },
     readBody: async (...args) => { events.push('body'); return boundedBody(...args); },
     readPhotos: readGuestPhotos,
-    save: async (value, photos, completion) => {
-      events.push('save'); saves.push({ value, photos, completion });
-      return savePhotoSet({ db: state.db, bucket: state.bucket, prefix: completion ? `care-completion/${value.id}` : prefixOf(value), photos, requestId: value.id, kind: value.kind, completion, stateOpen: state.flags.journeyOpen });
+    save: async (value, photos, set) => {
+      const evidence = set !== 'request';
+      events.push('save'); saves.push({ value, photos, set });
+      return savePhotoSet({ db: state.db, bucket: state.bucket, prefix: evidence ? `care-${set}/${value.id}` : prefixOf(value), photos, requestId: value.id, kind: value.kind, evidence, stateOpen: state.flags.journeyOpen });
     },
   };
   const post = (request, requestId = id) => journeyBoundary(async () => { const r = await handlePhotoUpload(request, requestId, deps); return journeyJson(r.data, r.status, r.account); });
@@ -165,13 +166,13 @@ test('guest uploads take no quota but are recorded, and guest replays then cost 
   assert.equal(state.calls.reserve, 0);
 });
 
-test('admin completion evidence takes no quota and never uses the marker', async () => {
+for (const kind of ['arrival', 'completion']) test(`staff ${kind} photos take no quota and never use the marker`, async () => {
   const h = harness();
   const form = new FormData(); form.append('photos', photo());
-  const completion = new Request('https://skycar.test/x?kind=completion', { method: 'POST', body: form, headers: { origin: 'https://skycar.test' } });
+  const completion = new Request(`https://skycar.test/x?kind=${kind}`, { method: 'POST', body: form, headers: { origin: 'https://skycar.test' } });
   assert.equal((await h.post(completion)).status, 201);
   assert.equal(h.state.calls.reserve + h.state.calls.lookup + h.state.calls.record, 0);
-  assert.equal(h.saves.at(-1).completion, true);
+  assert.equal(h.saves.at(-1).set, kind);
   assert.equal(h.state.markers.size, 0);
 });
 

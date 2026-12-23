@@ -88,8 +88,9 @@ export function careHandlers(deps: Dependencies) {
       const query = careListQuery(new URL(request.url).searchParams);
       return { data: careListPage(await repo.list(query), query), status: 200 };
     }),
-    submit: (request: Request) => run(async repo => {
-      const body = await readBody(request);
+    // The saved technician the customer wants asked first travels beside the request details.
+    submit: (request: Request, askFirst?: (id: string, expert: unknown) => Promise<void>) => run(async repo => {
+      const { saved_technician: savedTechnician, ...body } = object(await readBody(request));
       const key = uuid(request.headers.get("idempotency-key"));
       const input = careInput(body);
       let result;
@@ -103,6 +104,7 @@ export function careHandlers(deps: Dependencies) {
         const { postcode: _postcode, ...legacy } = input; void _postcode;
         result = await repo.submit(key, legacy);
       }
+      if (savedTechnician !== undefined) await askFirst?.(result.request.id, savedTechnician);
       return { data: result, status: result.replayed ? 200 : 201 };
     }),
     get: (id: string) => run(async repo => ({ data: await repo.get(uuid(id)), status: 200 })),

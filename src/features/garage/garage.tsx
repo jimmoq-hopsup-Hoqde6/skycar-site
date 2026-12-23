@@ -5,7 +5,10 @@ import Link from 'next/link';
 import { AppIcon } from '@/components/app-icon';
 import { ApiError, garageApi, garageAccountPage, type Vehicle, type Page, type HistoryEvent } from './types';
 import './garage.css';
+import { AddScannedCar } from './add-scanned-car';
+import { garageYears } from '@/domain/garage/car-looks';
 import { PhotoPreview } from './photo-preview';
+import { GarageInvoices } from '@/features/invoices/invoices';
 
 type Draft = { make: string; model: string; variant: string; year: string; registration: string; registration_state: string };
 type Command = { kind: 'save' | 'archive'; vehicle: Vehicle | null; accountId: string; key: string; body: string; path: string; method: 'POST' | 'PATCH'; inFlight: boolean };
@@ -211,6 +214,7 @@ export function Garage() {
     <header className="garage-header"><div><p className="eyebrow">CAR OWNERSHIP, MADE PERSONAL</p><h1>Your <span>Garage.</span></h1><p>A home for your cars, their details and their story.</p></div>
       {!error && !loading && !archived && !editor && <button className="primary-button" disabled={locked} onClick={() => { setNotice(''); setMutation(null); setEditor('new'); }}><AppIcon name="plus"/><span>Add a vehicle</span></button>}
     </header>
+    {accountId && !loading && !error && !archived && !editor && <AddScannedCar key={accountId} className="primary-button" onAdded={() => refresh()}/>}
     {notice && <p className="garage-notice" role="status">{notice}</p>}
     {editor && accountId && !loading && !error ? <VehicleEditor vehicle={editor === 'new' ? null : editor} attempt={visibleMutation?.command} saving={visibleMutation?.status === 'pending' || visibleMutation?.status === 'success'} error={visibleMutation?.error ?? null} onClose={() => { setEditor(null); setMutation(null); refresh(); }} onSave={save} /> : <>
       <div className="garage-toolbar"><div className="garage-tabs" aria-label="Vehicle filter">
@@ -223,7 +227,7 @@ export function Garage() {
       {!loading && !error && !page.items.length && <section className="garage-empty"><div className="empty-symbol" aria-hidden="true">{archived ? '↗' : '+'}</div><h2>{archived ? 'No archived vehicles' : 'Every car has a story'}</h2><p>{archived ? 'Cars you archive will appear here with their saved history.' : 'Start yours by adding a vehicle to your Garage.'}</p>{!archived && <button className="primary-button" disabled={locked} onClick={() => { setMutation(null); setEditor('new'); }}>Add your first vehicle</button>}</section>}
       {!error && <div className="vehicles-grid">{page.items.map(vehicle => <article className="vehicle-card" key={vehicle.id}>
         {accountId && !loading && <PhotoPreview key={accountId} vehicleId={vehicle.id} accountId={accountId}/>}
-        <div className="vehicle-card-top"><span className="vehicle-year">YOUR VEHICLE · {vehicle.year ?? 'YEAR NOT ADDED'}</span><span className="vehicle-badge">{vehicle.archived_at ? 'Archived' : 'In your Garage'}</span></div>
+        <div className="vehicle-card-top"><span className="vehicle-year">YOUR VEHICLE · {garageYears(vehicle) ?? 'YEAR NOT ADDED'}</span><span className="vehicle-badge">{vehicle.archived_at ? 'Archived' : 'In your Garage'}</span></div>
         <div className="vehicle-identity"><div className="vehicle-monogram" aria-hidden="true"><span>{vehicle.make.slice(0, 2).toUpperCase()}</span><span className="vehicle-monogram-rule"/></div><p>{vehicle.make}</p><h2>{vehicle.model}</h2><p className="muted">{vehicle.variant || 'Variant not added'}</p></div>
         <dl className="vehicle-registration"><div><dt>Registration</dt><dd className="vehicle-plate">{vehicle.registration || 'Not added'}</dd></div><div><dt>State</dt><dd>{vehicle.registration_state || 'Not added'}</dd></div></dl>
         <div className="vehicle-actions">{!vehicle.archived_at && <button className="secondary-button" disabled={locked} onClick={() => { setNotice(''); setMutation(null); setEditor(vehicle); }}>Edit details</button>}<button className="text-button" aria-expanded={history === vehicle.id} onClick={() => setHistory(history === vehicle.id ? null : vehicle.id)}>History {history === vehicle.id ? '−' : '+'}</button></div>
@@ -233,6 +237,7 @@ export function Garage() {
       </article>)}</div>}
       {page.nextCursor && !error && <button className="secondary-button load-more" disabled={loading} onClick={() => refresh(page.nextCursor)}>{loading ? 'Loading…' : 'Load more vehicles'}</button>}
     </>}
+    {accountId && !loading && !error && !editor && <GarageInvoices key={accountId} accountId={accountId} />}
     {!loading && !error && !editor && <div className="garage-quick-actions"><Link href="/care/request/garage"><AppIcon name="care"/><span>Request car care</span><AppIcon name="arrow"/></Link><Link href="/garage/jobs"><AppIcon name="jobs"/><span>Follow your requests</span><AppIcon name="arrow"/></Link></div>}
     <footer className="garage-footer">Your vehicle details stay connected to your account. · <Link href="/auth/sign-out">Sign out on this device</Link></footer>
   </main>;

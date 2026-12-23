@@ -1,3 +1,4 @@
+import { ARRIVAL_EVIDENCE } from './arrival-photos.acceptance.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
@@ -37,8 +38,8 @@ export async function verifyTechnicianReviews({ sql, quote, run }) {
       sql(`insert into public.care_guest_requests(id,idempotency_key,fingerprint,payload)
         values(${id},${guest},repeat('d',64),'{"name":"Test","vehicle":"Synthetic Mazda","service":"repair","postcode":"5000"}')`);
     }
-    sql(`insert into public.care_journeys(id,${account ? 'account' : 'guest'}_request_id,expert_id,state,customer_details,starts_at,ends_at)
-      values(${id},${id},${expert},'scheduled','{"postcode":"5000"}',now()-interval '1 hour',now()+interval '1 hour');
+    sql(`insert into public.care_journeys(id,${account ? 'account' : 'guest'}_request_id,expert_id,state,arrival_evidence,customer_details,starts_at,ends_at)
+      values(${id},${id},${expert},'scheduled','${JSON.stringify(ARRIVAL_EVIDENCE)}'::jsonb,'{"postcode":"5000"}',now()-interval '1 hour',now()+interval '1 hour');
       insert into public.care_reviewed_quotes(id,journey_id,expert_id,expert_name,expert_description,scope_summary,total_price_cents,status,expires_at,starts_at,ends_at)
       values(${q},${id},${expert},'Paint studio','Repairer','Bumper scratch repair',20000,'selected',
         now()-interval '2 hours',now()-interval '1 hour',now()+interval '1 hour');

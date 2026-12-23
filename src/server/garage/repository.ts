@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { GarageError, publicVehicle } from '@/domain/garage/vehicles.mjs';
 
-const columns = 'id,make,model,variant,year,registration,registration_state,revision,archived_at,created_at,updated_at';
+const columns = 'id,make,model,variant,year,registration,registration_state,year_to,body_style,colour,revision,archived_at,created_at,updated_at';
 type Query = { limit: number; after: string | null; archived: boolean };
 type DatabaseError = { message: string; code?: string };
 

@@ -1,8 +1,10 @@
 import {operationsAccess,journeyAccess,journeyCommand,journeySnapshot} from '@/server/care/journey/repository';
 import {journeyBoundary,journeyJson,commandBody,identifier,JourneyError} from '@/server/care/journey/http';
 import {emailNotificationsEnabled,kickJourneyNotifications} from '@/server/notifications/run';
+import {businessForRequest} from '@/server/business/account-repository';
 import {kickJobDispatch} from '@/server/care/job-dispatch-run';
 import {releaseCarePayout} from '@/server/care/payouts';
+import {refundAllExtraWork,releaseExtraWorkPayouts} from '@/server/care/extra-work-payments';
 import {checkCareRefund,refundCarePayment} from '@/server/care/journey/payments';
 import {readRefundCommand} from '@/server/care/refund-flow.mjs';
 import {workStartPaymentHeld} from '@/server/care/journey/payments';
@@ -15,7 +17,7 @@ export async function GET(request:Request){return journeyBoundary(async()=>{
   if(invitations.error)throw new JourneyError('UNAVAILABLE');
   // Absent for requests made before automatic sending, and until its migration is applied.
   const dispatch=await db.from('care_job_dispatches').select('status').eq('request_id',key).maybeSingle();
-  return journeyJson({...await journeySnapshot(access),technician_invitations:invitations.data,job_dispatch:dispatch.data?.status??null},200,actor);
+  return journeyJson({...await journeySnapshot(access),technician_invitations:invitations.data,job_dispatch:dispatch.data?.status??null,business:await businessForRequest(db,key)},200,actor);
  }
  const [accounts,guests,experts]=await Promise.all([
   db.from('care_requests').select('id,service,description,created_at').order('created_at',{ascending:false}).limit(50),
@@ -59,13 +61,15 @@ export async function POST(request:Request){return journeyBoundary(async()=>{
  const access=await journeyAccess(request,identifier(body.id),true);
  if(action==='refund_payment'||action==='check_refund'){const command=readRefundCommand(action,body.payload);if(!command)throw new JourneyError('VALIDATION_FAILED');
   const outcome=command.kind==='check'?await checkCareRefund(access.db,access.id,actor):await refundCarePayment(access.db,access.id,actor,command.reason);
+  // The whole job is refunded, so extra work the customer paid for goes back too (D-018).
+  if(outcome.status!=='held')await refundAllExtraWork(access.db,access.id,actor,command.kind==='check'?null:command.reason);
   // A refunded booking can't go ahead, so free the technician's time and tell the customer. Work already started stays as recorded.
   if(outcome.status==='refunded'){
    try{await journeyCommand(access,'cancel',key,{});kickJourneyNotifications();}
    catch(error){if(!(error instanceof JourneyError&&error.code==='INVALID_TRANSITION'))console.error(JSON.stringify({event:'refunded_booking_not_cancelled',journey_id:access.id}));}
   }
   return journeyJson(outcome,200,actor);}
- if(action==='release_payout'){if(Object.hasOwn(body,'payload')&&JSON.stringify(body.payload)!=='{}')throw new JourneyError('VALIDATION_FAILED');let outcome;try{outcome=await releaseCarePayout(access.db,access.id);}catch{throw new JourneyError('UNAVAILABLE');}return journeyJson({payout:outcome},200,actor);}
+ if(action==='release_payout'){if(Object.hasOwn(body,'payload')&&JSON.stringify(body.payload)!=='{}')throw new JourneyError('VALIDATION_FAILED');let outcome;try{outcome=await releaseCarePayout(access.db,access.id);await releaseExtraWorkPayouts(access.db,access.id);}catch{throw new JourneyError('UNAVAILABLE');}return journeyJson({payout:outcome},200,actor);}
  if(action==='start'){const paid=await workStartPaymentHeld(access.db,access.id);if(paid!=='held')throw new JourneyError(paid==='not_paid'?'PAYMENT_REQUIRED':'UNAVAILABLE');}
  const result=await journeyCommand(access,action,key,body.payload);kickJourneyNotifications();
  return journeyJson(result,200,actor);

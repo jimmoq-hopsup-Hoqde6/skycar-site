@@ -19,22 +19,24 @@ its own address, such as `app.skycar.au`.
       sign-up, one password reset and one technician application with real inboxes.
 - [ ] **Technicians.** At least three with current insurance, postcodes, published hours and Stripe payouts ready. Each one has
       confirmed the jobs they can do in their job inbox: nothing is sent to them until then ([rules](JOB_DISPATCH.md)).
-- [ ] **Legal pages.** The owner has approved `/privacy` and `/terms`, ideally after a lawyer's review, then set
-      `SKYCAR_LEGAL_NAME`, `SKYCAR_ABN` and `SKYCAR_LEGAL_EFFECTIVE_DATE`. Until then both say "draft".
-- [ ] **GST.** The accountant has confirmed D-011.
+- [ ] **Legal pages.** The owner has approved `/privacy`, `/terms` and `/guarantee`, ideally after a lawyer's review, then set
+      `SKYCAR_LEGAL_NAME`, `SKYCAR_BUSINESS_ADDRESS`, `SKYCAR_ABN` and `SKYCAR_LEGAL_EFFECTIVE_DATE`. Until then they say "draft".
+- [ ] **GST.** The accountant has confirmed D-011 and a sample [invoice](INVOICES.md), then `INVOICES=on`.
 - [ ] **One full rehearsal on the test site**, on phones: request, quote, booking, test payment, work, confirmation, payout,
       refund, review, and every email.
 - [ ] **One real job** with a known customer before opening to everyone.
 
 ## Can wait
 
-Reminders, push notifications, live tracking, switching on [car lookup](VEHICLE_LOOKUP.md), service book, rewards, favourites, fleet, community and
+Reminders, push notifications, live tracking, switching on [car lookup](VEHICLE_LOOKUP.md) or
+[referral rewards](REFERRALS.md), [business accounts](BUSINESS_ACCOUNTS.md), selling [gift vouchers](GIFT_VOUCHERS.md), service book, favourites, community and
 the full admin panel.
 
 ## Watching it
 
 Vercel's runtime logs hold one JSON line per failure. Search for: `unhandled_server_error`, `care_payment_needs_refund`,
-`care_payout_pending`, `staff_alert_not_sent`, `notification_not_sent`, `stripe_request_failed` (with Stripe's reason).
+`care_payout_pending`, `staff_alert_not_sent`, `notification_not_sent`, `voucher_payment_needs_refund`,
+`voucher_email_not_sent`, `stripe_request_failed` (with Stripe's reason).
 
 ## Rolling back
 

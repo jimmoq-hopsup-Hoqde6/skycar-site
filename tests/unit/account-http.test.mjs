@@ -137,5 +137,6 @@ test('password rules are explained and a saved password is never reported as fai
 
 test('the technician review page is an exact return path', () => {
   assert.equal(safeReturnPath('/operations/technicians'), '/operations/technicians');
+  assert.equal(safeReturnPath('/operations/dashboard'), '/operations/dashboard');
   assert.throws(() => safeReturnPath('/operations/technicians/x'));
 });

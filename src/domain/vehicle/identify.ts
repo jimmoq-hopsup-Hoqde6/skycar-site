@@ -87,6 +87,17 @@ export function readPlateApi(body: unknown): Found | null {
   return { cars: cars.slice(0, MAX_CARS), style: styles.size === 1 ? all[0].style : null };
 }
 
+/** Reads a saved lookup back. Null when it isn't one, so it is simply looked up again. */
+export function readSavedFound(body: unknown): Found | null {
+  if (!isRecord(body) || !Array.isArray(body.cars) || !body.cars.length || body.cars.length > MAX_CARS) return null;
+  const cars: Car[] = [];
+  for (const car of body.cars) {
+    if (!isRecord(car) || typeof car.make !== "string" || !car.make || typeof car.model !== "string" || !car.model || !isYear(car.year_from) || !(car.year_to === null || isYear(car.year_to))) return null;
+    cars.push({ make: car.make, model: car.model, year_from: car.year_from, year_to: car.year_to });
+  }
+  return { cars, style: oneOf(["sedan", "hatch", "suv", "ute"] as const, body.style) };
+}
+
 export const carYears = ({ year_from, year_to }: Car) => year_to === null ? `${year_from} onwards` : year_from === year_to ? String(year_from) : `${year_from}–${year_to}`;
 export const carName = (car: Car) => `${car.make} ${car.model}`;
 /** For example "2015–2019 Mercedes-Benz GLC, white". */

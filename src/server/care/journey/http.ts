@@ -17,12 +17,18 @@ const errors: Record<string,[number,string]> = {
  EXPERT_ACCOUNT_REQUIRED:[409,'This expert has no technician login yet. Link a technician account before booking with them.'],
  AVAILABILITY_REQUIRED:[409,'This expert has not published availability yet. Choose another quote or ask operations.'],
  AVAILABILITY_SLOT_UNAVAILABLE:[409,'That appointment is outside the expert’s published availability. Choose another time.'],
+ ARRIVAL_PHOTOS_REQUIRED:[409,'Save photos of the car before recording work as started.'],
  EVIDENCE_REQUIRED:[409,'Upload completion evidence before marking the work complete.'],
  TECHNICIAN_PAID:[409,'The technician has already been paid. Reverse their transfer in Stripe before refunding the customer.'],
  // A definite answer, not an uncertain one: retrying would approve another refund, so it is not a 5xx.
  REFUND_FAILED:[409,'Stripe refused the refund. The payment is still held. Open the request again before refunding.'],
  PAYOUT_IN_FLIGHT:[409,'The technician’s payout is being sent. Retry the payout until it resolves before refunding.'],
- PAYMENT_REQUIRED:[409,'The customer has not paid yet. Work can be recorded as started once their payment is held by Skycar.'],
+ PAYMENT_REQUIRED:[409,'The customer has not paid yet. Work can start once their payment is held by Skycar.'],
+ // docs/REFERRALS.md
+ REFERRAL_CODE_UNKNOWN:[404,'We don’t know that code. Check it with your friend.'],
+ REFERRAL_OWN_CODE:[409,'You can’t use your own code. Share it with a friend instead.'],
+ REFERRAL_NOT_NEW:[409,'Friend codes are for a first Skycar job, and you’ve already booked with us.'],
+ REFERRAL_TOO_SMALL:[409,'Friend codes work on jobs of $200 or more.'],
  LINK_CONFLICT:[409,'This technician account or expert already has a different link.'],
  // 20261115100000: update_details re-checks the service area with the same codes as submit.
  OUT_OF_AREA:[422,'Skycar does not cover that postcode yet. Your service details were not changed.'],
@@ -30,6 +36,9 @@ const errors: Record<string,[number,string]> = {
  DETAILS_REQUIRED:[409,'A contact name, phone and service postcode are needed first. Save the service details, then try again.'],
  PAYLOAD_TOO_LARGE:[413,'Choose up to three smaller photos.'],
  RATE_LIMITED:[429,'Too many photo uploads. Wait a little, then retry the same photos.'],
+ VOUCHER_NOT_FOUND:[404,'We don’t recognise that code. Check it and try again.'],
+ VOUCHER_EXPIRED:[409,'This voucher has expired.'],
+ VOUCHER_EMPTY:[409,'There’s nothing left on this voucher, or another booking is using it.'],
  UNAVAILABLE:[503,'We could not confirm the result. Retry the same action safely.'],
 };
 // Same as submit (src/server/care/http.ts): an unavailable coverage list is a fail-closed answer, not an
@@ -59,3 +68,4 @@ export async function commandBody(request:Request) {
  return value as Record<string,unknown>;
 }
 export function identifier(value:unknown):string {if(typeof value!=='string'|| !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value))throw new JourneyError('VALIDATION_FAILED');return value.toLowerCase();}
+export function appOrigin(request:Request){const configured=process.env.SKYCAR_APP_ORIGIN;if(configured)return configured.replace(/\/$/,'');if((process.env.SKYCAR_ENV??'demo')!=='demo')throw new JourneyError('UNAVAILABLE');return new URL(request.url).origin;}

@@ -35,7 +35,7 @@ function fromSchedule(schedule: Schedule) {
   return { week, exceptions };
 }
 
-export function TechnicianAvailability() {
+export function TechnicianAvailability({ children, onSaved }: { children?: React.ReactNode; onSaved?: () => void } = {}) {
   const [week, setWeek] = useState<WindowDraft[][]>(() => dayNames.map(() => []));
   const [exceptions, setExceptions] = useState<ExceptionDraft[]>([]);
   const [revision, setRevision] = useState(0);
@@ -235,6 +235,7 @@ export function TechnicianAvailability() {
       setUncertain(false);
       await load();
       if (version === authority.current) setSaved(result.data.replayed ? "The same hours were already saved." : "Hours saved. Confirmed jobs are unchanged.");
+      onSaved?.();
     } catch (caught) {
       if (version !== authority.current) return;
       if (caught instanceof JourneyApiError && [401, 403, 404].includes(caught.status)) {
@@ -258,7 +259,8 @@ export function TechnicianAvailability() {
 
   return <main className="technician-shell">
     <TechnicianNav current="/technician/availability" />
-    <header><p className="technician-eyebrow">TECHNICIAN AVAILABILITY</p><h1>Hours Skycar can propose</h1><p>These are Adelaide working hours. They do not confirm a job. A confirmed, in-progress or cancellation-requested booking stays on its journey until Skycar changes that booking.</p></header>
+    <header><p className="technician-eyebrow">TECHNICIAN AVAILABILITY</p><h1>When you can work</h1><p>Skycar only sends you jobs and offers your time inside your usual hours, minus anything you block. Jobs already booked stay booked. All times are Adelaide time.</p></header>
+    {children}
     <div className="technician-toolbar"><span role="status">{loading ? "Checking your saved hours…" : verified ? `Saved revision ${revision}` : "Access not verified"}</span><button type="button" disabled={loading || busy} onClick={refresh}>Refresh</button></div>
     {message && <section className="technician-error" role="alert"><h2>{status === 401 ? "Sign in required" : status === 403 ? "Technician access required" : status === 404 ? "No linked profile" : "Hours not saved"}</h2><p>{message}</p>{[401, 403].includes(status) && <Link href="/auth/sign-in?next=%2Ftechnician%2Favailability">Sign in as a technician</Link>}</section>}
     {uncertain && <section className="technician-panel" role="status"><p>The last save has not been confirmed. Its original hours are kept for a safe retry.</p></section>}
@@ -268,13 +270,14 @@ export function TechnicianAvailability() {
     {!loading && account && !verified && <section className="technician-panel"><p>Your edits are kept privately while access is unverified. Refresh to check access again before continuing.</p></section>}
     {account && <form onSubmit={save} hidden={loading || !verified}>
       <fieldset disabled={!verified || busy || uncertain}>
-      <section className="technician-panel"><h2>Weekly hours</h2><p className="technician-note">Leave a day empty when you are not publishing hours. A blank schedule does not mean you are always available. Windows stay on one day, last at least 15 minutes, and must not touch.</p>
+      <section className="technician-panel"><h2>Your usual hours</h2><p className="technician-note">Leave a day empty if you don’t work it. With no hours at all, you won’t be sent any jobs.</p>
+        {week.every(windows => windows.length === 0) && <button type="button" onClick={() => { changed(); setWeek(dayNames.map((_, day) => day < 5 ? [{ starts_at: "08:00", ends_at: "16:00" }] : [])); }}>Use weekdays, 8 am to 4 pm</button>}
         {dayNames.map((name, day) => <div className="availability-day" key={name}><h3>{name}</h3>{week[day].length === 0 && <p className="technician-note">No hours</p>}
           {week[day].map((window, index) => <div className="availability-window" key={`${name}-${index}`}><label>Starts<input type="time" required step={60} value={window.starts_at} onChange={event => updateWindow(day, index, "starts_at", event.target.value.slice(0, 5))} /></label><label>Ends<input type="time" required step={60} value={window.ends_at} onChange={event => updateWindow(day, index, "ends_at", event.target.value.slice(0, 5))} /></label><button type="button" onClick={() => { changed(); setWeek(current => current.map((windows, dayIndex) => dayIndex === day ? windows.filter((_, windowIndex) => windowIndex !== index) : windows)); }}>Remove</button></div>)}
           <button type="button" disabled={week[day].length >= 4} onClick={() => { changed(); setWeek(current => current.map((windows, dayIndex) => dayIndex === day ? [...windows, { starts_at: "09:00", ends_at: "17:00" }] : windows)); }}>Add hours</button>
         </div>)}
       </section>
-      <section className="technician-panel"><h2>Dated exceptions</h2><p className="technician-note">Set different hours for one Adelaide date. Choose “Closed that day” to publish no hours. Saving the existing hours keeps all saved windows. Editing the first window replaces them with that window.</p>
+      <section className="technician-panel"><h2>Different hours on one date</h2><p className="technician-note">For a day you start earlier or finish later than usual. To take time off, use your calendar above. The offset is +10:30 during daylight saving and +09:30 otherwise.</p>
         {exceptions.map((exception, index) => <div className="availability-day" key={index}><label>Date<input type="date" required value={exception.date} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, date: event.target.value } : item)); }} /></label><label className="technician-check"><input type="checkbox" checked={exception.closed} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, closed: event.target.checked } : item)); }} /> Closed that day</label>
           {exception.preserved.length > 1 && <p className="technician-note">This date already has {exception.preserved.length} windows. Saving without edits keeps them. Changing the first window replaces the date with that one window.</p>}
           {!exception.closed && <div className="availability-window"><label>Starts<input type="time" required step={60} value={exception.starts_at} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, starts_at: event.target.value.slice(0, 5) } : item)); }} /></label><label>Start offset<select value={exception.starts_at_offset} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, starts_at_offset: event.target.value as Offset } : item)); }}><option value="+09:30">+09:30</option><option value="+10:30">+10:30</option></select></label><label>Ends<input type="time" required step={60} value={exception.ends_at} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, ends_at: event.target.value.slice(0, 5) } : item)); }} /></label><label>End offset<select value={exception.ends_at_offset} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, ends_at_offset: event.target.value as Offset } : item)); }}><option value="+09:30">+09:30</option><option value="+10:30">+10:30</option></select></label></div>}

@@ -8,6 +8,8 @@ export class GarageError extends Error {
 }
 
 export const vehicleFields = ['make', 'model', 'variant', 'year', 'registration', 'registration_state'];
+/** Set when a car is saved from the car scan. Left out of an edit, they keep their value while it is the same car. */
+export const looksFields = ['year_to', 'body_style', 'colour'];
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const states = ['ACT', 'NSW', 'NT', 'QLD', 'SA', 'TAS', 'VIC', 'WA'];
 
@@ -22,7 +24,7 @@ export function validateVehicleInput(input, command) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new GarageError('VALIDATION_FAILED', 400, 'Provide a JSON object.');
   }
-  const allowed = command === 'archive' ? ['expected_revision'] : [...vehicleFields, ...(command === 'update' ? ['expected_revision'] : [])];
+  const allowed = command === 'archive' ? ['expected_revision'] : [...vehicleFields, ...looksFields, ...(command === 'update' ? ['expected_revision'] : [])];
   const errors = {};
   for (const key of Object.keys(input)) {
     if (!allowed.includes(key)) errors[key] = 'This field is not accepted.';
@@ -51,6 +53,18 @@ export function validateVehicleInput(input, command) {
     const state = input.registration_state ?? null;
     if (state !== null && !states.includes(state)) errors.registration_state = 'Select an Australian state or territory.';
     else output.registration_state = state;
+    if (input.year_to !== undefined) {
+      if (input.year_to !== null && (!Number.isInteger(input.year_to) || !Number.isInteger(year) || input.year_to < year || input.year_to > 2200)) errors.year_to = 'Enter a last year that is not before the first.';
+      else output.year_to = input.year_to;
+    }
+    if (input.body_style !== undefined) {
+      if (input.body_style !== null && !['sedan', 'hatch', 'suv', 'ute'].includes(input.body_style)) errors.body_style = 'Select a style of car.';
+      else output.body_style = input.body_style;
+    }
+    if (input.colour !== undefined) {
+      if (input.colour !== null && (typeof input.colour !== 'string' || !/^[a-z]{3,20}$/.test(input.colour))) errors.colour = 'Select a colour.';
+      else output.colour = input.colour;
+    }
   }
   if (Object.keys(errors).length) throw new GarageError('VALIDATION_FAILED', 400, 'Check the highlighted fields.', errors);
   return output;
@@ -80,5 +94,5 @@ export function parseVehicleQuery(url, history = false) {
 }
 
 export function publicVehicle(row) {
-  return Object.fromEntries(['id', ...vehicleFields, 'revision', 'archived_at', 'created_at', 'updated_at'].map(key => [key, row[key]]));
+  return Object.fromEntries(['id', ...vehicleFields, ...looksFields, 'revision', 'archived_at', 'created_at', 'updated_at'].map(key => [key, row[key]]));
 }

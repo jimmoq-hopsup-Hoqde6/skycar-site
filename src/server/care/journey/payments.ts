@@ -3,6 +3,7 @@ import 'server-only';
 // the money until the job is done and both sides confirm.
 import { JourneyError } from './http';
 import type { JourneyAccess } from './repository';
+import { recordExtraWorkPaid, syncExtraWorkRefunds } from '@/server/care/extra-work-payments';
 import { createCareCheckoutSession, retrieveCheckoutSession, expireCheckoutSession, createFullRefund, retrieveRefund, listRefunds } from '@/server/payments/stripe';
 import { runRefund, runRefundCheck, readRefunds, isDefinitiveStripeFailure } from '@/server/care/refund-flow.mjs';
 import { paidCareCheckout } from '@/server/payments/stripe-core.mjs';
@@ -26,6 +27,12 @@ export async function careCheckout(access: JourneyAccess, appOrigin: string) {
   if (!payment) throw new JourneyError('UNAVAILABLE');
   if (payment.status === 'held') return { status: 'held' as const };
   if (payment.previous_checkout_session_id) await expireCheckoutSession(payment.previous_checkout_session_id);
+  if (payment.amount_cents === 0) {
+    // A gift voucher covers the whole price: there is nothing to charge.
+    const held = await access.db.rpc('care_payment_hold_without_card', { p_payment: payment.payment_id });
+    if (held.error) rpcError(held.error);
+    return { status: 'held' as const };
+  }
   let session;
   try {
     session = await createCareCheckoutSession({
@@ -50,6 +57,8 @@ export async function recordPaidCheckout(db: Db, paid: PaidCheckout) {
   });
   if (marked.error) throw new JourneyError('UNAVAILABLE');
   const result = marked.data as 'held' | 'duplicate' | 'mismatch' | 'unknown';
+  // Not a booking payment: it may be for extra work on a job (D-018).
+  if (result === 'unknown') return recordExtraWorkPaid(db, paid);
   if (result === 'duplicate' || result === 'mismatch') {
     // A second or wrong-amount payment: Skycar operations must refund it in Stripe. No card data is logged.
     console.error(JSON.stringify({ event: 'care_payment_needs_refund', reason: result, payment_id: paid.paymentId, session: paid.sessionId, payment_intent: paid.paymentIntentId }));
@@ -74,7 +83,7 @@ export async function confirmCheckoutReturn(access: JourneyAccess, sessionId: st
 // succeeded (or the payment is fully refunded); uncertain outcomes stay 'refunding' and can be re-checked
 // by running it again. A refund started in the Stripe dashboard is only re-checked, never re-sent.
 // Refused once the technician has been paid or while a payout is being sent.
-type SyncRefund = { id: string; status: string; amount: number; attempt: string | null };
+export type SyncRefund = { id: string; status: string; amount: number; attempt: string | null };
 async function syncRefunds(db: Db, paymentIntent: string, refunds: SyncRefund[], attemptNotCreated: boolean) {
   const synced = await db.rpc('care_refund_sync', { p_payment_intent: paymentIntent, p_refunds: refunds, p_attempt_not_created: attemptNotCreated });
   if (synced.error) throw new JourneyError('UNAVAILABLE');
@@ -97,21 +106,27 @@ function refundDeps(db: Db, journeyId: string) {
     isDefinitiveFailure: isDefinitiveStripeFailure,
   };
 }
-function refundError(error: unknown): never {
+export function refundError(error: unknown): never {
   if (error instanceof JourneyError) throw error;
   throw new JourneyError('UNAVAILABLE');
 }
 
+function refundRpcError(error: { message?: string }): never {
+  if (error.message === 'TECHNICIAN_PAID' || error.message === 'PAYOUT_IN_FLIGHT') throw new JourneyError(error.message);
+  rpcError(error);
+}
+
 export async function refundCarePayment(db: Db, journeyId: string, actor: string, reason: string) {
+  // Paid entirely with a gift voucher: the value goes back to the voucher and Stripe isn't involved.
+  const withoutCard = await db.rpc('care_refund_without_card', { p_journey: journeyId, p_actor: actor, p_reason: reason });
+  if (withoutCard.error) refundRpcError(withoutCard.error);
+  if (withoutCard.data === 'refunded') return { status: 'refunded' as const, amount_cents: 0 };
   let begun: Begun | undefined;
   const outcome = await runRefund({
     ...refundDeps(db, journeyId),
     begin: async () => {
       const result = await db.rpc('care_refund_begin', { p_journey: journeyId, p_actor: actor, p_reason: reason });
-      if (result.error) {
-        if (result.error.message === 'TECHNICIAN_PAID' || result.error.message === 'PAYOUT_IN_FLIGHT') throw new JourneyError(result.error.message);
-        rpcError(result.error);
-      }
+      if (result.error) refundRpcError(result.error);
       begun = (result.data as Begun[] | null)?.[0];
       return begun;
     },
@@ -147,9 +162,11 @@ export async function checkCareRefund(db: Db, journeyId: string, actor: string) 
 
 // Refund changes reported by Stripe for a payment intent (refund.* and charge.refunded webhooks, including
 // refunds made in the Stripe dashboard), reconciled from Stripe's full refund list. Throws if anything
-// cannot be read or saved, so Stripe retries the webhook.
+// cannot be read or saved, so Stripe retries the webhook. Returns 'unknown' for a payment that is neither a booking's nor extra work's.
 export async function recordStripeRefunds(db: Db, paymentIntent: string) {
-  await syncRefunds(db, paymentIntent, await readRefunds(listRefunds, paymentIntent), false);
+  const refunds = await readRefunds(listRefunds, paymentIntent);
+  const result = await syncRefunds(db, paymentIntent, refunds, false);
+  return result === 'unknown' ? syncExtraWorkRefunds(db, paymentIntent, refunds, false) : result;
 }
 
 // Work can only start once the customer's payment is held (owner instruction, 11 Dec 2026). This server

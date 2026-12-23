@@ -1,13 +1,20 @@
 import 'server-only';
+import {aftercareCover,readAftercare,warrantyOffered} from '@/domain/care/aftercare.mjs';
 import { createHash } from 'node:crypto';
 import { createSupabaseServerClient,createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import { featureEnabled,requireSupabaseSecretConfig } from '@/server/env';
 import { verifyGuestCookie } from './access.mjs';
 import { JourneyError,identifier } from './http';
+import {referralsOn} from '@/server/referrals/settings.mjs';
+import {bookingForecast} from '@/domain/weather/forecast';
+import {pageForecast} from '@/server/weather/run';
+import {bookingInvoices} from '@/server/care/invoices';
 import {verifyCompletionEvidence} from '@/server/care/completion-evidence.mjs';
 import { PhotoError,reservePhotoSlot,releasePhotoSlot,recordedPhotoSet,savePhotoSet,healPhotoMarker } from './photo-service.mjs';
 
 type Photo = {bytes:Buffer;mimeType:string;hash:string};
+// The customer's own photos, the technician's photos on arrival (before) and of the finished work (after).
+export type PhotoSet='request'|'arrival'|'completion';
 type ManifestEntry = {slot:number;mime_type:string;size_bytes:number;sha256:string};
 export async function operationsAccess() {
  if(!featureEnabled('CARE'))throw new JourneyError('UNAVAILABLE');
@@ -50,29 +57,33 @@ export async function journeyAccess(request:Request,idValue:string,adminOnly=fal
 }
 export type JourneyAccess = Awaited<ReturnType<typeof journeyAccess>>;
 type MediaAccess = Pick<JourneyAccess,'db'|'kind'|'id'>;
-function photoPrefix(access:MediaAccess,completion=false) {return `${completion ? 'care-completion' : access.kind==='guest' ? 'guest-requests' : 'care-requests'}/${access.id}`;}
-export async function photoManifest(access:MediaAccess,completion=false):Promise<ManifestEntry[]> {
- const result=await access.db.storage.from('private-media').download(`${photoPrefix(access,completion)}/manifest.json`);
+function photoPrefix(access:MediaAccess,set:PhotoSet='request') {return `${set!=='request' ? `care-${set}` : access.kind==='guest' ? 'guest-requests' : 'care-requests'}/${access.id}`;}
+export async function photoManifest(access:MediaAccess,set:PhotoSet='request'):Promise<ManifestEntry[]> {
+ const result=await access.db.storage.from('private-media').download(`${photoPrefix(access,set)}/manifest.json`);
  if(result.error){if(String(result.error.statusCode)==='404'||result.error.message==='Object not found')return [];throw new JourneyError('UNAVAILABLE');}
  if(result.data.size>4096)throw new JourneyError('UNAVAILABLE');
  let list;try{list=JSON.parse(await result.data.text());}catch{throw new JourneyError('UNAVAILABLE');}
  if(!Array.isArray(list)||list.length<1||list.length>3||list.some((v,i)=>!v||v.slot!==i+1||!['image/jpeg','image/png','image/webp'].includes(v.mime_type)||!Number.isInteger(v.size_bytes)||v.size_bytes<128||v.size_bytes>900000||typeof v.sha256!=='string'||!/^[0-9a-f]{64}$/.test(v.sha256)))throw new JourneyError('UNAVAILABLE');
  return list;
 }
-export async function journeyPhoto(access:MediaAccess,slot:number,completion=false) {
- const manifest=await photoManifest(access,completion);const meta=manifest.find(v=>v.slot===slot);if(!meta)throw new JourneyError('NOT_FOUND');
- const result=await access.db.storage.from('private-media').download(`${photoPrefix(access,completion)}/photo-${slot}`);
+export async function journeyPhoto(access:MediaAccess,slot:number,set:PhotoSet='request') {
+ const manifest=await photoManifest(access,set);const meta=manifest.find(v=>v.slot===slot);if(!meta)throw new JourneyError('NOT_FOUND');
+ const result=await access.db.storage.from('private-media').download(`${photoPrefix(access,set)}/photo-${slot}`);
  if(result.error || !result.data)throw new JourneyError('UNAVAILABLE');
  const bytes=Buffer.from(await result.data.arrayBuffer());
  if(bytes.length!==meta.size_bytes || createHash('sha256').update(bytes).digest('hex')!==meta.sha256)throw new JourneyError('UNAVAILABLE');
  return {bytes,mime:meta.mime_type};
 }
-export async function saveJourneyPhotos(access:JourneyAccess,photos:Photo[],completion=false) {
+export async function saveJourneyPhotos(access:JourneyAccess,photos:Photo[],set:PhotoSet='request') {
+ if(set==='arrival'){
+  const allowed=await access.db.rpc('care_arrival_photos',{p_actor:access.actor,p_id:access.id});
+  if(allowed.error||allowed.data!==true)throw new JourneyError(allowed.error?.code==='P0001'?allowed.error.message:'UNAVAILABLE');
+ }
  const journey=await access.db.from('care_journeys').select('state').eq('id',access.id).maybeSingle();
  if(journey.error)throw new JourneyError('UNAVAILABLE');
- if(completion){if(!access.admin)throw new JourneyError('FORBIDDEN');if(journey.data?.state!=='in_progress')throw new JourneyError('INVALID_TRANSITION');}
- const stateOpen=completion || !journey.data || ['review','quotes_ready'].includes(journey.data.state);
- return savePhotoSet({db:access.db,bucket:access.db.storage.from('private-media'),prefix:photoPrefix(access,completion),photos,requestId:access.id,kind:access.kind,completion,stateOpen});
+ if(set==='completion'){if(!access.admin)throw new JourneyError('FORBIDDEN');if(journey.data?.state!=='in_progress')throw new JourneyError('INVALID_TRANSITION');}
+ const stateOpen=set!=='request' || !journey.data || ['review','quotes_ready'].includes(journey.data.state);
+ return savePhotoSet({db:access.db,bucket:access.db.storage.from('private-media'),prefix:photoPrefix(access,set),photos,requestId:access.id,kind:access.kind,evidence:set!=='request',stateOpen});
 }
 export async function reserveJourneyPhotoSlot(access:JourneyAccess){return reservePhotoSlot(access.db,access);}
 export async function releaseJourneyPhotoSlot(access:JourneyAccess,reservation:{subject:string;windowStart:string}){return releasePhotoSlot(access.db,reservation);}
@@ -88,6 +99,12 @@ function paymentSummary(rows:unknown){const p=Array.isArray(rows)?rows[0]:null;
  return p&&(p.status==='awaiting_payment'||p.status==='held')?{status:p.status as 'awaiting_payment'|'held',amount_cents:p.amount_cents as number,held_at:(p.held_at??null) as string|null,...partial}:{status:'not_requested' as const};}
 // D-013: technician payout, shown to Skycar operations only.
 function payoutRow(rows:unknown){const p=Array.isArray(rows)?rows[0]:null;return p&&(p.status==='pending'||p.status==='sending'||p.status==='transferred')?{status:p.status as 'pending'|'sending'|'transferred',amount_cents:p.amount_cents as number,gst_cents:p.gst_cents as number,attempts:p.attempts as number,transferred_at:(p.transferred_at??null) as string|null}:{status:'none' as const};}
+// The database accepts reports for as long as either promise could last; the warranty only counts once it is offered.
+async function aftercareDates(db:JourneyAccess['db'],id:string){
+ const {data,error}=await db.rpc('care_aftercare',{p_journey:id});
+ const dates=error?null:readAftercare(data);
+ return dates&&!warrantyOffered(process.env)?{...dates,warranty_until:null}:dates;
+}
 export async function journeySnapshot(access:JourneyAccess) {
  const results=await Promise.all([
   access.db.from('care_journeys').select('state,customer_details,selected_quote_id,starts_at,ends_at,completion_review_state,completion_issue_details,revision,updated_at').eq('id',access.id).maybeSingle(),
@@ -95,6 +112,7 @@ export async function journeySnapshot(access:JourneyAccess) {
   access.db.from('care_journey_events').select('id,type,occurred_at').eq('journey_id',access.id).order('id').limit(100),
   access.db.rpc('care_payment_summary',{p_journey:access.id}),
   access.admin?access.db.rpc('care_payout_summary',{p_journey:access.id}):Promise.resolve({data:null,error:null}),
+  access.db.rpc('care_credit_summary',{p_journey:access.id}),
  ]);
  if(results.slice(0,3).some(r=>r.error))throw new JourneyError('UNAVAILABLE');
  const j=results[0].data; const quotes=results[1].data || [];const now=Date.now();
@@ -106,6 +124,8 @@ export async function journeySnapshot(access:JourneyAccess) {
   else if(rating.data?.submitted===true)technicianReview='submitted';
   else if(rating.data?.eligible===true)technicianReview='available';
  }
+ // When the guarantee and the warranty end (D-017). An extra: without an answer the page leaves them out.
+ const aftercare=j?.state==='completed'&&!access.privilegedReviewer?await aftercareDates(access.db,access.id):null;
  const visibleQuotes=quotes.filter(q=>q.status==='selected'||(q.status==='issued'&&Date.parse(q.expires_at)>now&&Date.parse(q.starts_at)>now));
  // #202: reviews, jobs done and next free day help compare quotes. They are extras: never block the quotes without them.
  let profiles:Record<string,unknown>={};
@@ -125,18 +145,44 @@ export async function journeySnapshot(access:JourneyAccess) {
   const result=await access.db.from('care_quote_estimate_decisions').select('quote_id,reason').eq('decision','changed').in('quote_id',visibleQuotes.map(q=>q.id));
   for(const row of result.data??[])if(row.reason)reasons.set(row.quote_id,row.reason);
  }
- const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await photoManifest(access,true):[];
- return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details:j?.customer_details||access.initialDetails,revision:j?.revision||0,
-  ...(technicianReview?{technician_review:technicianReview}:{}),
-  quotes:visibleQuotes.map(q=>({...q,...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{})})),
+ // The saved technician the customer asked first. Left out if it can't be read.
+ let askedFirst:{name:string;until:string|null;waiting:boolean}|undefined;
+ if(j&&['review','quotes_ready'].includes(j.state)){
+  const dispatch=await access.db.from('care_job_dispatches').select('asked_first,asked_first_until,asked_first_ended').eq('request_id',access.id).maybeSingle();
+  if(!dispatch.error&&dispatch.data?.asked_first){
+   const expert=await access.db.from('care_experts').select('business_name').eq('id',dispatch.data.asked_first).maybeSingle();
+   if(!expert.error&&expert.data)askedFirst={name:expert.data.business_name,until:dispatch.data.asked_first_until,waiting:!dispatch.data.asked_first_ended};
+  }
+ }
+ // Rain around each offered or booked time. Left out while forecasts are switched off.
+ const details=j?.customer_details||access.initialDetails;
+ const weather=(j?.state==='quotes_ready'&&visibleQuotes.length)||(j?.starts_at&&['booking_requested','scheduled'].includes(j.state))?await pageForecast(details.postcode):undefined;
+ const invoices=j?.state==='completed'?await bookingInvoices(access.db,access.id):[];
+ const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await photoManifest(access,'completion'):[];
+ const arrival=access.admin||['in_progress','completed'].includes(j?.state??'')?await photoManifest(access,'arrival'):[];
+ return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details,revision:j?.revision||0,
+  ...(technicianReview?{technician_review:technicianReview}:{}),...(askedFirst?{asked_first:askedFirst}:{}),
+  quotes:visibleQuotes.map(q=>({...q,...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(weather===undefined?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
-  events:results[2].data||[],photos:photos.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),
+  ...(weather!==undefined&&j?.starts_at?{weather:bookingForecast(weather,j.starts_at,j.ends_at)}:{}),
+  events:results[2].data||[],photos:photos.map(v=>v.slot),arrival_photos:arrival.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),
   completion_review:{state:j?.completion_review_state||null,...(j?.completion_review_state==='issue_reported'?{issue_details:j.completion_issue_details}: {})},
+  ...(aftercare?{aftercare}:{}),
   assessment:{mode:'expert_review'},payment:results[3].error?{status:'unavailable' as const}:paymentSummary(results[3].data),
+  // An extra: without it the booking shows the full price, and the card is still charged the right amount.
+  ...(!results[5].error&&results[5].data?{credit:results[5].data}:{}),friend_codes:referralsOn(),gift_vouchers:featureEnabled('VOUCHERS'),...(invoices.length?{invoices}:{}),
   ...(access.admin?{payout:results[4].error?{status:'unavailable' as const}:payoutRow(results[4].data)}:{})};
 }
 export async function journeyCommand(access:JourneyAccess,action:string,key:string,payload:unknown) {
  if(['confirm_completion','report_completion_issue'].includes(action)){
+  if(action==='report_completion_issue'&&!warrantyOffered(process.env)){
+   const journey=await access.db.from('care_journeys').select('completion_review_state').eq('id',access.id).maybeSingle();
+   if(journey.error)throw new JourneyError('UNAVAILABLE');
+   if(journey.data?.completion_review_state==='confirmed'){
+    const dates=await aftercareDates(access.db,access.id);
+    if(!dates||aftercareCover(dates,Date.now())==='ended')throw new JourneyError('INVALID_TRANSITION');
+   }
+  }
   const {data,error}=await access.db.rpc('care_customer_completion_review_command',{p_actor:access.actor,p_guest_key:access.guestKey,p_key:key,p_action:action,p_id:access.id,p_payload:payload});
   if(error)throw new JourneyError(error.code==='P0001' ? error.message : 'UNAVAILABLE');
   return data;
@@ -144,16 +190,26 @@ export async function journeyCommand(access:JourneyAccess,action:string,key:stri
  // Check every declared completion image before the database completion transition.
  let commandPayload=payload;
  if(action==='complete'){
-  const list=await photoManifest(access,true);if(!list.length)throw new JourneyError('EVIDENCE_REQUIRED');
-  try{commandPayload={evidence:await verifyCompletionEvidence(list,(slot:number)=>journeyPhoto(access,slot,true))};}catch(error){throw new JourneyError(error instanceof Error&&'code' in error?String(error.code):'UNAVAILABLE');}
+  const list=await photoManifest(access,'completion');if(!list.length)throw new JourneyError('EVIDENCE_REQUIRED');
+  try{commandPayload={evidence:await verifyCompletionEvidence(list,(slot:number)=>journeyPhoto(access,slot,'completion'))};}catch(error){throw new JourneyError(error instanceof Error&&'code' in error?String(error.code):'UNAVAILABLE');}
  }
+ if(action==='start'&&access.actor)await recordArrivalPhotos(access,access.actor);
  const {data,error}=await access.db.rpc('care_journey_command',{p_action:action,p_id:access.id,p_actor:access.actor,p_guest_key:access.guestKey,p_key:key,p_payload:commandPayload});
  if(error)throw new JourneyError(error.code==='P0001' ? error.message : 'UNAVAILABLE');
  return data;
 }
 
-export async function customerCompletionVisible(access:JourneyAccess){
- if(access.admin)return;
+// Checks every saved before photo and records them on the job, which the database requires before work can start.
+export async function recordArrivalPhotos(access:MediaAccess,actor:string) {
+ const list=await photoManifest(access,'arrival');if(!list.length)throw new JourneyError('ARRIVAL_PHOTOS_REQUIRED');
+ const evidence=await verifyCompletionEvidence(list,(slot:number)=>journeyPhoto(access,slot,'arrival'));
+ const {error}=await access.db.rpc('care_arrival_photos',{p_actor:actor,p_id:access.id,p_evidence:evidence});
+ if(error)throw new JourneyError(error.code==='P0001'?error.message:'UNAVAILABLE');
+}
+
+// Customers see before photos once work has started, and after photos once it is finished.
+export async function customerPhotoVisible(access:JourneyAccess,set:PhotoSet){
+ if(access.admin||set==='request')return;
  const {data,error}=await access.db.from('care_journeys').select('state').eq('id',access.id).maybeSingle();
- if(error)throw new JourneyError('UNAVAILABLE');if(data?.state!=='completed')throw new JourneyError('NOT_FOUND');
+ if(error)throw new JourneyError('UNAVAILABLE');if(!(data?.state==='completed'||(set==='arrival'&&data?.state==='in_progress')))throw new JourneyError('NOT_FOUND');
 }

@@ -28,9 +28,10 @@ export function readProblemCommand(value, role) {
 }
 
 /**
- * `open` is the problem being dealt with, `last` what was done about the one before it.
+ * `open` is the problem being dealt with, `last` what was done about the one before it. `confirmed_before`: the customer
+ * had already confirmed the work, so the technician may have been paid.
  * @returns {{ open: null | { status: 'needs_time' | 'time_offered' | 'booked' | 'support', details: string, starts_at: string | null, ends_at: string | null },
- *   last: null | { outcome: 'fixed' | 'settled' | 'withdrawn' | 'refunded', note: string | null } }}
+ *   last: null | { outcome: 'fixed' | 'settled' | 'withdrawn' | 'refunded', note: string | null }, confirmed_before: boolean }}
  */
 export function readProblemView(value) {
   const { open, last } = value ?? {};
@@ -38,5 +39,5 @@ export function readProblemView(value) {
     && (instant(open.starts_at) ? instant(open.ends_at) : open.starts_at === null && !['time_offered', 'booked'].includes(open.status)));
   const lastValid = last === null || (record(last) && ['fixed', 'settled', 'withdrawn', 'refunded'].includes(last.outcome) && (last.note === null || typeof last.note === 'string'));
   if (!openValid || !lastValid) throw new Error('Unsupported problem response');
-  return { open, last };
+  return { open, last, confirmed_before: value.confirmed_before === true };
 }

@@ -24,8 +24,8 @@ function vehicleName(vehicle: Vehicle) {
   return `${vehicle.make} ${vehicle.model}${vehicle.registration ? ` · ${vehicle.registration}` : ""}`;
 }
 
-async function fetchJobs(vehicleId: string, cursor: string | null, signal: AbortSignal): Promise<CareJobsPage> {
-  const query = new URLSearchParams({ limit: "10" });
+export async function fetchJobs(vehicleId: string, cursor: string | null, signal: AbortSignal, limit = 10): Promise<CareJobsPage> {
+  const query = new URLSearchParams({ limit: String(limit) });
   if (vehicleId) query.set("vehicle_id", vehicleId);
   if (cursor) query.set("cursor", cursor);
   let response: Response;
@@ -46,7 +46,7 @@ async function fetchJobs(vehicleId: string, cursor: string | null, signal: Abort
   }
 }
 
-async function fetchVehicleSet(archived: boolean, signal: AbortSignal) {
+export async function fetchVehicleSet(archived: boolean, signal: AbortSignal) {
   const vehicles: Vehicle[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < 10; page++) {
@@ -70,7 +70,7 @@ function errorState(error: unknown): AccessState {
   return "error";
 }
 
-export function MyJobs() {
+export function MyJobs({ invite = false }: { invite?: boolean }) {
   const [items, setItems] = useState<CareRequestSummary[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -142,7 +142,7 @@ export function MyJobs() {
       <Link className="jobs-wordmark" href="/">skycar<span>●</span></Link>
       <div><Link href="/garage">Garage</Link><Link href="/care/request/garage">Request care</Link><span aria-current="page">My Jobs</span></div>
     </nav>
-    <header className="jobs-header"><div><p className="eyebrow">GARAGE · MY JOBS</p><h1>Your care.<br /><span>All together.</span></h1><p>See what Skycar has recorded and what needs to happen next.</p></div></header>
+    <header className="jobs-header"><div><p className="eyebrow">GARAGE · MY JOBS</p><h1>Your care.<br /><span>All together.</span></h1><p>See what Skycar has recorded and what needs to happen next.</p><p><Link href="/care/technicians">Your saved technicians</Link></p></div></header>
 
     <section className="jobs-controls" aria-label="Request controls">
       <label htmlFor="vehicle-filter">Vehicle</label>
@@ -176,6 +176,7 @@ export function MyJobs() {
         </article>;
       })}
     </section>}
+    {invite && access === "ready" && !loading && <p className="jobs-boundary"><Link href="/garage/invite">Invite a friend, and you both get money off</Link></p>}
     {nextCursor && access === "ready" && <button className="jobs-load-more" type="button" disabled={loadingMore} onClick={() => void load({ cursor: nextCursor })}>{loadingMore ? "Loading more…" : "Load more requests"}</button>}
     <p className="jobs-boundary">A requested appointment is not confirmed until its status says “Appointment confirmed”. You pay in the booking once it is confirmed.<br /><Link href="/auth/sign-out">Sign out on this device</Link></p>
   </main>;

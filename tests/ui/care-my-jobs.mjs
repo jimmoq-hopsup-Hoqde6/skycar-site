@@ -99,8 +99,11 @@ try {
 
   const beforePageShowLoads = vehicleLoads;
   const pageShowJobs = page.waitForResponse(response => response.url().includes("/api/v1/care/requests?") && response.request().method() === "GET");
+  // The jobs answer can arrive before the vehicle requests sent with it, so wait for those as well.
+  const pageShowVehicles = Promise.all(["true", "false"].map(archived => page.waitForResponse(response => response.url().includes(`/api/v1/garage/vehicles?archived=${archived}`))));
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow")));
   await pageShowJobs;
+  await pageShowVehicles;
   assert.ok(vehicleLoads >= beforePageShowLoads + 2, "pageshow revalidation must reread vehicle ownership");
   assert.equal(await page.getByText("Toyota Corolla · SKY123").count(), 0);
 

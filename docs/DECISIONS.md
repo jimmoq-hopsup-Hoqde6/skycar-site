@@ -415,3 +415,52 @@ Status: Built for #183 with these defaults. Marcel can change any of them.
   technician nor staff can confirm for them.
 - Money back is always a staff refund (D-014). A refund closes the problem, and cancels a booking that hasn't started.
 - A fix visit takes up the technician's time, so new bookings can't overlap it.
+
+## D-017 — Promises after the job
+Date: 2026-12-23
+Status: The guarantee and both periods are Marcel's decisions. The details below are defaults Marcel can change. The
+warranty is built but hidden until Marcel decides who gives it.
+
+- **7-day satisfaction guarantee, every service.** The customer has 7 days from the job being finished to say they aren't
+  happy, even after confirming the work. The technician comes back and puts it right at no extra cost. After a fix, the
+  7 days start again. Call it "Satisfaction guarantee", not a free touch-up.
+- **2-year workmanship warranty, scratch and dent repairs only.** Counted from the job being finished. Written as given by
+  Skycar, because the terms say the customer buys the service from Skycar. Switched on with `FEATURE_REPAIR_WARRANTY`, and
+  shown only when the legal name and business address are set.
+- A report uses D-016's fix visits. Reporting confirmed work counts as a new problem, so the technician gets the first
+  chance again; a technician who has left goes straight to support.
+- The technician is still paid when the customer confirms, so they may already have the money when a claim comes in. An unsent
+  payout waits until the customer confirms again.
+- Neither promise limits the customer's legal rights, which can last longer. The wording follows the ACCC's rules for a
+  [written warranty](https://www.accc.gov.au/business/selling-products-and-services/warranties): who gives it, with address
+  and contact details, how to claim, who pays, how long it lasts, and the required paragraph about services, word for word.
+
+## D-018 — Pay upfront, a fixed price, and extra work on site
+Date: 2026-12-23
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until `FEATURE_EXTRA_WORK=true`.
+
+- **The accepted price is the full price.** The customer pays it before the work starts, and nothing is added to it later.
+- **Extra work is the only addition, and only with the customer's yes.** On site, the technician taps "Additional work", says
+  what is needed and gives a price before GST. The customer sees one total (D-011) on their booking page, and approves by paying
+  there. The technician is told not to start that work until it is paid.
+- **If the customer says no,** the original job goes ahead at its original price.
+- The technician can take a request back. Finishing or cancelling the job ends an unanswered one. One request waits at a time.
+- A technician can send extra work from one hour before the appointment until they finish the job.
+- Each extra is its own Stripe payment in `care_extra_work`, with its own refund and technician payout. Skycar holds it like the
+  booked payment: an open problem holds it too, and it is released when both sides confirm (D-013).
+- Staff refund one extra, or all of them with the whole job (D-014). A payment that arrives after a request has ended is kept
+  apart as unapproved and raises a staff alert, so staff refund it.
+- **The customer is told how they are protected** next to the pay button: no extra costs, nothing added without their OK,
+  Skycar holds the payment, problems are dealt with before the technician is paid, and the D-017 promises.
+
+## D-019 — Every job needs before and after photos
+Date: 2026-12-23
+Status: Before photos asked for by Marcel on 23 December 2026. The details below are defaults Marcel can change.
+
+- The technician saves one to three photos of the car on arrival. Work can't be started without them. This covers
+  repairs, cleaning and detailing, and applies to Skycar staff who record a start too. The database enforces it.
+- After photos were already required before a job can be completed. That hasn't changed.
+- Before photos can be saved from one hour before the appointment, and can't be replaced once saved.
+- The customer sees the before photos once work starts, and both sets when the job is done.
+- Jobs already under way when this is released have no before photos and can still be finished.
+- Return visits to fix a reported problem (D-016) don't ask for new photos.

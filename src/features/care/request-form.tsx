@@ -11,6 +11,7 @@ import type { SupportContact } from "@/domain/care/support-contact";
 import { rememberCheckedPostcode } from "./checked-postcode";
 import { ApiError, garageApi, type Page, type Vehicle } from "@/features/garage/types";
 import { CoverageConfirmed, CoverageNotice, CoveragePostcodeError } from "./coverage-notice";
+import { SavedTechnicianChoice } from "./saved-technicians";
 import "./request-form.css";
 
 type AccessState = "ready" | "session" | "access" | "vehicle" | "conflict" | "error";
@@ -106,6 +107,7 @@ export function CareRequestForm({ supportContact = null }: { supportContact?: Su
   const [uncertain, setUncertain] = useState(false);
   const [postcode, setPostcode] = useState("");
   const [postcodeError, setPostcodeError] = useState(false);
+  const [savedTechnician, setSavedTechnician] = useState("");
   const [checking, setChecking] = useState(false);
   const [coverage, setCoverage] = useState<Extract<CoverageOutcome, { kind: "out_of_area" | "unknown" }> | null>(null);
   const [areaStatus, setAreaStatus] = useState<"in_area" | null>(null);
@@ -113,6 +115,8 @@ export function CareRequestForm({ supportContact = null }: { supportContact?: Su
   const decided = useRef(new Set<string>());
   const latestArea = useRef({ service: "repair" as CareInput["service"], postcode: "" });
   const selectedVehicle = useRef("");
+  // A car chosen on another page (?vehicle=). Used once, and only if this account owns it.
+  const chosenVehicle = useRef<string | null>(null);
   const pending = useRef<Pending | null>(null);
   // The postcode that passed the area check for the attempt in `pending`; handed to the journey page on success.
   const attemptPostcode = useRef("");
@@ -133,6 +137,7 @@ export function CareRequestForm({ supportContact = null }: { supportContact?: Su
     selectVehicle("");
     setService("repair");
     latestArea.current = { service: "repair", postcode: "" };
+    setSavedTechnician("");
     setPostcode(""); setPostcodeError(false); setCoverage(null); setAreaStatus(null);
     checkingNow.current = false; setChecking(false);
     setDescription("");
@@ -159,7 +164,9 @@ export function CareRequestForm({ supportContact = null }: { supportContact?: Su
       const stillOwned = previousVehicle && result.some(vehicle => vehicle.id === previousVehicle);
       if (previousVehicle && !stillOwned) clearAccountState();
       setVehicles(result);
-      selectVehicle(stillOwned ? previousVehicle : (result[0]?.id ?? ""));
+      const chosen = result.find(vehicle => vehicle.id === chosenVehicle.current);
+      chosenVehicle.current = null;
+      selectVehicle(stillOwned ? previousVehicle : ((chosen ?? result[0])?.id ?? ""));
       settleValidation(validationRun, "verified");
     } catch (caught) {
       if (current.signal.aborted) {
@@ -197,6 +204,7 @@ export function CareRequestForm({ supportContact = null }: { supportContact?: Su
 
   useEffect(() => {
     let active = true;
+    chosenVehicle.current = new URLSearchParams(window.location.search).get("vehicle");
     const revalidate = () => { if (active) void loadVehicles(); };
     const revalidateVisible = () => { if (document.visibilityState === "visible") revalidate(); };
     queueMicrotask(revalidate);
@@ -215,14 +223,14 @@ export function CareRequestForm({ supportContact = null }: { supportContact?: Su
   function changeService(next: CareInput["service"]) {
     setService(next);
     latestArea.current = { ...latestArea.current, service: next };
-    setCoverage(null); setAreaStatus(null);
+    setCoverage(null); setAreaStatus(null); setSavedTechnician("");
   }
 
   function changePostcode(value: string) {
     const next = value.replace(/[^0-9]/g, "").slice(0, 4);
     setPostcode(next);
     latestArea.current = { ...latestArea.current, postcode: next };
-    setPostcodeError(false); setCoverage(null); setAreaStatus(null);
+    setPostcodeError(false); setCoverage(null); setAreaStatus(null); setSavedTechnician("");
   }
 
   function submit(event: React.FormEvent) {
@@ -251,7 +259,7 @@ export function CareRequestForm({ supportContact = null }: { supportContact?: Su
       }
       setAreaStatus("in_area");
       const input: CareInput = { vehicle_id: vehicleId, service, description: description.trim(), preferred_window: preferredWindow, postcode: code };
-      pending.current = { key: crypto.randomUUID(), body: JSON.stringify(input) };
+      pending.current = { key: crypto.randomUUID(), body: JSON.stringify(savedTechnician ? { ...input, saved_technician: savedTechnician } : input) };
       attemptPostcode.current = code;
     }
     const attempt = pending.current;
@@ -311,6 +319,7 @@ export function CareRequestForm({ supportContact = null }: { supportContact?: Su
       <fieldset disabled={disabled}><legend>3. Tell us what you need</legend><label className="care-field" htmlFor="care-description">Describe the damage or cleaning work<textarea id="care-description" required minLength={10} maxLength={2000} rows={6} value={description} onChange={event => setDescription(event.target.value)} placeholder={service === "repair" ? "Example: Scratch on the left rear door and a small dent near the handle." : "Example: Full interior detail with attention to the rear seats."} /></label><span className="care-count">{[...description].length} / 2000</span></fieldset>
       <fieldset disabled={disabled}><legend>4. Preferred timing</legend><label className="care-field" htmlFor="care-window">When would you prefer the work?<select id="care-window" value={preferredWindow} onChange={event => setPreferredWindow(event.target.value as CareInput["preferred_window"])}><option value="one_to_two_business_days">Within 1–2 business days</option><option value="seven_to_fourteen_days">Within 7–14 days</option><option value="flexible">I’m flexible</option></select></label><p className="care-help">This is a preference only, reviewed in Australia/Adelaide. It does not reserve a technician or a time.</p></fieldset>
       <fieldset disabled={disabled}><legend>5. Check your service area</legend><div className="care-field coverage-field"><label htmlFor="care-postcode">Where will the work happen? Postcode</label><input id="care-postcode" name="postcode" inputMode="numeric" autoComplete="postal-code" maxLength={4} placeholder="4-digit postcode" value={postcode} onChange={event => changePostcode(event.target.value)} aria-invalid={postcodeError} aria-describedby={postcodeError ? "care-postcode-error" : "care-postcode-help"} /></div>{postcodeError ? <CoveragePostcodeError id="care-postcode-error" /> : <p className="care-help" id="care-postcode-help">Used only to check that Skycar services your area. It is not saved with this request.</p>}</fieldset>
+      <fieldset disabled={disabled}><SavedTechnicianChoice service={service} postcode={normalisePostcode(postcode)} value={savedTechnician} onChange={setSavedTechnician} /></fieldset>
       {areaStatus === "in_area" && <CoverageConfirmed postcode={normalisePostcode(postcode)} />}
       {coverage && <CoverageNotice outcome={coverage} contact={supportContact} busy={checking} onRetry={() => void startSubmit()} onChangePostcode={() => document.getElementById("care-postcode")?.focus()} />}
       {error && <div className="care-entry-warning" role="alert"><strong>{uncertain ? "Submission not confirmed" : "Request not submitted"}</strong><p>{error.message}</p>{uncertain && <p>Use “Check same request” to safely repeat the exact attempt. Do not change the details yet.</p>}{error.status === 404 && <button type="button" onClick={() => void loadVehicles()}>Reload active vehicles</button>}</div>}

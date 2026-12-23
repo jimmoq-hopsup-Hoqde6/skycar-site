@@ -1,4 +1,5 @@
 import { journeyAccess } from '@/server/care/journey/repository';
+import { readDevice } from '@/server/care/saved-technicians.mjs';
 import { commandBody, journeyBoundary, journeyJson, JourneyError } from '@/server/care/journey/http';
 type Context = { params: Promise<{ id: string }> };
 export async function GET(request: Request, { params }: Context) {
@@ -8,7 +9,15 @@ export async function GET(request: Request, { params }: Context) {
     const { data, error } = await a.db.rpc('care_rating_state', { p_journey: a.id });
     if (error) throw new JourneyError('UNAVAILABLE');
     if (!data) throw new JourneyError('NOT_FOUND');
-    return journeyJson(data, 200, a.account);
+    // Whether they already keep this technician is an extra: the rating still works without it.
+    const device = a.actor ? null : readDevice(request.headers.get('cookie'));
+    let saved: boolean | null = a.actor || device ? null : false;
+    if (data.eligible && saved === null) {
+      const kept = await a.db.from('care_saved_technicians').select('id').eq('expert_id', data.expert_id)
+        .eq(a.actor ? 'customer_id' : 'device_hash', (a.actor ?? device) as string).limit(1);
+      if (!kept.error) saved = kept.data.length > 0;
+    }
+    return journeyJson({ ...data, saved }, 200, a.account);
   });
 }
 export async function POST(request: Request, { params }: Context) {

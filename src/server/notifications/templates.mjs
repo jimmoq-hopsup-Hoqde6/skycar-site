@@ -18,6 +18,19 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
+/** The shared Skycar email layout. `body` is a list of plain-text lines. */
+export function emailHtml({ heading, body, link, action, footer = undefined }) {
+  return `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;padding:28px">
+<tr><td style="font-size:14px;font-weight:700;letter-spacing:.08em;color:#4f46e5">SKYCAR</td></tr>
+<tr><td style="padding-top:16px;font-size:22px;font-weight:700">${escapeHtml(heading)}</td></tr>
+${body.map(line => `<tr><td style="padding-top:12px;font-size:16px;line-height:1.5">${escapeHtml(line)}</td></tr>`).join('\n')}
+<tr><td style="padding-top:24px"><a href="${escapeHtml(link)}" style="display:inline-block;background:#4f46e5;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">${escapeHtml(action)}</a></td></tr>
+<tr><td style="padding-top:28px;font-size:13px;color:#6b7280">Skycar car care · ${footer ?? 'You’re receiving this because you booked a service with Skycar.'}</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
 const copy = {
   quote_ready: () => ({
     subject: 'Your Skycar quote is ready',
@@ -34,7 +47,7 @@ const copy = {
   job_completed: () => ({
     subject: 'Your Skycar job is done',
     heading: 'Your job is done',
-    lines: ['Your technician has finished and added photos of the completed work.', 'Please take a look and confirm everything is right, or let us know if something isn’t.'],
+    lines: ['Your technician has finished and added photos of the completed work.', 'Please take a look and confirm everything is right, or let us know if something isn’t.', 'Then you can rate your technician and keep them for next time.'],
     action: 'Review the work',
   }),
   booking_cancelled: () => ({
@@ -51,10 +64,16 @@ const copy = {
     path: '/technician/jobs/',
     footer: 'You’re receiving this because you’re a Skycar technician.',
   }),
+  technician_on_the_way: () => ({
+    subject: 'Your Skycar technician is on the way',
+    heading: 'Your technician is on the way',
+    lines: ['They’ve set off for your booking today.', 'Open your booking to see when they expect to arrive.'],
+    action: 'See arrival time',
+  }),
   fix_needed: () => ({
     subject: 'A customer reported a problem with your Skycar job',
     heading: 'Please offer a time to fix it',
-    lines: ['A customer has told us something isn’t right with work you finished.', 'Open the job to read what they said and offer a time to come back. Your payout is on hold until they confirm the work.'],
+    lines: ['A customer has told us something isn’t right with work you finished.', 'Open the job to read what they said and offer a time to come back at no extra cost. If you haven’t been paid for it yet, your payout waits until they confirm the work.'],
     action: 'View the job',
     path: '/technician/jobs/',
     footer: 'You’re receiving this because you’re a Skycar technician.',
@@ -79,6 +98,27 @@ const copy = {
     lines: ['The problem you reported has been worked on.', 'Take a look, then confirm everything is right or tell us if something still isn’t.'],
     action: 'Check the work',
   }),
+  rain_expected: ({ appointment }) => ({
+    subject: 'Rain is likely for your Skycar booking',
+    heading: 'Rain is likely for your booking',
+    lines: [appointment ? `Your booking is on ${appointment}, and the forecast now shows rain.` : 'The forecast now shows rain for your booking.', 'If your car can be under cover, such as in a garage or carport, there may be nothing to change. If not, reply to this email and we’ll help you find another day.'],
+    action: 'View your booking',
+  }),
+  rain_expected_technician: ({ appointment }) => ({
+    subject: 'Rain is likely for your Skycar job',
+    heading: 'Rain is likely for your job',
+    lines: [appointment ? `Your job is on ${appointment}, and the forecast now shows rain.` : 'The forecast now shows rain for your job.', 'Please check with the customer that the car can be under cover. If it can’t, reply to this email and we’ll help you both find another day.'],
+    action: 'View the job',
+    path: '/technician/jobs/',
+    footer: 'You’re receiving this because you’re a Skycar technician.',
+  }),
+  // Sent straight away while the technician is at the car (emailExtraWork), not through the queue.
+  extra_work: () => ({
+    subject: 'Your technician found extra work',
+    heading: 'Your OK is needed for extra work',
+    lines: ['Your technician found something that isn’t in your quote.', 'Open your booking to see the work and its price. It only goes ahead if you approve and pay for it. If you say no, your original job stays at the same price.'],
+    action: 'See the extra work',
+  }),
 };
 
 export const NOTIFICATION_KINDS = Object.freeze(Object.keys(copy));
@@ -93,14 +133,6 @@ export function renderJourneyEmail({ kind, journeyId, service, startsAt, endsAt 
   const serviceLine = SERVICE[service] ? `Service: ${SERVICE[service]}` : null;
   const body = [...message.lines, ...(serviceLine ? [serviceLine] : [])];
   const text = [`${message.heading}`, '', ...body, '', `${message.action}: ${link}`, '', '— Skycar car care'].join('\n');
-  const html = `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;padding:28px">
-<tr><td style="font-size:14px;font-weight:700;letter-spacing:.08em;color:#4f46e5">SKYCAR</td></tr>
-<tr><td style="padding-top:16px;font-size:22px;font-weight:700">${escapeHtml(message.heading)}</td></tr>
-${body.map(line => `<tr><td style="padding-top:12px;font-size:16px;line-height:1.5">${escapeHtml(line)}</td></tr>`).join('\n')}
-<tr><td style="padding-top:24px"><a href="${escapeHtml(link)}" style="display:inline-block;background:#4f46e5;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">${escapeHtml(message.action)}</a></td></tr>
-<tr><td style="padding-top:28px;font-size:13px;color:#6b7280">Skycar car care · ${message.footer ?? 'You’re receiving this because you booked a service with Skycar.'}</td></tr>
-</table></td></tr></table></body></html>`;
+  const html = emailHtml({ heading: message.heading, body, link, action: message.action, footer: message.footer });
   return { subject: message.subject, text, html };
 }

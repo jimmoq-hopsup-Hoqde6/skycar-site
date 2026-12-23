@@ -28,3 +28,8 @@
 .rating-post time { font-size: 13px; }
 .rating-post p { white-space: pre-wrap; font-size: 16px; color: var(--text); }
 .rating-post small { color: var(--accent); }
+.rate-technician { border-color: var(--accent); }
+.rate-technician h2 { font-size: 26px; margin: 8px 0 4px; }
+.rate-technician h2:focus { outline: none; }
+.rate-technician .rating-business { font-size: 15px; margin: 0 0 22px; }
+.rate-technician form { max-width: 560px; }

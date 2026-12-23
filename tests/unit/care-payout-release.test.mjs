@@ -38,6 +38,7 @@ function deps(s, overrides = {}) {
   return {
     calls, stripe,
     prepare: async () => ({ ...ready, status: s.db.status === "sending" ? "sending" : s.db.status }),
+    funding: async () => ({ card_cents: 25300, refusals: 0 }),
     claim: s.claim,
     recordAttempt: s.recordAttempt,
     findTransfer: async ({ payoutId }) => { calls.push("find"); return stripe.transfers.find(t => t.payoutId === payoutId) ?? null; },
@@ -151,4 +152,20 @@ test("an expired lease is reconciled, not re-sent blindly", async () => {
   release();
   assert.equal(await running, "transferred", "the late worker changes nothing");
   assert.equal(s.db.transfer, "tr_stuck");
+});
+
+test("a payout larger than the card payment comes from Skycar's balance, with a new key after a certain refusal", async () => {
+  const sent = [];
+  for (const [funding, intent] of [[{ card_cents: 5000, refusals: 0 }, "pi_1"], [{ card_cents: 0, refusals: 2 }, null]]) {
+    const s = store();
+    const d = deps(s, { funding: async () => funding, prepare: async () => ({ ...ready, stripe_payment_intent_id: intent, status: s.db.status }),
+      createTransfer: async input => { sent.push([input.sourceCharge, input.refusals]); return { id: "tr_balance" }; } });
+    assert.equal(await releasePayout(d, "j1"), "transferred");
+    assert.deepEqual(d.calls, [], "the card charge isn't read");
+  }
+  assert.deepEqual(sent, [[undefined, 0], [undefined, 2]]);
+  const low = store();
+  assert.equal(await releasePayout(deps(low, { funding: async () => ({ card_cents: 0, refusals: 0 }), createTransfer: async () => { throw refused; } }), "j1"), "pending", "a low balance is retried later");
+  await assert.rejects(releasePayout(deps(store(), { prepare: async () => ({ ...ready, stripe_payment_intent_id: null }) }), "j1"));
+  await assert.rejects(releasePayout(deps(store(), { funding: async () => undefined }), "j1"));
 });

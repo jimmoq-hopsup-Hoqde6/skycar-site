@@ -3,7 +3,8 @@
 Skycar emails the customer when their quote is ready, their booking is confirmed, the job is done,
 or the booking is cancelled. Technicians get one when they are asked to quote a job
 ([JOB_DISPATCH.md](JOB_DISPATCH.md)), when a customer reports a problem, and when a fix visit is booked. The customer also
-gets one when a fix time is offered and when the fix is finished (D-016). Off until switched on.
+gets one when a fix time is offered and when the fix is finished (D-016). Both get one when rain is likely
+([WEATHER.md](WEATHER.md)). Off until switched on.
 
 ## How it works
 
@@ -12,6 +13,11 @@ gets one when a fix time is offered and when the fix is finished (D-016). Off un
 3. Straight after the request that caused it, the server sends due emails through Resend.
 4. Failures retry after 1, 4, 9 and 16 minutes, then stop. Anything left behind is picked up by the
    retry route `GET /api/internal/notifications/dispatch` (header `Authorization: Bearer $CRON_SECRET`).
+
+## Gift vouchers
+
+A paid voucher queues one email to the buyer and, if asked for, one to the person it is for ([GIFT_VOUCHERS.md](GIFT_VOUCHERS.md)).
+They use the same sender, retries and retry route. Nothing is queued while emails are switched off.
 
 ## Staff alerts
 
