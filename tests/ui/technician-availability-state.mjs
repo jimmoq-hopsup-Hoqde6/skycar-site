@@ -23,7 +23,7 @@ function compile(source, imports = {}) {
   vm.runInThisContext(`(function(require,module,exports){${outputText}\n})`)(name => name in imports ? imports[name] : name.endsWith('.css') ? {} : require(name), compiled, compiled.exports);
   return compiled.exports;
 }
-const journey = compile(await readFile(new URL('../../src/features/care/journey/types.ts', import.meta.url), 'utf8'), {'@/domain/care/aftercare.mjs': await import('../../src/domain/care/aftercare.mjs'), '@/domain/care/credit.mjs': await import('../../src/domain/care/credit.mjs'), '@/domain/care/technician-profile.mjs': await import('../../src/domain/care/technician-profile.mjs')});
+const journey = compile(await readFile(new URL('../../src/features/care/journey/types.ts', import.meta.url), 'utf8'), {'@/domain/care/aftercare.mjs': await import('../../src/domain/care/aftercare.mjs'), '@/domain/care/credit.mjs': await import('../../src/domain/care/credit.mjs'), '@/domain/care/technician-profile.mjs': await import('../../src/domain/care/technician-profile.mjs'), '@/domain/weather/forecast': await import('../../src/domain/weather/forecast.ts')});
 const nav = compile(await readFile(new URL('../../src/features/technician/nav.tsx', import.meta.url), 'utf8'), {'next/link': 'a'});
 const componentFile = process.env.AVAILABILITY_COMPONENT || new URL('../../src/features/technician/availability.tsx', import.meta.url);
 const {TechnicianAvailability} = compile(await readFile(componentFile, 'utf8'), {'next/link': 'a', './nav': nav, '@/features/care/journey/types': journey, '@/domain/technician/availability.mjs': availabilityDomain});

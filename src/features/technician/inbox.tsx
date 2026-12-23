@@ -15,14 +15,16 @@ import {TechnicianNav} from './nav';
 import {QuoteTimeField} from './quote-time-field';
 import {ContactAddress,TechnicianSchedule,TechnicianTripPanel} from './trip';
 import {WorkProblem} from '@/features/care/journey/work-problem';
+import {BookingWeather,RainOutlookNote} from '@/features/care/journey/booking-weather';
+import {readBookingForecast,readRainOutlook} from '@/domain/weather/forecast';
 import './inbox.css';
 
 type Profile={expert_id:string;business_name:string;description:string;services:string[];postcodes:string[];insurance_valid_until:string};
 type Job={id:string;kind:'account'|'guest';vehicle:string;service:'repair'|'cleaning';description:string;postcode:string;state:string;access:'invited'|'selected';created_at:string;appointment:{starts_at:string;ends_at:string}|null;contact:Record<string,string>|null;photos?:number[]};
-type Inbox={profile:Profile;jobs:Job[];has_more:boolean};
+type Inbox={profile:Profile;jobs:Job[];has_more:boolean;rain_jobs?:string[]};
 type OwnQuote={id:string;scope_summary:string;technician_price_cents?:number|null;total_price_cents:number;currency:string;status:string;expires_at:string;starts_at:string;ends_at:string};
 type JobEstimate={status:'estimated'|'needs_review';source:'service'|'preview';low_cents:number|null;high_cents:number|null;lines:{label:string;low_cents:number|null;high_cents:number|null;note:string|null}[]};
-type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];arrival_photos?:number[];completion_photos?:number[];estimate?:JobEstimate|null;photo_checks?:JobPhotoCheck[];asked_first_until?:string|null};
+type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];arrival_photos?:number[];completion_photos?:number[];estimate?:JobEstimate|null;photo_checks?:JobPhotoCheck[];asked_first_until?:string|null;weather?:unknown;rain_outlook?:unknown};
 type Attempt={key:string;account:string;id:string;action:'quote'|'decline'|'start'|'complete'|'upload';body?:string;files?:File[];photos?:'arrival'|'completion'};
 // Matches the database rule: before photos can be saved from one hour before the appointment.
 const BEFORE_PHOTOS_OPEN_MS=3_600_000;
@@ -156,9 +158,10 @@ export function TechnicianInbox({id}:{id?:string}){
     {inbox&&account&&<TechnicianJobTypes key={account} account={account}/>}
     {inbox&&account&&<MembershipNotice key={`membership:${account}`} account={account}/>}
     {inbox&&<TechnicianSchedule jobs={inbox.jobs}/>}
-    {inbox&&<section aria-label="Your technician jobs">{inbox.jobs.length===0?<div className="technician-panel"><h2>No jobs shared yet</h2><p>Skycar sends you jobs that match the work you can do, your postcodes and your open hours. Keep your availability up to date so you’re asked.</p></div>:<ul className="technician-jobs">{inbox.jobs.map(item=><li key={item.id}><Link href={`/technician/jobs/${item.id}`}><span className="technician-eyebrow">{item.service==='repair'?'REPAIR':'CLEANING'} · {item.access==='invited'?'INVITED TO REVIEW':'SELECTED EXPERT'}</span><h2>{item.vehicle}</h2><p>{item.description}</p><strong>{states[item.state].title}</strong><span>Service postcode {item.postcode}</span><span className="technician-open">Review job →</span></Link></li>)}</ul>}{inbox.has_more&&<p>Showing your latest 50 jobs. Ask operations about older work.</p>}</section>}
+    {inbox&&<section aria-label="Your technician jobs">{inbox.jobs.length===0?<div className="technician-panel"><h2>No jobs shared yet</h2><p>Skycar sends you jobs that match the work you can do, your postcodes and your open hours. Keep your availability up to date so you’re asked.</p></div>:<ul className="technician-jobs">{inbox.jobs.map(item=><li key={item.id}><Link href={`/technician/jobs/${item.id}`}><span className="technician-eyebrow">{item.service==='repair'?'REPAIR':'CLEANING'} · {item.access==='invited'?'INVITED TO REVIEW':'SELECTED EXPERT'}</span><h2>{item.vehicle}</h2><p>{item.description}</p><strong>{states[item.state].title}</strong><span>Service postcode {item.postcode}</span>{inbox.rain_jobs?.includes(item.id)&&<span className="rain-label">Rain likely at this booking</span>}<span className="technician-open">Review job →</span></Link></li>)}</ul>}{inbox.has_more&&<p>Showing your latest 50 jobs. Ask operations about older work.</p>}</section>}
     {job&&<>
       <section className="technician-panel"><p className="technician-eyebrow">{job.access==='invited'?'INVITATION TO REVIEW — NO BOOKING':'YOUR SELECTED JOB'}</p><h2>{job.vehicle}</h2><h3>{states[job.state].title}</h3><p>{states[job.state].detail}</p><p className="technician-description">{job.description}</p><p>Service postcode {job.postcode}</p>{job.appointment&&<p><strong>{date(job.appointment.starts_at)}</strong><br/>Until {date(job.appointment.ends_at)} · Adelaide time<br/>{['scheduled','in_progress','completed'].includes(job.state)?'Confirmed appointment':'Appointment requires confirmation'}</p>}</section>
+      {job.access==='selected'&&<BookingWeather role="technician" forecast={readBookingForecast(detail?.weather)}/>}
       {!!detail?.own_quotes?.length&&<section className="technician-panel"><h2>Your saved proposals</h2><p>Only your expert’s quotes are shown. A proposal does not reserve a slot.</p>{detail.own_quotes.map(quote=><article key={quote.id} className="technician-saved-quote"><strong>{quote.technician_price_cents?`Your price ${money(quote.technician_price_cents)} before GST`:money(quote.total_price_cents)} · {quote.status}</strong>{quote.technician_price_cents?<p>Customer total {money(quote.total_price_cents)}, including Skycar’s service fee and GST.</p>:null}<p>{quote.scope_summary}</p><p>{date(quote.starts_at)} to {date(quote.ends_at)} · Adelaide time<br/>Valid until {date(quote.expires_at)}</p></article>)}</section>}
       {job.access==='invited'&&detail?.estimate&&<JobEstimatePanel estimate={detail.estimate}/>}
       {job.access==='invited'&&detail?.asked_first_until&&!detail.own_quotes?.some(quote=>quote.status==='issued')&&<section className="technician-panel"><h2>This customer asked for you</h2><p>You’ve worked for them before, so only you have this job until <strong>{date(detail.asked_first_until)}</strong>. After that, other technicians are asked too. If you can’t take it, please decline so they don’t have to wait.</p></section>}
@@ -169,7 +172,7 @@ export function TechnicianInbox({id}:{id?:string}){
           <QuoteTimeField name="expires_at" label="Quote valid until"/>
           <QuoteTimeField name="starts_at" label="Proposed appointment start"/>
           <QuoteTimeField name="ends_at" label="Proposed appointment end"/>
-        </div><p>Enter times in this device’s timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Saved appointments display in Adelaide time.</p><button type="submit">Send proposal to customer</button></fieldset>
+        </div><RainOutlookNote outlook={readRainOutlook(detail?.rain_outlook)} postcode={job.postcode}/><p>Enter times in this device’s timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Saved appointments display in Adelaide time.</p><button type="submit">Send proposal to customer</button></fieldset>
       </form><form onSubmit={event=>{event.preventDefault();void send('decline',{});}}><fieldset disabled={busy||uncertain||loading}><label className="technician-check"><input type="checkbox" required/> I cannot take this request and want to withdraw my current proposal.</label><button type="submit">Decline request</button></fieldset></form></section>}
       {job.access==='selected'&&job.state==='scheduled'&&job.appointment&&<TechnicianTripPanel key={`${account}:${id}:trip`} id={job.id} account={account} contact={job.contact} appointment={job.appointment} revision={photoRevision}/>}
       {job.access==='selected'&&job.state==='scheduled'&&<section className="technician-panel"><h2>Before photos</h2>

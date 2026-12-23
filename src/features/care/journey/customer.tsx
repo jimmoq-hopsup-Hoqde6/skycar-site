@@ -12,6 +12,7 @@ import {TechnicianTrip} from './technician-trip';
 import {Aftercare,AftercareNote} from './aftercare';
 import {RateTechnician} from './technician-review';
 import {AskedFirstPanel} from '../saved-technicians';
+import {BookingWeather,QuoteWeather} from './booking-weather';
 import {TechnicianProfileFacts} from './technician-profile';
 import {api,readJourney,states,events,problemReported,confirmedBefore,money,date,JourneyApiError,type Journey,type Quote} from './types';
 import {groupQuotes} from '@/domain/care/quote-groups.mjs';
@@ -29,7 +30,7 @@ function scheduleQuoteExpiry(expiresAt:number, onExpiry:(now:number)=>void){
  const timer=window.setTimeout(()=>onExpiry(Date.now()),delay);
  return ()=>window.clearTimeout(timer);
 }
-export function CustomerJourney({id,warranty=false,terms={}}:{id:string;warranty?:boolean;terms?:{repair?:ReactNode;cleaning?:ReactNode}}){
+export function CustomerJourney({id,warranty=false,terms={},supportEmail=null}:{id:string;warranty?:boolean;terms?:{repair?:ReactNode;cleaning?:ReactNode};supportEmail?:string|null}){
  const[data,setData]=useState<Journey|null>(null);const[account,setAccount]=useState('');const[loading,setLoading]=useState(true);
  const[error,setError]=useState('');const[busy,setBusy]=useState(false);const[uncertain,setUncertain]=useState(false);
  // Manifest slots may exist before every image has uploaded. Recovery resends the original set.
@@ -119,7 +120,7 @@ export function CustomerJourney({id,warranty=false,terms={}}:{id:string;warranty
     {q.price_reason&&<div className="journey-booking-change"><h4>Why the price differs from the AI estimate</h4><p>{q.price_reason}</p></div>}
     <AftercareNote warranty={warranty&&data.request.service==='repair'}/>
     <div className="journey-booking-change"><h4>If the damage is different in person</h4><p>Your technician will explain what’s changed and ask you to approve a revised quote before any extra work starts.</p></div>
-    <dl><dt>Proposed time</dt><dd>{date(q.starts_at)}<br/>to {date(q.ends_at)}</dd><dt>Quote valid until</dt><dd>{date(q.expires_at)}</dd></dl>
+    <dl><dt>Proposed time</dt><dd>{date(q.starts_at)}<br/>to {date(q.ends_at)}<QuoteWeather forecast={q.weather}/></dd><dt>Quote valid until</dt><dd>{date(q.expires_at)}</dd></dl>
     <button className="care-entry-button journey-booking-button" disabled={busy||uncertain} onClick={()=>{if(checkCurrentQuote(q,Date.now()))setChosen(q);}}>Choose a time →</button>
    </article>;
  const hasContact=Boolean(data?.details.name&&data.details.phone);
@@ -143,6 +144,7 @@ export function CustomerJourney({id,warranty=false,terms={}}:{id:string;warranty
    </>:<div className="journey-quote-grid">{availableQuotes.map(quoteCard)}</div>}
    {availableQuotes.length>0&&data.quotes.some(q=>q.status==='issued'&&!canSelectQuote(q,quoteTime))&&<p role="status">An earlier quote has expired. You can choose a current quote or refresh for updates.</p>}
    {chosen&&<form key={chosen.id} className="journey-panel journey-choice" onSubmit={e=>{e.preventDefault();if(!checkCurrentQuote(chosen,Date.now()))return;const form=new FormData(e.currentTarget);void send('select_quote',{quote_id:chosen.id,address:form.get('address')});}}><h3>{chosen.expert_name} · {money(chosen.total_price_cents)} total, all fees included</h3><p className="journey-booking-meta">Proposed time: {date(chosen.starts_at)} to {date(chosen.ends_at)}</p><p>{chosen.scope_summary}</p><label className="care-field">Service street address<input name="address" minLength={5} maxLength={250} required autoComplete="street-address" placeholder="Street address for this appointment" disabled={busy||uncertain}/></label><p className="care-help">{data.details.suburb} {data.details.postcode}. Your selected window is a request until operations confirms availability. No payment is taken here.</p>{!hasContact&&<p className="care-entry-warning" role="status">Add your name and phone under “Service details” below first, so your technician can reach you.</p>}<button className="care-entry-button" disabled={busy||uncertain||!hasContact} type="submit">Request this appointment</button><button className="journey-text-button" disabled={busy||uncertain} onClick={()=>setChosen(null)} type="button">Back to quotes</button></form>}</section>}
+   {!refunded&&<BookingWeather role="customer" forecast={data.weather} supportEmail={supportEmail}/>}
    {selected&&<section className="journey-panel"><p className="eyebrow">YOUR SELECTED EXPERT</p><h2>{selected.expert_name}</h2><strong className="journey-price">{money(selected.total_price_cents)}</strong><p>{selected.scope_summary}</p><p>{data.details.address} {data.details.suburb} {data.details.postcode}</p>{(data.payment.status==='not_requested'||data.payment.status==='awaiting_payment')&&<p className="care-help">{data.state==='scheduled'?'Your booking is confirmed — pay below to secure it.':'No payment has been taken through Skycar.'}</p>}</section>}
    {selected?.expert_id&&<Link className="technician-profile-link" href={'/care/technicians/'+selected.expert_id+'/reviews'}>Verified reviews for {selected.expert_name}</Link>}
    {selected&&account&&(data.state==='scheduled'||data.payment.status!=='not_requested')&&<JourneyPayment id={id} account={account} payment={data.payment} confirmed={everConfirmed} totalCents={selected.total_price_cents} credit={data.credit??null} friendCodes={data.friend_codes===true} giftVouchers={data.gift_vouchers===true} onChanged={load}/>}
