@@ -5,9 +5,9 @@ import { runJourneyNotifications } from '@/server/notifications/run';
 import { dispatchJobs } from './job-dispatch.mjs';
 
 /** Sends the job out, then emails the technicians who were asked. */
-export async function sendJobToTechnicians(id: string | null = null) {
-  const summary = await dispatchJobs({ db: createSupabaseTrustedServerClient(), id });
-  try { await runJourneyNotifications(10); } catch { console.warn(JSON.stringify({ event: 'notification_dispatch_failed' })); }
+export async function sendJobToTechnicians(id: string | null = null, needs: string[] | null = null) {
+  const summary = await dispatchJobs({ db: createSupabaseTrustedServerClient(), id, needs });
+  try { await runJourneyNotifications(50); } catch { console.warn(JSON.stringify({ event: 'notification_dispatch_failed' })); }
   return summary;
 }
 

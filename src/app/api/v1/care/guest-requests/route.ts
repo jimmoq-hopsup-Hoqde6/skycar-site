@@ -5,6 +5,8 @@ import { after } from 'next/server';
 import { requestEstimate } from '@/server/quoting/estimate';
 import { saveJobEstimate } from '@/server/quoting/job-estimates.mjs';
 import { sendJobToTechnicians } from '@/server/care/job-dispatch-run';
+import { jobNeeds } from '@/domain/care/job-types.mjs';
+import { readEstimateRequest } from '@/domain/quoting/estimate';
 import { saveGuestIntake } from '@/server/care/guest-intake.mjs';
 import { guestHandler } from '@/server/care/guest-http.mjs';
 import { GuestError } from '@/domain/care/guest.mjs';
@@ -32,8 +34,13 @@ export const POST = guestHandler({
     // After the reply, so a slow quoting service never holds up the customer's confirmation.
     // The estimate comes first: technicians should find it on the job when they open it.
     after(async () => {
-      if (estimateAreas !== undefined && payload.service === 'repair') await saveJobEstimate({ db: client, requestId: receipt.id, areas: estimateAreas, requestEstimate });
-      await sendJobToTechnicians(receipt.id);
+      let needs: string[] | null = null;
+      if (estimateAreas !== undefined && payload.service === 'repair') {
+        // Worked out here, not from the estimate, so matching still works when no estimate is available.
+        try { needs = jobNeeds(readEstimateRequest({ areas: estimateAreas }).areas); } catch { /* unreadable areas: any repair technician can look */ }
+        await saveJobEstimate({ db: client, requestId: receipt.id, areas: estimateAreas, requestEstimate });
+      }
+      await sendJobToTechnicians(receipt.id, needs);
     });
     return receipt;
   },

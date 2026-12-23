@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { OPEN_WEEK, publishAvailability, tomorrowAt } from './availability-fixture.mjs';
 
-// 20261224100000_care_job_dispatch.sql: each new request goes to up to four available technicians.
+// 20261224100000_care_job_dispatch.sql: each new request goes to every technician who can do it.
 export async function verifyJobDispatch({ sql, quote, result }) {
   const q = value => `${quote(value)}::uuid`;
   const service = statement => `begin;set local role service_role;${statement};commit;`;
   const last = statement => sql(service(statement)).split('\n').filter(Boolean).at(-1) ?? '';
   const reject = (statement, code) => assert.throws(() => sql(statement), error => `${error.message}\n${error.stderr ?? ''}`.includes(code), code);
-  const dispatch = id => JSON.parse(last(`select public.care_dispatch_job(${q(id)})`));
+  const list = values => values ? `array[${values.map(quote)}]::text[]` : 'null';
+  const dispatch = (id, needs) => JSON.parse(last(`select public.care_dispatch_job(${q(id)}${needs ? `,${list(needs)}` : ''})`));
   const due = () => last("select coalesce(string_agg(d::text,','),'') from public.care_due_job_dispatches(50) d").split(',').filter(Boolean);
   const invited = id => sql(`select coalesce(string_agg(expert_id::text,',' order by expert_id),'') from public.care_technician_invitations where journey_id=${q(id)} and active`).split(',').filter(Boolean);
   const status = id => sql(`select status from public.care_job_dispatches where request_id=${q(id)}`);
@@ -16,13 +17,13 @@ export async function verifyJobDispatch({ sql, quote, result }) {
   sql('alter table auth.users add column if not exists email text');
 
   // Postcodes no other test uses, so only this test's technicians can match.
-  const [HOME, AWAY, THIN] = ['5173', '5174', '5172'];
-  const technician = (name, { postcodes = [HOME], services = ['repair'], insured = 60, hours = OPEN_WEEK, active = true, role = true, linked = true } = {}) => {
+  const [HOME, AWAY, THIN, SKILL] = ['5173', '5174', '5172', '5171'];
+  const technician = (name, { postcodes = [HOME], services = ['repair'], insured = 60, hours = OPEN_WEEK, active = true, role = true, linked = true, types = services.includes('repair') ? ['paint', 'pdr', 'wheels'] : ['cleaning'] } = {}) => {
     const user = randomUUID(), expert = randomUUID();
     sql(`insert into auth.users(id,email) values(${q(user)},${quote(`${name}@example.com`)});
       ${role || hours ? `insert into public.user_roles(user_id,role) values(${q(user)},'technician');` : ''}
-      insert into public.care_experts(id,business_name,description,services,postcodes,insurance_valid_until,active)
-        values(${q(expert)},${quote(name)},'Synthetic dispatch technician',array[${services.map(quote)}],array[${postcodes.map(quote)}],current_date+${insured},true);
+      insert into public.care_experts(id,business_name,description,services,postcodes,insurance_valid_until,active,job_types)
+        values(${q(expert)},${quote(name)},'Synthetic dispatch technician',array[${services.map(quote)}],array[${postcodes.map(quote)}],current_date+${insured},true,${list(types)});
       ${linked || hours ? `insert into public.care_technician_accounts(expert_id,user_id) values(${q(expert)},${q(user)});` : ''}`);
     if (hours) sql(publishAvailability(quote, user, hours));
     if (!role) sql(`delete from public.user_roles where user_id=${q(user)}`);
@@ -30,10 +31,10 @@ export async function verifyJobDispatch({ sql, quote, result }) {
     if (!active) sql(`update public.care_experts set active=false where id=${q(expert)}`);
     return { user, expert, email: `${name}@example.com` };
   };
-  const guest = ({ postcode = HOME, kind = 'repair', when = 'flexible' } = {}) => {
+  const guest = ({ postcode = HOME, kind = 'repair' } = {}) => {
     const id = randomUUID();
     sql(`insert into public.care_guest_requests(id,idempotency_key,fingerprint,payload) values(${q(id)},gen_random_uuid(),repeat('b',64),
-      ${quote(JSON.stringify({ name: 'Dispatch Guest', email: 'guest@example.com', phone: '0400000000', suburb: 'Synthetic', postcode, vehicle: 'Synthetic Mazda', service: kind, description: 'Synthetic bumper scratch', preferred_window: when, consent: true }))})`);
+      ${quote(JSON.stringify({ name: 'Dispatch Guest', email: 'guest@example.com', phone: '0400000000', suburb: 'Synthetic', postcode, vehicle: 'Synthetic Mazda', service: kind, description: 'Synthetic bumper scratch', preferred_window: 'flexible', consent: true }))})`);
     return id;
   };
   const command = (tech, action, id, payload = "'{}'") => service(`select public.care_technician_job_command(${q(tech.user)},gen_random_uuid(),${quote(action)},${q(id)},${payload}::jsonb)`);
@@ -41,7 +42,7 @@ export async function verifyJobDispatch({ sql, quote, result }) {
   // ---- Access: no browser role can read, run or trigger any of it. ----
   for (const role of ['anon', 'authenticated']) {
     assert.equal(sql(`select has_table_privilege('${role}','public.care_job_dispatches','select')`), 'f');
-    for (const fn of ['care_dispatch_job(uuid)', 'care_due_job_dispatches(integer)', 'care_expert_has_open_day(uuid,date,date)', 'care_queue_job_dispatch()', 'care_requeue_job_dispatch()'])
+    for (const fn of ['care_dispatch_job(uuid,text[])', 'care_set_exclusive_member(uuid,uuid,boolean)', 'care_technician_job_types(uuid,text[])', 'care_can_do_job(text[],text,text[])', 'care_due_job_dispatches(integer)', 'care_expert_has_open_day(uuid,date,date)', 'care_queue_job_dispatch()', 'care_requeue_job_dispatch()'])
       assert.equal(sql(`select has_function_privilege('${role}','public.${fn}','execute')`), 'f', `${role} ${fn}`);
   }
   reject(`select public.care_dispatch_job(gen_random_uuid())`, 'FORBIDDEN');
@@ -49,6 +50,7 @@ export async function verifyJobDispatch({ sql, quote, result }) {
   // ---- Only technicians who could really take the job are asked. ----
   const good = [1, 2, 3, 4, 5, 6].map(n => technician(`dispatch-good-${n}`));
   const goodIds = good.map(t => t.expert);
+  technician('dispatch-unconfirmed', { types: null });
   technician('dispatch-elsewhere', { postcodes: ['5000'] });
   technician('dispatch-cleaner', { services: ['cleaning'] });
   technician('dispatch-uninsured', { insured: -1 });
@@ -62,71 +64,65 @@ export async function verifyJobDispatch({ sql, quote, result }) {
 
   const first = guest();
   assert.equal(status(first), 'pending', 'queued with the request');
-  assert.deepEqual(dispatch(first), { status: 'sent', asked: 4, added: 4 });
+  assert.deepEqual(dispatch(first), { status: 'sent', asked: 6, added: 6 });
   const round1 = invited(first);
-  assert.ok(round1.every(id => goodIds.includes(id)));
-  assert.deepEqual(dispatch(first), { status: 'sent', asked: 4, added: 0 }, 'a second run asks nobody new');
-  assert.equal(sql(`select count(*) from public.audit_events where action='care.auto_invite_technician' and metadata->>'journey_id'=${quote(first)}`), '4');
+  assert.deepEqual(round1, [...goodIds].sort(), 'everyone who fits, and nobody else');
+  assert.deepEqual(dispatch(first), { status: 'sent', asked: 6, added: 0 }, 'a second run asks nobody new');
+  assert.equal(sql(`select count(*) from public.audit_events where action='care.auto_invite_technician' and metadata->>'journey_id'=${quote(first)}`), '6');
 
   // The invited technician sees it through the existing inbox; others do not.
   const byId = Object.fromEntries(good.map(t => [t.expert, t]));
   const read = tech => service(`select public.care_technician_read(${q(tech.user)},${q(first)})`);
   assert.equal(JSON.parse(sql(read(byId[round1[0]]))).job.access, 'invited');
-  reject(read(good.find(t => !round1.includes(t.expert))), 'NOT_FOUND');
+  reject(read(technician('dispatch-late', { postcodes: ['5170'] })), 'NOT_FOUND');
 
   // ---- Emails: one each, to the technician and never the customer. ----
   assert.deepEqual(emails(first).map(e => [e.kind, e.email]).sort(), round1.map(id => ['job_invited', byId[id].email]).sort());
   assert.deepEqual(emails(first), []);
 
-  // ---- Fair share: the two left out come first next time. ----
+  // ---- Declines: never asked again, and an invitation withdrawn before its email went out is not emailed. ----
   const second = guest();
   dispatch(second);
-  const left = goodIds.filter(id => !round1.includes(id));
-  assert.ok(left.every(id => invited(second).includes(id)));
+  for (const id of round1.slice(0, 4)) sql(command(byId[id], 'decline', second));
+  assert.equal(status(second), 'pending');
+  assert.deepEqual(dispatch(second), { status: 'short', asked: 2, added: 0 });
+  assert.deepEqual(emails(second).map(e => e.email).filter(Boolean).sort(), round1.slice(4).map(id => byId[id].email).sort());
 
-  // ---- Declines: three is still enough; below that the gap is filled, never by someone who declined. ----
-  sql(command(byId[round1[0]], 'decline', first));
-  assert.equal(status(first), 'pending');
-  assert.deepEqual(dispatch(first), { status: 'sent', asked: 3, added: 0 });
-  sql(command(byId[round1[1]], 'decline', first));
-  assert.deepEqual(dispatch(first), { status: 'sent', asked: 4, added: 2 });
-  assert.ok(!invited(first).includes(round1[0]) && !invited(first).includes(round1[1]));
-  assert.equal(invited(first).length, 4);
+  // ---- Job types: only technicians who said they do this kind of work. ----
+  const painter = technician('dispatch-painter', { postcodes: [SKILL], types: ['paint'] });
+  const dentist = technician('dispatch-pdr', { postcodes: [SKILL], types: ['pdr'] });
+  const both = technician('dispatch-both', { postcodes: [SKILL], types: ['paint', 'pdr'] });
+  const rims = technician('dispatch-rims', { postcodes: [SKILL], types: ['wheels'] });
+  const askedFor = needs => { const id = guest({ postcode: SKILL }); dispatch(id, needs); return invited(id); };
+  const ids = (...who) => who.map(t => t.expert).sort();
+  assert.deepEqual(askedFor(['pdr']), ids(dentist, both));
+  assert.deepEqual(askedFor(['paint']), ids(painter, both));
+  assert.deepEqual(askedFor(['dent']), ids(painter, dentist, both));
+  assert.deepEqual(askedFor(['paint', 'pdr']), ids(both), 'one technician does the whole job');
+  assert.deepEqual(askedFor(['wheels']), ids(rims));
+  assert.deepEqual(askedFor(), ids(painter, dentist, both, rims), 'without selected damage, any repair technician can look');
 
-  // An invitation withdrawn before its email went out is not emailed.
-  const gone = invited(first).find(id => left.includes(id));
-  sql(command(byId[gone], 'decline', first));
-  assert.equal(emails(first).find(e => e.email !== null && e.email === byId[gone].email), undefined);
+  const jobTypes = (tech, types) => JSON.parse(last(`select public.care_technician_job_types(${q(tech.user)}${types ? `,${list(types)}` : ''})`));
+  const waiting = guest({ postcode: SKILL });
+  assert.equal(dispatch(waiting, ['paint', 'wheels']).asked, 0);
+  assert.deepEqual(jobTypes(rims), { services: ['repair'], job_types: ['wheels'] });
+  assert.deepEqual(jobTypes(rims, ['wheels', 'paint']), { services: ['repair'], job_types: ['paint', 'wheels'] });
+  assert.deepEqual(dispatch(waiting), { status: 'short', asked: 1, added: 1 }, 'the needs are remembered for later tries');
+  assert.deepEqual(invited(waiting), ids(rims));
+  for (const bad of [['cleaning'], ['paint', 'paint'], ['welding']]) reject(service(`select public.care_technician_job_types(${q(rims.user)},${list(bad)})`), 'VALIDATION_FAILED');
+  reject(service(`select public.care_technician_job_types(${q(rims.user)},'{}'::text[])`), 'VALIDATION_FAILED');
+  reject(service(`select public.care_technician_job_types(gen_random_uuid())`), 'FORBIDDEN');
 
-  // ---- No reply within a day: the next technician is asked, and the quiet ones can still quote. ----
-  const quiet = guest();
-  dispatch(quiet);
-  const silent = invited(quiet);
-  const age = (id, experts, hours) => sql(`update public.care_technician_invitations set updated_at=clock_timestamp()-interval '${hours} hours' where journey_id=${q(id)} and expert_id in (${experts.map(q)})`);
-  const lastRun = (id, hours) => sql(`update public.care_job_dispatches set last_run_at=clock_timestamp()-interval '${hours} hours' where request_id=${q(id)}`);
-  const price = `jsonb_build_object('scope_summary','Repair the bumper scratch','total_price_cents',45000,'expires_at',to_jsonb(${tomorrowAt(8)}),'starts_at',to_jsonb(${tomorrowAt(9)}),'ends_at',to_jsonb(${tomorrowAt(12)}))`;
-  sql(command(byId[silent[0]], 'quote', quiet, price));
-  age(quiet, silent, 23); lastRun(quiet, 23);
-  assert.ok(!due().includes(quiet), 'they have a full day');
-  assert.equal(dispatch(quiet).added, 0);
-  age(quiet, silent, 25); lastRun(quiet, 25);
-  assert.ok(due().includes(quiet));
-  assert.deepEqual(dispatch(quiet), { status: 'sent', asked: 3, added: 2 }, 'the one who quoted counts; both remaining technicians are asked');
-  assert.ok(!due().includes(quiet), 'not again until something else changes');
-  assert.equal(invited(quiet).length, 6);
-  sql(command(byId[silent[1]], 'quote', quiet, price));
-  sql(`update public.care_reviewed_quotes set expires_at=clock_timestamp()-interval '1 minute' where journey_id=${q(quiet)} and expert_id=${q(silent[0])}`);
-  lastRun(quiet, 1);
-  assert.ok(due().includes(quiet), 'an expired quote leaves a gap too');
-
-  // ---- Preferred time: someone open this week comes before someone who isn't. ----
-  const later = closedDays.slice(0, 6);
-  const busyNow = technician('dispatch-busy-now', { postcodes: [AWAY], hours: JSON.stringify({ ...JSON.parse(OPEN_WEEK), exceptions: later }) });
-  const openNow = [1, 2, 3, 4].map(n => technician(`dispatch-open-${n}`, { postcodes: [AWAY] }));
-  const urgent = guest({ postcode: AWAY, when: 'one_to_two_business_days' });
-  dispatch(urgent);
-  assert.deepEqual(invited(urgent), openNow.map(t => t.expert).sort());
-  assert.ok(!invited(urgent).includes(busyNow.expert));
+  // ---- Exclusive members: only staff can set it. ----
+  const admin = randomUUID();
+  sql(`insert into auth.users(id) values(${q(admin)});insert into public.user_roles(user_id,role) values(${q(admin)},'admin')`);
+  const member = (actor, value) => service(`select public.care_set_exclusive_member(${q(actor)},${q(both.expert)},${value})`);
+  sql(member(admin, true)); sql(member(admin, true));
+  assert.equal(sql(`select exclusive_member from public.care_experts where id=${q(both.expert)}`), 't');
+  assert.equal(sql(`select count(*) from public.audit_events where action='care.set_exclusive_member' and resource_id=${quote(both.expert)}`), '1');
+  sql(member(admin, false));
+  reject(member(both.user, true), 'FORBIDDEN');
+  reject(service(`select public.care_set_exclusive_member(${q(admin)},gen_random_uuid(),true)`), 'NOT_FOUND');
 
   // ---- Too few: kept waiting, retried by the sweep, filled when someone becomes available. ----
   const thin = guest({ postcode: THIN });
@@ -150,11 +146,11 @@ export async function verifyJobDispatch({ sql, quote, result }) {
   assert.equal(dispatch(old).status, 'not_queued');
   assert.deepEqual(invited(old), []);
 
-  // ---- Two runs at once ask each technician once and stop at four. ----
+  // ---- Two runs at once ask each technician once. ----
   const race = guest();
   const runs = await Promise.all([1, 2, 3].map(() => result(service(`select public.care_dispatch_job(${q(race)})`))));
   assert.ok(runs.every(r => !r.error), JSON.stringify(runs.map(r => r.output)));
-  assert.equal(invited(race).length, 4);
+  assert.equal(invited(race).length, 6);
 
   // ---- Signed-in customer: sent with the checked postcode; name and phone needed before booking. ----
   const customer = randomUUID(), vehicle = randomUUID(), account = randomUUID();
@@ -163,7 +159,7 @@ export async function verifyJobDispatch({ sql, quote, result }) {
     insert into public.vehicles(id,owner_id,make,model,year) values(${q(vehicle)},${q(customer)},'Kia','Dispatch',2021);
     insert into public.care_requests(id,customer_id,vehicle_id,service,description,preferred_window,next_update_at,escalation_minutes,service_postcode,service_postcode_source)
       values(${q(account)},${q(customer)},${q(vehicle)},'repair','Synthetic account scratch','flexible',clock_timestamp()+interval '1 hour',30,${quote(HOME)},'submit')`);
-  assert.equal(dispatch(account).added, 4);
+  assert.equal(dispatch(account).added, 6);
   const winner = byId[invited(account)[0]];
   sql(command(winner, 'quote', account, `jsonb_build_object('scope_summary','Repair the bumper scratch','total_price_cents',45000,'expires_at',to_jsonb(${tomorrowAt(8)}),'starts_at',to_jsonb(${tomorrowAt(9)}),'ends_at',to_jsonb(${tomorrowAt(12)}))`));
   const proposal = sql(`select id from public.care_reviewed_quotes where journey_id=${q(account)} and status='issued'`);
@@ -178,7 +174,9 @@ export async function verifyJobDispatch({ sql, quote, result }) {
   // ---- A new postcode sends the job to technicians who cover it. ----
   const moved = guest(), movedKey = sql(`select idempotency_key from public.care_guest_requests where id=${q(moved)}`);
   dispatch(moved);
+  const covering = [1, 2, 3, 4].map(n => technician(`dispatch-away-${n}`, { postcodes: [AWAY] }));
   sql(service(`select public.care_journey_command('update_details',${q(moved)},null,${q(movedKey)},gen_random_uuid(),${quote(JSON.stringify({ name: 'Dispatch Guest', phone: '0400000000', suburb: 'Synthetic', postcode: AWAY }))}::jsonb)`));
   assert.equal(status(moved), 'pending');
   assert.deepEqual(dispatch(moved), { status: 'sent', asked: 4, added: 4 });
+  assert.ok(covering.every(t => invited(moved).includes(t.expert)));
 }

@@ -1,6 +1,6 @@
 # Sending jobs to technicians
 
-When a customer sends a request, Skycar asks up to four available technicians to quote. Staff no longer
+When a customer sends a request, Skycar asks every technician who can do it to quote. Staff no longer
 invite them one at a time, but still can.
 
 ## Who is asked
@@ -8,29 +8,50 @@ invite them one at a time, but still can.
 A technician is asked only if all of these are true:
 
 - they do that service, in that postcode
+- they have confirmed the kinds of job they can do, and this job is one of them
 - their insurance is current and their login is linked and active
 - they have published open hours in the next two weeks
 - they haven't already been asked for this job
 
-If more than four fit, the order is: open when the customer asked for, then fewest jobs waiting, then
-longest since their last new job.
+### Kinds of job
+
+Technicians tick these on their job inbox, and can change them at any time. Until they confirm, nothing is sent
+to them automatically.
+
+| Kind | Asked for |
+| --- | --- |
+| Scratch and paint repair | scratches; dents, except on the bonnet and roof |
+| Paintless dent repair (PDR) | dents, including the bonnet and roof |
+| Wheel rim repair | wheel rims |
+| Car cleaning | cleaning requests |
+
+One technician does the whole job, so they need every kind it calls for. This uses the parts the customer
+selected on the quote screen. A repair request without any goes to every repair technician in the area. Staff can
+still invite anyone by hand.
+
+## What the customer sees
+
+Every quote is shown. Up to three from exclusive members come first as "Preferred technicians", lowest price
+first. The rest are under "Further technicians". If no member has quoted, all quotes are in one list.
+
+Staff switch membership on or off in the expert registry on the operations page. It never changes who is sent a
+job.
 
 ## What happens next
 
 - Each technician gets one email with a link to the job (see [NOTIFICATIONS.md](NOTIFICATIONS.md)), and
   the job shows in their list either way.
-- If declines leave fewer than three technicians, the next available ones are asked, back up to four.
-- A technician who hasn't replied within a day no longer counts towards the three, so the next one is asked.
-  They can still quote late.
-- If fewer than three are available, the job stays in line and Skycar tries again every half hour for two
-  weeks. The staff page says so on the job.
+- If fewer than three technicians are left, the job stays in line and Skycar tries again every half hour for
+  two weeks, so technicians who become available are added. The staff page says so on the job.
+- Someone who declined is never asked again for that job.
 - A new postcode sends the job to technicians who cover it.
 - It stops once the customer picks a quote or cancels.
 - A signed-in customer must save a name and phone number before booking.
 
 ## Running it
 
-Applied by `20261224100000_care_job_dispatch.sql`. Requests made before it are never sent out.
+Applied by `20261224100000_care_job_dispatch.sql`. Requests made before it are never sent out. Existing
+technicians must confirm their kinds of job once before they are sent anything.
 
 Waiting jobs are tried again whenever another job is sent, declined or updated. For a quiet site, also call
 `GET /api/internal/notifications/dispatch` on a schedule (header `Authorization: Bearer $CRON_SECRET`).

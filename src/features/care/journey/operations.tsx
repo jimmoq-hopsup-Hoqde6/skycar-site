@@ -3,13 +3,14 @@ import Link from 'next/link';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {DamagePhotos} from '../damage-photos';
 import {PrivateJourneyPhoto} from './private-photo';
+import {JOB_TYPES} from '@/domain/care/job-types.mjs';
 import {api,date,events,JourneyApiError,money,readJourney,states,type Journey,type JourneyPayment,type JourneyPayout} from './types';
 import '../request-form.css';
 import '../guest-request-form.css';
 import './journey.css';
 
 type QueueItem={id:string;kind:'guest'|'account';service:'repair'|'cleaning';description:string;created_at:string;state:string};
-type Expert={id:string;business_name:string;description:string;services:string[];postcodes:string[];insurance_valid_until:string;active:boolean;technician_account_linked?:boolean};
+type Expert={id:string;business_name:string;description:string;services:string[];postcodes:string[];insurance_valid_until:string;active:boolean;technician_account_linked?:boolean;exclusive_member?:boolean;job_types?:string[]|null};
 type Operations={queue:QueueItem[];experts:Expert[];integrations:{assessment:string;payments:string;notifications:string}};
 type Attempt={key:string;account:string;url:string;body?:string;files?:File[];refundCheck?:boolean};
 const refundNotices:Record<string,string>={held:'No refund is in progress. The payment is still held.',refunding:'Stripe hasn’t confirmed the refund yet.',refunded:'Stripe has confirmed the refund.'};
@@ -21,8 +22,8 @@ function readOperations(value:unknown):Operations{
 }
 function dispatchNote(status:NonNullable<Journey['job_dispatch']>,asked:number){
  if(status==='closed')return null;
- if(status==='pending')return 'Skycar is about to send this job to available technicians.';
- if(status==='sent')return `Sent automatically to available technicians. ${asked} can quote now. If too many decline or don’t reply within a day, Skycar asks the next one.`;
+ if(status==='pending')return 'Skycar is about to send this job to every available technician who covers it.';
+ if(status==='sent')return `Sent automatically to every available technician who covers this job. ${asked} can quote now.`;
  return `Only ${asked} available technician${asked===1?'':'s'} found so far. Skycar keeps looking for two weeks. You can also invite someone below.`;
 }
 function localInstant(value:FormDataEntryValue|null){const parsed=new Date(String(value));if(!Number.isFinite(parsed.getTime()))throw new Error('Enter a valid date and time.');return parsed.toISOString();}
@@ -72,7 +73,7 @@ export function CareOperations(){
   }
   finally{locked.current=false;setBusy(false);if(attempt.current)setUncertain(true);}
  }
- const command=(action:string,payload:unknown,id=selected)=>run('/api/v1/operations/care',{action,...(['create_expert','bind_technician'].includes(action)?{}:{id}),payload});
+ const command=(action:string,payload:unknown,id=selected)=>run('/api/v1/operations/care',{action,...(['create_expert','bind_technician','set_exclusive_member'].includes(action)?{}:{id}),payload});
  const state=data?states[data.state]:null;const selectedQuote=data?.quotes.find(q=>q.id===data.selected_quote_id);
  return <main className="journey-shell">
   <nav className="journey-nav"><Link className="care-entry-wordmark" href="/">skycar<span>●</span></Link><Link href="/garage/jobs">Customer view ↗</Link></nav>
@@ -83,7 +84,7 @@ export function CareOperations(){
   {!list&&!loading&&account&&<button className="journey-text-button" onClick={()=>void load()}>Reload operations</button>}
   {list&&<>
    <section className="operations-integrations" aria-label="Integration status"><strong>Current test-version boundaries</strong><span>{list.integrations.assessment}</span><span>{list.integrations.payments}</span><span>{list.integrations.notifications}</span></section>
-   <details key={account} className="journey-panel operations-registry"><summary>Expert registry ({list.experts.length})</summary><div className="operations-experts">{list.experts.map(expert=><div key={expert.id}><strong>{expert.business_name}</strong><span>{expert.services.join(' + ')} · {expert.postcodes.join(', ')} · insurance to {expert.insurance_valid_until}{expert.active?'':' · inactive'}</span><p>{expert.description}</p></div>)}</div>
+   <details key={account} className="journey-panel operations-registry"><summary>Expert registry ({list.experts.length})</summary><div className="operations-experts">{list.experts.map(expert=><div key={expert.id}><strong>{expert.business_name}</strong><span>{expert.services.join(' + ')} · {expert.postcodes.join(', ')} · insurance to {expert.insurance_valid_until}{expert.active?'':' · inactive'}</span><p>{expert.description}</p>{expert.exclusive_member&&<p><strong>Exclusive member</strong> · can be shown as a preferred technician</p>}<p>{expert.job_types?`Does: ${JOB_TYPES.filter(type=>expert.job_types!.includes(type.id)).map(type=>type.name).join(', ')}`:'Hasn’t confirmed which jobs they can do, so none are sent automatically.'}</p><button type="button" className="journey-text-button" disabled={busy||uncertain} aria-label={`${expert.exclusive_member?'Remove':'Give'} exclusive membership: ${expert.business_name}`} onClick={()=>void command('set_exclusive_member',{expert_id:expert.id,member:!expert.exclusive_member})}>{expert.exclusive_member?'Remove membership':'Make exclusive member'}</button></div>)}</div>
     <form onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);const services=form.getAll('services');if(!services.length){setError('Choose at least one service for this expert.');return;}void command('create_expert',{business_name:form.get('business_name'),description:form.get('description'),services,postcodes:String(form.get('postcodes')).split(',').map(v=>v.trim()).filter(Boolean),insurance_valid_until:form.get('insurance_valid_until')},'');}}><h3>Add verified expert</h3><div className="operations-form-grid"><label className="care-field">Business name<input name="business_name" minLength={2} maxLength={120} required disabled={busy||uncertain}/></label><label className="care-field">Insurance valid until<input name="insurance_valid_until" type="date" required disabled={busy||uncertain}/></label></div><label className="care-field">Description<textarea name="description" minLength={10} maxLength={1000} required disabled={busy||uncertain}/></label><fieldset className="operations-checks" disabled={busy||uncertain}><legend>Services</legend><label><input name="services" type="checkbox" value="repair"/> Repair</label><label><input name="services" type="checkbox" value="cleaning"/> Cleaning</label></fieldset><label className="care-field">Service postcodes<input name="postcodes" required placeholder="5000, 5001" disabled={busy||uncertain}/></label><button className="care-entry-button" type="submit" disabled={busy||uncertain}>Add expert</button></form>
     <form onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);void command('bind_technician',{expert_id:form.get('expert_id'),user_id:form.get('user_id')});}}><h3>Link an authorised technician</h3><p>Verify the account belongs to this expert first. Linking grants no administrator or technician role.</p><label className="care-field">Expert to link<select name="expert_id" required disabled={busy||uncertain}><option value="">Choose expert</option>{list.experts.filter(expert=>expert.active&&!expert.technician_account_linked).map(expert=><option key={expert.id} value={expert.id}>{expert.business_name}</option>)}</select></label><label className="care-field">Authorised technician account ID<input name="user_id" required pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" disabled={busy||uncertain}/></label><label><input type="checkbox" required disabled={busy||uncertain}/> I verified this account and its authority to represent the expert.</label><button className="care-entry-button" disabled={busy||uncertain} type="submit">Link technician account</button></form>
    </details>

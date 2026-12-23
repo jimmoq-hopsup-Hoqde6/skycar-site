@@ -30,12 +30,15 @@ export async function GET(request:Request){return journeyBoundary(async()=>{
  const queue=[...(accounts.data||[]).map(r=>({...r,kind:'account',state:states.get(r.id)||'review'})),...(guests.data||[]).map(r=>({id:r.id,service:r.payload.service,description:r.payload.description,created_at:r.created_at,kind:'guest',state:states.get(r.id)||'review'}))].sort((a,b)=>b.created_at.localeCompare(a.created_at));
  const links=await db.from('care_technician_accounts').select('expert_id').eq('active',true);
  if(links.error)throw new JourneyError('UNAVAILABLE');
+ // Read apart from the list above, so the page still opens before the membership update is applied.
+ const memberships=await db.from('care_experts').select('id,exclusive_member,job_types').limit(200);
+ const members=new Map((memberships.data??[]).map(row=>[row.id,row]));
  const linked=new Set(links.data.map(link=>link.expert_id));
- return journeyJson({queue,experts:experts.data?.map(expert=>({...expert,technician_account_linked:linked.has(expert.id)})),integrations:{assessment:'Manual expert review — Ravin API not connected',payments:'Stripe checkout (test mode) — customers pay after confirmation; Skycar holds the money',notifications:'In-app updates only'}},200,actor);
+ return journeyJson({queue,experts:experts.data?.map(expert=>({...expert,technician_account_linked:linked.has(expert.id),exclusive_member:members.get(expert.id)?.exclusive_member===true,job_types:members.get(expert.id)?.job_types??null})),integrations:{assessment:'Manual expert review — Ravin API not connected',payments:'Stripe checkout (test mode) — customers pay after confirmation; Skycar holds the money',notifications:'In-app updates only'}},200,actor);
 });}
 export async function POST(request:Request){return journeyBoundary(async()=>{
  const {db,actor}=await operationsAccess();const body=await commandBody(request);const action=String(body.action);
- if(Object.keys(body).some(k=>!['action','id','payload'].includes(k))||!['create_expert','publish_quote','confirm','start','complete','cancel','bind_technician','invite_technician','revoke_technician_invitation','release_payout','refund_payment','check_refund'].includes(action))throw new JourneyError('VALIDATION_FAILED');
+ if(Object.keys(body).some(k=>!['action','id','payload'].includes(k))||!['create_expert','publish_quote','confirm','start','complete','cancel','bind_technician','invite_technician','revoke_technician_invitation','set_exclusive_member','release_payout','refund_payment','check_refund'].includes(action))throw new JourneyError('VALIDATION_FAILED');
  const key=identifier(request.headers.get('idempotency-key'));
  if(['bind_technician','invite_technician','revoke_technician_invitation'].includes(action)){
   if(action==='bind_technician'&&Object.hasOwn(body,'id'))throw new JourneyError('VALIDATION_FAILED');
@@ -43,6 +46,13 @@ export async function POST(request:Request){return journeyBoundary(async()=>{
   if(result.error)throw new JourneyError(result.error.code==='P0001'?result.error.message:'UNAVAILABLE');
   if(action==='invite_technician')kickJourneyNotifications();
   if(action==='revoke_technician_invitation')kickJobDispatch(identifier(body.id));
+  return journeyJson(result.data,200,actor);
+ }
+ if(action==='set_exclusive_member'){
+  const p=body.payload as {expert_id?:unknown;member?:unknown}|null;
+  if(Object.hasOwn(body,'id')||!p||typeof p!=='object'||Array.isArray(p)||Object.keys(p).some(k=>!['expert_id','member'].includes(k))||typeof p.member!=='boolean')throw new JourneyError('VALIDATION_FAILED');
+  const result=await db.rpc('care_set_exclusive_member',{p_actor:actor,p_expert:identifier(p.expert_id),p_member:p.member});
+  if(result.error)throw new JourneyError(result.error.code==='P0001'?result.error.message:'UNAVAILABLE');
   return journeyJson(result.data,200,actor);
  }
  if(action==='create_expert'){

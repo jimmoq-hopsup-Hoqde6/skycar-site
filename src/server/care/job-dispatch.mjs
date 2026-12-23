@@ -4,18 +4,19 @@ const log = (event, fields = {}) => console.error(JSON.stringify({ event, ...fie
 /**
  * Runs one request (when given), then any that are waiting for another try. Never throws: the customer's
  * request is already saved, and a failed run is picked up again later.
- * @param {{ db: any, id?: string | null, limit?: number }} options
+ * `needs` is what the selected damage calls for (see jobNeeds), when the customer selected any.
+ * @param {{ db: any, id?: string | null, needs?: string[] | null, limit?: number }} options
  */
-export async function dispatchJobs({ db, id = null, limit = 5 }) {
+export async function dispatchJobs({ db, id = null, needs = null, limit = 5 }) {
   const summary = { ran: 0, invited: 0, failed: 0 };
-  const run = async requestId => {
+  const run = async (requestId, args = {}) => {
     try {
-      const { data, error } = await db.rpc('care_dispatch_job', { p_id: requestId });
+      const { data, error } = await db.rpc('care_dispatch_job', { p_id: requestId, ...args });
       if (error || !data) throw new Error('DISPATCH_FAILED');
       summary.ran++; summary.invited += data.added;
     } catch { summary.failed++; log('job_dispatch_failed', { id: requestId }); }
   };
-  if (id) await run(id);
+  if (id) await run(id, needs ? { p_needs: needs } : {});
   try {
     const { data, error } = await db.rpc('care_due_job_dispatches', { p_limit: limit });
     if (error || !Array.isArray(data)) throw new Error('DUE_FAILED');

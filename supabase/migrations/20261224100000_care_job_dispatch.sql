@@ -1,6 +1,6 @@
 begin;
 
--- Sends each new request to up to four available technicians, so staff no longer invite them one at
+-- Sends each new request to every technician who can take it, so staff no longer invite them one at
 -- a time (docs/JOB_DISPATCH.md). Forward-only: no earlier function except the email claim is replaced.
 --
 -- 1. care_job_dispatches: one row per request made after this migration, written with the request.
@@ -9,16 +9,20 @@ begin;
 --    every existing access, quote, decline and revoke rule applies unchanged.
 -- 3. care_due_job_dispatches(): requests still waiting for technicians, for the retry sweep.
 -- 4. One email per invited technician, through the existing outbox.
+-- 5. care_experts.exclusive_member, set by staff: up to three members' quotes are shown to the customer first.
+--    It never changes who is sent a job.
+-- 6. care_experts.job_types, set by the technician: the kinds of job they can do. Empty until they confirm,
+--    and nothing is sent to them until then.
 
 create table public.care_job_dispatches (
   request_id uuid primary key,
-  -- pending: to be run. sent: enough technicians asked. short: too few available, tried again later.
+  -- pending: to be run. sent: at least three technicians asked. short: fewer, so tried again later.
   -- closed: the customer has chosen a quote or the request is cancelled.
   status text not null default 'pending' check (status in ('pending','sent','short','closed')),
   created_at timestamptz not null default clock_timestamp(),
   last_run_at timestamptz
 );
-create index care_job_dispatches_due_idx on public.care_job_dispatches(created_at) where status <> 'closed';
+create index care_job_dispatches_due_idx on public.care_job_dispatches(created_at) where status in ('pending','short');
 alter table public.care_job_dispatches enable row level security;
 revoke all on public.care_job_dispatches from public, anon, authenticated, service_role;
 grant select, update on public.care_job_dispatches to service_role;
@@ -63,18 +67,59 @@ language sql stable security invoker set search_path = '' as $$
     end);
 $$;
 
--- Invites technicians for one request, up to four at a time. Safe to call again: it only fills gaps, never
--- asks the same technician twice, and does nothing once the customer has chosen. A technician who hasn't
--- replied after a day keeps the job in their list, but no longer counts, so the next one is asked.
-create function public.care_dispatch_job(p_id uuid) returns jsonb
+-- The kinds of job a technician can do. "dent" is a need that either paint or paintless repair covers.
+alter table public.care_experts add column job_types text[]
+  check (cardinality(job_types) > 0 and job_types <@ array['paint','pdr','wheels','cleaning']::text[] and array_position(job_types, null) is null);
+alter table public.care_job_dispatches add column needs text[]
+  check (needs <@ array['paint','pdr','wheels','dent']::text[] and array_position(needs, null) is null);
+
+-- One technician does the whole job, so they must cover every need. Without known needs, any repair kind fits.
+create function public.care_can_do_job(p_types text[], p_service text, p_needs text[]) returns boolean
+language sql immutable security invoker set search_path = '' as $$
+  select coalesce(case when p_service = 'cleaning' then 'cleaning' = any(p_types)
+    else p_types && array['paint','pdr','wheels'] and not exists (
+      select 1 from unnest(p_needs) need
+      where not (need = any(p_types) or (need = 'dent' and p_types && array['paint','pdr']))) end, false);
+$$;
+
+-- A technician reads (p_types null) or sets their own kinds, within the services staff approved.
+create function public.care_technician_job_types(p_actor uuid, p_types text[] default null) returns jsonb
+language plpgsql security invoker set search_path = '' as $$
+declare expert public.care_experts; chosen text[];
+begin
+  if current_user <> 'service_role' or p_actor is null or not exists (select 1 from public.user_roles where user_id = p_actor and role = 'technician') then
+    raise exception using errcode = 'P0001', message = 'FORBIDDEN';
+  end if;
+  select e.* into expert from public.care_experts e join public.care_technician_accounts a on a.expert_id = e.id
+    where a.user_id = p_actor and a.active and e.active for no key update of e;
+  if not found then raise exception using errcode = 'P0001', message = 'FORBIDDEN'; end if;
+  if p_types is not null then
+    select array_agg(distinct kind order by kind) into chosen from unnest(p_types) kind;
+    if chosen is null or array_position(chosen, null) is not null or cardinality(chosen) <> cardinality(p_types) or exists (
+      select 1 from unnest(chosen) kind where kind not in ('paint','pdr','wheels','cleaning')
+        or not (case when kind = 'cleaning' then 'cleaning' else 'repair' end) = any(expert.services)) then
+      raise exception using errcode = 'P0001', message = 'VALIDATION_FAILED';
+    end if;
+    if chosen is distinct from expert.job_types then
+      update public.care_experts set job_types = chosen where id = expert.id;
+      insert into public.audit_events(actor_user_id, action, resource_type, resource_id, metadata)
+        values (p_actor, 'care.set_job_types', 'care_expert', expert.id::text, jsonb_build_object('job_types', chosen));
+      expert.job_types := chosen;
+    end if;
+  end if;
+  return jsonb_build_object('services', expert.services, 'job_types', expert.job_types);
+end $$;
+
+-- Invites every technician who can take the job. Safe to call again: it only adds technicians who have since
+-- become available, never asks the same one twice, and does nothing once the customer has chosen.
+create function public.care_dispatch_job(p_id uuid, p_needs text[] default null) returns jsonb
 language plpgsql security invoker set search_path = '' as $$
 declare
-  most constant integer := 4;
   enough constant integer := 3;
-  customer uuid; vehicle uuid; service text; preference text; postcode text; guest jsonb;
+  customer uuid; vehicle uuid; service text; postcode text; guest jsonb;
   journey public.care_journeys;
   today date := (clock_timestamp() at time zone 'Australia/Adelaide')::date;
-  asked integer := 0; added integer := 0; outcome text; target record;
+  job_needs text[]; asked integer := 0; added integer := 0; outcome text; target record;
 begin
   if current_user <> 'service_role' then raise exception using errcode = 'P0001', message = 'FORBIDDEN'; end if;
   if p_id is null then raise exception using errcode = 'P0001', message = 'VALIDATION_FAILED'; end if;
@@ -83,7 +128,7 @@ begin
   end if;
 
   -- Shared lock order: vehicle, request, journey, then the dispatch row and invitations.
-  select r.customer_id, r.vehicle_id, r.service, r.preferred_window into customer, vehicle, service, preference
+  select r.customer_id, r.vehicle_id, r.service into customer, vehicle, service
     from public.care_requests r where r.id = p_id;
   if found then
     perform 1 from public.vehicles where id = vehicle and owner_id = customer and archived_at is null for update;
@@ -95,63 +140,51 @@ begin
   else
     select payload into guest from public.care_guest_requests where id = p_id;
     if not found then raise exception using errcode = 'P0001', message = 'NOT_FOUND'; end if;
-    service := guest->>'service'; preference := guest->>'preferred_window';
+    service := guest->>'service';
   end if;
   insert into public.care_journeys(id, account_request_id, guest_request_id, customer_details)
     values (p_id, case when customer is not null then p_id end, case when customer is null then p_id end,
       case when customer is null then jsonb_build_object('name', guest->>'name', 'phone', guest->>'phone', 'suburb', guest->>'suburb', 'postcode', guest->>'postcode')
         when postcode is not null then jsonb_build_object('postcode', postcode) else '{}'::jsonb end)
-    on conflict (id) do nothing;
+    on conflict do nothing; -- by any key: two runs can start at once
   select * into journey from public.care_journeys where id = p_id for update;
+
+  -- What the customer selected is kept the first time, for later tries.
+  update public.care_job_dispatches set needs = coalesce(needs, p_needs) where request_id = p_id returning needs into job_needs;
 
   if journey.state not in ('review','quotes_ready') or journey.expert_id is not null then
     outcome := 'closed';
   else
-    -- Counts technicians with a current quote, or asked in the last day. They must still be able to see the
-    -- job: a changed postcode can leave old invitations behind.
+    -- The rules for a manual invitation, plus: the technician said they do this kind of job, and has
+    -- published hours in the next two weeks (without them they cannot offer a time).
+    for target in
+      select e.id from public.care_experts e
+      join public.care_technician_accounts a on a.expert_id = e.id and a.active
+      join public.user_roles r on r.user_id = a.user_id and r.role = 'technician'
+      where e.active and service = any(e.services) and (journey.customer_details->>'postcode') = any(e.postcodes)
+        and e.insurance_valid_until >= today and a.user_id is distinct from customer
+        and public.care_can_do_job(e.job_types, service, job_needs)
+        and public.care_expert_has_open_day(e.id, today + 1, today + 14)
+        and not exists (select 1 from public.care_technician_invitations i where i.journey_id = p_id and i.expert_id = e.id)
+      order by e.id
+    loop
+      insert into public.care_technician_invitations(journey_id, expert_id) values (p_id, target.id);
+      insert into public.audit_events(actor_user_id, action, resource_type, resource_id, metadata)
+        values (null, 'care.auto_invite_technician', 'care_expert', target.id::text, jsonb_build_object('journey_id', p_id));
+      added := added + 1;
+    end loop;
+    -- Only technicians who can still see the job count: a changed postcode can leave old invitations behind.
     select count(*) into asked from public.care_technician_invitations i join public.care_experts e on e.id = i.expert_id
       where i.journey_id = p_id and i.active and e.active and service = any(e.services)
-        and (journey.customer_details->>'postcode') = any(e.postcodes) and e.insurance_valid_until >= today
-        and (i.updated_at > clock_timestamp() - interval '1 day' or exists (select 1 from public.care_reviewed_quotes q
-          where q.journey_id = p_id and q.expert_id = i.expert_id and q.status = 'issued' and q.expires_at > clock_timestamp()));
-    if asked < enough then
-      -- The rules for a manual invitation, plus published hours in the next two weeks: a technician
-      -- without them cannot offer a time.
-      for target in
-        select e.id from public.care_experts e
-        join public.care_technician_accounts a on a.expert_id = e.id and a.active
-        join public.user_roles r on r.user_id = a.user_id and r.role = 'technician'
-        where e.active and service = any(e.services) and (journey.customer_details->>'postcode') = any(e.postcodes)
-          and e.insurance_valid_until >= today and a.user_id is distinct from customer
-          and public.care_expert_has_open_day(e.id, today + 1, today + 14)
-          and not exists (select 1 from public.care_technician_invitations i where i.journey_id = p_id and i.expert_id = e.id)
-        order by
-          -- 1. Open when the customer asked for. 2. Least work waiting. 3. Longest since a new job.
-          public.care_expert_has_open_day(e.id,
-            today + case when preference = 'seven_to_fourteen_days' then 7 else 1 end,
-            today + case when preference = 'one_to_two_business_days' then 4 else 14 end) desc,
-          (select count(*) from public.care_technician_invitations i join public.care_journeys j on j.id = i.journey_id
-             where i.expert_id = e.id and i.active and j.expert_id is null and j.state in ('review','quotes_ready'))
-          + (select count(*) from public.care_journeys j where j.expert_id = e.id and j.state in ('booking_requested','scheduled','in_progress')),
-          (select max(i.updated_at) from public.care_technician_invitations i where i.expert_id = e.id) nulls first,
-          e.id
-        limit most - asked
-      loop
-        insert into public.care_technician_invitations(journey_id, expert_id) values (p_id, target.id);
-        insert into public.audit_events(actor_user_id, action, resource_type, resource_id, metadata)
-          values (null, 'care.auto_invite_technician', 'care_expert', target.id::text, jsonb_build_object('journey_id', p_id));
-        added := added + 1;
-      end loop;
-      asked := asked + added;
-    end if;
+        and (journey.customer_details->>'postcode') = any(e.postcodes) and e.insurance_valid_until >= today;
     outcome := case when asked >= enough then 'sent' else 'short' end;
   end if;
   update public.care_job_dispatches set status = outcome, last_run_at = clock_timestamp() where request_id = p_id;
   return jsonb_build_object('status', outcome, 'asked', asked, 'added', added);
 end $$;
 
--- Requests to try again, for two weeks: a run that never happened (after two minutes), too few technicians
--- (every half hour), or, since the last run, a technician's day to reply has passed or a quote has expired.
+-- Requests to try again: a run that never happened (after two minutes), or too few technicians (every
+-- half hour, for two weeks).
 create function public.care_due_job_dispatches(p_limit integer) returns setof uuid
 language plpgsql stable security invoker set search_path = '' as $$
 begin
@@ -160,12 +193,7 @@ begin
   return query select d.request_id from public.care_job_dispatches d
     where d.created_at > clock_timestamp() - interval '14 days' and (
       (d.status = 'pending' and coalesce(d.last_run_at, d.created_at) < clock_timestamp() - interval '2 minutes') or
-      (d.status = 'short' and d.last_run_at < clock_timestamp() - interval '30 minutes') or
-      (d.status = 'sent' and (
-        exists (select 1 from public.care_technician_invitations i where i.journey_id = d.request_id and i.active
-          and i.updated_at + interval '1 day' > d.last_run_at and i.updated_at + interval '1 day' <= clock_timestamp())
-        or exists (select 1 from public.care_reviewed_quotes q where q.journey_id = d.request_id and q.status = 'issued'
-          and q.expires_at > d.last_run_at and q.expires_at <= clock_timestamp()))))
+      (d.status = 'short' and d.last_run_at < clock_timestamp() - interval '30 minutes'))
     order by coalesce(d.last_run_at, d.created_at), d.request_id limit p_limit;
 end $$;
 
@@ -184,6 +212,26 @@ end $$;
 create trigger care_quote_selection_needs_contact before update of status on public.care_reviewed_quotes
   for each row when (new.status = 'selected' and old.status is distinct from new.status)
   execute function public.care_quote_selection_needs_contact();
+
+-- Exclusive membership. Staff only, and recorded.
+alter table public.care_experts add column exclusive_member boolean not null default false;
+create function public.care_set_exclusive_member(p_actor uuid, p_expert uuid, p_member boolean) returns jsonb
+language plpgsql security invoker set search_path = '' as $$
+declare was boolean;
+begin
+  if current_user <> 'service_role' or p_actor is null or not exists (select 1 from public.user_roles where user_id = p_actor and role = 'admin') then
+    raise exception using errcode = 'P0001', message = 'FORBIDDEN';
+  end if;
+  if p_expert is null or p_member is null then raise exception using errcode = 'P0001', message = 'VALIDATION_FAILED'; end if;
+  select exclusive_member into was from public.care_experts where id = p_expert for no key update;
+  if not found then raise exception using errcode = 'P0001', message = 'NOT_FOUND'; end if;
+  if was <> p_member then
+    update public.care_experts set exclusive_member = p_member where id = p_expert;
+    insert into public.audit_events(actor_user_id, action, resource_type, resource_id, metadata)
+      values (p_actor, 'care.set_exclusive_member', 'care_expert', p_expert::text, jsonb_build_object('member', p_member));
+  end if;
+  return jsonb_build_object('expert_id', p_expert, 'exclusive_member', p_member);
+end $$;
 
 -- Technician emails share the customer outbox. As there, no address is stored.
 alter table public.care_journey_notifications
@@ -251,9 +299,13 @@ end $$;
 revoke all on function public.care_queue_job_dispatch(), public.care_queue_invitation_notification()
   from public, anon, authenticated, service_role;
 revoke all on function public.care_requeue_job_dispatch(), public.care_quote_selection_needs_contact(),
-  public.care_expert_has_open_day(uuid, date, date), public.care_dispatch_job(uuid), public.care_due_job_dispatches(integer)
+  public.care_expert_has_open_day(uuid, date, date), public.care_dispatch_job(uuid, text[]), public.care_due_job_dispatches(integer),
+  public.care_set_exclusive_member(uuid, uuid, boolean), public.care_can_do_job(text[], text, text[]),
+  public.care_technician_job_types(uuid, text[])
   from public, anon, authenticated;
 grant execute on function public.care_requeue_job_dispatch(), public.care_quote_selection_needs_contact(),
-  public.care_expert_has_open_day(uuid, date, date), public.care_dispatch_job(uuid), public.care_due_job_dispatches(integer)
+  public.care_expert_has_open_day(uuid, date, date), public.care_dispatch_job(uuid, text[]), public.care_due_job_dispatches(integer),
+  public.care_set_exclusive_member(uuid, uuid, boolean), public.care_can_do_job(text[], text, text[]),
+  public.care_technician_job_types(uuid, text[])
   to service_role;
 commit;
