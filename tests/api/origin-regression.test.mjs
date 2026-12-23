@@ -48,6 +48,9 @@ test('built writes accept the real page origin and reject origin/proxy spoofing 
     }));
     res.statusCode = 500; res.end('{"message":"Unexpected synthetic endpoint"}');
   });
+  // An accepted request also sends the job to technicians after its reply. Let that finish, so its calls
+  // are never counted against the next, rejected request.
+  const settled = async () => { for (let seen = -1; seen !== mutations;) { seen = mutations; await delay(150); } };
   stub.listen(0, '127.0.0.1'); await once(stub, 'listening');
   const stubUrl = `http://127.0.0.1:${stub.address().port}`;
   const operations = [
@@ -82,6 +85,7 @@ test('built writes accept the real page origin and reject origin/proxy spoofing 
           for (const variant of ['same-origin', 'foreign', 'missing', 'null', 'cross-site', 'forged-forwarded-host']) {
             const origin = variant === 'foreign' || variant === 'forged-forwarded-host' ? 'https://attacker.test'
               : variant === 'null' ? 'null' : pageOrigin;
+            await settled();
             const before = mutations;
             const r = await fetch(`${base}/api/v1/${path}`, { method, signal: AbortSignal.timeout(5000), headers: {
               cookie, 'content-type': Buffer.isBuffer(data) ? 'image/jpeg' : 'application/json', 'idempotency-key': randomUUID(),

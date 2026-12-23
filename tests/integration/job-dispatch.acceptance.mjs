@@ -15,6 +15,8 @@ export async function verifyJobDispatch({ sql, quote, result }) {
   const status = id => sql(`select status from public.care_job_dispatches where request_id=${q(id)}`);
   const emails = id => JSON.parse(last(`select coalesce(jsonb_agg(to_jsonb(c)),'[]') from public.care_claim_journey_notifications(50) c where journey_id=${q(id)}`));
   sql('alter table auth.users add column if not exists email text');
+  // Earlier tests leave their own requests waiting, enough to fill the list of jobs to try again.
+  sql("update public.care_job_dispatches set status='closed'");
 
   // Postcodes no other test uses, so only this test's technicians can match.
   const [HOME, AWAY, THIN, SKILL] = ['5173', '5174', '5172', '5171'];
