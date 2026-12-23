@@ -8,7 +8,7 @@ its own address, such as `app.skycar.au`.
 
 - [ ] **Owner's launch decision**, including taking real payments.
 - [ ] **Live database.** A new Supabase project in Sydney with every file in `supabase/migrations`, in order. Never reuse the
-      test database. Run the security advisor afterwards and turn on leaked-password protection.
+      test database, and create no practice logins (`@skycar.example`) in it. Run the security advisor afterwards and turn on leaked-password protection.
 - [ ] **Live website.** A separate Vercel project with its own settings. `node scripts/ops/launch-check.mjs`, run with those
       settings loaded, reports no fixes.
 - [ ] **Stripe live mode.** Business verified, Connect enabled, both live webhooks created.
