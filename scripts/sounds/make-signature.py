@@ -1,7 +1,7 @@
-"""Makes the two Skycar sounds: the opening signature and the car starting.
+"""Makes the Skycar opening signature sound.
 
 Everything is calculated here, with no recordings or samples from anyone else, so Skycar owns the result.
-Needs numpy and scipy. Writes signature.wav and car-start.wav to the current folder; then, for each:
+Needs numpy and scipy. Writes signature.wav to the current folder; then:
   ffmpeg -i signature.wav -b:a 128k public/sounds/signature.mp3
 The note times match BEATS in src/features/opening/timeline.ts.
 """
@@ -49,31 +49,4 @@ def signature():
         add(m,note(f,l),at,p,g); add(m,note(f/2,l,1,1.2),at,-p,g*.22)
     for i,f in enumerate((1479.98,1975.53,2959.96,3951.07)): add(m,note(f,1.6,1,.5),2.80+i*.055,-.5+.35*i,.07)
     save('signature.wav',room(m,2.6,.55),.72,1.2)
-def car_start():
-    """A big, smooth engine: a short turn of the starter, it catches, one rev, then a deep idle that fades."""
-    L=3.6; m=np.zeros((2,int(L*SR))); n=m.shape[1]; t=np.arange(n)/SR
-    catch=.56
-    # Starter: the gear whine sags each time the engine pushes back.
-    s=T(catch+.10); push=.5+.5*np.cos(2*np.pi*9.5*s); f=(330+70*(1-push))*np.clip(.55+s/.12,0,1)
-    ph=2*np.pi*np.cumsum(f)/SR; env=np.clip(s/.02,0,1)*np.clip((catch+.10-s)/.09,0,1)
-    whine=sum(np.sin(k*ph+k)/k**1.1 for k in (1,2,3,5,7))*(.55+.45*(1-push))
-    chug=lp(rng.standard_normal(len(s)),420)*push**3*5+np.sin(2*np.pi*78*s)*push**3*1.6
-    add(m,bp(whine,250,3200)*env,.03,-.1,.16); add(m,chug*env,.03,.1,.22)
-    c=T(.12); add(m,(np.sin(2*np.pi*210*c)+.6*np.sin(2*np.pi*940*c))*np.exp(-c/.016),0,-.1,.35)      # key contact
-    # Engine speed in rpm: catches, flares, settles.
-    rpm=np.interp(t,[0,catch,.72,.98,1.12,1.5,1.95,L],[300,420,1500,2750,2700,1500,860,760])
-    rpm=np.convolve(np.pad(rpm,2000,'edge'),np.hanning(4001)/np.hanning(4001).sum(),'valid')[:n]
-    fire=np.cumsum(rpm/60*4)/SR; cyl=np.array([1,.80,.93,.72,.98,.86,.76,.91])                           # eight cylinders, each a little different
-    x=np.zeros(n); air=np.zeros(n); k0=int(fire[int(catch*SR)])+1
-    for k in range(k0,int(fire[-1])):
-        i=int(np.searchsorted(fire,k)+rng.normal(0,14)); i=max(0,min(n-1,i)); g=cyl[k%8]*(1+.07*rng.standard_normal())
-        x[i]+=g; air[i:i+260]+=(g*rng.standard_normal(260)*np.exp(-np.arange(260)/70))[:n-i]
-    k=T(.09); body=sum(a*np.sin(2*np.pi*q*k)*np.exp(-k/d) for q,a,d in ((75,.8,.017),(132,1.,.013),(255,1.05,.010),(430,.9,.007),(780,.55,.0045),(1350,.28,.003)))
-    load=np.interp(t,[0,catch,.8,1.1,1.6,2.1,L],[0,.85,1.05,1.,.72,.62,.58])
-    e=fftconvolve(x,body)[:n]*(rpm/800)**-.05; e=np.tanh(e*1.05*load)                                    # soft saturation keeps it audible on a phone
-    e=lp(hp(e,48),3000)+.24*bp(air,350,3000)*load
-    late=int(.007*SR); r=np.concatenate([np.zeros(late),lp(e,1500)[:-late]])
-    m[0]+=.62*e+.30*r; m[1]+=.62*e-.0*r+.30*np.roll(r,90)
-    m*=np.interp(t,[0,2.15,L],[1,1,0])**1.4
-    save('car-start.wav',room(m,.55,.16,3800,.012),.78,.35)
-signature(); car_start()
+signature()

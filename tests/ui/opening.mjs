@@ -9,7 +9,7 @@ try {
   let ready = false;
   for (let i = 0; i < 150 && !ready; i++) { try { ready = (await fetch(origin)).ok; } catch { /* starting */ } if (!ready) await new Promise(resolve => setTimeout(resolve, 100)); }
   assert.ok(ready, 'server started');
-  for (const name of ['signature', 'car-start']) { const file = await fetch(`${origin}/sounds/${name}.mp3`); assert.equal(file.headers.get('content-type'), 'audio/mpeg'); assert.ok((await file.arrayBuffer()).byteLength < 150_000); }
+  { const file = await fetch(`${origin}/sounds/signature.mp3`); assert.equal(file.headers.get('content-type'), 'audio/mpeg'); assert.ok((await file.arrayBuffer()).byteLength < 150_000); }
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   const errors = [];
   // Behave like a phone that blocks sound until a touch (the test tool's own steps count as touches), and hold the

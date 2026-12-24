@@ -6,7 +6,7 @@ import { SkycarLogo } from "@/components/skycar-logo";
 import { DOOR_EVENT } from "./door";
 import { createDoorPicture, type DoorPicture } from "./door-picture";
 import { OPENING_SEEN } from "./launch";
-import { playSound, prepareSound, setSoundOn, soundAllowedNow, soundOn, stopSound } from "./sounds";
+import { playSound, prepareSound, setSoundOn, soundAllowedNow, soundOn } from "./sounds";
 import { BEATS, openingFrame, restingFrame } from "./timeline";
 import "./opening.css";
 
@@ -52,7 +52,7 @@ export function Opening() {
     const setup = requestAnimationFrame(() => {
       setSound(soundOn());
       if (document.documentElement.dataset.opening !== "on") { go("gone"); return; }
-      setShown(true); void prepareSound("signature"); void prepareSound("engine");
+      setShown(true); void prepareSound("signature");
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) finish(); else void begin();
     });
     return () => { live = false; cancelAnimationFrame(setup); window.clearTimeout(timer); };
@@ -63,10 +63,7 @@ export function Opening() {
     const onDoor = (event: Event) => {
       event.preventDefault(); markSeen();
       setLeaving(true); setShown(true); started.current = performance.now() - settled * 1000; setWords(3); go("ready");
-      void playSound("engine");
       window.setTimeout(() => go("lifting"), 260);
-      // Loading the next page cuts sound off, so let the engine fade just before.
-      window.setTimeout(stopSound, 1350);
     };
     // Coming back with the browser's back button must not leave the door across the page.
     const onReturn = (event: PageTransitionEvent) => { if (event.persisted && now.current !== "gone") { setShown(false); setLeaving(false); go("gone"); } };
@@ -119,7 +116,6 @@ export function Opening() {
 
   function open(href?: string) {
     if (stage === "lifting" || target.current) return;
-    void playSound("engine");
     if (!href || path === href) { lift(); return; }
     target.current = href; router.push(href);
     // A slow connection must not leave a tap unanswered.
