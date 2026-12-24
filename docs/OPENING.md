@@ -1,0 +1,12 @@
+# Opening screen
+
+The first screen is a closed garage door with the Skycar logo on it. Light runs once around the logo, the logo lights up,
+and "Smart. Simple. Shine." arrives with the notes of the signature sound. "Get started" and "Sign in" roll the door up.
+The door also rolls up after a successful sign-in.
+
+- Shown once per visit, on `/`, and on `/garage` when Skycar is opened from the phone's home screen. Links to other pages open straight away.
+- Browsers block sound until the person touches the screen, so the door waits for a touch. After 4.5 seconds it starts without sound. Where sound is already allowed it starts by itself. A phone on silent stays silent.
+- The speaker button turns sound off and is remembered on that device.
+- With "reduce motion" on, there is no light show or lift. Without WebGL the plain logo artwork is shown. Neither delays anyone.
+- `src/features/opening/timeline.ts` holds the timing; `scripts/sounds/make-sounds.py` makes the sounds. Change them together.
+- The sounds are calculated, not recorded, and contain no third-party material. The lettering outlines come from Archivo (SIL Open Font License 1.1).

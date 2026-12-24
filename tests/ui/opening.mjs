@@ -1,0 +1,58 @@
+// Mocked browser acceptance: the opening door, its sounds setting, and the door after signing in.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const origin = 'http://127.0.0.1:3241';
+const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '-p', '3241'], { stdio: 'ignore' });
+let browser;
+try {
+  let ready = false;
+  for (let i = 0; i < 150 && !ready; i++) { try { ready = (await fetch(origin)).ok; } catch { /* starting */ } if (!ready) await new Promise(resolve => setTimeout(resolve, 100)); }
+  assert.ok(ready, 'server started');
+  for (const name of ['signature', 'garage-door']) { const file = await fetch(`${origin}/sounds/${name}.mp3`); assert.equal(file.headers.get('content-type'), 'audio/mpeg'); assert.ok((await file.arrayBuffer()).byteLength < 150_000); }
+  browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  const errors = [];
+  const open = async (path, options = {}) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, ...options }), page = await context.newPage();
+    page.setDefaultTimeout(20000); page.on('pageerror', error => errors.push(error.message));
+    await page.goto(origin + path); return page;
+  };
+  const door = page => page.getByRole('dialog', { name: 'Welcome to Skycar' });
+
+  // Touch to start, the words arrive, and Sign in opens the door onto the sign-in screen.
+  const phone = await open('/');
+  await phone.getByRole('button', { name: 'Touch to start' }).click();
+  await phone.getByRole('button', { name: 'Sign in' }).waitFor();
+  await phone.waitForFunction(() => document.querySelectorAll('.opening-words [data-on]').length === 3 && document.querySelector('.opening').dataset.stage === 'ready');
+  assert.equal(await phone.evaluate(() => document.querySelector('main').inert), true, 'the page behind the door is out of reach');
+  await door(phone).getByRole('button', { name: 'Sign in' }).click();
+  await phone.waitForURL(`${origin}/auth/sign-in`); await door(phone).waitFor({ state: 'detached' });
+  assert.equal(await phone.evaluate(() => document.querySelector('main').inert), false);
+
+  // A failed sign-in never opens the door; a successful one does, and still reaches the Garage.
+  let accept = false;
+  await phone.route('**/api/v1/auth/sign-in', route => accept ? route.fulfill({ json: { data: { redirectTo: '/garage' } } }) : route.fulfill({ status: 401, json: { error: { message: 'Email or password not recognised.' } } }));
+  const signIn = async () => { await phone.getByLabel('Email').fill('pat@example.test'); await phone.getByLabel('Password').fill('synthetic password'); await phone.getByRole('button', { name: 'Sign in securely' }).click(); };
+  await signIn(); await phone.getByText('Email or password not recognised.').waitFor(); assert.equal(await door(phone).count(), 0);
+  accept = true; await signIn(); await door(phone).waitFor(); await phone.waitForURL(`${origin}/garage`); await phone.waitForLoadState();
+  assert.equal(await door(phone).isVisible(), false);
+  // Only once per visit.
+  await phone.goto(origin); await phone.getByRole('heading', { name: 'Your car. In good hands.' }).waitFor(); assert.equal(await door(phone).isVisible(), false);
+
+  // Less movement: no light show and no waiting. Turning the sound off is remembered.
+  const calm = await open('/', { reducedMotion: 'reduce' });
+  const sound = calm.getByRole('button', { name: 'Sound' });
+  await calm.getByRole('button', { name: 'Get started' }).waitFor(); assert.equal(await sound.getAttribute('aria-pressed'), 'true');
+  await sound.click(); assert.equal(await calm.evaluate(() => localStorage.getItem('skycar-sound')), 'off');
+  await calm.getByRole('button', { name: 'Get started' }).click(); await door(calm).waitFor({ state: 'detached' });
+  await calm.getByRole('link', { name: 'Sign in' }).waitFor();
+
+  // Other pages open straight away, and nothing needs the sound or the 3D picture to work.
+  const direct = await open('/care/request'); assert.equal(await door(direct).isVisible(), false);
+  const basic = await browser.newContext(); await basic.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; delete window.AudioContext; });
+  const plain = await basic.newPage(); plain.on('pageerror', error => errors.push(error.message));
+  await plain.goto(origin); await plain.locator('.opening[data-plain]').waitFor(); await plain.getByRole('button', { name: 'Touch to start' }).click();
+  await plain.getByRole('button', { name: 'Get started' }).click(); await door(plain).waitFor({ state: 'detached' });
+  assert.deepEqual(errors, []);
+  console.log('Opening checks passed.');
+} finally { await browser?.close(); server.kill(); }
