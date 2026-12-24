@@ -5,7 +5,7 @@ export type Point = { x: number; y: number };
 type Segment = { ax: number; ay: number; bx: number; by: number; start: number; length: number };
 
 /** Flattens the M, L, H, V, Q and Z commands used by the logo artwork into closed outlines. */
-export function outlines(path: string, scale = 1, dx = 0, dy = 0): Point[][] {
+export function outlines(path: string, scale = 1, dx = 0, dy = 0, steps = 6): Point[][] {
   const tokens = path.match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)/g) ?? [], shapes: Point[][] = [];
   let shape: Point[] = [], command = "", x = 0, y = 0, index = 0;
   const next = () => Number(tokens[index++]);
@@ -17,7 +17,7 @@ export function outlines(path: string, scale = 1, dx = 0, dy = 0): Point[][] {
     else if (command === "H") { x = next(); push(); }
     else if (command === "V") { y = next(); push(); }
     else if (command === "Q") {
-      const x0 = x, y0 = y, cx = next(), cy = next(), x1 = next(), y1 = next(), steps = 6;
+      const x0 = x, y0 = y, cx = next(), cy = next(), x1 = next(), y1 = next();
       for (let step = 1; step <= steps; step++) {
         const t = step / steps, u = 1 - t;
         x = u * u * x0 + 2 * u * t * cx + t * t * x1; y = u * u * y0 + 2 * u * t * cy + t * t * y1; push();

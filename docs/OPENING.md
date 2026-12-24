@@ -1,7 +1,8 @@
 # Opening screen
 
 The first screen is a closed garage door with the Skycar logo on it. Light runs once around the logo, the logo lights up,
-and "Smart. Simple. Shine." arrives with the notes of the signature sound. "Get started" and "Sign in" roll the door up.
+and "Smart. Simple. Shine." arrives with the notes of the signature sound. "Get started" and "Sign in" roll the door up
+to the sound of a car starting.
 The door also rolls up after a successful sign-in.
 
 - Shown once per visit, on `/`, and on `/garage` when Skycar is opened from the phone's home screen. Links to other pages open straight away.

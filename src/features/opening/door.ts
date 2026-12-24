@@ -9,5 +9,5 @@ export function openDoorThen(then: () => void) {
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   // The door answers by cancelling the event; without an answer there is no door to wait for.
   const answered = !still && !window.dispatchEvent(new CustomEvent(DOOR_EVENT, { cancelable: true }));
-  if (answered) window.setTimeout(then, 1150); else then();
+  if (answered) window.setTimeout(then, 1550); else then();
 }

@@ -9,11 +9,17 @@ try {
   let ready = false;
   for (let i = 0; i < 150 && !ready; i++) { try { ready = (await fetch(origin)).ok; } catch { /* starting */ } if (!ready) await new Promise(resolve => setTimeout(resolve, 100)); }
   assert.ok(ready, 'server started');
-  for (const name of ['signature', 'garage-door']) { const file = await fetch(`${origin}/sounds/${name}.mp3`); assert.equal(file.headers.get('content-type'), 'audio/mpeg'); assert.ok((await file.arrayBuffer()).byteLength < 150_000); }
+  for (const name of ['signature', 'car-start']) { const file = await fetch(`${origin}/sounds/${name}.mp3`); assert.equal(file.headers.get('content-type'), 'audio/mpeg'); assert.ok((await file.arrayBuffer()).byteLength < 150_000); }
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   const errors = [];
+  // Behave like a phone that blocks sound until a touch (the test tool's own steps count as touches), and hold the
+  // 4.5 second silent start so a slow test computer can't lose the race with it.
+  const holdAutoStart = () => {
+    const wait = window.setTimeout; window.setTimeout = (run, ms, ...rest) => wait(run, ms === 4500 ? 120000 : ms, ...rest);
+    if (window.AudioContext) Object.defineProperty(AudioContext.prototype, 'state', { get: () => 'suspended' });
+  };
   const open = async (path, options = {}) => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, ...options }), page = await context.newPage();
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, ...options }), page = await context.newPage(); await page.addInitScript(holdAutoStart);
     page.setDefaultTimeout(20000); page.on('pageerror', error => errors.push(error.message));
     await page.goto(origin + path); return page;
   };
@@ -50,7 +56,7 @@ try {
   // Other pages open straight away, and nothing needs the sound or the 3D picture to work.
   const direct = await open('/care/request'); assert.equal(await door(direct).isVisible(), false);
   const basic = await browser.newContext(); await basic.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; delete window.AudioContext; });
-  const plain = await basic.newPage(); plain.on('pageerror', error => errors.push(error.message));
+  await basic.addInitScript(holdAutoStart); const plain = await basic.newPage(); plain.on('pageerror', error => errors.push(error.message));
   await plain.goto(origin); await plain.locator('.opening[data-plain]').waitFor(); await plain.getByRole('button', { name: 'Touch to start' }).click();
   await plain.getByRole('button', { name: 'Get started' }).click(); await door(plain).waitFor({ state: 'detached' });
   assert.deepEqual(errors, []);

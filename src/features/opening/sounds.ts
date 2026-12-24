@@ -1,6 +1,6 @@
 // Plays the two Skycar sounds. Phones only allow sound after the person touches the screen, and a phone
 // on silent stays silent.
-const FILES = { signature: "/sounds/signature.mp3", door: "/sounds/garage-door.mp3" } as const;
+const FILES = { signature: "/sounds/signature.mp3", engine: "/sounds/car-start.mp3" } as const;
 export type SoundName = keyof typeof FILES;
 const SETTING = "skycar-sound";
 

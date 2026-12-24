@@ -29,6 +29,8 @@ try {
   await page.route(/\/api\/v1\/technician\/jobs\/.*$/, route => route.request().url().includes('/photos/')
     ? route.fulfill({ body: photo, contentType: 'image/jpeg', headers: { 'X-Skycar-Account': account } })
     : route.fulfill({ json: { data: detail() }, headers: { 'X-Skycar-Account': account } }));
+  // Past the opening door, as on a second page view; tests/ui/opening.mjs covers the door itself.
+  await page.addInitScript(() => sessionStorage.setItem("skycar-opening", "1"));
   await page.goto(origin);
   photo = Buffer.from(await page.evaluate(() => {
     const canvas = document.createElement('canvas'); canvas.width = 800; canvas.height = 600;
