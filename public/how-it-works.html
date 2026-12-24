@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#081521">
+  <meta name="description" content="See how busy car owners can book mobile scratch repairs or car cleaning at home with Skycar.">
+  <title>How it works · Skycar</title>
+  <style>
+    * { box-sizing: border-box; }
+    html { color-scheme: dark; background: #081521; }
+    body { margin: 0; min-height: 100vh; font: 1rem/1.5 system-ui, sans-serif; color: #f2f7f6; }
+    main {
+      width: min(100%, 32rem); margin: 0 auto;
+      padding: max(1rem, env(safe-area-inset-top)) 1.1rem max(1rem, env(safe-area-inset-bottom));
+    }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    h1 { font-size: clamp(1.35rem, 5vw, 1.9rem); margin: 0; letter-spacing: -.04em; }
+    a { color: #9decf4; text-underline-offset: .2em; }
+    a:focus-visible, video:focus-visible { outline: 3px solid #9decf4; outline-offset: 3px; }
+    .back, .alternate { display: inline-flex; align-items: center; min-height: 44px; }
+    .back { gap: .45rem; font-weight: 600; text-decoration: none; }
+    video {
+      display: block; width: auto; max-width: 100%; height: auto; max-height: 72vh; max-height: 72svh;
+      aspect-ratio: 9 / 16; margin: .9rem auto .6rem; background: #02080c; border-radius: .75rem;
+    }
+    footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; color: #b5c9d3; font-size: .9375rem; }
+    @media (orientation: landscape) and (max-height: 32rem) {
+      main { padding-top: .2rem; }
+      video { max-height: 65vh; max-height: 65svh; margin: .1rem auto; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>How it works</h1>
+      <a class="back" href="/"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m10 3-5 5 5 5"/></svg>Back to demo</a>
+    </header>
+    <video controls playsinline preload="metadata" width="720" height="1280" aria-label="How Skycar works" poster="https://skycar.au/media/skycar-how-it-works.jpg?v=2">
+      <source src="https://skycar.au/media/skycar-how-it-works.mp4?v=2" type="video/mp4">
+      <track kind="captions" srclang="en" label="English" src="/media/skycar-how-it-works.vtt?v=2">
+    </video>
+    <footer><span>54 seconds</span><a class="alternate" href="https://skycar.au/media/skycar-how-it-works.mp4?v=2">Open video directly</a></footer>
+  </main>
+</body>
+</html>
