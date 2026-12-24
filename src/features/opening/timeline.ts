@@ -6,24 +6,22 @@ export const BEATS = { lap: [0.05, 1.55], logo: 1.55, words: [1.6, 2.05, 2.75], 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const ease = (value: number) => { const t = clamp(value); return t * t * (3 - 2 * t); };
 
-/** The dark door before the light starts: a faint breath along the logo's edges. */
+/** The dark door before the light starts: the metal is only just there. */
 export function restingFrame(seconds: number): DoorFrame {
-  return { head: 0, spark: 0, lit: 0, word: OFF_SCREEN, gleam: OFF_SCREEN, halo: 0, breath: 1 + .6 * Math.sin(seconds * 2.2) };
+  return { head: 0, spark: 0, lit: 0, word: OFF_SCREEN, gleam: OFF_SCREEN, rest: 1.2 + .5 * Math.sin(seconds * 1.8) };
 }
 
-/** The door at a moment of the opening. After the end it only gleams now and then. */
+/** The door at a moment of the opening. After the end a soft reflection crosses the metal now and then. */
 export function openingFrame(seconds: number): DoorFrame {
   const [from, to] = BEATS.lap, lap = clamp((seconds - from) / (to - from));
-  const pulse = .12 * Math.exp(-Math.max(0, seconds - BEATS.words[2]) * 1.6) * ease((seconds - BEATS.words[2]) / .12);
-  const idle = seconds > 7 ? ((seconds - 7) % 7) : -1;
-  const sweep = seconds >= BEATS.words[2] && seconds < BEATS.words[2] + 1.2 ? (seconds - BEATS.words[2]) / 1.2 : idle >= 0 && idle < 1.8 ? idle / 1.8 : -1;
+  const idle = seconds > 7 ? (seconds - 7) % 8 : -1;
+  const sweep = seconds >= BEATS.words[2] && seconds < BEATS.words[2] + 1.6 ? (seconds - BEATS.words[2]) / 1.6 : idle >= 0 && idle < 2.4 ? idle / 2.4 : -1;
   return {
     head: Math.min(.9999, lap * lap * (3 - 2 * lap) * .45 + lap * .55),
-    spark: ease(seconds / .18) * (1 - ease((seconds - to) / .4)),
-    lit: ease((seconds - BEATS.logo + .05) / .5),
-    word: -8 + 115 * ease((seconds - BEATS.logo + .05) / .75),
-    gleam: sweep < 0 ? OFF_SCREEN : -20 + 160 * ease(sweep),
-    halo: ease((seconds - BEATS.logo + .05) / .7) + pulse * 3,
-    breath: 1 - ease(seconds / .3),
+    spark: ease(seconds / .25),
+    lit: ease((seconds - BEATS.logo + .15) / .9),
+    word: -14 + 125 * ease((seconds - BEATS.logo) / .9),
+    gleam: sweep < 0 ? OFF_SCREEN : -90 + 190 * ease(sweep),
+    rest: 1,
   };
 }

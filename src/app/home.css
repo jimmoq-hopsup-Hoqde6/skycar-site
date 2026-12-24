@@ -6,3 +6,20 @@
 .home-legal{display:flex;gap:18px}.home-legal a{padding:4px 0}
 
 .home-wordmark{display:inline-flex;align-items:center;min-height:44px}.home-wordmark svg{display:block;height:25px;width:auto}.home-wordmark .skycar-logo-mark{fill:var(--accent)}@media(max-width:720px){.home-wordmark svg{height:21px}}
+/* The first page follows the opening door: black, white and silver, with the car as the only picture. */
+:root:has(.home-shell){--bg:#060708;--panel:#101214;--line:#ffffff1c;--text:#f3f5f6;--muted:#a2a8ad;--accent:#f2f4f5}
+.home-shell .eyebrow{color:var(--muted);font-weight:500;letter-spacing:.12em}
+.home-hero h1{font-weight:400;letter-spacing:-.045em}.home-hero h1 span{color:#8f979e}
+.home-car-scene,.home-car-mobile{background:none;box-shadow:none;border-radius:0}
+.home-car-scene img,.home-car-mobile img{filter:saturate(.35) contrast(1.08) brightness(1.04);mask-image:radial-gradient(ellipse 56% 47% at 50% 53%,#000 62%,transparent 100%)}
+.home-car-caption{display:none}
+.home-primary,.home-secondary{border-radius:28px;font-weight:500;font-size:15px;min-height:54px;padding:0 24px}
+.home-primary{box-shadow:none}.home-primary:hover{background:#fff}.home-secondary{border-color:#ffffff33}
+.home-nav{border-bottom:0}.home-nav .home-signin{font-weight:500;border-color:#ffffff33}.home-signin span{display:none}
+.home-wordmark .skycar-logo-mark{fill:currentColor}
+.home-service-card,.home-garage-section{background:var(--panel);border-color:transparent}
+.home-service-card:hover{border-color:#ffffff33}
+.home-service-icon,.home-garage-mark{background:#1b1e21;border-color:transparent}
+.home-service-card h3,.home-section-heading h2,.home-garage-section h2,.home-process h2,.home-about h2{font-weight:400}
+:root:has(.home-shell) .app-dock{background:#0b0c0ef2;border-color:#ffffff14}:root:has(.home-shell) .app-dock a[aria-current=page]{background:#1d2023;color:#fff}
+@media(max-width:720px){.home-hero{padding-top:12px}.home-hero h1{font-size:clamp(42px,12vw,60px)}.home-car-mobile{margin:0 -20px}.home-car-mobile img{height:280px;object-position:center 58%}.home-intro{font-size:15px;max-width:none}.home-primary{font-size:15px}.home-hero .eyebrow{display:none}.home-guest-note{font-size:12px}}

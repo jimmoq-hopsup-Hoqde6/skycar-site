@@ -2,3 +2,7 @@
 .auth-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin:0;font-size:14px}.auth-links a,.auth-help a,.auth-card>p a{color:var(--text)}
 .auth-form .auth-secondary{background:transparent;color:var(--text);border-color:var(--line)}.auth-form h2,.auth-form>p{margin:0}.auth-form>p{line-height:1.6;overflow-wrap:anywhere}
 .auth-wordmark{display:inline-flex;align-items:center;min-height:44px}.auth-wordmark svg{display:block;height:23px;width:auto}.auth-wordmark .skycar-logo-mark{fill:var(--accent)}
+:root:has(.auth-shell){--bg:#060708;--panel:#101214;--line:#ffffff1c;--text:#f3f5f6;--muted:#a2a8ad;--accent:#f2f4f5}.auth-wordmark .skycar-logo-mark{fill:currentColor}
+.auth-shell .auth-card{background:none;border:0;box-shadow:none;padding:8px 0}.auth-shell .auth-card h1{font-weight:400}
+.auth-shell .eyebrow{color:var(--muted);font-weight:500;letter-spacing:.12em}
+.auth-shell .auth-form input{background:#101214;border-color:#ffffff24}.auth-shell .auth-form button{border-radius:28px;min-height:54px;font-weight:500}
