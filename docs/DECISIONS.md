@@ -464,3 +464,14 @@ Status: Before photos asked for by Marcel on 23 December 2026. The details below
 - The customer sees the before photos once work starts, and both sets when the job is done.
 - Jobs already under way when this is released have no before photos and can still be finished.
 - Return visits to fix a reported problem (D-016) don't ask for new photos.
+
+## D-020 — A technician's price far above the AI estimate
+Date: 2026-12-24
+Status: Marcel asked for prices that stay close to the estimate, so quotes look trustworthy. The details are defaults Marcel can change.
+
+- **There is no price limit.** A technician always confirms the final price, so any price can still be sent.
+- More than 25% over the top of the estimate's range counts as far above. Of 54 real 2026 quotes compared with the
+  current prices, one went past that.
+- The technician is asked to check the price and must explain it in at least 30 characters, not 5. The server checks this too.
+- The customer sees "Well above the AI estimate" with the technician's reason on that quote.
+- Low prices, partial estimates and jobs without an estimate work as before.

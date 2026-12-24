@@ -19,6 +19,10 @@ export const PRICE_REASONS = Object.freeze({
 export const isPriceReason = value => typeof value === 'string' && Object.hasOwn(PRICE_REASONS, value);
 export const isReasonText = value => typeof value === 'string' && value.trim().length >= MIN_REASON && value.trim().length <= MAX_REASON;
 
+/** More than this far over the top of the range counts as far above the estimate (D-020). */
+export const FAR_ABOVE_PERCENT = 25;
+export const MIN_FAR_ABOVE_REASON = 30;
+
 /** Keeps only what the technician needs. Throws when a stored estimate is not in the expected shape. */
 export function readJobEstimate(value) {
   if (!object(value) || !['estimated', 'needs_review'].includes(value.status) || !['service', 'preview'].includes(value.source) || !range(value) ||
@@ -40,4 +44,18 @@ export const suggestedPriceCents = estimate => isComplete(estimate) ? Math.round
 export function estimateDecision(estimate, priceCents) {
   if (!isComplete(estimate)) return null;
   return priceCents >= estimate.low_cents && priceCents <= estimate.high_cents ? 'confirmed' : 'changed';
+}
+
+/** The highest price, before GST, that is not far above the estimate. Null without a complete estimate. */
+export const farAboveLimitCents = estimate => isComplete(estimate) ? Math.floor(estimate.high_cents * (100 + FAR_ABOVE_PERCENT) / 100) : null;
+export function isFarAbove(estimate, priceCents) {
+  const limit = farAboveLimitCents(estimate);
+  return limit !== null && priceCents > limit;
+}
+
+/** Null when the price can be sent. There is no price limit: a price far above the estimate only needs a fuller explanation. */
+export function missingReason(estimate, priceCents, reason) {
+  if (estimateDecision(estimate, priceCents) !== 'changed') return null;
+  if (!reason) return 'ESTIMATE_REASON_REQUIRED';
+  return isFarAbove(estimate, priceCents) && reason.trim().length < MIN_FAR_ABOVE_REASON ? 'ESTIMATE_REASON_TOO_SHORT' : null;
 }
