@@ -41,9 +41,15 @@ test("a PlateAPI answer keeps distinct cars, once each, and the style only when 
   assert.throws(() => readPlateApi(answer({ vehicle: vehicle({ lowest_year: "2015" }) })));
 });
 
+test("a van is recognised from the plate record and from the photo", () => {
+  for (const [body, style] of [["VAN", "van"], ["Panel Van", "van"], ["BUS", "van"], ["Caravan", null], ["CAB CHASSIS", "ute"]])
+    assert.equal(readPlateApi(answer({ vehicle: vehicle({ make: "RENAULT", model: "MASTER", body }), alternatives: [] })).style, style, body);
+  assert.equal(readPhotoReading({ status: "found", plate: "TEST123", state: "SA", body: "van", colour: "white" }).style, "van");
+});
+
 test("a photo answer keeps only a usable plate, style and colour", () => {
   assert.deepEqual(readPhotoReading({ status: "found", plate: "TEST123", state: null, body: "suv", colour: "white" }), { plate: { text: "TEST123", state: null }, style: "suv", colour: "white" });
-  assert.deepEqual(readPhotoReading({ status: "retake", retake_reason: "no_plate", body: "van", colour: "pink" }), { plate: null, style: null, colour: null });
+  assert.deepEqual(readPhotoReading({ status: "retake", retake_reason: "no_plate", body: "truck", colour: "pink" }), { plate: null, style: null, colour: null });
   assert.throws(() => readPhotoReading({ status: "found", plate: "<b>" }));
 });
 

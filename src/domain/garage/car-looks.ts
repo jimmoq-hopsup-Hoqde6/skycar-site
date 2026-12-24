@@ -1,6 +1,6 @@
 // Turns a scanned car into a Garage car, and a Garage car into what the quote screen shows.
 import { COLOURS, type Car, type Colour, type Plate } from "../vehicle/identify.ts";
-import type { Vehicle as Style } from "../quoting/vehicles.ts";
+import { VEHICLES, type Vehicle as Style } from "../quoting/vehicles.ts";
 
 export type GarageCar = Readonly<{
   make: string; model: string; variant: string | null; year: number | null; registration: string | null; registration_state: string | null;
@@ -15,7 +15,7 @@ export function garageCar(car: Car, plate: Plate, style: Style | null, colour: C
 
 export const garageYears = ({ year, year_to }: Pick<GarageCar, "year" | "year_to">) => year === null ? null : year_to ? `${year}–${year_to}` : String(year);
 export const garageColour = ({ colour }: Pick<GarageCar, "colour">): Colour | null => COLOURS.find(name => name === colour) ?? null;
-export const garageStyle = ({ body_style }: Pick<GarageCar, "body_style">): Style | null => (["sedan", "hatch", "suv", "ute"] as const).find(name => name === body_style) ?? null;
+export const garageStyle = ({ body_style }: Pick<GarageCar, "body_style">): Style | null => VEHICLES.find(name => name === body_style) ?? null;
 /** For example "2015–2019 Mercedes-Benz GLC, white". Never the number plate: this goes on the request technicians see. */
 export function garageLabel(car: GarageCar) {
   const colour = garageColour(car);

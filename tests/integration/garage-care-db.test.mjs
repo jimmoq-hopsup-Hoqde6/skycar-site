@@ -204,6 +204,7 @@ before(() => {
     '20270110090000_care_invoices.sql',
     '20270111090000_care_owner_dashboard.sql',
     '20270112090000_care_dashboard_vouchers_extras.sql',
+    '20270114090000_garage_vans.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.

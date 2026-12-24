@@ -58,7 +58,7 @@ export function validateVehicleInput(input, command) {
       else output.year_to = input.year_to;
     }
     if (input.body_style !== undefined) {
-      if (input.body_style !== null && !['sedan', 'hatch', 'suv', 'ute'].includes(input.body_style)) errors.body_style = 'Select a style of car.';
+      if (input.body_style !== null && !['sedan', 'hatch', 'suv', 'ute', 'van'].includes(input.body_style)) errors.body_style = 'Select a style of car.';
       else output.body_style = input.body_style;
     }
     if (input.colour !== undefined) {
