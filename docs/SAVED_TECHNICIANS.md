@@ -5,7 +5,7 @@
 The rating comes up at the top of the customer's booking as soon as all of these are true:
 
 - the technician has finished the job
-- the customer has confirmed the work
+- the job is finished: by the customer, or by itself at the end of the day (D-020)
 - the payment is held by Skycar (customers pay after the booking is confirmed, before work starts)
 
 It hides while a reported problem or a refund is open. A rating already given stays. Each rating, and each finished

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
+import { autoFinishOn } from "@/domain/care/finish-job.mjs";
 import { LegalPage } from "@/features/legal/legal-page";
 import { vouchersOnSale } from "@/server/vouchers/vouchers";
 
 export const metadata: Metadata = { title: "Terms of service | Skycar", description: "How quotes, bookings, payments and refunds work with Skycar." };
 
-// The commercial rules here follow docs/DECISIONS.md D-011 to D-019, and docs/GIFT_VOUCHERS.md. Change both together.
+// The commercial rules here follow docs/DECISIONS.md D-011 to D-020, and docs/GIFT_VOUCHERS.md. Change both together.
 export default async function TermsPage() {
   await connection();
   return <LegalPage title="Terms of service" other={{ href: "/privacy", label: "Privacy" }}>
@@ -19,9 +20,10 @@ export default async function TermsPage() {
     <h2>Who does the work</h2>
     <p>You buy the service from Skycar. Independent technicians carry it out for us.</p>
     <h2>Paying</h2>
-    <p>You pay after the booking is confirmed and before the work starts. Stripe processes the payment to Skycar. We pay the technician only after they have finished and you have confirmed the work.</p>
+    <p>You pay after the booking is confirmed and before the work starts. Stripe processes the payment to Skycar. We pay the technician only after the job is finished, as described below.</p>
     <h2>Checking the work</h2>
-    <p>When the job is finished, look over the car and the photos, then confirm the work or tell us what is wrong. While an issue is open, the technician isn’t paid.</p>
+    <p>When the technician is done, look over the car and the photos that day. Then press “Finish job”, or tell us what is wrong so the technician can come back. While an issue is open, the technician isn’t paid.</p>
+    {autoFinishOn(process.env) && <p>If you do neither by the end of that day, Adelaide time, the job finishes by itself and we pay the technician. If the work is done after 8 pm, you have until the end of the next day. We don’t do this while an issue is open. Your satisfaction guarantee and your rights under Australian Consumer Law stay the same.</p>}
     <h2>If something isn’t right</h2>
     <p>Report it from your booking or contact us. Our services come with guarantees that cannot be excluded under Australian Consumer Law, including that they are provided with due care and skill. If we don’t meet them, you may be entitled to have the problem fixed, a refund, or compensation, depending on how serious it is.</p>
     <p>Every service also has our <Link href="/guarantee">satisfaction guarantee</Link>, which adds to those rights.</p>

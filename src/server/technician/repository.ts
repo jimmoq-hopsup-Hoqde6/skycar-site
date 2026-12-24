@@ -4,6 +4,8 @@ import { technicianStartGate } from '@/domain/care/payment-rules.mjs';
 import {createSupabaseServerClient,createSupabaseTrustedServerClient} from '@/server/supabase/server';
 import {featureEnabled} from '@/server/env';
 import {technicianFault,requireTechnicianAccount} from './http.mjs';
+import {customerAnswer} from '@/domain/care/finish-job.mjs';
+import {finishDeadline} from '@/server/care/finish-job';
 import {storeCarePhotos} from '@/server/care/guest-photos.mjs';
 import {verifyCompletionEvidence} from '@/server/care/completion-evidence.mjs';
 import {photoManifest,journeyPhoto,recordArrivalPhotos,type PhotoSet} from '@/server/care/journey/repository';
@@ -64,7 +66,10 @@ export async function readTechnician(id?:string) {
   const {job}=result.data;
   const forecast=job.access==='invited'||['booking_requested','scheduled'].includes(job.state)?await pageForecast(job.postcode):undefined;
   const weather=forecast===undefined?{}:job.access==='invited'?{rain_outlook:rainOutlook(forecast)}:job.appointment?{weather:bookingForecast(forecast,job.appointment.starts_at,job.appointment.ends_at)}:{};
-  return {account:result.actor,data:{...result.data,arrival_photos:arrival.map(p=>p.slot),...weather,completion_photos:completion.map(p=>p.slot),job:{...result.data.job,photos:photos.map(p=>p.slot)},own_quotes:quotes.data,estimate,photo_checks,asked_first_until:first?.data?.asked_first_until??null}};
+  // An extra: the job opens without the customer's answer.
+  const review=job.access==='selected'&&job.state==='completed'?await result.db.from('care_journeys').select('completion_review_state').eq('id',id).maybeSingle():null;
+  const customer_answer=customerAnswer(review?.data?.completion_review_state,review?.data?.completion_review_state==='awaiting_review'?await finishDeadline(result.db,id):null);
+  return {account:result.actor,data:{...result.data,arrival_photos:arrival.map(p=>p.slot),...weather,completion_photos:completion.map(p=>p.slot),job:{...result.data.job,photos:photos.map(p=>p.slot)},own_quotes:quotes.data,estimate,photo_checks,asked_first_until:first?.data?.asked_first_until??null,customer_answer}};
 }
 export async function readTechnicianPhoto(id:string,slot:number) {
   const result=await detailAccess(id);

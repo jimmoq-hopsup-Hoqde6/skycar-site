@@ -44,7 +44,7 @@ export function TechnicianPayouts() {
     <section className="technician-panel">
       <p className="technician-eyebrow">PAYOUTS</p>
       <h1>{status?.state === "ready" ? "You’re set up to get paid" : "Get paid for your Skycar jobs"}</h1>
-      <p>Customers pay Skycar when their booking is confirmed, and Skycar holds the money. Once you’ve completed a job and the customer has confirmed the work, Skycar pays you automatically: your full quoted price, plus GST if you’re GST-registered.</p>
+      <p>Customers pay Skycar when their booking is confirmed, and Skycar holds the money. Once you’ve recorded the work and the job is finished, Skycar pays you automatically: your full quoted price, plus GST if you’re GST-registered.</p>
       {error && <p className="technician-error" role="alert">{error}</p>}
       {!status && !error && <p role="status">Checking your payout setup…</p>}
       {status?.state === "ready" && <p className="technician-note">Payouts go to the bank account you gave Stripe. {status.gst_registered ? "You’re paid GST on your price." : "You’re paid your price without GST."} To change this, contact Skycar.</p>}

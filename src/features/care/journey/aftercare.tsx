@@ -19,7 +19,7 @@ export function Aftercare({ journey, now, terms, details, disabled, onDetails, o
   const cover = aftercareCover(aftercare, now);
   const title = cover === 'guarantee' ? `${GUARANTEE_DAYS}-day satisfaction guarantee` : cover === 'warranty' ? `${WARRANTY_YEARS}-year repair warranty` : 'If something isn’t right';
   return <section className="journey-panel journey-aftercare" aria-label="After the job"><p className="eyebrow">AFTER THE JOB</p><h2>{title}</h2>
-    {cover === 'guarantee' && <p>Not happy with the work? Tell us by <strong>{date(aftercare.guarantee_until)}</strong>{review === 'awaiting_review' && ', even after you confirm it,'} and your technician comes back to put it right at no extra cost.</p>}
+    {cover === 'guarantee' && <p>Not happy with the work? Tell us by <strong>{date(aftercare.guarantee_until)}</strong>{review === 'awaiting_review' && ', even after you finish the job,'} and your technician comes back to put it right at no extra cost.</p>}
     {cover === 'warranty' && <p>If a fault in the repair shows up, tell us by <strong>{date(aftercare.warranty_until!)}</strong> and we’ll repair it at no cost to you.</p>}
     {cover === 'guarantee' && aftercare.warranty_until && <p>Your repair also has a {WARRANTY_YEARS}-year workmanship warranty, until {date(aftercare.warranty_until)}.</p>}
     {cover === 'ended' && <p>Your {GUARANTEE_DAYS}-day guarantee has ended, but your rights under Australian Consumer Law haven’t. If there’s a problem with the work, contact us using the details below.</p>}

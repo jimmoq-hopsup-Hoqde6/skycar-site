@@ -522,7 +522,7 @@
     width: 100%;
   }
 }
-.journey-completion-review form+form{margin-top:24px;padding-top:22px;border-top:1px solid var(--line)}.journey-review-choice{display:flex;align-items:flex-start;gap:10px;line-height:1.5}.journey-review-choice input{flex:0 0 auto;width:20px;height:20px;margin-top:2px}.journey-completion-outcome blockquote,.journey-completion-review blockquote{margin:16px 0;padding:16px;border-left:4px solid var(--accent);background:rgba(255,255,255,.04);white-space:pre-wrap;overflow-wrap:anywhere}.journey-completion-review textarea{min-height:120px}
+.journey-completion-outcome blockquote{margin:16px 0;padding:16px;border-left:4px solid var(--accent);background:rgba(255,255,255,.04);white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* Quote as a booking card (owner design, 8 Dec 2026): what is being fixed, the single total, then what happens next. */
 .journey-booking-card { display: grid; gap: 16px; }
@@ -571,6 +571,12 @@
 .journey-extra article + article { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line, #dde6e8); }
 .journey-extra .care-entry-button { margin-top: 12px; }
 .journey-extra summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.journey-finish { border-color: var(--accent); }
+.journey-finish > .care-entry-button { width: 100%; min-height: 60px; font-size: 20px; }
+.journey-finish-problem { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 15px; }
+.journey-finish-problem summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; text-decoration: underline; }
+.journey-finish-problem fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.journey-finish-problem textarea { min-height: 110px; }
 .journey-protection h3 { margin: 0 0 6px; font-size: 18px; }
 .journey-protection p { margin: 0 0 10px; }
 .journey-protection ul { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 10px; line-height: 1.55; }
