@@ -38,7 +38,7 @@ export function verifyWorkProblems({ sql, quote }) {
   const reject = (action, code) => assert.throws(action, error => `${error.message}\n${error.stderr ?? ''}`.includes(code), code);
   const latest = j => sql(`select concat_ws(',',round,status,coalesce(outcome,'-'),(starts_at is not null)::text) from public.care_work_problems where journey_id=${quote(j.id)} order by round desc limit 1`);
   const reviewState = j => sql(`select completion_review_state from public.care_journeys where id=${quote(j.id)}`);
-  const emails = j => sql(`select coalesce(string_agg(kind||':'||(expert_id is not null)::text,',' order by event_id),'') from public.care_journey_notifications where journey_id=${quote(j.id)}`);
+  const emails = j => sql(`select coalesce(string_agg(kind||':'||(expert_id is not null)::text,',' order by event_id),'') from public.care_journey_notifications where event_id is not null and journey_id=${quote(j.id)}`);
 
   // First report: the technician on the job offers a time, and only the customer can accept it.
   const first = job();

@@ -19,7 +19,7 @@ export const PRICE_REASONS = Object.freeze({
 export const isPriceReason = value => typeof value === 'string' && Object.hasOwn(PRICE_REASONS, value);
 export const isReasonText = value => typeof value === 'string' && value.trim().length >= MIN_REASON && value.trim().length <= MAX_REASON;
 
-/** More than this far over the top of the range counts as far above the estimate (D-020). */
+/** More than this far over the top of the range counts as far above the estimate (D-021). */
 export const FAR_ABOVE_PERCENT = 25;
 export const MIN_FAR_ABOVE_REASON = 30;
 

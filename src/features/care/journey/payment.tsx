@@ -52,7 +52,7 @@ export function JourneyPayment({id,account,payment,confirmed,reported,totalCents
  if(payment.status==='held')return <section className="journey-panel journey-payment journey-payment-held" aria-label="Payment">
   <p className="eyebrow">{confirmed?'PAYMENT RECEIVED':'PAYMENT HELD BY SKYCAR'}</p><h2>{payment.amount_cents?`You’ve paid ${money(payment.amount_cents)}`:'Paid with your gift voucher'}</h2>
   <CreditLines credit={credit} paid/>
-  <p>{confirmed&&reported?'You don’t pay anything more while the problem is put right.':confirmed?'You’ve confirmed the work. No further payment is needed.':'Skycar holds your payment until you and your technician confirm the work and there are no open issues.'}</p>
+  <p>{confirmed&&reported?'You don’t pay anything more while the problem is put right.':confirmed?'The job is finished. No further payment is needed.':'Skycar holds your payment until the job is finished and there are no open issues.'}</p>
  </section>;
  if(payment.status==='refunding')return <section className="journey-panel journey-payment" aria-label="Payment">
   <p className="eyebrow">REFUND IN PROGRESS</p><h2>{payment.amount_cents?`Skycar is refunding ${money(payment.amount_cents)}`:'Skycar is refunding your booking'}</h2>

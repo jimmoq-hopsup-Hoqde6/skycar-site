@@ -465,7 +465,24 @@ Status: Before photos asked for by Marcel on 23 December 2026. The details below
 - Jobs already under way when this is released have no before photos and can still be finished.
 - Return visits to fix a reported problem (D-016) don't ask for new photos.
 
-## D-020 — A technician's price far above the AI estimate
+## D-020 — The customer finishes the job on the day
+Date: 2026-12-24
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Automatic finishing is off until
+`AUTO_FINISH_JOBS` is set, and covers only Stripe test payments with `practice`. Real payments need Marcel's yes and `on`.
+
+- **When the technician is done, the customer decides that day.** The main button is **"Finish job"**, which releases the payment.
+  A smaller **"Reschedule technician"** is for work they aren't happy with: it opens the D-016 fix visit and the payment stays held.
+- **If they do neither, the job finishes by itself and the technician is paid.** This happens at midnight Adelaide time. Work
+  finished from 8 pm gets until the end of the next day.
+- They are reminded by email at about 6 pm, or an hour after the work was done if that is later. The booking page, the payment
+  message and the terms say it happens, and only while it is switched on.
+- It never happens while a problem is open, after a refund has started, or once Skycar support has had to settle a problem.
+  After a fix visit, or when the customer takes the problem back, a new day starts.
+- The 7-day guarantee (D-017) runs from then, exactly as if the customer had pressed "Finish job".
+- Jobs more than two days late are left for the customer or staff, so switching this on never pays out a backlog.
+- The technician is asked to have the customer look at the car before leaving, and sees the answer.
+
+## D-021 — A technician's price far above the AI estimate
 Date: 2026-12-24
 Status: Marcel asked for prices that stay close to the estimate, so quotes look trustworthy. The details are defaults Marcel can change.
 

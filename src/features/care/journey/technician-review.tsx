@@ -166,7 +166,7 @@ export function TechnicianReviewForm({ id }: { id: string }) {
           <KeepTechnician review={review} guest={booking.account.startsWith('guest:')} busy={busy} keep={keep} />
         </section>
       ) : !error && (
-        <p role="status">{review ? 'Reviews open once you and the technician have confirmed the work.' : 'Checking this booking…'}</p>
+        <p role="status">{review ? 'Reviews open once the job is finished.' : 'Checking this booking…'}</p>
       )}
     </main>
   );

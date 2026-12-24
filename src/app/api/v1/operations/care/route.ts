@@ -26,13 +26,14 @@ export async function GET(request:Request){return journeyBoundary(async()=>{
  ]);
  if([accounts,guests,experts].some(r=>r.error))throw new JourneyError('UNAVAILABLE');
  const ids=[...(accounts.data||[]),...(guests.data||[])].map(r=>r.id);
- const journeys=ids.length?await db.from('care_journeys').select('id,state').in('id',ids):{data:[],error:null};
+ const journeys=ids.length?await db.from('care_journeys').select('id,state,completion_review_state').in('id',ids):{data:[],error:null};
  if(journeys.error)throw new JourneyError('UNAVAILABLE');
  const states=new Map(journeys.data?.map(j=>[j.id,j.state]));
+ const waiting=new Set(journeys.data?.filter(j=>j.state==='completed'&&j.completion_review_state==='awaiting_review').map(j=>j.id));
  // Absent until its migration is applied; the queue still opens without it.
  const problems=ids.length?await db.from('care_work_problems').select('journey_id,status').neq('status','closed').in('journey_id',ids):{data:[]};
  const open=new Map((problems.data??[]).map(row=>[row.journey_id,row.status==='support'?'support':'fixing']));
- const queue=[...(accounts.data||[]).map(r=>({...r,kind:'account',state:states.get(r.id)||'review'})),...(guests.data||[]).map(r=>({id:r.id,service:r.payload.service,description:r.payload.description,created_at:r.created_at,kind:'guest',state:states.get(r.id)||'review'}))].map(item=>({...item,problem:open.get(item.id)??null})).sort((a,b)=>b.created_at.localeCompare(a.created_at));
+ const queue=[...(accounts.data||[]).map(r=>({...r,kind:'account',state:states.get(r.id)||'review'})),...(guests.data||[]).map(r=>({id:r.id,service:r.payload.service,description:r.payload.description,created_at:r.created_at,kind:'guest',state:states.get(r.id)||'review'}))].map(item=>({...item,problem:open.get(item.id)??null,waiting_for_customer:waiting.has(item.id)})).sort((a,b)=>b.created_at.localeCompare(a.created_at));
  const links=await db.from('care_technician_accounts').select('expert_id').eq('active',true);
  if(links.error)throw new JourneyError('UNAVAILABLE');
  // Read apart from the list above, so the page still opens before the job types update is applied.

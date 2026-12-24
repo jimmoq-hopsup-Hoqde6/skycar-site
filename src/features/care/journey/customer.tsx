@@ -9,6 +9,7 @@ import {REFERRAL_OFFER} from '@/domain/care/credit.mjs';
 import {wholeDollars} from '@/features/referrals/dollars';
 import {PaymentProtection} from './payment-protection';
 import {ExtraWork} from './extra-work';
+import {FinishJob} from './finish-job';
 import {WorkProblem} from './work-problem';
 import {TechnicianTrip} from './technician-trip';
 import {Aftercare,AftercareNote} from './aftercare';
@@ -33,7 +34,7 @@ function scheduleQuoteExpiry(expiresAt:number, onExpiry:(now:number)=>void){
  const timer=window.setTimeout(()=>onExpiry(Date.now()),delay);
  return ()=>window.clearTimeout(timer);
 }
-export function CustomerJourney({id,warranty=false,terms={},supportEmail=null}:{id:string;warranty?:boolean;terms?:{repair?:ReactNode;cleaning?:ReactNode};supportEmail?:string|null}){
+export function CustomerJourney({id,warranty=false,autoFinish=false,terms={},supportEmail=null}:{id:string;warranty?:boolean;autoFinish?:boolean;terms?:{repair?:ReactNode;cleaning?:ReactNode};supportEmail?:string|null}){
  const[data,setData]=useState<Journey|null>(null);const[account,setAccount]=useState('');const[loading,setLoading]=useState(true);
  const[error,setError]=useState('');const[busy,setBusy]=useState(false);const[uncertain,setUncertain]=useState(false);
  // Manifest slots may exist before every image has uploaded. Recovery resends the original set.
@@ -66,6 +67,17 @@ export function CustomerJourney({id,warranty=false,terms={},supportEmail=null}:{
  },[id,clearPrivate,setPhotoRecovery]);
  const invalidate=useCallback(()=>{authority.current++;canAct.current=false;epoch.current++;read.current?.abort();},[]);
  useEffect(()=>{const refresh=()=>{void load();};const visible=()=>{if(document.visibilityState==='visible')refresh();};queueMicrotask(refresh);window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);document.addEventListener('visibilitychange',visible);return()=>{invalidate();window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);document.removeEventListener('visibilitychange',visible);};},[load,invalidate]);
+ // Show "Finish job" as soon as the technician is done, while they are still with the customer (D-020).
+ const working=data?.state==='in_progress';
+ useEffect(()=>{
+  if(!working||!account)return;
+  let over=false;
+  const timer=window.setInterval(()=>{
+   if(document.visibilityState!=='visible'||locked.current)return;
+   api(`/api/v1/care/journey/${id}`).then(result=>{if(!over&&!locked.current&&result.account===account&&result.data?.state!=='in_progress')void load();}).catch(()=>{/* asked again shortly */});
+  },15000);
+  return()=>{over=true;window.clearInterval(timer);};
+ },[working,account,id,load]);
  const availableQuotes=data?.state==='quotes_ready'?data.quotes.filter(quote=>canSelectQuote(quote,quoteTime)):[];
  const nextExpiry=availableQuotes.reduce((first,quote)=>Math.min(first,Date.parse(quote.expires_at)),Infinity);
  const updateQuoteTime=useCallback((now:number)=>{
@@ -107,7 +119,7 @@ export function CustomerJourney({id,warranty=false,terms={},supportEmail=null}:{
  const visible=verified&&!loading&&data?.id===id;
  const refunded=data?.payment.status==='refunded'&&['booking_requested','scheduled'].includes(data.state);
  const state=data?refunded?{...states[data.state],title:'Your booking was refunded',detail:'Skycar refunded your payment, so this appointment won’t go ahead.'}:states[data.state]:null;const selected=data?.quotes.find(q=>q.id===data.selected_quote_id);
- const reported=data?problemReported(data):false;const everConfirmed=data?confirmedBefore(data):false;const reportedBefore=!!data?.events.some(event=>event.type==='completion_issue_reported');
+ const reported=data?problemReported(data):false;const everConfirmed=data?confirmedBefore(data):false;const finishedItself=data?.events.findLast(event=>event.type==='completion_confirmed'||event.type==='completion_auto_confirmed')?.type==='completion_auto_confirmed';const reportedBefore=!!data?.events.some(event=>event.type==='completion_issue_reported');
  // The job is done, confirmed and paid, so ask for the rating first thing. Hidden while a problem or refund is open.
  const rate=data?.completion_review.state==='confirmed'&&data.payment.status==='held'&&(data.technician_review==='available'||data.technician_review==='submitted');
  const quoteGroups=groupQuotes(availableQuotes);
@@ -126,6 +138,15 @@ export function CustomerJourney({id,warranty=false,terms={},supportEmail=null}:{
     <dl><dt>Proposed time</dt><dd>{date(q.starts_at)}<br/>to {date(q.ends_at)}<QuoteWeather forecast={q.weather}/></dd><dt>Quote valid until</dt><dd>{date(q.expires_at)}</dd></dl>
     <button className="care-entry-button journey-booking-button" disabled={busy||uncertain} onClick={()=>{if(checkCurrentQuote(q,Date.now()))setChosen(q);}}>Choose a time →</button>
    </article>;
+ // The photos sit right under "Finish job" while the customer decides.
+ const deciding=data?.state==='completed'&&data.completion_review.state==='awaiting_review'&&!['refunding','refunded'].includes(data.payment.status);
+ const jobPhotos=data&&!!(data.arrival_photos.length||data.completion_photos.length)&&<section className="journey-panel"><p className="eyebrow">{data.completion_photos.length?'THE RESULT':'ON ARRIVAL'}</p>
+   <h2>{!data.completion_photos.length?'Before photos':data.arrival_photos.length?'Before and after photos':'Completion photos'}</h2>
+   <div className="journey-before-after">{(['arrival','completion'] as const).map(set=>{const slots=set==='arrival'?data.arrival_photos:data.completion_photos;return !!slots.length&&<div key={set}>
+    {!!data.arrival_photos.length&&!!data.completion_photos.length&&<h3>{set==='arrival'?'Before':'After'}</h3>}
+    <div className="journey-private-photos">{slots.map(slot=><PrivateJourneyPhoto key={`${account}:${set}:${slot}:${photoRevision}`} id={id} slot={slot} account={account} set={set}/>)}</div>
+   </div>;})}</div>
+  </section>;
  const hasContact=Boolean(data?.details.name&&data.details.phone);
  const suggestedPostcode=data?.kind==='account'&&!data.details.postcode?readCheckedPostcode(id):'';
  return <main className="journey-shell">
@@ -138,6 +159,8 @@ export function CustomerJourney({id,warranty=false,terms={},supportEmail=null}:{
    <ol className="journey-progress" aria-label="Service progress">{['Review','Quote','Appointment','Service','Complete'].map((label,index)=><li key={label} aria-current={index===state.step?'step':undefined} data-done={index<state.step}><span>{index<state.step?'✓':index+1}</span>{label}</li>)}</ol>
    <section className="journey-status"><p className="eyebrow">{data.request.service==='repair'?'REPAIR':'CLEANING'} · {data.kind==='guest'?'GUEST REQUEST':'GARAGE REQUEST'}</p><h2>{state.title}</h2><p>{state.detail}</p>{data.appointment&&!refunded&&data.state!=='cancelled'&&<div className="journey-appointment"><strong>{date(data.appointment.starts_at)}</strong><span>Until {date(data.appointment.ends_at)} · Adelaide time</span><span>{['scheduled','in_progress','completed'].includes(data.state)?'Confirmed appointment':'Proposed appointment — confirmation required'}</span></div>}</section>
    {data.state==='scheduled'&&!refunded&&data.appointment&&selected&&account&&<TechnicianTrip key={`${account}:trip`} id={id} account={account} name={selected.expert_name} appointment={data.appointment} onStarted={load}/>}
+   {deciding&&<FinishJob journey={data} paidBefore={everConfirmed} reportedBefore={reportedBefore} details={issueDetails} disabled={busy||uncertain} onDetails={setIssueDetails} onFinish={()=>void send('confirm_completion',{})} onReport={()=>void send('report_completion_issue',{details:issueDetails})}/>}
+   {deciding&&jobPhotos}
    {rate&&<RateTechnician id={id} focus={justConfirmed}/>}
    {data.asked_first&&account&&['review','quotes_ready'].includes(data.state)&&<AskedFirstPanel id={id} account={account} asked={data.asked_first} quoted={availableQuotes.length>0} onChanged={load}/>}
    {data.state==='review'&&<section className="journey-review-callout" aria-label="Quote status"><div className="journey-review-callout-badge"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><h2>Needs technician review</h2><p>A technician will check your photos before confirming a price.</p></div></div><h3>What happens next</h3><p>We’ll let you know when your quote is ready to book.</p></section>}
@@ -146,12 +169,12 @@ export function CustomerJourney({id,warranty=false,terms={},supportEmail=null}:{
     {!!quoteGroups.others.length&&<details className="journey-quote-group"><summary>Further technicians ({quoteGroups.others.length})</summary><div className="journey-quote-grid">{quoteGroups.others.map(quoteCard)}</div></details>}
    </>:<div className="journey-quote-grid">{availableQuotes.map(quoteCard)}</div>}
    {availableQuotes.length>0&&data.quotes.some(q=>q.status==='issued'&&!canSelectQuote(q,quoteTime))&&<p role="status">An earlier quote has expired. You can choose a current quote or refresh for updates.</p>}
-   {chosen&&<form key={chosen.id} className="journey-panel journey-choice" onSubmit={e=>{e.preventDefault();if(!checkCurrentQuote(chosen,Date.now()))return;const form=new FormData(e.currentTarget);void send('select_quote',{quote_id:chosen.id,address:form.get('address')});}}><h3>{chosen.expert_name} · {money(chosen.total_price_cents)} total, all fees included</h3><p className="journey-booking-meta">Proposed time: {date(chosen.starts_at)} to {date(chosen.ends_at)}</p><p>{chosen.scope_summary}</p><label className="care-field">Service street address<input name="address" minLength={5} maxLength={250} required autoComplete="street-address" placeholder="Street address for this appointment" disabled={busy||uncertain}/></label><p className="care-help">{data.details.suburb} {data.details.postcode}. Your selected window is a request until operations confirms availability. No payment is taken here. You pay once your booking is confirmed, before the work starts.</p><details className="journey-protection-details"><summary>How you’re protected when you pay upfront</summary><PaymentProtection warranty={warranty&&data.request.service==='repair'}/></details>{!hasContact&&<p className="care-entry-warning" role="status">Add your name and phone under “Service details” below first, so your technician can reach you.</p>}<button className="care-entry-button" disabled={busy||uncertain||!hasContact} type="submit">Request this appointment</button><button className="journey-text-button" disabled={busy||uncertain} onClick={()=>setChosen(null)} type="button">Back to quotes</button></form>}</section>}
+   {chosen&&<form key={chosen.id} className="journey-panel journey-choice" onSubmit={e=>{e.preventDefault();if(!checkCurrentQuote(chosen,Date.now()))return;const form=new FormData(e.currentTarget);void send('select_quote',{quote_id:chosen.id,address:form.get('address')});}}><h3>{chosen.expert_name} · {money(chosen.total_price_cents)} total, all fees included</h3><p className="journey-booking-meta">Proposed time: {date(chosen.starts_at)} to {date(chosen.ends_at)}</p><p>{chosen.scope_summary}</p><label className="care-field">Service street address<input name="address" minLength={5} maxLength={250} required autoComplete="street-address" placeholder="Street address for this appointment" disabled={busy||uncertain}/></label><p className="care-help">{data.details.suburb} {data.details.postcode}. Your selected window is a request until operations confirms availability. No payment is taken here. You pay once your booking is confirmed, before the work starts.</p><details className="journey-protection-details"><summary>How you’re protected when you pay upfront</summary><PaymentProtection warranty={warranty&&data.request.service==='repair'} autoFinish={autoFinish}/></details>{!hasContact&&<p className="care-entry-warning" role="status">Add your name and phone under “Service details” below first, so your technician can reach you.</p>}<button className="care-entry-button" disabled={busy||uncertain||!hasContact} type="submit">Request this appointment</button><button className="journey-text-button" disabled={busy||uncertain} onClick={()=>setChosen(null)} type="button">Back to quotes</button></form>}</section>}
    {!refunded&&<BookingWeather role="customer" forecast={data.weather} supportEmail={supportEmail}/>}
    {account&&['scheduled','in_progress','completed'].includes(data.state)&&<ExtraWork role="customer" id={id} account={account} revision={photoRevision} live={data.state!=='completed'&&data.payment.status==='held'} onChanged={load}/>}
    {selected&&<section className="journey-panel"><p className="eyebrow">YOUR SELECTED EXPERT</p><h2>{selected.expert_name}</h2><strong className="journey-price">{money(selected.total_price_cents)}</strong><p>{selected.scope_summary}</p><p>{data.details.address} {data.details.suburb} {data.details.postcode}</p>{(data.payment.status==='not_requested'||data.payment.status==='awaiting_payment')&&<p className="care-help">{data.state==='scheduled'?'Your booking is confirmed — pay below to secure it.':'No payment has been taken through Skycar.'}</p>}</section>}
    {selected?.expert_id&&<Link className="technician-profile-link" href={'/care/technicians/'+selected.expert_id+'/reviews'}>Verified reviews for {selected.expert_name}</Link>}
-   {selected&&account&&(data.state==='scheduled'||data.payment.status!=='not_requested')&&<JourneyPayment id={id} account={account} payment={data.payment} confirmed={everConfirmed} reported={reported} totalCents={selected.total_price_cents} credit={data.credit??null} friendCodes={data.friend_codes===true} giftVouchers={data.gift_vouchers===true} protection={<PaymentProtection warranty={warranty&&data.request.service==='repair'}/>} onChanged={load}/>}
+   {selected&&account&&(data.state==='scheduled'||data.payment.status!=='not_requested')&&<JourneyPayment id={id} account={account} payment={data.payment} confirmed={everConfirmed} reported={reported} totalCents={selected.total_price_cents} credit={data.credit??null} friendCodes={data.friend_codes===true} giftVouchers={data.gift_vouchers===true} protection={<PaymentProtection warranty={warranty&&data.request.service==='repair'} autoFinish={autoFinish}/>} onChanged={load}/>}
    {!!data.invoices?.length&&account&&<BookingInvoices id={id} account={account} invoices={data.invoices} guest={data.kind==='guest'} onSaved={load}/>}
    <div className="journey-columns"><section className="journey-panel"><p className="eyebrow">THE WORK</p><h2>Your request</h2><p className="journey-description">{data.request.description}</p><div className="journey-private-photos">{data.photos.map(slot=><PrivateJourneyPhoto key={`${account}:${slot}:${photoRevision}`} id={id} slot={slot} account={account}/>)}</div>
    {['review','quotes_ready'].includes(data.state)&&<>
@@ -167,20 +190,10 @@ export function CustomerJourney({id,warranty=false,terms={},supportEmail=null}:{
    </>}
    <div className="journey-review-note"><strong>Reviewed by an expert</strong><p>Photos help explain visible damage. Any inspection needed and the proposed repair work should be included in the expert’s quote.</p></div></section>
    <section className="journey-panel"><p className="eyebrow">WHERE &amp; WHO</p><h2>Service details</h2>{['review','quotes_ready'].includes(data.state)?<form key={JSON.stringify(data.details)} onSubmit={e=>{e.preventDefault();void send('update_details',Object.fromEntries(new FormData(e.currentTarget)));}}><fieldset disabled={busy||uncertain}><label className="care-field">Contact name<input name="name" required minLength={2} maxLength={100} defaultValue={data.details.name||''} autoComplete="name"/></label><label className="care-field">Phone<input name="phone" type="tel" required minLength={8} maxLength={24} defaultValue={data.details.phone||''} autoComplete="tel"/></label><label className="care-field">Suburb<input name="suburb" required minLength={2} maxLength={100} defaultValue={data.details.suburb||''} autoComplete="address-level2"/></label><label className="care-field">Postcode<input name="postcode" required pattern="[0-9]{4}" maxLength={4} defaultValue={data.details.postcode||suggestedPostcode} autoComplete="postal-code"/></label>{!data.details.postcode&&suggestedPostcode&&<p className="care-help" data-testid="postcode-prefill">Filled in from the postcode you used for the area check. Check it, then save.</p>}<button className="care-entry-button" type="submit">Save service details</button></fieldset></form>:<p>{data.details.name}<br/>{data.details.phone}<br/>{data.details.suburb} {data.details.postcode}</p>}<p className="care-help">{data.kind==='guest'?'Keep this link in this browser to return without an account.':'This request is connected to your Garage vehicle.'}</p></section></div>
-   {!!(data.arrival_photos.length||data.completion_photos.length)&&<section className="journey-panel"><p className="eyebrow">{data.completion_photos.length?'THE RESULT':'ON ARRIVAL'}</p>
-    <h2>{!data.completion_photos.length?'Before photos':data.arrival_photos.length?'Before and after photos':'Completion photos'}</h2>
-    <div className="journey-before-after">{(['arrival','completion'] as const).map(set=>{const slots=set==='arrival'?data.arrival_photos:data.completion_photos;return !!slots.length&&<div key={set}>
-     {!!data.arrival_photos.length&&!!data.completion_photos.length&&<h3>{set==='arrival'?'Before':'After'}</h3>}
-     <div className="journey-private-photos">{slots.map(slot=><PrivateJourneyPhoto key={`${account}:${set}:${slot}:${photoRevision}`} id={id} slot={slot} account={account} set={set}/>)}</div>
-    </div>;})}</div>
-   </section>}
+   {!deciding&&jobPhotos}
    {reported&&account&&<WorkProblem role="customer" id={id} account={account} revision={photoRevision} onChanged={load}/>}
-   {data.state==='completed'&&data.completion_review.state==='awaiting_review'&&<section className="journey-panel journey-completion-review"><p className="eyebrow">CHECK THE WORK</p><h2>How does the completed work look?</h2><p>Check the completion photos first. Once you and your technician confirm, Skycar automatically releases eligible payments. Reporting an issue puts the payout on hold. Next, you can rate your technician.</p>
-    <form onSubmit={event=>{event.preventDefault();void send('confirm_completion',{});}}><fieldset disabled={busy||uncertain}><label className="journey-review-choice"><input type="checkbox" required/> The completed work looks good and I confirm this service record.</label><button className="care-entry-button" type="submit">Confirm completed work</button></fieldset></form>
-    <form onSubmit={event=>{event.preventDefault();void send('report_completion_issue',{details:issueDetails});}}><fieldset disabled={busy||uncertain}><label className="care-field">Report an issue privately<textarea value={issueDetails} onChange={event=>setIssueDetails(event.target.value)} minLength={10} maxLength={2000} required placeholder="Describe what isn’t right."/></label><p className="care-help">{reportedBefore?'Skycar support will contact you to sort it out.':'Your technician sees this and offers a time to come back and fix it. If it still isn’t right, Skycar support steps in.'}{!everConfirmed&&' Your payment stays held.'}</p><button className="journey-text-button" type="submit">Report completion issue</button></fieldset></form>
-   </section>}
-   {data.state==='completed'&&data.completion_review.state==='confirmed'&&<section className="journey-panel journey-completion-outcome"><p className="eyebrow">CONFIRMATION SAVED</p><h2>Completed work confirmed</h2>
-     <p>Your confirmation is saved. Skycar handles the technician’s payout automatically once all checks pass.</p>
+   {data.state==='completed'&&data.completion_review.state==='confirmed'&&<section className="journey-panel journey-completion-outcome"><p className="eyebrow">ALL DONE</p><h2>Your job is finished</h2>
+     <p>{finishedItself?'We didn’t hear from you on the day, so the job finished by itself.':'Thanks for checking the work.'} Skycar handles the technician’s payout automatically.</p>
      {!rate&&data.technician_review==='available'&&<Link className="care-entry-button technician-review-link" href={'/care/journey/'+id+'/review'}>Review your technician</Link>}
      {!rate&&data.technician_review==='submitted'&&<p role="status">Your verified booking review is published.</p>}
      {data.technician_review==='unavailable'&&<p role="status">We couldn’t check your technician review. Refresh to try again.</p>}
