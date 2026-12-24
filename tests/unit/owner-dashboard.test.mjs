@@ -5,11 +5,11 @@ import { readDashboard } from '../../src/domain/operations/dashboard.mjs';
 
 const figures = {
   period: 'month', generated_at: '2027-01-11T02:00:00Z',
-  money: { customers_paid_cents: 25300, payments: 1, refunded_cents: 0, refunds: 0, technicians_paid_cents: 22000, jobs_paid_out: 1, kept_cents: 3300, gst_cents: 300, held_now_cents: 0 },
+  money: { customers_paid_cents: 25300, payments: 1, refunded_cents: 0, refunds: 0, technicians_paid_cents: 22000, jobs_paid_out: 1, kept_cents: 3300, gst_cents: 300, held_now_cents: 0, vouchers_sold_cents: 0, extras_paid_cents: 0, vouchers_unused_cents: 0 },
   months: [{ month: '2027-01', cents: 25300 }],
   bookings: { requests: 1, confirmed: 1, finished: 1, cancelled: 0 },
   now: { waiting_for_quotes: 0, customer_choosing: 0, to_confirm: 0, booked: 0, under_way: 0, cancellations: 0 },
-  waiting: { payouts: 0, refunds: 0, applications: 0, memberships: 0 },
+  waiting: { payouts: 0, refunds: 0, voucher_refunds: 0, extras_to_refund: 0, applications: 0, memberships: 0 },
   technicians: [{ name: 'Synthetic', jobs: 1, value_cents: 25300, rating: null, ratings: 0, problems: 0 }],
   complaints: { reported: 0, low_ratings: 0, rating: null, ratings: 0, with_support: 0, being_fixed: 0, open: [] },
 };

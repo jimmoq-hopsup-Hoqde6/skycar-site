@@ -20,11 +20,11 @@ try {
   const request = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
   const sample = {
     period: 'month', generated_at: '2027-01-11T02:00:00Z', practice: true,
-    money: { customers_paid_cents: 721050, payments: 11, refunded_cents: 53130, refunds: 1, technicians_paid_cents: 418000, jobs_paid_out: 8, kept_cents: 66000, gst_cents: 9500, held_now_cents: 183920 },
+    money: { customers_paid_cents: 721050, payments: 11, refunded_cents: 53130, refunds: 1, technicians_paid_cents: 418000, jobs_paid_out: 8, kept_cents: 66000, gst_cents: 9500, held_now_cents: 183920, vouchers_sold_cents: 30000, extras_paid_cents: 12650, vouchers_unused_cents: 25000 },
     months: [['2026-08', 0], ['2026-09', 126500], ['2026-10', 303600], ['2026-11', 480700], ['2026-12', 594550], ['2027-01', 721050]].map(([month, cents]) => ({ month, cents })),
     bookings: { requests: 19, confirmed: 12, finished: 9, cancelled: 2 },
     now: { waiting_for_quotes: 3, customer_choosing: 2, to_confirm: 1, booked: 4, under_way: 1, cancellations: 0 },
-    waiting: { payouts: 1, refunds: 0, applications: 2, memberships: 0 },
+    waiting: { payouts: 1, refunds: 0, voucher_refunds: 1, extras_to_refund: 0, applications: 2, memberships: 0 },
     technicians: [{ name: 'Synthetic Panel Care', jobs: 5, value_cents: 316250, rating: 4.8, ratings: 4, problems: 0 }, { name: 'Example Dent Repair', jobs: 3, value_cents: 189750, rating: 4, ratings: 2, problems: 1 }],
     complaints: { reported: 2, low_ratings: 1, rating: 4.5, ratings: 6, with_support: 1, being_fixed: 0, open: [{ request_id: request, technician: 'Example Dent Repair', details: 'The new paint is a slightly different shade.', with_support: true, reported_at: '2027-01-09T02:00:00Z' }] },
   };
@@ -42,8 +42,10 @@ try {
   await page.goto(`${origin}/operations/dashboard`);
   await page.getByRole('heading', { name: 'Money this month' }).waitFor();
   for (const text of ['$7,210.50', '$531.30', '$4,180.00', '$660.00', 'Held right now: $1,839.20', 'Practice payments only: no real money has moved.']) await page.getByText(text).first().waitFor();
+  await page.getByText('That includes $300.00 for gift vouchers sold and $126.50 for extra work.').waitFor();
+  await page.getByRole('heading', { name: 'Gift vouchers not used yet: $250.00' }).waitFor();
   await page.getByText('leaves $565.00 before Stripe’s card fees').waitFor();
-  assert.deepEqual(await page.locator('.dashboard-todo a').allTextContents(), ['1 complaint needs Skycar support', '1 booking to confirm', '1 finished job where the technician hasn’t been paid yet', '2 technicians applying to join Skycar']);
+  assert.deepEqual(await page.locator('.dashboard-todo a').allTextContents(), ['1 complaint needs Skycar support', '1 booking to confirm', '1 finished job where the technician hasn’t been paid yet', '1 gift voucher refund not confirmed by Stripe yet', '2 technicians applying to join Skycar']);
   for (const width of [320, 1440, 390]) { await page.setViewportSize({ width, height: 844 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `width ${width}`); }
   await page.screenshot({ path: `${shots}/owner-dashboard.png`, fullPage: true });
   assert.equal(await page.getByRole('link', { name: 'Open this job' }).getAttribute('href'), `/operations/care?request=${request}`);
@@ -54,6 +56,7 @@ try {
   await page.waitForTimeout(800);
   await page.getByRole('heading', { name: 'Money in the last 7 days' }).waitFor();
   assert.equal(await page.getByText('Practice payments only').count(), 0);
+  assert.equal(await page.getByText('Gift vouchers not used yet').count(), 0);
   await page.getByText('No open complaints.').waitFor();
   assert.deepEqual([asked[0], ...asked.slice(-2)], ['month', 'all', 'week']);
 
