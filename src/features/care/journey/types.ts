@@ -3,7 +3,7 @@ import {readCredit} from '@/domain/care/credit.mjs';
 import {readBookingForecast,type BookingForecast} from '@/domain/weather/forecast';
 import type {InvoiceSummary} from '@/domain/care/invoice.mjs';
 import {readTechnicianProfile,type TechnicianProfile} from '@/domain/care/technician-profile.mjs';
-export type Quote={id:string;weather?:BookingForecast|null;expert_id?:string;technician?:TechnicianProfile;member?:boolean;price_reason?:string;expert_name:string;expert_description:string;scope_summary:string;total_price_cents:number;currency:'AUD';status:string;expires_at:string;starts_at:string;ends_at:string};
+export type Quote={id:string;weather?:BookingForecast|null;expert_id?:string;technician?:TechnicianProfile;member?:boolean;price_reason?:string;far_above_estimate?:boolean;expert_name:string;expert_description:string;scope_summary:string;total_price_cents:number;currency:'AUD';status:string;expires_at:string;starts_at:string;ends_at:string};
 // The saved technician the customer asked before anyone else. until is null if they couldn't take the job.
 export type AskedFirst={name:string;until:string|null;waiting:boolean};
 function readAskedFirst(value:unknown):AskedFirst|undefined{const a=value as AskedFirst|null|undefined;return a&&typeof a==='object'&&typeof a.name==='string'&&typeof a.waiting==='boolean'&&(a.until===null||(typeof a.until==='string'&&Number.isFinite(Date.parse(a.until))))?{name:a.name,until:a.until,waiting:a.waiting}:undefined;}

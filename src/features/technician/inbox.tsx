@@ -6,7 +6,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {readTechnicianInbox,readTechnicianDetail} from '@/domain/technician/inbox.mjs';
 import {quotePriceCents,quoteInstant,readTechnicianCommand,readTechnicianCommandResult} from '@/domain/technician/commands.mjs';
 import {api,states,date,money,JourneyApiError} from '@/features/care/journey/types';
-import {MAX_REASON,MIN_REASON,PRICE_REASONS,estimateDecision,suggestedPriceCents} from '@/domain/quoting/job-estimate.mjs';
+import {MAX_REASON,MIN_FAR_ABOVE_REASON,MIN_REASON,PRICE_REASONS,estimateDecision,isFarAbove,suggestedPriceCents} from '@/domain/quoting/job-estimate.mjs';
 import {markDetails,type JobPhotoCheck} from '@/domain/quoting/photo-scan';
 import {Rings} from '@/features/quoting/rings';
 import {TechnicianJobTypes} from './job-types';
@@ -44,19 +44,19 @@ function JobEstimatePanel({estimate}:{estimate:JobEstimate}){
 function PriceFields({estimate}:{estimate:JobEstimate|null}){
   const suggested=suggestedPriceCents(estimate);
   const [price,setPrice]=useState(suggested===null?'':(suggested/100).toFixed(2));
-  let decision:'confirmed'|'changed'|null=null;
-  try{decision=estimateDecision(estimate,quotePriceCents(price));}catch{/* the price is still being typed */}
+  let decision:'confirmed'|'changed'|null=null,farAbove=false;
+  try{const cents=quotePriceCents(price);decision=estimateDecision(estimate,cents);farAbove=isFarAbove(estimate,cents);}catch{/* the price is still being typed */}
   return <>
     <label>Your price before GST (AUD)<input name="total_price" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" placeholder="200.00" value={price} onChange={event=>setPrice(event.currentTarget.value)}/></label>
-    {suggested!==null&&<p className="care-help" role="status">{decision==='changed'?'Your price is outside the AI estimate, so please say why. The customer sees what you write.':decision==='confirmed'?'Your price is within the AI estimate. Sending it confirms the estimate.':'Enter your price.'}</p>}
-    {decision==='changed'&&<PriceReason name="estimate_reason"/>}
+    {suggested!==null&&<p className={farAbove?'technician-price-check':'care-help'} role="status">{farAbove?`Please check this price. It is far above the AI estimate of ${estimateRange(estimate!.low_cents,estimate!.high_cents)}. You can still send it, but the customer will see “Well above the AI estimate” on your quote, with your reason.`:decision==='changed'?'Your price is outside the AI estimate, so please say why. The customer sees what you write.':decision==='confirmed'?'Your price is within the AI estimate. Sending it confirms the estimate.':'Enter your price.'}</p>}
+    {decision==='changed'&&<PriceReason name="estimate_reason" minLength={farAbove?MIN_FAR_ABOVE_REASON:MIN_REASON}/>}
   </>;
 }
 
-function PriceReason({name}:{name:string}){
+function PriceReason({name,minLength=MIN_REASON}:{name:string;minLength?:number}){
   return <>
     <label>Main reason for a different price<select name={`${name}_code`} required defaultValue=""><option value="" disabled>Choose a reason</option>{Object.entries(PRICE_REASONS).map(([code,label])=><option key={code} value={code}>{label}</option>)}</select></label>
-    <label>In your own words<textarea name={name} required minLength={MIN_REASON} maxLength={MAX_REASON} placeholder="For example: the dent is deeper than it looks"/></label>
+    <label>In your own words<textarea name={name} required minLength={minLength} maxLength={MAX_REASON} placeholder="For example: the dent is deeper than it looks"/></label>
   </>;
 }
 

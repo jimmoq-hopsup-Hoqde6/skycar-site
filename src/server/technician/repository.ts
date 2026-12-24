@@ -7,7 +7,7 @@ import {technicianFault,requireTechnicianAccount} from './http.mjs';
 import {storeCarePhotos} from '@/server/care/guest-photos.mjs';
 import {verifyCompletionEvidence} from '@/server/care/completion-evidence.mjs';
 import {photoManifest,journeyPhoto,recordArrivalPhotos,type PhotoSet} from '@/server/care/journey/repository';
-import {estimateDecision} from '@/domain/quoting/job-estimate.mjs';
+import {missingReason} from '@/domain/quoting/job-estimate.mjs';
 import {readSavedEstimate,saveEstimateDecision,saveOnsitePrice} from '@/server/quoting/job-estimates.mjs';
 import {readSavedPhotoChecks} from '@/server/quoting/photo-checks';
 import {bookingForecast,rainOutlook} from '@/domain/weather/forecast';
@@ -134,7 +134,7 @@ export async function technicianCommand(id:string,key:string,body:{action:string
    const {data}=await detailAccess(id,expectedAccount);
    const estimate=data.job.kind==='guest'?await readSavedEstimate(db,id):null;
    const priceCents=Number(quote.total_price_cents),reason=typeof estimate_reason==='string'?estimate_reason.trim():undefined;
-   if(estimateDecision(estimate,priceCents)==='changed'&&!reason)throw technicianFault('ESTIMATE_REASON_REQUIRED');
+   const missing=missingReason(estimate,priceCents,reason);if(missing)throw technicianFault(missing);
    answer={estimate,priceCents,reason,reasonCode};
   }
   const result=await db.rpc(['start','complete'].includes(body.action)?'care_technician_work_command':'care_technician_job_command',{p_actor:actor,p_key:key,p_action:body.action,p_id:id,p_payload:payload});

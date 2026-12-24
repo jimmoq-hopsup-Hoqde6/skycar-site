@@ -9,6 +9,9 @@ import {referralsOn} from '@/server/referrals/settings.mjs';
 import {bookingForecast} from '@/domain/weather/forecast';
 import {pageForecast} from '@/server/weather/run';
 import {bookingInvoices} from '@/server/care/invoices';
+import {careJobPrice} from '@/domain/care/pricing.mjs';
+import {farAboveLimitCents} from '@/domain/quoting/job-estimate.mjs';
+import {readSavedEstimate} from '@/server/quoting/job-estimates.mjs';
 import {verifyCompletionEvidence} from '@/server/care/completion-evidence.mjs';
 import { PhotoError,reservePhotoSlot,releasePhotoSlot,recordedPhotoSet,savePhotoSet,healPhotoMarker } from './photo-service.mjs';
 
@@ -145,6 +148,9 @@ export async function journeySnapshot(access:JourneyAccess) {
   const result=await access.db.from('care_quote_estimate_decisions').select('quote_id,reason').eq('decision','changed').in('quote_id',visibleQuotes.map(q=>q.id));
   for(const row of result.data??[])if(row.reason)reasons.set(row.quote_id,row.reason);
  }
+ // Say so when such a price is far above the estimate (D-020). Compared as customer totals, so the technician's own price stays private.
+ const limit=reasons.size&&access.kind==='guest'?farAboveLimitCents(await readSavedEstimate(access.db,access.id)):null;
+ const farAbove=(q:{id:string;total_price_cents:number})=>limit!==null&&limit>0&&reasons.has(q.id)&&q.total_price_cents>careJobPrice(limit).total_cents;
  // The saved technician the customer asked first. Left out if it can't be read.
  let askedFirst:{name:string;until:string|null;waiting:boolean}|undefined;
  if(j&&['review','quotes_ready'].includes(j.state)){
@@ -162,7 +168,7 @@ export async function journeySnapshot(access:JourneyAccess) {
  const arrival=access.admin||['in_progress','completed'].includes(j?.state??'')?await photoManifest(access,'arrival'):[];
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details,revision:j?.revision||0,
   ...(technicianReview?{technician_review:technicianReview}:{}),...(askedFirst?{asked_first:askedFirst}:{}),
-  quotes:visibleQuotes.map(q=>({...q,...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(weather===undefined?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
+  quotes:visibleQuotes.map(q=>({...q,...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(farAbove(q)?{far_above_estimate:true}:{}),...(weather===undefined?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
   ...(weather!==undefined&&j?.starts_at?{weather:bookingForecast(weather,j.starts_at,j.ends_at)}:{}),
   events:results[2].data||[],photos:photos.map(v=>v.slot),arrival_photos:arrival.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),

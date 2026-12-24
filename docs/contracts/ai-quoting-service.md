@@ -144,6 +144,8 @@ and depth, and a note that the AI can be wrong. It never fills in or changes a p
 - A price inside the range is saved as `confirmed`. Outside it, the technician must give a reason, saved as `changed`
   (`care_quote_estimate_decisions`). The customer sees the technician's own words
   on that quote.
+- A price more than 25% over the top of the range needs a fuller reason (30 characters or more), and the customer sees
+  "Well above the AI estimate" on it. No price is refused for being high (D-020).
 - When some parts have no price, the technician sees the partial figures as a guide only: nothing is filled in and no
   reason is needed.
 
