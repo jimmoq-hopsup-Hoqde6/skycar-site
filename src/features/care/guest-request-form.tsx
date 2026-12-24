@@ -28,11 +28,18 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
   const vehicle = useRef<HTMLInputElement>(null);
   const estimateAreas = useRef<unknown[] | null>(null);
   const photoChecks = useRef<unknown[]>([]);
+  // What the customer already told us on the screens before this one. The form then only asks for the rest:
+  // no second choice of service or car, and no Location step when the area is already given.
+  const [known, setKnown] = useState<{ place: string } | null>(null);
   // Arriving from the quote screen (#205) or the car scan: start with the car and work the customer chose there.
   useEffect(() => {
     if (!fromQuote && !fromScan) return;
     try {
       const handoff = JSON.parse(sessionStorage.getItem(QUOTE_HANDOFF_KEY) ?? 'null');
+      if (!handoff) return;
+      const placed = typeof handoff.suburb === 'string' && handoff.suburb.trim().length >= 2 && isPostcodeShape(normalisePostcode(handoff.postcode));
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage can only be read after the page has loaded
+      setKnown({ place: placed ? `${handoff.suburb.trim()} ${normalisePostcode(handoff.postcode)}` : '' });
       if (Array.isArray(handoff?.areas)) estimateAreas.current = handoff.areas;
       if (Array.isArray(handoff?.checks)) photoChecks.current = handoff.checks;
       if (typeof handoff?.vehicle === 'string' && vehicle.current && !vehicle.current.value) vehicle.current.value = handoff.vehicle.slice(0, 160);
@@ -87,9 +94,15 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
   const form = useRef<HTMLFormElement>(null);
   const stepTitle = useRef<HTMLHeadingElement>(null);
 
+  // The steps this customer sees. Location (1) is left out once the area is known, and comes back if it needs changing.
+  const shown = known?.place && step !== 1 ? [0, 2] : [0, 1, 2];
+  const position = shown.indexOf(step);
+
   function moveTo(next: number) {
     setCoverage(null); setPostcodeError(false);
-    if (form.current) setSummary(Object.fromEntries([...new FormData(form.current)].filter((entry): entry is [string,string] => typeof entry[1] === 'string')));
+    // FormData skips the area while its check is still switching the fields back on, so read those two directly.
+    const typed = (name: string) => { const field = form.current?.elements.namedItem(name); return field instanceof HTMLInputElement ? field.value.trim() : ''; };
+    if (form.current) setSummary({ ...Object.fromEntries([...new FormData(form.current)].filter((entry): entry is [string,string] => typeof entry[1] === 'string')), suburb: typed('suburb'), postcode: typed('postcode') });
     setStep(next);
     requestAnimationFrame(() => {
       // Move focus to the new step's title only if the customer has not already moved into a field on the new step: the frame
@@ -129,10 +142,15 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
     if (!isPostcodeShape(postcode)) { setPostcodeError(true); postcodeInput.current?.focus(); return; }
     const checkedService = serviceNow.current;
     const key = areaKey();
+    // Keep the area shown on the first step in line with a change made on the Location step.
+    const suburb = form.current?.elements.namedItem('suburb');
+    if (known?.place && suburb instanceof HTMLInputElement) setKnown({ place: `${suburb.value.trim()} ${postcode}` });
     if (decided.current.has(key)) { setAreaStatus({ postcode }); moveTo(2); return; }
     checkingNow.current = true; setChecking(true); setCoverage(null); setPostcodeError(false);
     const outcome = await checkCoverage({ service: checkedService, postcode });
     checkingNow.current = false; setChecking(false);
+    // The Location step may have been skipped: show it when the area needs the customer's attention.
+    if (step !== 1 && outcome.kind !== 'in_area' && areaKey() === key) moveTo(1);
     // Ignore an answer for a service or postcode that is no longer the one selected, whatever the answer says.
     if (areaKey() !== key) return;
     if (outcome.kind === 'invalid_input') { setPostcodeError(true); postcodeInput.current?.focus(); return; }
@@ -144,7 +162,9 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
     if (sending.current || preparing || checkingNow.current) return;
     if (!uncertain && step < 2) {
       if (!validate(step)) { if (step === 1) setPostcodeError(!isPostcodeShape(normalisePostcode(postcodeInput.current?.value))); return; }
-      if (step === 1) void gateArea(); else moveTo(step + 1);
+      if (step === 1) void gateArea();
+      else if (known?.place) { if (validate(1)) void gateArea(); }
+      else moveTo(step + 1);
       return;
     }
     if (!attempt.current) {
@@ -183,20 +203,21 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
 
   return <main className="care-entry-shell guest-flow" aria-busy={busy}>
     <nav className="care-entry-nav" aria-label="Main navigation"><Link className="care-entry-wordmark" href="/">skycar<span>●</span></Link><Link href="/care/request/garage" aria-label="Use my Garage">Use my Garage <span aria-hidden="true">↗</span></Link></nav>
-    <header className="care-entry-header"><p className="eyebrow">CAR CARE, WITHOUT THE RUNAROUND</p><h1>Let’s get your car<br/><span>sorted.</span></h1><p>Repair or cleaning. Start here, and we’ll review what you need. No account required.</p></header>
+    <header className="care-entry-header"><p className="eyebrow">CAR CARE, WITHOUT THE RUNAROUND</p>{known ? <><h1>Almost<br/><span>done.</span></h1><p>We’ve kept what you told us. Check it, then tell us how to reach you. No account required.</p></> : <><h1>Let’s get your car<br/><span>sorted.</span></h1><p>Repair or cleaning. Start here, and we’ll review what you need. No account required.</p></>}</header>
     {receipt ? <section className="care-entry-state guest-receipt" role="status"><div className="guest-success-icon"><AppIcon name="check"/></div><p className="eyebrow">YOU’RE ON YOUR WAY</p><h2>Request received.</h2><p>We’ve saved your details{photos.length > 0 ? ' and photos' : ''} for review.</p><ol className="quote-journey"><li><strong>1. Review the work</strong><span>Your details help clarify the repair or cleaning scope.</span></li><li><strong>2. Confirm a quote</strong><span>Pricing and any inspection requirements need confirmation.</span></li><li><strong>3. Arrange an expert</strong><span>Coverage, the repairer and appointment are confirmed before work starts.</span></li></ol><div className="guest-reference"><span>Your request reference</span><strong>{receipt.id}</strong></div><p>This is a service request. Your quote and appointment still need confirmation. Keep this reference for follow-up.</p><Link className="care-entry-button" href={`/care/journey/${encodeURIComponent(receipt.id)}`}>Track request and quotes <AppIcon name="arrow"/></Link>{(fromQuote || fromScan) && <AddScannedCar accountsOpen={accountsOpen} className="guest-secondary-link"/>}<Link className="guest-secondary-link" href="/">Back to Skycar</Link></section> : <form ref={form} className="care-entry-form guest-form" onSubmit={submit} noValidate>
-      <ol className="guest-steps" aria-label="Request progress">{steps.map((label, index) => <li key={label} aria-current={index === step ? 'step' : undefined} data-complete={index < step}><span>{index < step ? <AppIcon name="check"/> : index + 1}</span>{label}</li>)}</ol>
-      <div className="guest-step-heading"><p className="eyebrow">STEP {step + 1} OF 3</p><h2 ref={stepTitle} tabIndex={-1}>{['What needs attention?', 'Where is your car?', 'How can we reach you?'][step]}</h2><p>{['Choose the care you need and tell us about your car.', 'We’ll check service coverage for your area.', 'Your details are used to follow up on this request.'][step]}</p></div>
+      <ol className="guest-steps" aria-label="Request progress">{shown.map((index, place) => <li key={steps[index]} aria-current={index === step ? 'step' : undefined} data-complete={index < step}><span>{index < step ? <AppIcon name="check"/> : place + 1}</span>{index === 0 && known ? 'Your job' : steps[index]}</li>)}</ol>
+      <div className="guest-step-heading"><p className="eyebrow">STEP {position + 1} OF {shown.length}</p><h2 ref={stepTitle} tabIndex={-1}>{[known ? 'Check your job' : 'What needs attention?', 'Where is your car?', 'How can we reach you?'][step]}</h2><p>{[known ? 'This is what technicians will see. Change anything that isn’t right.' : 'Choose the care you need and tell us about your car.', 'We’ll check service coverage for your area.', 'Your details are used to follow up on this request.'][step]}</p></div>
       <fieldset data-step="0" hidden={step !== 0} disabled={busy || uncertain}><legend className="sr-only">Service and vehicle</legend>
-        <div className="guest-service-options">{(['repair', 'cleaning'] as const).map(value => <label key={value} className="guest-service-choice"><input type="radio" name="service" value={value} checked={service === value} onChange={() => { serviceNow.current = value; setService(value); clearArea(); }}/><AppIcon name={value === 'repair' ? 'garage' : 'care'}/><strong>{value === 'repair' ? 'Repair' : 'Cleaning'}</strong><span>{value === 'repair' ? 'Scratches & dents' : 'Detail & refresh'}</span><span className="guest-choice-check"><AppIcon name="check"/></span></label>)}</div>
-        <div className="booking-vehicle-choice"><div><p className="eyebrow">CHOOSE YOUR CAR</p><strong>Enter your car below</strong><span>Get started without an account</span></div><Link href="/care/request/garage"><AppIcon name="garage"/><strong>Choose from Garage</strong><span>Use a saved vehicle · sign-in required</span></Link></div><label className="care-field">Your car<input ref={vehicle} name="vehicle" required minLength={3} maxLength={160} placeholder="Make, model and year" autoComplete="off"/></label>
+        {known ? <input type="hidden" name="service" value={service}/> : <div className="guest-service-options">{(['repair', 'cleaning'] as const).map(value => <label key={value} className="guest-service-choice"><input type="radio" name="service" value={value} checked={service === value} onChange={() => { serviceNow.current = value; setService(value); clearArea(); }}/><AppIcon name={value === 'repair' ? 'garage' : 'care'}/><strong>{value === 'repair' ? 'Repair' : 'Cleaning'}</strong><span>{value === 'repair' ? 'Scratches & dents' : 'Detail & refresh'}</span><span className="guest-choice-check"><AppIcon name="check"/></span></label>)}</div>}
+        {known?.place && <p className="care-help">Your area: {known.place}. <button type="button" className="guest-inline-button" onClick={() => moveTo(1)}>Change area</button></p>}
+        {!known && <div className="booking-vehicle-choice"><div><p className="eyebrow">CHOOSE YOUR CAR</p><strong>Enter your car below</strong><span>Get started without an account</span></div><Link href="/care/request/garage"><AppIcon name="garage"/><strong>Choose from Garage</strong><span>Use a saved vehicle · sign-in required</span></Link></div>}<label className="care-field">Your car<input ref={vehicle} name="vehicle" required minLength={3} maxLength={160} placeholder="Make, model and year" autoComplete="off"/></label>
         <label className="care-field">What would you like done?<textarea ref={description} name="description" required minLength={10} maxLength={2000} rows={4} placeholder={service === 'repair' ? 'e.g. A scratch on the rear bumper and a small dent on the door.' : 'e.g. A full interior clean and an exterior detail.'}/></label>
         {photoNote && <p className="care-help" role="status">{photoNote}</p>}<DamagePhotos purpose={service === 'cleaning' ? 'interior' : 'damage'} files={photos} disabled={busy || uncertain || preparing} onChange={setPhotos} onProcessing={setPreparing}/><label className="care-field">When suits you?<select name="preferred_window" defaultValue="flexible"><option value="flexible">I’m flexible</option><option value="one_to_two_business_days">Within 1–2 business days</option><option value="seven_to_fourteen_days">Within 7–14 days</option></select></label><p className="care-help">Your preferred timing helps us review the request in Australia/Adelaide. It isn’t a reserved appointment.</p>
       </fieldset>
       <fieldset data-step="1" hidden={step !== 1} disabled={busy || uncertain || checking}><legend className="sr-only">Service area</legend><label className="care-field">Suburb<input name="suburb" required minLength={2} maxLength={100} placeholder="Your service suburb" autoComplete="address-level2"/></label><label className="care-field">Postcode<input ref={postcodeInput} name="postcode" required pattern="[0-9]{4}" maxLength={4} inputMode="numeric" placeholder="4-digit postcode" autoComplete="postal-code" onChange={clearArea} aria-invalid={postcodeError} aria-describedby={postcodeError ? 'guest-postcode-error' : undefined}/></label>{postcodeError && <CoveragePostcodeError id="guest-postcode-error"/>}{coverage && step === 1 && <CoverageNotice outcome={coverage} contact={supportContact} busy={checking} onRetry={() => void gateArea()} onChangePostcode={() => postcodeInput.current?.focus()}/>}<div className="guest-trust-note"><AppIcon name="shield"/><p>We’ll confirm coverage before arranging your service.</p></div></fieldset>
       <fieldset data-step="2" hidden={step !== 2} disabled={busy || uncertain}><legend className="sr-only">Contact details</legend><section className="booking-summary" aria-label="Request summary"><p className="eyebrow">YOUR REQUEST AT A GLANCE</p><strong>{summary.vehicle}</strong><p>{service === "repair" ? "Repair" : "Cleaning"} · {summary.suburb} {summary.postcode} · {photos.length} photo{photos.length !== 1 ? "s" : ""}</p><p>{summary.description}</p><p>{windowLabels[summary.preferred_window] ?? 'Preferred timing recorded'} · Australia/Adelaide</p><p className="care-help">This preference is not a confirmed appointment.</p>{areaStatus && <CoverageConfirmed postcode={areaStatus.postcode}/>}<button type="button" onClick={() => moveTo(0)}>Edit car and details</button></section>{step === 2 && <SavedTechnicianChoice service={service} postcode={areaStatus?.postcode ?? ""} value={savedTechnician} onChange={setSavedTechnician}/>}<label className="care-field">Name<input name="name" required minLength={2} maxLength={100} autoComplete="name" placeholder="Your name"/></label><label className="care-field">Email<input type="email" name="email" required maxLength={254} autoComplete="email" placeholder="you@example.com"/></label><label className="care-field">Phone<input type="tel" name="phone" required minLength={8} maxLength={24} autoComplete="tel" placeholder="Your contact number"/></label><label className="guest-consent"><input type="checkbox" name="consent" required/> I agree that Skycar may contact me about this service request.</label><div className="guest-trust-note"><AppIcon name="shield"/><p>Saved privately with your request. Submitting does not create an account. Our <a href="/terms" target="_blank">terms</a> and <a href="/privacy" target="_blank">privacy page</a> apply.</p></div></fieldset>
       {message && <div className="care-entry-warning" role="alert"><p>{message}</p>{uncertain && <p>Your original details are kept for this retry.</p>}</div>}
-      <div className="guest-flow-actions">{step > 0 && <button className="guest-back" type="button" disabled={busy || uncertain} onClick={() => moveTo(step - 1)}>Back</button>}<button className="care-entry-button" type="submit" disabled={busy || preparing || checking}>{busy ? 'Submitting…' : checking ? 'Checking your area…' : uncertain ? 'Check same request' : step < 2 ? 'Continue' : 'Send my request'}<AppIcon name="arrow"/></button></div>
+      <div className="guest-flow-actions">{step > 0 && <button className="guest-back" type="button" disabled={busy || uncertain} onClick={() => moveTo(step === 2 && known?.place ? 0 : step - 1)}>Back</button>}<button className="care-entry-button" type="submit" disabled={busy || preparing || checking}>{busy ? 'Submitting…' : checking ? 'Checking your area…' : uncertain ? 'Check same request' : step < 2 ? 'Continue' : 'Send my request'}<AppIcon name="arrow"/></button></div>
       <details className="booking-explainer"><summary>How does a request become a booking?</summary><p>First, your details and photos are reviewed. A quote needs to explain the proposed work, price and any inspection required. Expert availability and an appointment are then confirmed before work goes ahead.</p><p>You can review the proposed work before deciding to proceed. No payment is taken here.</p></details><p className="care-entry-boundary">{step === 2 ? 'Your request will be reviewed. Pricing, coverage and appointment availability need confirmation.' : 'No account needed. No payment taken here.'}</p>
     </form>}
   </main>;
