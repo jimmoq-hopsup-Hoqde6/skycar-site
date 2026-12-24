@@ -492,3 +492,14 @@ Status: Marcel asked for prices that stay close to the estimate, so quotes look 
 - The technician is asked to check the price and must explain it in at least 30 characters, not 5. The server checks this too.
 - The customer sees "Well above the AI estimate" with the technician's reason on that quote.
 - Low prices, partial estimates and jobs without an estimate work as before.
+
+## D-022 — Mobile service, and what we need on site
+Date: 2026-12-24
+Status: Marcel's decision. Where it is shown is a default Marcel can change.
+
+- **Skycar comes to the customer**: home, work or another place.
+- **Every job needs** an off-street spot, such as a driveway or garage, and power within 20 metres.
+- **Cleaning and detailing also need** a water tap.
+- Customers see this on the first page, when choosing a service, when giving their area, when entering the address, on a
+  confirmed booking and in the terms. It is information only: nothing asks them to tick it or stops a request.
+- The list lives in `src/domain/care/site-needs.mjs`. Change the terms with it.
