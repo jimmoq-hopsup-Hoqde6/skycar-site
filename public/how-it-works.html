@@ -29,6 +29,16 @@
       main { padding-top: .2rem; }
       video { max-height: 65vh; max-height: 65svh; margin: .1rem auto; }
     }
+
+    #sound-play {
+      display: block; margin: .2rem auto .35rem; min-height: 46px; min-width: 13rem;
+      padding: .65rem 1.3rem; border-radius: 2rem; border: 0; cursor: pointer;
+      background: #9decf4; color: #081521; font: 700 1rem/1.25 system-ui, sans-serif;
+    }
+    #sound-play[hidden], #sound-status:empty { display: none; }
+    #sound-play:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    #sound-status, .phone-download { text-align: center; margin: .5rem 0; }
+    .phone-download a { display: inline-block; padding: .55rem; }
   </style>
 </head>
 <body>
@@ -37,12 +47,55 @@
       <h1>How it works</h1>
       <a class="back" href="/"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m10 3-5 5 5 5"/></svg>Back to demo</a>
     </header>
+    <button id="sound-play" type="button" hidden>Play with sound</button>
+    <p id="sound-status" role="status"></p>
     <video controls playsinline preload="metadata" width="720" height="1280" aria-label="How Skycar works" poster="https://skycar.au/media/skycar-how-it-works.jpg?v=3">
       <source src="https://skycar.au/media/intro-hls-v2/video.m3u8" type="application/vnd.apple.mpegurl">
       <source src="https://skycar.au/media/skycar-how-it-works.mp4?v=3" type="video/mp4">
       <track kind="captions" srclang="en" label="English" src="/media/skycar-how-it-works.vtt?v=3">
     </video>
     <footer><span>42 seconds</span><a class="alternate" href="https://skycar.au/watch.html">Use phone player</a><a class="alternate" href="https://skycar.au/media/skycar-how-it-works.mp4?v=3">Open video directly</a></footer>
+    <p class="phone-download"><a href="https://skycar.au/media/Skycar-With-Sound.mov" download="Skycar-With-Sound.mov">Download iPhone video with sound</a></p>
   </main>
+
+<script>
+  (() => {
+    const film = document.querySelector('video');
+    const button = document.getElementById('sound-play');
+    const status = document.getElementById('sound-status');
+    const isPlayingWithSound = () => !film.paused && !film.ended && !film.muted && film.volume > 0;
+    function updateButton() {
+      button.textContent = isPlayingWithSound() ? 'Pause film' : film.ended ? 'Replay with sound' : 'Play with sound';
+    }
+    button.addEventListener('click', async () => {
+      status.textContent = '';
+      if (isPlayingWithSound()) {
+        film.pause();
+        return;
+      }
+      try {
+        if (navigator.audioSession) navigator.audioSession.type = 'playback';
+      } catch {
+        // The native media element also works without Audio Session support.
+      }
+      film.defaultMuted = false;
+      film.muted = false;
+      if (film.volume === 0) film.volume = 1;
+      try {
+        await film.play();
+      } catch (error) {
+        if (error.name !== 'AbortError') {
+          status.textContent = 'Tap the video’s play control or download the iPhone copy below.';
+        }
+      }
+      updateButton();
+    });
+    for (const event of ['play', 'playing', 'pause', 'ended', 'volumechange']) {
+      film.addEventListener(event, updateButton);
+    }
+    button.hidden = false;
+    updateButton();
+  })();
+</script>
 </body>
 </html>
