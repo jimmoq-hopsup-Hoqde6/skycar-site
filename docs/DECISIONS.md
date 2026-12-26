@@ -602,3 +602,15 @@ answers. The times are defaults Marcel can change.
 - Technicians get one reminder halfway. When the time has passed, staff are told, and then the customer.
 - The screen shows only what is true: real numbers, no made-up activity, and no promise of an email while email is off.
 - Staff still confirm each booking by hand. See `docs/WAITING.md`.
+
+## D-032 — Technician photos and the Verified Skycar ID card
+Date: 2026-12-26
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **Every technician must have a proper photo of themselves, checked against their ID at sign-up.** Staff look at the ID and don't keep a copy.
+- **Customers don't see the photo while they compare quotes.** It appears once they have booked. Skycar reads that as confirmed and
+  paid, so nobody can book, look and cancel.
+- **After booking the customer can open a Verified Skycar ID card**, with photo, name, registration, ABN and insurance.
+- "Registration" is a Skycar number, because the ABN is already the business registration.
+- "Verified technician" shows only while the photo, ABN and insurance were checked by staff and the insurance is current.
+- See `docs/TECHNICIAN_PHOTOS.md`.

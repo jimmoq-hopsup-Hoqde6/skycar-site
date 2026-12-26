@@ -3,19 +3,20 @@ export type Application = {
   description: string; services: string[]; postcodes: string[]; insurer: string; insurance_policy_number: string;
   insurance_valid_until: string; revision: number; submitted_at: string; decision_note: string | null;
 };
-export type ReviewApplication = Application & { id: string; email: string | null };
+export type ReviewApplication = Application & { id: string; email: string | null; photo_id?: string | null };
 
 export class ApplicationApiError extends Error {
   constructor(message: string, public status: number, public fieldErrors: Record<string, string> = {}) { super(message); }
 }
 
+/** Sends JSON, or a photo as it is. */
 export async function applicationApi(path: string, body?: object) {
   let response: Response;
   let envelope: { data?: unknown; error?: { message?: unknown; fieldErrors?: Record<string, string> } };
   try {
     response = await fetch(path, {
       cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(20000),
-      ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+      ...(body ? { method: 'POST', ...(body instanceof File ? { headers: { 'Content-Type': 'image/jpeg' }, body } : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) } : {}),
     });
     envelope = await response.json();
   } catch { throw new ApplicationApiError('We couldn’t reach Skycar. Check your connection and try again.', 0); }

@@ -23,6 +23,7 @@ import {MobileService} from '@/features/care/mobile-service';
 import {BookCleaning,ChooseCleaning} from './cleaning';
 import {BookingWeather,QuoteWeather} from './booking-weather';
 import {BookingInvoices} from '@/features/invoices/invoices';
+import {TechnicianIdCard} from './technician-id-card';
 import {TechnicianProfileFacts} from './technician-profile';
 import {api,readJourney,states,events,problemReported,confirmedBefore,money,date,JourneyApiError,type Journey,type Quote} from './types';
 import {groupQuotes} from '@/domain/care/quote-groups.mjs';
@@ -183,6 +184,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    {data.state==='review'&&account?<QuoteWait data={data} account={account} supportEmail={supportEmail}/>:<section className="journey-status"><p className="eyebrow">{data.request.service==='repair'?'REPAIR':'CLEANING'} · {data.kind==='guest'?'GUEST REQUEST':'GARAGE REQUEST'}</p><h2>{state.title}</h2><p>{deciding&&!reported?'Check the photos and your car, then sign off the work.':state.detail}</p>{data.state==='booking_requested'&&!refunded&&<BookingWait data={data}/>}{data.appointment&&!refunded&&data.state!=='cancelled'&&<div className="journey-appointment"><strong>{date(data.appointment.starts_at)}</strong><span>Until {date(data.appointment.ends_at)} · Adelaide time</span><span>{held?'Held until you pay':['scheduled','in_progress','completed'].includes(data.state)?'Confirmed appointment':'Proposed appointment — confirmation required'}</span></div>}</section>}
    {payNow&&payment}
    {data.state==='scheduled'&&!refunded&&data.appointment&&selected&&account&&<TechnicianTrip key={`${account}:trip`} id={id} account={account} name={selected.expert_name} appointment={data.appointment} onStarted={load}/>}
+   {data.technician_card&&<TechnicianIdCard key={`${account}:id-card`} journey={id} card={data.technician_card}/>}
    {selected&&account&&!data.staff_view&&['booking_requested','scheduled','in_progress','completed','cancellation_requested','cancelled'].includes(data.state)&&<Messages key={`${account}:messages`} role="customer" id={id} account={account} name={selected.expert_name} revision={photoRevision}/>}
    {deciding&&<FinishJob journey={data} paidBefore={everConfirmed} reportedBefore={reportedBefore} details={issueDetails} disabled={busy||uncertain} onDetails={setIssueDetails} onFinish={()=>void send('confirm_completion',{})} onReport={()=>void send('report_completion_issue',{details:issueDetails})}/>}
    {deciding&&jobPhotos}
@@ -201,7 +203,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    {!refunded&&<BookingWeather role="customer" forecast={data.weather} supportEmail={supportEmail}/>}
    {account&&['scheduled','in_progress','completed'].includes(data.state)&&<ExtraWork role="customer" id={id} account={account} revision={photoRevision} live={data.state!=='completed'&&data.payment.status==='held'} onChanged={load}/>}
    {account&&data.cancel_together&&<CancelTogether role="customer" id={id} account={account} view={data.cancel_together} state={data.state} onChanged={load}/>}
-   {selected&&<section className="journey-panel"><p className="eyebrow">YOUR SELECTED EXPERT</p><h2>{selected.expert_name}</h2><strong className="journey-price">{money(selected.total_price_cents)}</strong><p>{selected.scope_summary}</p><p>{data.details.address} {data.details.suburb} {data.details.postcode}</p>{(data.payment.status==='not_requested'||data.payment.status==='awaiting_payment')&&<p className="care-help">{data.state==='scheduled'?held?'Pay above to keep your time.':'Your booking is confirmed — pay above to secure it.':'No payment has been taken through Skycar.'}</p>}</section>}
+   {selected&&<section className="journey-panel"><p className="eyebrow">YOUR SELECTED EXPERT</p><h2>{selected.expert_name}</h2><strong className="journey-price">{money(selected.total_price_cents)}</strong><p>{selected.scope_summary}</p><p>{data.details.address} {data.details.suburb} {data.details.postcode}</p>{(data.payment.status==='not_requested'||data.payment.status==='awaiting_payment')&&<p className="care-help">{data.state==='scheduled'?held?'Pay above to keep your time.':'Your booking is confirmed. Pay above to secure it and see your technician’s Skycar ID card.':'No payment has been taken through Skycar.'}</p>}</section>}
    {selected?.expert_id&&<Link className="technician-profile-link" href={'/care/technicians/'+selected.expert_id+'/reviews'}>Verified reviews for {selected.expert_name}</Link>}
    {!payNow&&payment}
    <div className="journey-columns"><section className="journey-panel"><p className="eyebrow">THE WORK</p><h2>Your request</h2><p className="journey-description">{data.request.description}</p><div className="journey-private-photos">{data.photos.map(slot=><PrivateJourneyPhoto key={`${account}:${slot}:${photoRevision}`} id={id} slot={slot} account={account}/>)}</div>

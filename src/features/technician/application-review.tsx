@@ -1,11 +1,15 @@
 "use client";
+/* eslint-disable @next/next/no-img-element -- Private photos are never sent to the image optimizer. */
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { date } from '@/features/care/journey/types';
 import { applicationApi, ApplicationApiError, isApplication, serviceNames, type ReviewApplication } from './application-api';
+import { PhotoReview } from './photo-review';
+import { photoUrl } from './profile-photo';
 import { MembershipReview } from './membership-review';
 import { ReserveReview } from './reserve-review';
 import './inbox.css';
+import './profile-photo.css';
 import './application.css';
 import { SkycarHome } from '@/components/skycar-logo';
 
@@ -59,6 +63,7 @@ export function TechnicianApplications({ businesses = false }: { businesses?: bo
     {list && !pending.length && <section className="technician-panel"><h3>Nothing to review</h3><p>New applications appear here.</p></section>}
     {pending.map(item => <article className="technician-panel" key={`${item.id}:${item.revision}`} aria-label={item.business_name}>
       <p className="technician-eyebrow">APPLIED {date(item.submitted_at)}</p><h2>{item.business_name}</h2><p>{item.description}</p>
+      {item.photo_id ? <div className="profile-photo-check"><figure><img src={photoUrl(item.photo_id)} alt={`Photo from ${item.contact_name}`}/></figure></div> : <p role="status">No photo yet. Decline, and ask them to add one.</p>}
       <dl className="application-details">
         <dt>Name</dt><dd>{item.contact_name}</dd><dt>Phone</dt><dd>{item.phone}</dd><dt>Email</dt><dd>{item.email}</dd>
         <dt>ABN</dt><dd>{item.abn} · <a href={`https://abr.business.gov.au/ABN/View?abn=${encodeURIComponent(item.abn)}`} target="_blank" rel="noreferrer">Check on the ABN register</a></dd>
@@ -66,7 +71,7 @@ export function TechnicianApplications({ businesses = false }: { businesses?: bo
         <dt>Insurance</dt><dd>{item.insurer}, policy {item.insurance_policy_number}, until {item.insurance_valid_until}</dd>
       </dl>
       <form onSubmit={event => { event.preventDefault(); void decide(item, 'approved'); }}>
-        <label className="technician-check"><input type="checkbox" required disabled={busy} /> I checked their identity, ABN and insurance certificate.</label>
+        <label className="technician-check"><input type="checkbox" required disabled={busy} /> It’s a clear photo of them and matches the photo ID they showed me. I checked their ABN and insurance certificate. I didn’t keep a copy of the ID.</label>
         <button type="submit" className="application-submit" disabled={busy}>Approve technician</button>
       </form>
       <form onSubmit={event => { event.preventDefault(); void decide(item, 'declined', String(new FormData(event.currentTarget).get('note'))); }}>
@@ -75,6 +80,7 @@ export function TechnicianApplications({ businesses = false }: { businesses?: bo
       </form>
     </article>)}
     {!!decided.length && <section className="technician-panel"><h2>Already decided</h2><ul>{decided.map(item => <li key={item.id}>{item.business_name}: {item.status}{item.decision_note && ` (${item.decision_note})`}</li>)}</ul></section>}
+    {list && <PhotoReview />}
     {list && <MembershipReview />}
     {list && <ReserveReview />}
   </main>;
