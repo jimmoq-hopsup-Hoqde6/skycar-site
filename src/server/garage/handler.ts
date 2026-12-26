@@ -7,6 +7,7 @@ import { createGaragePhotoHandler } from './photo-http.mjs';
 import { garagePhotoRepository } from './photo-repository';
 import { SecretConfigurationError } from '../supabase/secret-config.mjs';
 import { createGaragePhotoReadHandler, garagePhotoReader } from './photo-read.mjs';
+import { createGarageCarHandler, garageCarPage } from './car-page.mjs';
 
 async function garageContext() {
   if (!featureEnabled('GARAGE') || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
@@ -21,6 +22,16 @@ async function garageContext() {
 export const handleGarage = createGarageHandler(async () => {
   const { client, userId } = await garageContext();
   return { repository: garageRepository(client, userId), userId };
+});
+
+function trustedClient() {
+  try { return createSupabaseTrustedServerClient(); }
+  catch { throw new GarageError('CONFIGURATION_UNAVAILABLE', 503, 'Files are unavailable right now. Please try again later.'); }
+}
+
+export const handleGarageCar = createGarageCarHandler(async () => {
+  const { client, userId } = await garageContext();
+  return { repository: garageCarPage({ client, userId, vehicles: garageRepository(client, userId), trusted: trustedClient }), userId };
 });
 
 export const handleGaragePhotoRead = createGaragePhotoReadHandler(async () => {

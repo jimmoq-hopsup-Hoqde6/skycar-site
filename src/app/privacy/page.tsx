@@ -21,7 +21,7 @@ export default async function PrivacyPage() {
     <h2>What we collect</h2>
     <ul>
       <li>Your name, email, phone number, suburb and postcode.</li>
-      <li>Your car’s details, and its registration if you save it in your Garage.</li>
+      <li>Your car’s details, and its registration if you save it in your Garage. Also anything else you choose to keep there: kilometres, services, rego and insurance dates, your insurer, VIN, reminders, notes, photos and documents. Technicians don’t see these.</li>
       {carLookup && <li>If you scan the front of your car or type its number plate for a quote or a clean, we use the photo and plate to find the make and model. We don’t keep the photo or the plate itself.{keepDays && ` We keep a scrambled form of the plate with the make, model and style for ${keepDays} days, then delete it, so the same car isn’t looked up twice.`} If you add the car to your Garage, its plate, style and colour are saved there.</li>}
       <li>What you tell us about the damage or the clean, and any photos you add. Photos can show a number plate or your surroundings, so check them before you send them.</li>
       <li>Your quotes, bookings, messages about a job, payments, invoices, refunds, reviews and the technicians you keep for next time.</li>
