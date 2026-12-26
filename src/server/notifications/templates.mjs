@@ -2,6 +2,8 @@
 // Plain, short, no prices or addresses: the
 // journey page shows the details after the customer signs in or opens it on their device.
 
+import { emailBrand } from './brand.mjs';
+
 const SERVICE = { repair: 'scratch and dent repair', cleaning: 'car cleaning' };
 const TIME_ZONE = 'Australia/Adelaide';
 
@@ -22,11 +24,11 @@ function escapeHtml(value) {
 export function emailHtml({ heading, body, link, action, footer = undefined }) {
   return `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;padding:28px">
-<tr><td style="font-size:14px;font-weight:700;letter-spacing:.08em;color:#4f46e5">SKYCAR</td></tr>
+${emailBrand(link)}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:0 0 12px 12px;padding:12px 28px 28px">
 <tr><td style="padding-top:16px;font-size:22px;font-weight:700">${escapeHtml(heading)}</td></tr>
 ${body.map(line => `<tr><td style="padding-top:12px;font-size:16px;line-height:1.5">${escapeHtml(line)}</td></tr>`).join('\n')}
-<tr><td style="padding-top:24px"><a href="${escapeHtml(link)}" style="display:inline-block;background:#4f46e5;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">${escapeHtml(action)}</a></td></tr>
+<tr><td style="padding-top:24px"><a href="${escapeHtml(link)}" style="display:inline-block;background:#0b0c0e;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">${escapeHtml(action)}</a></td></tr>
 <tr><td style="padding-top:28px;font-size:13px;color:#6b7280">Skycar car care · ${footer ?? 'You’re receiving this because you booked a service with Skycar.'}</td></tr>
 </table></td></tr></table></body></html>`;
 }

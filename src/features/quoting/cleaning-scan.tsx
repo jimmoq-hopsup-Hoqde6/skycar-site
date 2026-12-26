@@ -9,6 +9,7 @@ import { CLEANING_REQUESTS, type CleaningChoice } from "@/domain/care/service-ch
 import { QUOTE_HANDOFF_KEY } from "@/domain/quoting/estimate";
 import { CarScan, carText, type ChosenCar } from "./car-scan";
 import "./quote-screen.css";
+import { SkycarLogo } from "@/components/skycar-logo";
 
 export function CleaningScan({ choice, practice, prices = false }: { choice: CleaningChoice; practice: boolean; prices?: boolean }) {
   const router = useRouter();
@@ -18,7 +19,7 @@ export function CleaningScan({ choice, practice, prices = false }: { choice: Cle
     router.push(prices ? `/care/cleaning?for=${choice}` : "/care/request?service=cleaning&from=scan");
   }
   return <div className="quote-screen"><article>
-    <header><b>SKYCAR</b><span>{choice === "detailing" ? "Detailing" : "Car cleaning"}</span></header>
+    <header><SkycarLogo/><span>{choice === "detailing" ? "Detailing" : "Car cleaning"}</span></header>
     <CarScan practice={practice} next="Yes, that’s my car" onDone={onDone}/>
   </article></div>;
 }

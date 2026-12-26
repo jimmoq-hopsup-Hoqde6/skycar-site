@@ -9,6 +9,7 @@ import { DemoJourney, isDemoStep } from "./demo-journey";
 import { useStep } from "./use-step";
 import "./quote-screen.css";
 import "./demo-journey.css";
+import { SkycarLogo } from "@/components/skycar-logo";
 
 const PHOTOS = [
   ["repair-damage.webp", "Before: scuffed bumper"],
@@ -22,7 +23,7 @@ export function RepairExample({ photoBase }: { photoBase: string | null }) {
   const [choice, setChoice] = useState<RepairChoice>("bumper");
   const job = useMemo(() => repairExampleJob(choice), [choice]);
   return <div className="quote-screen"><article>
-    <header><b>SKYCAR</b><span>Real repair example</span></header>
+    <header><SkycarLogo/><span>Real repair example</span></header>
     {isDemoStep(step) ? <DemoJourney job={job} step={step} go={go} onRestart={() => go("")}/> : <section aria-labelledby="repair-title">
       <div className="cam-title"><h1 id="repair-title">A real repair, start to finish</h1><p>Silver Subaru, front right corner. Example prices.</p></div>
       <div className="demo-body">

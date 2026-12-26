@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SignInForm } from "@/features/auth/auth-entry";
 import { featureEnabled } from "@/server/env";
+import { SkycarHome } from "@/components/skycar-logo";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in | Skycar" };
@@ -11,7 +12,7 @@ export default async function SignInPage({ searchParams }: Props) {
   const next = (await searchParams).next;
   const accountsOpen = featureEnabled("ACCOUNTS");
   return <main className="auth-shell">
-    <nav className="auth-nav" aria-label="Main navigation"><Link className="auth-wordmark" href="/">skycar<span>●</span></Link><Link href="/garage">Garage</Link></nav>
+    <nav className="auth-nav" aria-label="Main navigation"><SkycarHome/><Link href="/garage">Garage</Link></nav>
     <section className="auth-card">
       <p className="eyebrow">{accountsOpen ? "WELCOME BACK" : "PRIVATE TEST ACCESS"}</p>
       <h1>Sign in to Skycar</h1>

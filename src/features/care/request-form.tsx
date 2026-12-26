@@ -14,6 +14,7 @@ import { MobileService } from "./mobile-service";
 import { CoverageConfirmed, CoverageNotice, CoveragePostcodeError } from "./coverage-notice";
 import { SavedTechnicianChoice } from "./saved-technicians";
 import "./request-form.css";
+import { SkycarHome } from "@/components/skycar-logo";
 
 type AccessState = "ready" | "session" | "access" | "vehicle" | "conflict" | "error";
 type Pending = { key: string; body: string };
@@ -300,7 +301,7 @@ export function CareRequestForm({ supportContact = null }: { supportContact?: Su
 
   const disabled = saving || uncertain || checking;
   return <main className="care-entry-shell" aria-busy={loading || saving}>
-    <nav className="care-entry-nav" aria-label="Main navigation"><Link className="care-entry-wordmark" href="/">skycar<span>●</span></Link><div><Link href="/garage">Garage</Link><Link href="/garage/jobs">My Jobs</Link><span aria-current="page">Request care</span></div></nav>
+    <nav className="care-entry-nav" aria-label="Main navigation"><SkycarHome/><div><Link href="/garage">Garage</Link><Link href="/garage/jobs">My Jobs</Link><span aria-current="page">Request care</span></div></nav>
     <header className="care-entry-header"><p className="eyebrow">REPAIR &amp; CLEANING</p><h1>What does your car<br /><span>need today?</span></h1><p>Start with the outcome you need. Skycar records your request for review—this is not an instant quote or confirmed booking.</p></header>
 
     {loading && <section className="care-entry-state" role="status"><div className="care-entry-icon" aria-hidden="true">…</div><h2>Loading your Garage</h2><p>Checking the active vehicles connected to your account.</p></section>}

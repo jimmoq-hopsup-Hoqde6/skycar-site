@@ -24,7 +24,7 @@ function compile(source, imports = {}) {
   return compiled.exports;
 }
 const journey = compile(await readFile(new URL('../../src/features/care/journey/types.ts', import.meta.url), 'utf8'), {'@/domain/care/aftercare.mjs': await import('../../src/domain/care/aftercare.mjs'), '@/domain/care/cancel-together.mjs': await import('../../src/domain/care/cancel-together.mjs'), '@/domain/care/cleaning.mjs': await import('../../src/domain/care/cleaning.mjs'), '@/domain/care/credit.mjs': await import('../../src/domain/care/credit.mjs'), '@/domain/care/technician-profile.mjs': await import('../../src/domain/care/technician-profile.mjs'), '@/domain/technician/travel.mjs': await import('../../src/domain/technician/travel.mjs'), '@/domain/weather/forecast': await import('../../src/domain/weather/forecast.ts')});
-const nav = compile(await readFile(new URL('../../src/features/technician/nav.tsx', import.meta.url), 'utf8'), {'next/link': 'a'});
+const nav = compile(await readFile(new URL('../../src/features/technician/nav.tsx', import.meta.url), 'utf8'), {'next/link': 'a', '@/components/skycar-logo': {SkycarHome: () => null}});
 const componentFile = process.env.AVAILABILITY_COMPONENT || new URL('../../src/features/technician/availability.tsx', import.meta.url);
 const {TechnicianAvailability} = compile(await readFile(componentFile, 'utf8'), {'next/link': 'a', './nav': nav, '@/features/care/journey/types': journey, '@/domain/technician/availability.mjs': availabilityDomain});
 const accountA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';

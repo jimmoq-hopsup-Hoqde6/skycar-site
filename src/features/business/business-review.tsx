@@ -6,6 +6,7 @@ import { date } from '@/features/care/journey/types';
 import { BusinessApiError, businessApi, isBusiness, type ReviewBusiness } from './business-api';
 import '@/features/technician/inbox.css';
 import '@/features/technician/application.css';
+import { SkycarHome } from '@/components/skycar-logo';
 
 const PATH = '/api/v1/operations/business-accounts';
 function readList(value: unknown): ReviewBusiness[] {
@@ -50,7 +51,7 @@ export function BusinessReview() {
   const approved = list?.filter(item => item.status === 'approved') ?? [];
   const declined = list?.filter(item => item.status === 'declined') ?? [];
   return <main className="technician-shell">
-    <nav className="technician-nav application-nav" aria-label="Operations navigation"><Link className="technician-wordmark" href="/operations/care">skycar<span>●</span></Link><Link href="/operations/care">Requests</Link><Link href="/operations/technicians">Technicians</Link><Link href="/operations/businesses" aria-current="page">Businesses</Link><Link href="/auth/sign-out">Sign out</Link></nav>
+    <nav className="technician-nav application-nav" aria-label="Operations navigation"><SkycarHome href="/operations/care"/><Link href="/operations/care">Requests</Link><Link href="/operations/technicians">Technicians</Link><Link href="/operations/businesses" aria-current="page">Businesses</Link><Link href="/auth/sign-out">Sign out</Link></nav>
     <header><p className="technician-eyebrow">PRIVATE OPERATIONS</p><h1>Businesses</h1><p>Car dealers and fleets asking for a business account.</p></header>
     {error && <section className="technician-error" role="alert"><p>{error}</p>{denied && <Link href="/auth/sign-in?next=%2Foperations%2Fbusinesses">Sign in with a Skycar staff account</Link>}</section>}
     {notice && <section className="technician-panel" role="status"><p>{notice}</p></section>}

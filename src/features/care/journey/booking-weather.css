@@ -2,10 +2,10 @@
 .booking-weather {
   margin: 18px 0;
   padding: 16px 20px;
-  border: 1px solid #c3d5de;
+  border: 1px solid #d1d2d3;
   border-radius: 14px;
-  background: #eef5f8;
-  color: #172537;
+  background: #f3f4f5;
+  color: #151617;
   line-height: 1.5;
 }
 .booking-weather[data-rain='likely'] {
@@ -22,11 +22,11 @@
   color: inherit;
 }
 .booking-weather a {
-  color: #17536b;
+  color: #15181b;
 }
 .booking-weather .booking-weather-source {
   font-size: 13px;
-  color: #47586a;
+  color: #535455;
 }
 .quote-weather {
   display: block;
@@ -46,6 +46,6 @@
   border: 1px solid #d59a35;
   border-radius: 999px;
   background: #fff1d6;
-  color: #172537;
+  color: #151617;
   font-weight: 700;
 }

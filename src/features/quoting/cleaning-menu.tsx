@@ -15,6 +15,7 @@ import { QuoteArea, type Place } from "./quote-area";
 import "./quote-screen.css";
 import "./car-scan.css";
 import "./cleaning-menu.css";
+import { SkycarLogo } from "@/components/skycar-logo";
 
 type Offer = { expert_id: string; name: string; package: string; total_cents: number; minutes: number; next_start: string; rating_average: number | null; rating_count: number };
 const dollars = (cents: number) => new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(cents / 100);
@@ -65,7 +66,7 @@ export function CleaningMenu({ choice, supportContact }: { choice: CleaningChoic
   }
 
   return <div className="quote-screen"><article>
-    <header><b>SKYCAR</b><span>{choice === "detailing" ? "Detailing" : "Car cleaning"}</span></header>
+    <header><SkycarLogo/><span>{choice === "detailing" ? "Detailing" : "Car cleaning"}</span></header>
     {asking || !place
       ? <QuoteArea key={place?.postcode ?? ""} place={place} contact={supportContact} service="cleaning" onBack={() => router.push(`/care/scan?for=${choice}`)} onDone={next => { setPlace(next); setAsking(false); }}/>
       : <section className="car-scan" aria-labelledby="menu-title">
