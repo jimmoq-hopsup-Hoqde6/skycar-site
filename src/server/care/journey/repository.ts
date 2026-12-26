@@ -9,6 +9,7 @@ import { JourneyError,identifier } from './http';
 import {referralsOn} from '@/server/referrals/settings.mjs';
 import {bookingForecast} from '@/domain/weather/forecast';
 import {pageForecast} from '@/server/weather/run';
+import {cleaningPricesOn,cleaningSummary,refreshCleaning} from '@/server/care/cleaning';
 import {bookingInvoices,invoicesOn} from '@/server/care/invoices';
 import {careJobPrice} from '@/domain/care/pricing.mjs';
 import {farAboveLimitCents} from '@/domain/quoting/job-estimate.mjs';
@@ -110,7 +111,11 @@ async function aftercareDates(db:JourneyAccess['db'],id:string){
  return dates&&!warrantyOffered(process.env)?{...dates,warranty_until:null}:dates;
 }
 export async function journeySnapshot(access:JourneyAccess) {
- const results=await Promise.all([
+ // Price-list quotes (D-027) move to the next free time when theirs has gone. Staff only look.
+ const priceLists=cleaningPricesOn()&&access.source.service==='cleaning';
+ if(priceLists&&!access.privilegedReviewer)await refreshCleaning(access);
+ const [cleaning,...results]=await Promise.all([
+  priceLists?cleaningSummary(access):undefined,
   access.db.from('care_journeys').select('state,customer_details,selected_quote_id,starts_at,ends_at,completion_review_state,completion_issue_details,revision,updated_at').eq('id',access.id).maybeSingle(),
   access.db.from('care_reviewed_quotes').select('id,expert_id,expert_name,expert_description,scope_summary,total_price_cents,currency,status,expires_at,starts_at,ends_at,created_at').eq('journey_id',access.id).in('status',['issued','selected']).order('total_price_cents').limit(200),
   access.db.from('care_journey_events').select('id,type,occurred_at').eq('journey_id',access.id).order('id').limit(100),
@@ -171,7 +176,8 @@ export async function journeySnapshot(access:JourneyAccess) {
  const arrival=access.admin||['in_progress','completed'].includes(j?.state??'')?await photoManifest(access,'arrival'):[];
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details,revision:j?.revision||0,
   ...(technicianReview?{technician_review:technicianReview}:{}),...(askedFirst?{asked_first:askedFirst}:{}),
-  quotes:visibleQuotes.map(q=>({...q,...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(farAbove(q)?{far_above_estimate:true}:{}),...(weather===undefined?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
+  ...(cleaning?{cleaning:{choice:cleaning.choice,booked:cleaning.booked,held_until:cleaning.held_until}}:{}),
+  quotes:visibleQuotes.map(q=>({...q,...(cleaning?.listed.includes(q.id)?{from_price_list:true}:{}),...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(farAbove(q)?{far_above_estimate:true}:{}),...(weather===undefined?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
   ...(weather!==undefined&&j?.starts_at?{weather:bookingForecast(weather,j.starts_at,j.ends_at)}:{}),
   events:results[2].data||[],photos:photos.map(v=>v.slot),arrival_photos:arrival.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),

@@ -60,6 +60,7 @@ import { verifyCareRefundHardening } from "./care-refund-hardening.acceptance.mj
 import { verifySavedTechnicians } from "./saved-technicians.acceptance.mjs";
 import { verifyInvoices } from "./invoices.acceptance.mjs";
 import { verifyTechnicianApplications } from "./technician-applications.acceptance.mjs";
+import { verifyCleaningPrices } from "./cleaning-prices.acceptance.mjs";
 import { verifyBusinessAccounts } from "./business-accounts.acceptance.mjs";
 
 const database = process.env.GARAGE_CARE_TEST_DATABASE_URL;
@@ -216,6 +217,7 @@ before(() => {
     '20270118090000_care_referral_amounts.sql',
     '20270119090000_car_pictures.sql',
     '20270120090000_care_technician_reserve.sql',
+    '20270121090000_care_cleaning_prices.sql',
     '20270122090000_care_messages.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
@@ -563,4 +565,8 @@ test('An unanswered job finishes by itself after its day, and never while someth
 
 test('Part of each payout is kept for the warranty reserve, up to its cap, only from technicians who agreed (20270120090000, D-025)', async () => {
   await verifyTechnicianReserve({ sql, quote, result });
+});
+
+test('Cleaning prices are booked at once, paid within the hour or let go, and never double-booked (20270121090000, D-027)', async () => {
+  await verifyCleaningPrices({ sql, quote, result });
 });

@@ -547,3 +547,18 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
 - Skycar staff can read it, and both sides are told so. Photos can't be sent in it.
 - While the chat is on, technicians don't see the customer's phone number. With it off, they do, so they can always reach them.
 - See `docs/MESSAGES.md`.
+
+## D-027 — Cleaning and detailing prices set in advance
+Date: 2026-12-26
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until `FEATURE_CLEANING_PRICES=true`.
+
+- **Technicians set their cleaning and detailing prices in advance**, for each service and car size, on their own page.
+  Customers see the prices before giving any contact details. **Repairs are still quoted per job.**
+- Five services (exterior clean, inside and out, deep interior, exterior detail and polish, full detail) and three car sizes.
+- D-011 applies unchanged: the technician types their price before GST, and the customer sees one total.
+- Publishing a price is the technician's agreement to it, so a booking needs no confirmation by staff or the technician. The same
+  checks run as when staff confirm one: area, insurance, published hours, blocked times and other bookings.
+- There is at least 3 hours' notice and 30 minutes between jobs.
+- An unpaid time is held for an hour, then others can book it. The customer keeps their request and can choose again.
+- A price a customer has been shown stands for 24 hours, even if the technician changes their list.
+- A technician without a price can still be asked for a quote, as before.

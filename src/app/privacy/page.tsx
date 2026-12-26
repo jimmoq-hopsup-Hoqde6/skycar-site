@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { lookupKeepDays } from "@/server/vehicle/lookup-results";
 import { carScanMode } from "@/server/vehicle/identify-http";
+import { cleaningPricesOn } from "@/server/care/cleaning";
 import { featureEnabled } from "@/server/env";
 import { LegalPage } from "@/features/legal/legal-page";
 import { vouchersOnSale } from "@/server/vouchers/vouchers";
@@ -29,7 +30,7 @@ export default async function PrivacyPage() {
       {featureEnabled("CHAT") && <li>The messages you and your technician send each other about a booking. Personal details such as phone numbers, emails and addresses are blocked there. If we email you about a new message, the email doesn’t include what it says.</li>}
       {vouchersOnSale() && <li>If you buy a gift voucher: your name and email, the name of the person it’s for, your message, and their email if you ask us to send it. We only use their email to send the voucher.</li>}
       {referralsOn() && <li>If you use a friend’s code, whose code it was. We compare your account, email and phone number with earlier bookings to check that you’re new. Your friend sees that someone used their code, not who.</li>}
-      <li>For technicians: business details, service area, insurance expiry, working hours, blocked times, payout status, any warranty reserve, and when they set off, pause and arrive for a booking. We don’t track their location.</li>
+      <li>For technicians: business details, service area, insurance expiry, working hours, blocked times,{cleaningPricesOn() && ' cleaning prices,'} payout status, any warranty reserve, and when they set off, pause and arrive for a booking. We don’t track their location.</li>
       {featureEnabled("BUSINESS") && <li>For business accounts: the business name, ABN, and the name and phone number of the person we deal with. Skycar staff use them to check the business.</li>}
       {googleCalendar && <li>For technicians who connect Google Calendar: the times they’re busy in their main calendar for the next 60 days. Google doesn’t tell us what the events are.</li>}
       <li>A scrambled form of your network address when you send a request without an account{photoScanEnabled() && " or have a photo checked"}{carLookup && " or have your car looked up"}, so we can stop spam. We don’t keep the address itself.</li>
@@ -48,6 +49,7 @@ export default async function PrivacyPage() {
       {samplePicturesOn() && <li><strong>Carimagery, in Romania:</strong> gets the make, model, year and colour of a car in a Garage, to send back a sample picture of one like it. It never gets your number plate, your name or your photos.</li>}
       {weatherMode() === "on" && <li><strong>MET Norway, our weather service,</strong> gets the rough location of a booking’s postcode, so we can warn you about rain. It never gets your name, address or booking.</li>}
       {googleCalendar && <li><strong>Google, if a technician connects Google Calendar:</strong> we add their Skycar jobs to a “Skycar jobs” calendar in their own Google account, with the type of job, time, postcode and a link. We don’t send customers’ names, phone numbers, addresses or photos. We use what Google sends us only to block those times. We don’t share it, use it for ads or train AI with it, and we delete it when the technician disconnects. Our use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noreferrer">Google API Services User Data Policy</a>, including its Limited Use requirements.</li>}
+      {cleaningPricesOn() && <li><strong>Anyone looking for a clean</strong> can see the business name, rating, prices and next free time of technicians who publish cleaning prices.</li>}
       <li><strong>The public</strong> can see the star rating and comment you leave for a technician. Leave out anything private.</li>
       <li>Authorities, where the law requires it.</li>
     </ul>
