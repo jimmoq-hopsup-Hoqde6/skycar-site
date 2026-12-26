@@ -121,7 +121,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  // The job is done, confirmed and paid, so ask for the rating first thing. Hidden while a problem or refund is open.
  const rate=data?.completion_review.state==='confirmed'&&data.payment.status==='held'&&(data.technician_review==='available'||data.technician_review==='submitted');
  const quoteGroups=groupQuotes(availableQuotes);
- const quoteCard=(q:Quote)=>data&&<article className="journey-quote journey-booking-card" key={q.id} aria-label={`Quote from ${q.expert_name}`}>
+ const quoteCard=(q:Quote)=>data&&<article className="journey-quote journey-booking-card" key={q.expert_id??q.id} aria-label={`Quote from ${q.expert_name}`}>
     <div className="technician-quote-header"><p className="eyebrow">{q.from_price_list?'READY TO BOOK':'YOUR QUOTE'} · {q.expert_name}</p>
      {q.technician&&<TechnicianProfileFacts profile={q.technician}/>}
      {q.expert_id&&<Link className="technician-profile-link" href={'/care/technicians/'+q.expert_id+'/reviews'} aria-label={`Profile and reviews for ${q.expert_name}`}>Profile and reviews</Link>}
@@ -135,6 +135,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
     <div className="journey-booking-change"><h4>{data.request.service==='cleaning'?'If your car needs more work':'If the damage is different in person'}</h4><p>{data.request.service==='cleaning'?'Your technician will explain why and ask you to approve a new price before any extra work starts.':'Your technician will explain what’s changed and ask you to approve a revised quote before any extra work starts.'}</p></div>
     <dl><dt>{q.from_price_list?'Next free time':'Proposed time'}</dt><dd>{date(q.starts_at)}<br/>to {date(q.ends_at)}<QuoteWeather forecast={q.weather}/></dd><dt>{q.from_price_list?'Price held until':'Quote valid until'}</dt><dd>{date(q.expires_at)}</dd></dl>
     <button className="care-entry-button journey-booking-button" disabled={busy||uncertain} onClick={()=>{if(checkCurrentQuote(q,Date.now()))setChosen(q);}}>Choose a time →</button>
+    {q.expert_id&&account&&!data.staff_view&&<Messages role="customer" id={id} account={account} name={q.expert_name} revision={photoRevision} expert={q.expert_id} quoteId={q.id} onQuoteChanged={load}/>}
    </article>;
  // The photos sit right under the sign-off while the customer decides.
  const deciding=data?.state==='completed'&&data.completion_review.state==='awaiting_review'&&!['refunding','refunded'].includes(data.payment.status);
@@ -162,7 +163,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    <section className="journey-status"><p className="eyebrow">{data.request.service==='repair'?'REPAIR':'CLEANING'} · {data.kind==='guest'?'GUEST REQUEST':'GARAGE REQUEST'}</p><h2>{state.title}</h2><p>{deciding&&!reported?'Check the photos and your car, then sign off the work.':state.detail}</p>{data.appointment&&!refunded&&data.state!=='cancelled'&&<div className="journey-appointment"><strong>{date(data.appointment.starts_at)}</strong><span>Until {date(data.appointment.ends_at)} · Adelaide time</span><span>{held?'Held until you pay':['scheduled','in_progress','completed'].includes(data.state)?'Confirmed appointment':'Proposed appointment — confirmation required'}</span></div>}</section>
    {payNow&&payment}
    {data.state==='scheduled'&&!refunded&&data.appointment&&selected&&account&&<TechnicianTrip key={`${account}:trip`} id={id} account={account} name={selected.expert_name} appointment={data.appointment} onStarted={load}/>}
-   {selected&&account&&!data.staff_view&&['scheduled','in_progress','completed','cancellation_requested','cancelled'].includes(data.state)&&<Messages key={`${account}:messages`} role="customer" id={id} account={account} name={selected.expert_name} revision={photoRevision}/>}
+   {selected&&account&&!data.staff_view&&['booking_requested','scheduled','in_progress','completed','cancellation_requested','cancelled'].includes(data.state)&&<Messages key={`${account}:messages`} role="customer" id={id} account={account} name={selected.expert_name} revision={photoRevision}/>}
    {deciding&&<FinishJob journey={data} paidBefore={everConfirmed} reportedBefore={reportedBefore} details={issueDetails} disabled={busy||uncertain} onDetails={setIssueDetails} onFinish={()=>void send('confirm_completion',{})} onReport={()=>void send('report_completion_issue',{details:issueDetails})}/>}
    {deciding&&jobPhotos}
    {!!data.invoices?.length&&account&&<BookingInvoices id={id} account={account} invoices={data.invoices} guest={data.kind==='guest'} focus={justConfirmed} onSaved={load}/>}

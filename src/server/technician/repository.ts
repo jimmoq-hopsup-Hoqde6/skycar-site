@@ -42,7 +42,7 @@ async function detailAccess(id:string,expectedAccount?:string) {
   return {...result,media:{db:result.db,id,kind:result.data.job.kind as 'account'|'guest'}};
 }
 export async function technicianJobAccess(id:string){
-  const result=await detailAccess(id);return {db:result.db,account:result.actor,selected:result.data.job.access==='selected'};
+  const result=await detailAccess(id);return {db:result.db,account:result.actor,selected:result.data.job.access==='selected',expert:result.data.profile.expert_id as string};
 }
 type ListedJob={id:string;state:string;postcode:string;appointment:{starts_at:string;ends_at:string}|null};
 /** Confirmed jobs in the list that have rain likely, from forecasts already saved. */
@@ -52,7 +52,7 @@ async function rainJobs(jobs:ListedJob[]) {
   return booked.filter(job=>{const forecast=bookingForecast(forecasts.get(job.postcode),job.appointment!.starts_at,job.appointment!.ends_at);return forecast?.status==='ready'&&forecast.rain==='likely';}).map(job=>job.id);
 }
 export async function readTechnician(id?:string) {
-  if(!id){const result=await access();const [rain_jobs,new_messages]=await Promise.all([rainJobs(result.data.jobs),unreadMessages(result.db,'technician',(result.data.jobs as ListedJob[]).map(job=>job.id))]);return {account:result.actor,data:{...result.data,rain_jobs,new_messages}};}
+  if(!id){const result=await access();const [rain_jobs,new_messages]=await Promise.all([rainJobs(result.data.jobs),unreadMessages(result.db,'technician',(result.data.jobs as ListedJob[]).map(job=>job.id),result.actor)]);return {account:result.actor,data:{...result.data,rain_jobs,new_messages}};}
   const result=await detailAccess(id);let photos;
   try{photos=await photoManifest(result.media);}catch{throw technicianFault('UNAVAILABLE');}
   const quotes=await result.db.from('care_reviewed_quotes').select('id,scope_summary,technician_price_cents,total_price_cents,currency,status,expires_at,starts_at,ends_at').eq('journey_id',id).eq('expert_id',result.data.profile.expert_id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(20);

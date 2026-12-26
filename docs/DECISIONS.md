@@ -543,7 +543,9 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
 - **The customer and the technician can message each other in Skycar.**
 - **The chat blocks personal details**, so jobs stay in Skycar: phone numbers, email and street addresses, links, social media
   and bank details. The message isn't sent, and the sender is told why.
-- It opens when the booking is confirmed and closes when the 7-day guarantee is over.
+- **It opens as soon as a technician's quote comes in**, so they can discuss the repair and agree on a day and time before the
+  customer chooses. The customer books what is on the quote, so the technician puts any new time or price there.
+- It closes when the 7-day guarantee is over, or for a technician the customer didn't choose, when they choose another.
 - Skycar staff can read it, and both sides are told so. Photos can't be sent in it.
 - While the chat is on, technicians don't see the customer's phone number. With it off, they do, so they can always reach them.
 - See `docs/MESSAGES.md`.

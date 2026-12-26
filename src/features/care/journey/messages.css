@@ -1,9 +1,12 @@
 .journey-chat { scroll-margin-top: 16px; }
+.journey-quote-chat { margin-top: 20px; padding-top: 18px; border-top: 1px solid #dbe3e5; }
+.journey-quote-chat h4 { margin: 0 0 6px; }
 .journey-chat[data-unread] { border-color: #29aa91; }
 .journey-chat-list { list-style: none; margin: 16px 0; padding: 4px; max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
 .journey-chat-list li { max-width: 85%; align-self: flex-start; }
 .journey-chat-list li[data-mine] { align-self: flex-end; }
 .journey-chat-list span { display: block; margin-bottom: 4px; font-size: 13px; opacity: .8; }
+.journey-chat-list span::first-letter { text-transform: uppercase; }
 .journey-chat-list li[data-mine] span { text-align: right; }
 .journey-chat .journey-chat-list p { margin: 0; padding: 10px 14px; border-radius: 14px; background: #e9eff0; color: #172537; font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .journey-chat .journey-chat-list li[data-mine] p { background: #1f6f63; color: #fff; }

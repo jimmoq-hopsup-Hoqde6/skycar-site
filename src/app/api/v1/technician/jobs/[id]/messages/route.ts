@@ -5,13 +5,12 @@ import { readMessages, runMessageCommand } from '@/server/care/messages';
 export const runtime = 'nodejs';
 type Context = { params: Promise<{ id: string }> };
 
-// The technician's side of the chat: only the technician on the job.
+// The technician's side of the chat: their own conversation, from their first quote.
 async function access({ params }: Context) {
   const id = identifier((await params).id);
   try {
-    const { db, account, selected } = await technicianJobAccess(id);
-    if (!selected) throw new JourneyError('NOT_FOUND');
-    return { db, id, actor: account, role: 'technician' as const };
+    const { db, account, expert } = await technicianJobAccess(id);
+    return { db, id, actor: account, role: 'technician' as const, expert };
   } catch (error) {
     throw error instanceof ApiFault ? new JourneyError(error.code) : error;
   }
