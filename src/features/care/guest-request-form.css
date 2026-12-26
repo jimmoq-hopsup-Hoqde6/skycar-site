@@ -116,7 +116,7 @@ body .guest-form fieldset {
   background: transparent;
   border-radius: 0;
 }
-body .guest-form fieldset[hidden] {
+body .guest-form [hidden] {
   display: none;
 }
 body .guest-service-options {

@@ -34,6 +34,8 @@ still invite anyone by hand.
 
 ## What the customer sees
 
+Cleaning prices set in advance appear as quotes straight away: see [CLEANING_PRICES.md](CLEANING_PRICES.md).
+
 Every quote is shown. Up to three from members come first as "Preferred technicians", lowest price
 first. The rest are under "Further technicians". If no member has quoted, all quotes are in one list.
 

@@ -1,0 +1,19 @@
+.price-rules{background:#edf5f3}
+.price-rules ul,.price-service details ul{margin:0;padding-left:20px;line-height:1.55}
+.price-rules li+li{margin-top:8px}
+.price-service details ul{padding-bottom:12px}
+.technician-shell fieldset.price-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:0 14px;align-items:end;border-top:1px solid #dde6e8;padding:14px 0 12px}
+.price-row legend{float:left;grid-column:1/-1;padding:0;color:#4a5b68}
+.price-row legend strong{color:#172537;margin-right:4px}
+.technician-shell .price-row label{margin:8px 0 0;font-size:14px;gap:5px}
+.price-input{position:relative;display:block}
+.price-input>span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#4a5b68}
+.technician-shell .price-input input{padding-left:26px}
+.technician-shell .price-input input[aria-invalid=true]{border-color:#b3341a;outline:1px solid #b3341a}
+.price-total{margin:0;min-height:44px;display:flex;flex-direction:column;justify-content:center;font-size:14px;color:#4a5b68}
+.price-total strong{font-size:18px;color:#172537}
+.price-save{position:sticky;bottom:0;padding:14px 0;background:#f7faf9;border-top:1px solid #dde6e8}
+.price-save p{margin:0 0 10px}
+.technician-shell .price-save button{width:100%;background:#172537;border-color:#172537;color:#fff;font-weight:700}
+.price-link{display:inline-flex;align-items:center;min-height:44px;color:#277d70;font-weight:750}
+@media(max-width:600px){.technician-shell fieldset.price-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.price-total{grid-column:1/-1;min-height:28px;flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;margin-top:6px}.price-total:empty{display:none}}
