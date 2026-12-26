@@ -11,11 +11,11 @@ import { api, date, JourneyApiError, money } from './types';
 type View = ReturnType<typeof readExtraWorkView>;
 type Role = 'customer' | 'technician' | 'staff';
 /** `live`: the job is on, so answers can arrive at any moment and new extra work can be sent. `confirmed`: the customer has
- * confirmed the job, so the technician should be paid. */
-type Props = { role: Role; id: string; account: string; revision: number; live: boolean; confirmed?: boolean; onChanged: () => void };
+ * confirmed the job, so the technician should be paid. `canCancel`: both sides can agree to cancel (D-028). */
+type Props = { role: Role; id: string; account: string; revision: number; live: boolean; confirmed?: boolean; canCancel?: boolean; onChanged: () => void };
 const REFRESH_MS = 10000;
 
-export function ExtraWork({ role, id, account, revision, live, confirmed = false, onChanged }: Props) {
+export function ExtraWork({ role, id, account, revision, live, confirmed = false, canCancel = false, onChanged }: Props) {
   const url = role === 'technician' ? `/api/v1/technician/jobs/${id}/extra-work` : `/api/v1/care/journey/${id}/extra-work`;
   const [view, setView] = useState<View | null>(null);
   const [failed, setFailed] = useState(false);
@@ -108,7 +108,7 @@ export function ExtraWork({ role, id, account, revision, live, confirmed = false
           : item.payment_status === 'refunding' ? `Skycar is refunding ${money(item.total_price_cents)}. We’ll show it here once it’s confirmed.`
             : late(item) ? `We received ${money(item.total_price_cents)} after this request had ended. Skycar will contact you about a refund. Please don’t pay again.`
               : item.status === 'approved' ? `You approved this and paid ${money(item.total_price_cents)}. Skycar holds it with the rest of your payment until the job is finished.`
-                : 'You said no. Your original job stays at the same price.'}</p></article>)}
+                : `You said no. ${live ? 'Only the work in your quote goes ahead, at the same price.' : 'Your original job stayed at the same price.'}`}</p></article>)}
     </>);
   }
 
@@ -121,7 +121,7 @@ export function ExtraWork({ role, id, account, revision, live, confirmed = false
           : item.payment_status === 'refunded' || item.payment_status === 'refunding' ? 'Refunded to the customer. Don’t do this work.'
             : item.status === 'approved' ? 'Approved and paid. You can do this work.'
               : item.status === 'declined' ? 'The customer said no. Do the original job at the original price.' : 'This ended without an answer. Don’t do this work.'}</strong></p>
-        {item.status === 'declined' && live && <p>If the original job can’t be done properly without it, stop and contact Skycar before you go on.</p>}
+        {item.status === 'declined' && live && <p>If the original job can’t be done properly without it, {canCancel ? 'stop and ask the customer to cancel below. They get a full refund.' : 'stop and contact Skycar before you go on.'}</p>}
         {item.status === 'sent' && <><p>Ask the customer to open their booking on their phone. This updates by itself. Finishing the job ends the request.</p>
           <button type="button" disabled={busy} onClick={() => void send({ action: 'withdraw', id: item.id })}>Take this back</button></>}
       </article>)}

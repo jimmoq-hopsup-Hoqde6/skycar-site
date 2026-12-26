@@ -1,0 +1,27 @@
+# Opening screen
+
+The first screen is a closed garage door with the Skycar logo on it as a metal sign, lit from behind. Light travels once
+around the logo, the sign lights up, and "Smart. Simple. Shine." arrives with the notes of the signature sound.
+"Get started" and "Sign in" roll the door up, silently: a garage motor and a car starting were both tried and the owner
+preferred no sound there. The door also rolls up after a successful sign-in.
+
+- Shown once per visit, on `/`, and on `/garage` when Skycar is opened from the phone's home screen. Links to other pages open straight away.
+- Browsers block sound until the person touches the screen, so the door waits for a touch. After 4.5 seconds it starts without sound. Where sound is already allowed it starts by itself. A phone on silent stays silent.
+- The speaker button turns sound off and is remembered on that device.
+- With "reduce motion" on, there is no light show or lift. Without WebGL the plain logo artwork is shown. Neither delays anyone.
+- The pictures in `public/images/opening` are renders of one 3D scene, one light per picture, made by `scripts/opening/render-door.py`. The app mixes them live, which is how the light moves. The layout they assume is `STACK` in `src/components/skycar-logo.tsx`; if the logo changes, render them again.
+- `src/features/opening/timeline.ts` holds the timing; `scripts/sounds/make-signature.py` makes the sound. Change them together.
+- The sound is calculated, not recorded, and contains no third-party material. The lettering outlines come from Archivo (SIL Open Font License 1.1).
+
+## The logo everywhere else
+
+There is one Skycar logo. Its outlines are in `src/domain/brand/logo.mjs`.
+
+- Page headers use `SkycarHome` (the logo as a link home); other places use `SkycarLogo`. Both are in `src/components/skycar-logo.tsx`. Never type the name in place of the logo: `tests/unit/brand.test.mjs` fails if a page does.
+- It is polished steel on dark pages. Light pages set `--logo-top` and `--logo-bottom` to make it black.
+- Emails show `public/images/brand/skycar-email.png`, made by `scripts/brand/make-email-logo.mjs`. Run that again if the logo changes.
+- Invoices draw the outlines straight into the PDF.
+
+## Colours
+
+The whole app is black, silver and white. Use the variables in `src/app/globals.css` (`--bg`, `--panel`, `--line`, `--text`, `--muted`, `--accent`) instead of fixed colours. White pages use `#15181b` for buttons and links. Colour is kept for meaning: green for good, amber for careful, red for a problem, yellow rings and the blue marker for damage.

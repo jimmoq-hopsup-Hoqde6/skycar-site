@@ -12,6 +12,8 @@ its own address, such as `app.skycar.au`.
 - [ ] **Live website.** A separate Vercel project with its own settings. `node scripts/ops/launch-check.mjs`, run with those
       settings loaded, reports no fixes.
 - [ ] **Stripe live mode.** Business verified, Connect enabled, both live webhooks created.
+- [ ] **Stripe pays Skycar by hand.** Set the live account's own payout schedule to manual. On an automatic schedule Stripe
+      sends the whole balance to Skycar's bank, including money held for unfinished jobs. Stripe holds money for 90 days at most.
 - [ ] **Practice refund in Stripe test mode.** On the test site: pay, refund, then press "Check refund status" on a stale
       page, and confirm in Stripe that only one refund exists. The automated refund tests use a stand-in for Stripe.
 - [ ] **Email.** Sending domain verified in Resend, and `NOTIFICATIONS_*` set ([details](NOTIFICATIONS.md)).
@@ -19,12 +21,27 @@ its own address, such as `app.skycar.au`.
       sign-up, one password reset and one technician application with real inboxes.
 - [ ] **Technicians.** At least three with current insurance, postcodes, published hours and Stripe payouts ready. Each one has
       confirmed the jobs they can do in their job inbox: nothing is sent to them until then ([rules](JOB_DISPATCH.md)).
+- [ ] **Cleaning prices.** Cleaners have set theirs, then `FEATURE_CLEANING_PRICES=true` ([steps](CLEANING_PRICES.md)).
 - [ ] **Legal pages.** The owner has approved `/privacy`, `/terms` and `/guarantee`, ideally after a lawyer's review, then set
       `SKYCAR_LEGAL_NAME`, `SKYCAR_BUSINESS_ADDRESS`, `SKYCAR_ABN` and `SKYCAR_LEGAL_EFFECTIVE_DATE`. Until then they say "draft".
 - [ ] **GST.** The accountant has confirmed D-011 and a sample [invoice](INVOICES.md), then `INVOICES=on`.
 - [ ] **One full rehearsal on the test site**, on phones: request, quote, booking, test payment, work, confirmation, payout,
       refund, review, and every email.
 - [ ] **One real job** with a known customer before opening to everyone.
+
+## A small launch first, with the owner as the only technician
+
+For invited customers in Adelaide. Everything under "Blocks launch" still applies, except:
+
+- **Technicians:** one is enough. Skycar keeps looking for more after a request, and every quote still reaches the customer.
+- **Payouts:** the owner can finish Stripe's payout form later. The technician's part waits in Stripe until then, for 90 days at
+  most.
+- **Technician contract, warranty reserve, business accounts, vouchers, referrals and cleaning prices** wait for the first
+  outside technician or a later step. Leave their settings off.
+- **Car lookup** can stay off. Customers type their car in.
+
+Reviews and finished-job counts must come from real Skycar jobs. Practice ones stay on the test site: made-up reviews mislead
+customers, which Australian Consumer Law forbids. Past work outside Skycar can be described in the technician's own words.
 
 ## Can wait
 

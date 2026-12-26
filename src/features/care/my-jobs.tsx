@@ -8,6 +8,7 @@ import { careJobAction, careJobLink, careJobSummary, journeyStateLabel, readCare
 import { connectedCareStage } from "@/domain/care/presentation";
 import { garageApi, type Vehicle } from "@/features/garage/types";
 import "./my-jobs.css";
+import { SkycarHome } from "@/components/skycar-logo";
 
 class JobsError extends Error {
   constructor(public status: number, public retryable = false) { super("Jobs request failed"); }
@@ -139,7 +140,7 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
   const filteredVehicle = vehicleId ? vehicleMap.get(vehicleId) : null;
   return <main className="jobs-shell" aria-busy={loading || loadingMore}>
     <nav className="jobs-nav" aria-label="Main navigation">
-      <Link className="jobs-wordmark" href="/">skycar<span>●</span></Link>
+      <SkycarHome/>
       <div><Link href="/garage">Garage</Link><Link href="/care/request/garage">Request care</Link><span aria-current="page">My Jobs</span></div>
     </nav>
     <header className="jobs-header"><div><p className="eyebrow">GARAGE · MY JOBS</p><h1>Your care.<br /><span>All together.</span></h1><p>See what Skycar has recorded and what needs to happen next.</p><p><Link href="/care/technicians">Your saved technicians</Link></p></div></header>
@@ -170,8 +171,9 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
           <h2>{vehicle ? vehicleName(vehicle) : "Your vehicle"}</h2>
           <p>{summary.detail}</p>
           <div className="job-next-action"><AppIcon name={item.responsible_role === "customer" || item.payment_due ? "arrow" : "jobs"}/><div><span>WHAT HAPPENS NEXT</span><strong>{careJobAction(item)}</strong></div></div>
+          {item.new_messages && <Link className="job-message" href={`/care/journey/${encodeURIComponent(item.id)}#messages`}>New message from a technician</Link>}
           {item.vehicle_archived && <span className="job-archived">Archived vehicle history</span>}
-          <dl><div><dt>Responsible</dt><dd>{item.journey_state === "cancellation_requested" ? "Skycar operations" : connected === "appointment_requested" ? "Skycar availability team" : item.responsible_role === "customer" || (item.journey_state === "scheduled" && item.payment_due) ? "You" : "Skycar operations"}</dd></div>{journeyStateLabel(item) && <div><dt>Journey</dt><dd>{journeyStateLabel(item)}</dd></div>}<div><dt>{connected || item.journey_state ? "Journey updated" : item.is_overdue ? "Overdue since" : "Next update"}</dt><dd>{connected || item.journey_state ? displayDate(item.updated_at) : item.next_update_at ? displayDate(item.next_update_at) : "No update time committed"}</dd></div><div><dt>Submitted</dt><dd>{displayDate(item.created_at)}</dd></div></dl>
+          <dl><div><dt>Responsible</dt><dd>{item.journey_state === "cancellation_requested" ? "Skycar operations" : connected === "appointment_requested" ? "Skycar availability team" : item.responsible_role === "customer" || (item.journey_state === "scheduled" && item.payment_due) || (item.journey_state === "completed" && item.completion_review_state === "awaiting_review") ? "You" : "Skycar operations"}</dd></div>{journeyStateLabel(item) && <div><dt>Journey</dt><dd>{journeyStateLabel(item)}</dd></div>}<div><dt>{connected || item.journey_state ? "Journey updated" : item.is_overdue ? "Overdue since" : "Next update"}</dt><dd>{connected || item.journey_state ? displayDate(item.updated_at) : item.next_update_at ? displayDate(item.next_update_at) : "No update time committed"}</dd></div><div><dt>Submitted</dt><dd>{displayDate(item.created_at)}</dd></div></dl>
           <Link className="job-detail-link" href={`/care/journey/${encodeURIComponent(item.id)}`}>{careJobLink(item)} <span aria-hidden="true">→</span></Link>
         </article>;
       })}

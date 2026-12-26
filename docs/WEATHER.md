@@ -47,7 +47,7 @@ postcode and renewed at most every six hours. If the service is down, bookings w
 If it stops suiting us, `createMetForecast` in `src/server/weather/met.ts` is the only part to replace. Open-Meteo's paid plan
 is the nearest match.
 
-`postcode-areas.json` holds the postcode locations. Its source publishes them without a stated licence, so check that before
+`postcode-areas.json` holds the postcode locations, also used to [match technicians by distance](JOB_DISPATCH.md). Its source publishes them without a stated licence, so check that before
 launch or rebuild the file from ABS data. When the service area grows, add the new postcodes there; a test fails until then.
 
 ## Switching it on

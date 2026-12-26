@@ -32,6 +32,8 @@ try {
   });
   const coverage = coverageRoute();
   await page.route(coverage.pattern, coverage.handler);
+  // Past the opening door, as on a second page view; tests/ui/opening.mjs covers the door itself.
+  await page.addInitScript(() => sessionStorage.setItem("skycar-opening", "1"));
   await page.goto(origin);
   await page.getByRole('link', { name: 'Request a service — no account needed' }).click();
   await page.waitForURL('**/care/request');
@@ -122,6 +124,8 @@ try {
   assert.equal(await page.getByRole('img',{name:'Saved vehicle photo'}).count(),0,'private pixels are cleared on failed account verification');
   for (const width of [320,390,1440]) {
     await page.setViewportSize({width,height:900});
+    // Past the opening door, as on a second page view; tests/ui/opening.mjs covers the door itself.
+    await page.addInitScript(() => sessionStorage.setItem("skycar-opening", "1"));
     await page.goto(origin);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
     await page.screenshot({path:`docs/qa/combined-build/home-${width}.png`,fullPage:true});

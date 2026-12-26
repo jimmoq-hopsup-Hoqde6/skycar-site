@@ -9,9 +9,12 @@ export const dashboard = createDashboardHandler({
     if (!featureEnabled('CARE')) throw dashboardFault('UNAVAILABLE');
     const auth = await (await createSupabaseServerClient()).auth.getUser();
     if (auth.error || !auth.data.user) throw dashboardFault('UNAUTHENTICATED');
-    const { data, error } = await createSupabaseTrustedServerClient().rpc('care_owner_dashboard', { p_actor: auth.data.user.id, p_period: period });
+    const db = createSupabaseTrustedServerClient();
+    const { data, error } = await db.rpc('care_owner_dashboard', { p_actor: auth.data.user.id, p_period: period });
     if (error) throw dashboardFault(error.code === 'P0001' ? error.message : 'UNAVAILABLE');
-    return data;
+    const reserves = await db.rpc('care_reserves_total');
+    if (reserves.error) throw dashboardFault('UNAVAILABLE');
+    return { ...data, money: { ...data.money, reserves_cents: reserves.data } };
   },
   practice: () => !process.env.STRIPE_SECRET_KEY?.startsWith('sk_live_'),
 });
