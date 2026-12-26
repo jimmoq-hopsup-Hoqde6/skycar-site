@@ -51,6 +51,7 @@ import { verifyRequestPhotoChecks } from "./request-photo-checks.acceptance.mjs"
 import { verifySavedCars } from "./saved-cars.acceptance.mjs";
 import { verifyGarageCarPage } from "./garage-car-page.acceptance.mjs";
 import { verifySharedLimits } from "./photo-check-limits.acceptance.mjs";
+import { verifyAccountEmailLimits } from "./account-email-limits.acceptance.mjs";
 import { verifyTechnicianProfiles } from "./technician-profiles.acceptance.mjs";
 import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
@@ -213,6 +214,7 @@ before(() => {
     '20270117090000_care_list_payment_due.sql',
     '20270118090000_care_referral_amounts.sql',
     '20270119090000_car_pictures.sql',
+    '20270130090000_account_email_limits.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -472,6 +474,7 @@ test('Only the booking customer can rate a confirmed repair, independently of pa
   verifyRequestPhotoChecks({ sql, quote });
   await verifySharedLimits({ sql, run, table: 'public.photo_check_uses', name: 'public.photo_check_take' });
   await verifySharedLimits({ sql, run, table: 'public.vehicle_lookup_uses', name: 'public.vehicle_lookup_take' });
+  await verifyAccountEmailLimits({ sql, run });
   verifySavedCars({ sql, quote, auth });
   verifyGarageCarPage({ sql, quote, auth });
 });

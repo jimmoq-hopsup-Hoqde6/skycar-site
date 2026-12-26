@@ -14,7 +14,7 @@ const people = {
   '22222222-2222-4222-8222-222222222222': { email: 'staff@example.test', roles: ['admin'] },
 };
 const [applicant, staff] = Object.keys(people);
-const sent = []; const passwords = { [staff]: 'staff synthetic password' }; let application = null; const verified = [];
+const sent = []; let links = 0; const passwords = { [staff]: 'staff synthetic password' }; let application = null; const verified = [];
 const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
 function session(id, method) {
   const now = Math.floor(Date.now() / 1000);
@@ -26,7 +26,9 @@ const stub = createServer(async (req, res) => {
   const body = raw ? JSON.parse(raw) : null; const url = new URL(req.url, 'http://stub'); const reply = (value, status = 200) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(value)); };
   const bearer = req.headers.authorization?.split(' ')[1]?.split('.')[1];
   const actor = bearer ? JSON.parse(Buffer.from(bearer, 'base64url')).sub : null;
-  if (url.pathname === '/auth/v1/signup' || url.pathname === '/auth/v1/recover') { sent.push({ path: url.pathname, email: body.email, link: url.searchParams.get('redirect_to') }); return reply(url.pathname.endsWith('signup') ? { id: applicant, email: body.email } : {}); }
+  if (url.pathname === '/rest/v1/rpc/account_email_take') { assert.match(body.p_recipient, /^[0-9a-f]{64}$/); return reply('ok'); }
+  if (url.pathname === '/auth/v1/admin/generate_link') return reply({ id: applicant, email: body.email, email_confirmed_at: verified.length ? new Date().toISOString() : null, hashed_token: `synthetic_token_number_${++links}`, verification_type: body.type, action_link: '', email_otp: '', redirect_to: '' });
+  if (url.pathname === '/resend/emails') { sent.push({ email: body.to[0], subject: body.subject, link: body.text.match(/http\S+/)[0] }); return reply({ id: `email_${sent.length}` }); }
   if (url.pathname === '/auth/v1/verify') {
     if (verified.includes(body.token_hash)) return reply({ code: 403, error_code: 'otp_expired', msg: 'private provider detail' }, 403);
     verified.push(body.token_hash); return reply(session(applicant, 'otp'));
@@ -43,7 +45,7 @@ const stub = createServer(async (req, res) => {
 });
 stub.listen(0, '127.0.0.1'); await once(stub, 'listening');
 const start = (port, accounts) => spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '-p', String(port)], { stdio: 'ignore',
-  env: { ...process.env, SKYCAR_ENV: 'demo', FEATURE_ACCOUNTS: accounts, NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${stub.address().port}`, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'synthetic-only', SUPABASE_SECRET_KEY: `sb_secret_${'x'.repeat(24)}` } });
+  env: { ...process.env, SKYCAR_ENV: 'demo', FEATURE_ACCOUNTS: accounts, NODE_OPTIONS: `--require ${new URL('./support/resend-stub.cjs', import.meta.url).pathname}`, TEST_RESEND_URL: `http://127.0.0.1:${stub.address().port}`, RESEND_API_KEY: 're_synthetic_only', NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${stub.address().port}`, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'synthetic-only', SUPABASE_SECRET_KEY: `sb_secret_${'x'.repeat(24)}` } });
 const servers = [start(3197, 'true'), start(3198, 'false')];
 let browser;
 try {
@@ -68,8 +70,8 @@ try {
   await page.getByLabel('Email').fill('New@Example.test'); for (const path of ['/terms', '/privacy']) assert.equal(await page.locator(`.auth-form a[href="${path}"]`).count(), 1); await shot(page, 'sign-up');
   await page.getByRole('button', { name: 'Email me a link' }).click();
   await page.getByRole('heading', { name: 'Check your email' }).waitFor();
-  assert.equal(sent[0].email, 'new@example.test');
-  const link = `${sent[0].link}&token_hash=pkce_synthetic_token_one`;
+  assert.deepEqual([sent[0].email, sent[0].subject], ['new@example.test', 'Finish creating your Skycar account']);
+  const link = sent[0].link;
   assert.ok(link.startsWith(`${origin}/auth/confirm?flow=signup&next=`));
   await page.goto(link); assert.equal(verified.length, 0, 'opening the page alone does not use the link');
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -98,10 +100,10 @@ try {
 
   // Forgotten password, and a used link explains itself.
   await desk.goto(`${origin}/auth/forgot-password`); await desk.getByLabel('Email').fill('new@example.test'); await desk.getByRole('button', { name: 'Email me a reset link' }).click();
-  await desk.getByRole('heading', { name: 'Check your email' }).waitFor(); assert.equal(sent.at(-1).path, '/auth/v1/recover');
-  await desk.goto(`${sent.at(-1).link}&token_hash=pkce_synthetic_token_one`); await desk.getByRole('button', { name: 'Continue' }).click();
+  await desk.getByRole('heading', { name: 'Check your email' }).waitFor(); for (let i = 0; i < 100 && sent.length < 2; i++) await new Promise(resolve => setTimeout(resolve, 50)); assert.equal(sent[1].subject, 'Reset your Skycar password');
+  await desk.goto(link); await desk.getByRole('button', { name: 'Continue' }).click();
   await desk.getByText('This link has expired or was already used. Request a new one.').waitFor(); await shot(desk, 'used-link');
-  await desk.goto(`${sent.at(-1).link}&token_hash=pkce_synthetic_token_two`); await desk.getByRole('button', { name: 'Continue' }).click();
+  await desk.goto(sent[1].link); await desk.getByRole('button', { name: 'Continue' }).click();
   await desk.getByLabel('New password').fill('a different long password'); await desk.getByRole('button', { name: 'Save password and continue' }).click();
   await desk.waitForURL(`${origin}/technician/jobs`); assert.equal(passwords[applicant], 'a different long password');
   // An ordinary password sign-in can't change the password.

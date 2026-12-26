@@ -15,7 +15,7 @@ its own address, such as `app.skycar.au`.
 - [ ] **Practice refund in Stripe test mode.** On the test site: pay, refund, then press "Check refund status" on a stale
       page, and confirm in Stripe that only one refund exists. The automated refund tests use a stand-in for Stripe.
 - [ ] **Email.** Sending domain verified in Resend, and `NOTIFICATIONS_*` set ([details](NOTIFICATIONS.md)).
-- [ ] **Accounts.** Sign-up and email settings done in Supabase, then `FEATURE_ACCOUNTS=true` ([steps](ACCOUNTS.md)). Try one
+- [ ] **Accounts.** Resend key saved, then `FEATURE_ACCOUNTS=true` ([steps](ACCOUNTS.md)). Try one
       sign-up, one password reset and one technician application with real inboxes.
 - [ ] **Technicians.** At least three with current insurance, postcodes, published hours and Stripe payouts ready. Each one has
       confirmed the jobs they can do in their job inbox: nothing is sent to them until then ([rules](JOB_DISPATCH.md)).
