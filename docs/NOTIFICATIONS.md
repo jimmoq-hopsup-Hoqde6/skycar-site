@@ -5,7 +5,8 @@ or the booking is cancelled. Technicians get one when they are asked to quote a 
 ([JOB_DISPATCH.md](JOB_DISPATCH.md)), when a customer reports a problem, and when a fix visit is booked. The customer also
 gets one when a fix time is offered and when the fix is finished (D-016), a reminder at about 6 pm if they haven't signed
 off the work yet, and one when a job finished by itself (D-020). Both get one when rain is likely
-([WEATHER.md](WEATHER.md)). Off until switched on.
+([WEATHER.md](WEATHER.md)). The customer also gets one when their request goes out, and when an answer is late, and
+technicians get a reminder ([WAITING.md](WAITING.md)). Off until switched on.
 
 ## How it works
 
@@ -33,7 +34,7 @@ email is tried once and never repeated; the same news is on their page.
 ## Staff alerts
 
 Staff get an email when a customer sends a request, picks a quote and time, asks to cancel, or reports a problem, and when a
-refund both sides agreed to can't be sent. It holds
+refund both sides agreed to can't be sent, or a quote or confirmation is late. It holds
 only the request reference and a link to `/operations/care`. It is sent straight after the customer's action and tried three
 times; a failure is logged as `staff_alert_not_sent`, and the item is still in the queue.
 

@@ -17,6 +17,7 @@ import { AppIcon } from '@/components/app-icon';
 import { AddScannedCar } from '@/features/garage/add-scanned-car';
 import './request-form.css';
 import './guest-request-form.css';
+import { SkycarHome } from '@/components/skycar-logo';
 
 type Receipt = { id: string; stage: string; created_at: string };
 const steps = ['Your car', 'Location', 'Contact'];
@@ -209,7 +210,7 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
   }
 
   return <main className="care-entry-shell guest-flow" aria-busy={busy}>
-    <nav className="care-entry-nav" aria-label="Main navigation"><Link className="care-entry-wordmark" href="/">skycar<span>●</span></Link><Link href="/care/request/garage" aria-label="Use my Garage">Use my Garage <span aria-hidden="true">↗</span></Link></nav>
+    <nav className="care-entry-nav" aria-label="Main navigation"><SkycarHome/><Link href="/care/request/garage" aria-label="Use my Garage">Use my Garage <span aria-hidden="true">↗</span></Link></nav>
     <header className="care-entry-header"><p className="eyebrow">CAR CARE, WITHOUT THE RUNAROUND</p>{known ? <><h1>Almost<br/><span>done.</span></h1><p>We’ve kept what you told us. Check it, then tell us how to reach you. No account required.</p></> : <><h1>Let’s get your car<br/><span>sorted.</span></h1><p>Repair or cleaning. Start here, and we’ll review what you need. No account required.</p></>}</header>
     {receipt ? <section className="care-entry-state guest-receipt" role="status"><div className="guest-success-icon"><AppIcon name="check"/></div><p className="eyebrow">YOU’RE ON YOUR WAY</p>{priced ? <><h2>Now choose your time.</h2><p>Your prices are ready. Pick a technician and a free time, and you’re booked.</p></> : <><h2>Request received.</h2><p>We’ve saved your details{photos.length > 0 ? ' and photos' : ''} for review.</p><ol className="quote-journey"><li><strong>1. Review the work</strong><span>Your details help clarify the repair or cleaning scope.</span></li><li><strong>2. Confirm a quote</strong><span>Pricing and any inspection requirements need confirmation.</span></li><li><strong>3. Arrange an expert</strong><span>Coverage, the repairer and appointment are confirmed before work starts.</span></li></ol></>}<div className="guest-reference"><span>Your request reference</span><strong>{receipt.id}</strong></div>{!priced && <p>This is a service request. Your quote and appointment still need confirmation. Keep this reference for follow-up.</p>}<Link className="care-entry-button" href={`/care/journey/${encodeURIComponent(receipt.id)}`}>{priced ? 'Choose my time' : 'Track request and quotes'} <AppIcon name="arrow"/></Link>{(fromQuote || fromScan) && <AddScannedCar accountsOpen={accountsOpen} className="guest-secondary-link"/>}<Link className="guest-secondary-link" href="/">Back to Skycar</Link></section> : <form ref={form} className="care-entry-form guest-form" onSubmit={submit} noValidate>
       <ol className="guest-steps" aria-label="Request progress">{shown.map((index, place) => <li key={steps[index]} aria-current={index === step ? 'step' : undefined} data-complete={index < step}><span>{index < step ? <AppIcon name="check"/> : place + 1}</span>{index === 0 && known ? 'Your job' : steps[index]}</li>)}</ol>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-// Chat on a confirmed booking: who may read and write, when it is open, and who is emailed.
+// The chat, from a technician's first quote: who may read and write, when it is open, and who is emailed.
 export function verifyMessages({ sql, quote }) {
   const [tech, otherTech, admin, expert, otherExpert] = Array.from({ length: 5 }, randomUUID);
   const guest = JSON.stringify({ name: 'Chat Owner', phone: '0400000000', email: 'owner@chat.test', postcode: '5000', suburb: 'Adelaide', vehicle: 'Synthetic Corolla', service: 'repair', description: 'A synthetic scratch' });
@@ -29,7 +29,7 @@ export function verifyMessages({ sql, quote }) {
   const send = (role, booking, body, key = randomUUID(), actor) => Number(as(`select public.care_message_send(${who(role, booking, actor)},${quote(key)},${quote(body)})`));
   const list = (role, booking, actor) => JSON.parse(as(`select public.care_message_list(${who(role, booking, actor)})`));
   const read = (role, booking, upTo) => as(`select public.care_message_read(${who(role, booking)},${upTo})`);
-  const unread = (role, booking) => as(`select public.care_message_unread('${role}',array[${quote(booking.id)}]::uuid[])`) === `{${booking.id}}`;
+  const unread = (role, booking) => as(`select public.care_message_unread('${role}',array[${quote(booking.id)}]::uuid[],${quote(tech)})`) === `{${booking.id}}`;
   const claim = booking => as(`select coalesce(string_agg(concat_ws(':',reader,email,first_id,last_id),',' order by reader),'') from public.care_message_emails_claim(10,${quote(booking.id)})`);
   const finish = (booking, reader, last, outcome) => as(`select public.care_message_email_finish(${quote(booking.id)},${quote(expert)},'${reader}',${last},'${outcome}')`);
   const later = booking => sql(`update public.care_message_readers set active_at=active_at-interval '5 minutes', email_after=null where journey_id=${quote(booking.id)}`);
@@ -37,7 +37,7 @@ export function verifyMessages({ sql, quote }) {
 
   // Only the customer, the technician on the booking and (reading) staff.
   const first = job();
-  assert.deepEqual(list('customer', first), { open: true, unread: 0, messages: [] });
+  assert.deepEqual(list('customer', first), { open: true, unread: 0, quote_id: null, messages: [] });
   for (const action of [
     () => list('technician', first, otherTech), () => send('technician', first, 'Hello', randomUUID(), otherTech), () => list('staff', first, tech),
     () => list('customer', { ...first, key: randomUUID() }), () => as(`select public.care_message_list('customer',${quote(tech)},null,${quote(first.id)})`),
@@ -74,9 +74,48 @@ export function verifyMessages({ sql, quote }) {
   // Reading ahead can't hide a message that comes later.
   read('technician', first, 999999999); send('customer', first, 'One more'); assert.equal(list('technician', first).unread, 1);
 
-  // Open from the confirmed booking until the guarantee is over.
-  for (const state of ['review', 'quotes_ready', 'booking_requested', 'cancellation_requested', 'cancelled']) reject(() => send('customer', job(state), 'Hello'), 'INVALID_TRANSITION');
-  send('customer', job('in_progress'), 'How is it going?');
+  // Open with the chosen technician until the guarantee is over.
+  for (const state of ['review', 'quotes_ready', 'cancellation_requested', 'cancelled']) reject(() => send('customer', job(state), 'Hello'), 'INVALID_TRANSITION');
+  for (const state of ['booking_requested', 'in_progress']) send('customer', job(state), 'How is it going?');
+
+  // Before the customer chooses: one conversation for each technician whose quote can be booked.
+  const open = job('quotes_ready'), days = n => `clock_timestamp()+interval '${n} days'`;
+  sql(`update public.care_journeys set expert_id=null,starts_at=null,ends_at=null where id=${quote(open.id)};
+    insert into public.care_technician_invitations(journey_id,expert_id,active,updated_at) select ${quote(open.id)},e,true,clock_timestamp() from unnest(array[${quote(expert)},${quote(otherExpert)}]::uuid[]) e`);
+  const offer = (by, start = 20) => { const quoteId = randomUUID(); sql(`update public.care_reviewed_quotes set status='superseded' where journey_id=${quote(open.id)} and expert_id=${quote(by)} and status='issued';
+    insert into public.care_reviewed_quotes(id,journey_id,expert_id,expert_name,expert_description,scope_summary,total_price_cents,expires_at,starts_at,ends_at)
+      values(${quote(quoteId)},${quote(open.id)},${quote(by)},'Chat studio','Synthetic repairer','Repair the scratch',50000,${days(10)},${days(start)},${days(start + 1)})`); return quoteId; };
+  const withExpert = expertId => expertId ? `,${quote(expertId)}` : '';
+  const say = (role, body, expertId, actor) => Number(as(`select public.care_message_send(${who(role, open, actor)},${quote(randomUUID())},${quote(body)}${withExpert(expertId)})`));
+  const talk = (role, expertId, actor) => JSON.parse(as(`select public.care_message_list(${who(role, open, actor)}${withExpert(expertId)})`));
+  const news = (role, actor) => as(`select public.care_message_unread('${role}',array[${quote(open.id)}]::uuid[],${actor ? quote(actor) : 'null'})`) === `{${open.id}}`;
+  assert.equal(talk('technician').open, false, 'not before their quote');
+  reject(() => say('technician', 'Hello'), 'INVALID_TRANSITION');
+  reject(() => talk('customer', expert), 'NOT_FOUND');
+  const quoted = offer(expert); offer(otherExpert);
+  assert.deepEqual(talk('customer', expert), { open: true, unread: 0, quote_id: quoted, messages: [] });
+  reject(() => talk('customer'), 'NOT_FOUND');
+  reject(() => talk('technician', otherExpert), 'NOT_FOUND');
+  say('customer', 'Could you do Tuesday at 10?', expert);
+  assert.ok(news('technician', tech) && !news('technician', otherTech) && !news('technician'), 'only the technician it was written to');
+  assert.deepEqual(talk('technician', undefined, otherTech).messages, []);
+  assert.deepEqual(talk('customer', otherExpert).messages, []);
+  say('technician', 'Tuesday works', undefined, tech); say('technician', 'Any questions?', undefined, otherTech);
+  assert.ok(news('customer'));
+  assert.deepEqual(talk('customer', expert).messages.map(item => item.body), ['Could you do Tuesday at 10?', 'Tuesday works']);
+  assert.equal(talk('staff', undefined, admin).messages.length, 3, 'staff read every conversation');
+  sql(`update public.care_message_readers set active_at=active_at-interval '5 minutes' where journey_id=${quote(open.id)}`);
+  assert.equal(claim(open), `customer:owner@chat.test:2:2,customer:owner@chat.test:3:3,technician:tech@chat.test:1:1`);
+  const moved = offer(expert, 22);
+  assert.equal(talk('customer', expert).quote_id, moved, 'the page notices the new time');
+  sql(`update public.care_reviewed_quotes set expires_at=clock_timestamp()-interval '1 second' where id=${quote(moved)}`);
+  assert.equal(talk('technician', undefined, tech).open, false, 'closed with an expired quote'); offer(expert, 22);
+  // The chosen technician's conversation carries on. The other technician's is over.
+  sql(`update public.care_journeys set state='booking_requested',expert_id=${quote(expert)},starts_at=${days(22)},ends_at=${days(23)} where id=${quote(open.id)}`);
+  assert.equal(talk('customer').messages.length, 2); assert.equal(talk('customer').quote_id, null); say('customer', 'See you then');
+  reject(() => say('customer', 'Sorry', otherExpert), 'NOT_FOUND');
+  reject(() => talk('technician', undefined, otherTech), 'NOT_FOUND');
+  assert.equal(claim(open), '', 'nothing more for the technician who was not chosen');
 
   // Too many at once.
   const busy = job();

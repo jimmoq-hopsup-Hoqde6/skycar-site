@@ -13,7 +13,7 @@ export async function verifyJobDispatch({ sql, quote, result }) {
   const due = () => last("select coalesce(string_agg(d::text,','),'') from public.care_due_job_dispatches(50) d").split(',').filter(Boolean);
   const invited = id => sql(`select coalesce(string_agg(expert_id::text,',' order by expert_id),'') from public.care_technician_invitations where journey_id=${q(id)} and active`).split(',').filter(Boolean);
   const status = id => sql(`select status from public.care_job_dispatches where request_id=${q(id)}`);
-  const emails = id => JSON.parse(last(`select coalesce(jsonb_agg(to_jsonb(c)),'[]') from public.care_claim_journey_notifications(50) c where journey_id=${q(id)}`));
+  const emails = id => JSON.parse(last(`select coalesce(jsonb_agg(to_jsonb(c)),'[]') from public.care_claim_journey_notifications(50) c where kind='job_invited' and journey_id=${q(id)}`));
   sql('alter table auth.users add column if not exists email text');
   // Earlier tests leave their own requests waiting, enough to fill the list of jobs to try again.
   sql("update public.care_job_dispatches set status='closed'");

@@ -1,0 +1,6 @@
+/* One logo, one size: 24px high on computers and 20px on phones. */
+.skycar-logo{display:block;height:24px;width:auto;flex:none}
+.skycar-logo-top{stop-color:var(--logo-top,#fff)}.skycar-logo-bottom{stop-color:var(--logo-bottom,#9aa2aa)}
+.skycar-home{display:inline-flex;align-items:center;min-height:44px;flex:none;text-decoration:none}
+@media(max-width:720px){.skycar-logo{height:20px}}
+@media print{:root{--logo-top:#3b4148;--logo-bottom:#0b0d0f}}

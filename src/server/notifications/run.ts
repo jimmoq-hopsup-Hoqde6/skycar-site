@@ -7,6 +7,7 @@ import { autoFinishOn } from '@/domain/care/finish-job.mjs';
 import { createResendSender } from './email-sender.mjs';
 import { dispatchJourneyNotifications, supabaseNotificationStore } from './dispatcher.mjs';
 import { invoicesOn, issueInvoices, sendInvoiceEmails } from '@/server/care/invoices';
+import { followUpWaits } from '@/server/care/waits.mjs';
 import { sendStaffAlert } from './staff-alerts.mjs';
 import { sendMessageEmails } from './message-emails.mjs';
 import { renderJourneyEmail } from './templates.mjs';
@@ -31,6 +32,14 @@ export async function runJourneyNotifications(limit = 10) {
     ...store, send, limit, autoFinish: autoFinishOn(process.env), baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '',
     log: (event: string, fields?: Record<string, unknown>) => console.warn(JSON.stringify({ event, ...fields })),
   });
+}
+
+// Remind technicians who haven't answered, and tell staff and the customer when a wait is over its time (D-030).
+export async function runWaitFollowUps() {
+  if (!emailNotificationsEnabled()) return { disabled: true };
+  try {
+    return await followUpWaits({ db: createSupabaseTrustedServerClient(), send: emailSender(), baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '', staffEmail: process.env.NOTIFICATIONS_STAFF_EMAIL?.trim() });
+  } catch { console.error(JSON.stringify({ event: 'wait_follow_up_failed' })); return { failed: true }; }
 }
 
 // Issue any invoice that is due (a finished job or a refund), then email it. Without email set up, customers still open

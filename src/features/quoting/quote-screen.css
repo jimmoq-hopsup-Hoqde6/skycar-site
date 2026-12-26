@@ -1,13 +1,13 @@
 /* Customer quote screen (#205). Ported from docs/ai-quoting/skycar-repair-analysis.html (PR #201). */
 .quote-screen{display:grid;place-items:start center;min-height:100vh;padding:16px 12px 120px;font:14px/1.42 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:light dark}
-.quote-screen article{width:min(100%,490px);border-radius:22px;overflow:hidden;background:light-dark(#fff,#172332);color:light-dark(#15283a,#f1f5f8);box-shadow:0 8px 25px #18283c1a}
-.quote-screen header{display:flex;align-items:center;gap:14px;background:#132333;color:#b8cddd;padding:15px 19px 0;font-size:11px}
+.quote-screen article{width:min(100%,490px);border-radius:22px;overflow:hidden;background:light-dark(#fff,#131415);color:light-dark(#171819,#f1f5f8);box-shadow:0 8px 25px #18191a1a}
+.quote-screen header{display:flex;align-items:center;gap:14px;background:#131415;color:#c9cacb;padding:15px 19px 0;font-size:11px}
 .quote-screen header b{font-size:15px;font-weight:750;font-style:italic;letter-spacing:2.8px;color:#fff}
 .quote-screen h1,.quote-screen h2{font-family:inherit;font-weight:600;letter-spacing:-.5px;margin:0}
 .quote-screen h1{font-size:23px;line-height:1.2}.quote-screen h2{font-size:18px}
 .quote-screen p{margin:3px 0 0}
-.quote-screen .cam-title{background:#132333;color:#fff;padding:15px 19px}
-.quote-screen .cam-title p{color:#bfd1df;font-size:13px}
+.quote-screen .cam-title{background:#131415;color:#fff;padding:15px 19px}
+.quote-screen .cam-title p{color:#cdcecf;font-size:13px}
 .quote-screen main{padding:16px 19px}
 .quote-screen [hidden]{display:none}
 
@@ -20,46 +20,46 @@
 .quote-screen .ev-hit[data-picked="true"]{fill:#228bff66;stroke:#0069ba;stroke-width:1.7;vector-effect:non-scaling-stroke}
 .quote-screen .ev-hit[data-picked="true"]:hover{fill:#228bff80;stroke:#0069ba}
 .quote-screen .ev-hit[data-teaching="yes"]{fill:#4bbce34d;stroke:#10758f;stroke-width:1.6;vector-effect:non-scaling-stroke}
-.quote-screen .ev-zoom{position:absolute;right:8px;bottom:7px;border:1px solid #fff8;background:#fffefc;color:#172b39;border-radius:18px;min-height:36px;padding:4px 13px;font:550 12px system-ui}
-.quote-screen .ev-rotate-cue{display:flex;justify-content:center;background:#eef1f3;color:#24414f}
+.quote-screen .ev-zoom{position:absolute;right:8px;bottom:7px;border:1px solid #fff8;background:#fffefc;color:#191a1b;border-radius:18px;min-height:36px;padding:4px 13px;font:550 12px system-ui}
+.quote-screen .ev-rotate-cue{display:flex;justify-content:center;background:#eef1f3;color:#303132}
 .quote-screen .ev-rotate-cue button{display:inline-flex;align-items:center;gap:7px;min-height:44px;background:transparent;border:0;color:inherit;font:500 13px system-ui}
-.quote-screen nav{display:grid;grid-template-columns:repeat(4,1fr);background:#122334;padding:4px 8px;gap:3px}
-.quote-screen nav button{min-height:40px;border:0;border-radius:6px;background:transparent;color:#d9e7ef;font:550 12px system-ui}
-.quote-screen nav button[aria-pressed="true"]{background:#d6eaf3;color:#163346}
+.quote-screen nav{display:grid;grid-template-columns:repeat(4,1fr);background:#131415;padding:4px 8px;gap:3px}
+.quote-screen nav button{min-height:40px;border:0;border-radius:6px;background:transparent;color:#e4e5e6;font:550 12px system-ui}
+.quote-screen nav button[aria-pressed="true"]{background:#e5e6e7;color:#202122}
 @media(pointer:coarse){.quote-screen nav button,.quote-screen .ev-zoom{min-height:44px}}
 
 /* Tap hint */
 .quote-screen .tap-lesson{position:absolute;left:59%;top:55%;width:0;height:0;z-index:2;pointer-events:none;animation:quote-tap-lesson 3.5s ease both}
-.quote-screen .tap-finger{position:absolute;left:-13px;top:-3px;font-size:30px;line-height:1;filter:drop-shadow(0 2px 3px #14374750);animation:quote-tap-finger 3.5s ease both}
-.quote-screen .tap-caption{position:absolute;left:7px;top:35px;transform:translateX(-50%);padding:4px 9px;border-radius:6px;color:#fff;background:#143848;font:600 12px/1.4 system-ui;white-space:nowrap}
+.quote-screen .tap-finger{position:absolute;left:-13px;top:-3px;font-size:30px;line-height:1;filter:drop-shadow(0 2px 3px #23242550);animation:quote-tap-finger 3.5s ease both}
+.quote-screen .tap-caption{position:absolute;left:7px;top:35px;transform:translateX(-50%);padding:4px 9px;border-radius:6px;color:#fff;background:#242526;font:600 12px/1.4 system-ui;white-space:nowrap}
 .quote-screen .tap-ripple{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border:2px solid #0782aa;background:#d5f7ff88;border-radius:50%;opacity:0;animation:quote-tap-ripple 3.5s ease-out both}
 @keyframes quote-tap-lesson{0%{opacity:0}12%,84%{opacity:1}100%{opacity:0}}
 @keyframes quote-tap-finger{0%,18%{transform:translate(6px,5px) scale(1.08)}39%,48%{transform:translate(0,-1px) scale(.9)}65%,100%{transform:translate(4px,4px) scale(1)}}
 @keyframes quote-tap-ripple{0%,36%{opacity:0;transform:scale(.25)}43%{opacity:.95;transform:scale(.44)}70%,100%{opacity:0;transform:scale(1.6)}}
 
 /* Selection and photos */
-.quote-screen .ev-sidehelp,.quote-screen .cam-help{font-size:12px;margin:0 0 10px;color:light-dark(#526776,#b8cbd7)}
+.quote-screen .ev-sidehelp,.quote-screen .cam-help{font-size:12px;margin:0 0 10px;color:light-dark(#636465,#c7c8c9)}
 .quote-screen .cam-help:empty{display:none}
 .quote-screen .cam-select{display:flex;align-items:center;justify-content:space-between;gap:7px;font-weight:550;margin:0 0 10px;flex-wrap:wrap}
-.quote-screen select{flex:0 1 63%;min-width:152px;min-height:44px;max-width:100%;padding:6px 8px;font:inherit;font-size:16px;border:1px solid light-dark(#bdcbd4,#435663);border-radius:8px;background:light-dark(#fff,#1c2f40);color:inherit}
+.quote-screen select{flex:0 1 63%;min-width:152px;min-height:44px;max-width:100%;padding:6px 8px;font:inherit;font-size:16px;border:1px solid light-dark(#c8c9ca,#4f5051);border-radius:8px;background:light-dark(#fff,#1e1f20);color:inherit}
 .quote-screen .related{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 8px}
-.quote-screen .related button{min-height:44px;padding:3px 10px;border:1px solid light-dark(#acbdc9,#587280);border-radius:15px;background:transparent;color:inherit;font:500 12px system-ui}
-.quote-screen .related button[aria-pressed="true"]{background:#075fa9;color:#fff;border-color:#075fa9}
+.quote-screen .related button{min-height:44px;padding:3px 10px;border:1px solid light-dark(#b9babb,#6c6d6e);border-radius:15px;background:transparent;color:inherit;font:500 12px system-ui}
+.quote-screen .related button[aria-pressed="true"]{background:light-dark(#15181b,#f2f4f5);color:light-dark(#fff,#060708);border-color:light-dark(#15181b,#f2f4f5)}
 .quote-screen .related button[aria-pressed="true"]::before{content:"✓ ";font-weight:700}
 .quote-screen .photo-area{margin:10px 0 14px}
-.quote-screen .photo-box{width:100%;min-height:122px;border:2px dashed light-dark(#5290a5,#6fb2c9);background:light-dark(#f1f8fa,#192f3c);color:light-dark(#133e51,#ddf4ff);border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:13px 14px;font:inherit;cursor:pointer}
+.quote-screen .photo-box{width:100%;min-height:122px;border:2px dashed light-dark(#838485,#a4a5a6);background:light-dark(#f4f5f6,#1d1e1f);color:light-dark(#292a2b,#eff0f1);border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:13px 14px;font:inherit;cursor:pointer}
 .quote-screen .photo-box[aria-expanded="true"]{border-style:solid}
-.quote-screen .photo-plus{display:grid;place-items:center;border-radius:50%;width:35px;height:35px;background:light-dark(#dceff4,#2c4b5d);font:400 30px/1 system-ui;padding-bottom:2px;margin-bottom:3px}
+.quote-screen .photo-plus{display:grid;place-items:center;border-radius:50%;width:35px;height:35px;background:light-dark(#eaebec,#3c3d3e);font:400 30px/1 system-ui;padding-bottom:2px;margin-bottom:3px}
 .quote-screen .photo-box strong{font-size:17px;font-weight:650}
 .quote-screen .photo-part{font-size:13px}
 .quote-screen .cam-guide{padding-top:11px}
-.quote-screen .cam-guide small{color:light-dark(#3b647a,#adccdb);font-size:12px}
+.quote-screen .cam-guide small{color:light-dark(#5c5d5e,#c5c6c7);font-size:12px}
 .quote-screen .cam-guide p{font-size:13px;line-height:1.45}
 .quote-screen .cam-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-.quote-screen .cam-file{display:inline-grid;place-items:center;position:relative;border-radius:8px;padding:0 13px;min-height:44px;overflow:hidden;font-weight:550;background:#164e69;color:#fff}
-.quote-screen .cam-library{background:light-dark(#e7eff4,#263e4e);color:inherit}
+.quote-screen .cam-file{display:inline-grid;place-items:center;position:relative;border-radius:8px;padding:0 13px;min-height:44px;overflow:hidden;font-weight:550;background:light-dark(#15181b,#f2f4f5);color:light-dark(#fff,#060708)}
+.quote-screen .cam-library{background:light-dark(#edeeef,#2e2f30);color:inherit}
 .quote-screen input[type=file]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
-.quote-screen .cam-file:focus-within{outline:2px solid light-dark(#156987,#8edfff);outline-offset:2px}
+.quote-screen .cam-file:focus-within{outline:2px solid light-dark(#15181b,#f2f4f5);outline-offset:2px}
 .quote-screen .cam-record{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12px;justify-content:space-between}
 .quote-screen .cam-record img{width:48px;height:40px;object-fit:cover;border-radius:5px}
 .quote-screen .cam-record span{flex:1}
@@ -69,53 +69,53 @@
 .quote-screen .photo-check p{font-size:13px;margin:6px 0 0}
 .quote-screen .ringed img{width:100%;height:auto}
 .quote-screen .ringed-photos h2{font-size:15px}
-.quote-screen .damage-list{border-top:1px solid light-dark(#d2dde4,#3b5264);border-bottom:1px solid light-dark(#d2dde4,#3b5264);padding:10px 0;margin:8px 0 12px}
+.quote-screen .damage-list{border-top:1px solid light-dark(#dadbdc,#48494a);border-bottom:1px solid light-dark(#dadbdc,#48494a);padding:10px 0;margin:8px 0 12px}
 .quote-screen .damage-list h2{font-size:15px}
 .quote-screen .damage-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px}
 .quote-screen .damage-row button{background:transparent;color:inherit;border:0;min-height:44px;text-align:start;font:inherit;font-size:14px}
 .quote-screen .damage-row button:first-child{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px 7px;padding:6px 0}
-.quote-screen .damage-row small{color:light-dark(#0e566d,#aee2eb)}
+.quote-screen .damage-row small{color:light-dark(#15181b,#f2f4f5)}
 .quote-screen .damage-row button:last-child{font-size:12px;text-decoration:underline}
-.quote-screen .capture-next{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 10px;border-top:1px solid light-dark(#d5e0e6,#334758);padding-top:12px}
+.quote-screen .capture-next{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 10px;border-top:1px solid light-dark(#dddedf,#3a3b3c);padding-top:12px}
 .quote-screen .capture-next p{flex:1 1 160px;font-size:13px;margin:0}
 .quote-screen .primary,.quote-screen .secondary{min-height:44px;border-radius:9px;padding:8px 18px;font:600 14px system-ui;cursor:pointer}
-.quote-screen .primary{border:1px solid #164e69;background:#164e69;color:#fff}
-.quote-screen .primary:disabled{background:light-dark(#e1e7eb,#344451);border-color:transparent;color:light-dark(#54616b,#b2bec9);cursor:default}
-.quote-screen .secondary{border:1px solid light-dark(#bccdd7,#4c677b);background:light-dark(#fafcfd,#223646);color:inherit}
+.quote-screen .primary{border:1px solid light-dark(#15181b,#f2f4f5);background:light-dark(#15181b,#f2f4f5);color:light-dark(#fff,#060708)}
+.quote-screen .primary:disabled{background:light-dark(#e5e6e7,#373839);border-color:transparent;color:light-dark(#5e5f60,#bbbcbd);cursor:default}
+.quote-screen .secondary{border:1px solid light-dark(#c9cacb,#626364);background:light-dark(#fafcfd,#252627);color:inherit}
 
 /* Photo scan (skycar-scan-sweep) */
-.quote-screen .analysis-stage{padding:26px clamp(17px,5%,24px) 18px;background:linear-gradient(160deg,#101c2b,#142639 68%,#132031);color:#f5f8ff}
+.quote-screen .analysis-stage{padding:26px clamp(17px,5%,24px) 18px;background:linear-gradient(160deg,#0d0e0f,#151617 68%,#111213);color:#f7f8f9}
 .quote-screen .analysis-heading h1{max-width:17ch;font-size:clamp(27px,6vw,36px);line-height:1.09;letter-spacing:-.045em;font-weight:560}
-.quote-screen .analysis-heading p{margin:10px 0 20px;color:#c3d3e1;font-size:15px}
+.quote-screen .analysis-heading p{margin:10px 0 20px;color:#d0d1d2;font-size:15px}
 .quote-screen .scan-figure{margin:0}
-.quote-screen .scan-view{position:relative;isolation:isolate;aspect-ratio:1.58;background:radial-gradient(ellipse at center,#31495c,#172a3b);border-radius:14px;overflow:hidden}
+.quote-screen .scan-view{position:relative;isolation:isolate;aspect-ratio:1.58;background:radial-gradient(ellipse at center,#3c3d3e,#191a1b);border-radius:14px;overflow:hidden}
 .quote-screen .scan-view img{height:100%;width:100%;display:block;object-fit:cover;object-position:center 41%}
-.quote-screen .scan-corners{position:absolute;inset:12px;color:#e4f6ffe0;background:linear-gradient(currentColor,currentColor) left top / 15px 1px,linear-gradient(currentColor,currentColor) left top / 1px 15px,linear-gradient(currentColor,currentColor) right top / 15px 1px,linear-gradient(currentColor,currentColor) right top / 1px 15px,linear-gradient(currentColor,currentColor) left bottom / 15px 1px,linear-gradient(currentColor,currentColor) left bottom / 1px 15px,linear-gradient(currentColor,currentColor) right bottom / 15px 1px,linear-gradient(currentColor,currentColor) right bottom / 1px 15px;background-repeat:no-repeat}
+.quote-screen .scan-corners{position:absolute;inset:12px;color:#f2f3f4e0;background:linear-gradient(currentColor,currentColor) left top / 15px 1px,linear-gradient(currentColor,currentColor) left top / 1px 15px,linear-gradient(currentColor,currentColor) right top / 15px 1px,linear-gradient(currentColor,currentColor) right top / 1px 15px,linear-gradient(currentColor,currentColor) left bottom / 15px 1px,linear-gradient(currentColor,currentColor) left bottom / 1px 15px,linear-gradient(currentColor,currentColor) right bottom / 15px 1px,linear-gradient(currentColor,currentColor) right bottom / 1px 15px;background-repeat:no-repeat}
 .quote-screen .scan-light{position:absolute;left:0;right:0;top:0;height:23%;border-bottom:1px solid #bef4ff;background:linear-gradient(transparent,#76d5ff38);box-shadow:0 2px 9px -3px #87dfff;animation:skycar-scan-sweep 1.3s ease-in-out infinite alternate both}
 @keyframes skycar-scan-sweep{from{top:0%}to{top:72%}}
-.quote-screen .scan-figure figcaption{display:flex;justify-content:space-between;gap:12px;padding:10px 1px 17px;color:#e8f1f8;font-size:14px}
-.quote-screen .scan-figure figcaption span:last-child{color:#b8cddd;white-space:nowrap}
-.quote-screen .scan-footer{display:flex;gap:9px;align-items:center;border-top:1px solid #415366;padding:14px 1px 0;color:#b9cfdf;font-size:12px}
-.quote-screen .scan-mark{width:17px;height:2px;background:#81d4ff;border-radius:1px}
+.quote-screen .scan-figure figcaption{display:flex;justify-content:space-between;gap:12px;padding:10px 1px 17px;color:#eff0f1;font-size:14px}
+.quote-screen .scan-figure figcaption span:last-child{color:#c9cacb;white-space:nowrap}
+.quote-screen .scan-footer{display:flex;gap:9px;align-items:center;border-top:1px solid #4b4c4d;padding:14px 1px 0;color:#cacbcc;font-size:12px}
+.quote-screen .scan-mark{width:17px;height:2px;background:#f2f4f5;border-radius:1px}
 
 /* Estimate */
 .quote-screen .assessment .cam-title{padding:22px 20px 20px}
 .quote-screen .assessment .cam-title h1{font-size:26px;line-height:1.16;letter-spacing:-.04em}
 .quote-screen .cam-title .preliminary-badge{display:inline-block;margin:0 0 8px;padding:3px 9px;border-radius:999px;background:#f3c96b;color:#2b2105;font:700 11px/1.5 system-ui;letter-spacing:.06em;text-transform:uppercase}
 .quote-screen .estimate-content{padding:16px 19px}
-.quote-screen .estimate-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:7px 0;border-bottom:1px solid light-dark(#dfe6ea,#334655)}
+.quote-screen .estimate-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:7px 0;border-bottom:1px solid light-dark(#e4e5e6,#393a3b)}
 .quote-screen .estimate-row strong,.quote-screen .estimate-row small{display:block}
-.quote-screen .estimate-row small{color:light-dark(#3b647a,#adccdb);font-size:12px}
+.quote-screen .estimate-row small{color:light-dark(#5c5d5e,#c5c6c7);font-size:12px}
 .quote-screen .estimate-row>span:last-child{white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
 .quote-screen .estimate-sum{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 0;font-weight:600}
 .quote-screen .estimate-sum strong{font-size:22px;font-variant-numeric:tabular-nums}
-.quote-screen .estimate-note,.quote-screen .estimate-source,.quote-screen .estimate-fees,.quote-screen .estimate-unavailable{font-size:13px;color:light-dark(#526776,#b8cbd7)}
+.quote-screen .estimate-note,.quote-screen .estimate-source,.quote-screen .estimate-fees,.quote-screen .estimate-unavailable{font-size:13px;color:light-dark(#636465,#c7c8c9)}
 .quote-screen .estimate-unavailable{font-size:15px;color:inherit;padding:8px 0}
-.quote-screen .estimate-source{margin-top:6px;padding:8px 10px;border-radius:8px;background:light-dark(#f4f7f9,#1f3142)}
+.quote-screen .estimate-source{margin-top:6px;padding:8px 10px;border-radius:8px;background:light-dark(#f4f7f9,#202122)}
 .quote-screen .decision-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .quote-screen .decision-buttons button{flex:1 0 auto}
 .quote-screen .estimate-foot{margin-top:12px;font-size:12px}
-.quote-screen .estimate-foot a{display:inline-block;min-height:44px;line-height:44px;color:light-dark(#175775,#b5e5ff)}
+.quote-screen .estimate-foot a{display:inline-block;min-height:44px;line-height:44px;color:light-dark(#15181b,#dcddde)}
 
 @media(prefers-reduced-motion:reduce){.quote-screen .ev-scene,.quote-screen .tap-lesson,.quote-screen .tap-finger,.quote-screen .tap-ripple{animation:none}.quote-screen .scan-light{animation:none;top:40%}}
 .quote-screen .estimate-fees{margin:4px 0 0;text-align:right}

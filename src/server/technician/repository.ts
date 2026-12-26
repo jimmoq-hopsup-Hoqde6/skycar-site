@@ -43,7 +43,7 @@ async function detailAccess(id:string,expectedAccount?:string) {
   return {...result,media:{db:result.db,id,kind:result.data.job.kind as 'account'|'guest'}};
 }
 export async function technicianJobAccess(id:string){
-  const result=await detailAccess(id);return {db:result.db,account:result.actor,selected:result.data.job.access==='selected'};
+  const result=await detailAccess(id);return {db:result.db,account:result.actor,selected:result.data.job.access==='selected',expert:result.data.profile.expert_id as string};
 }
 type ListedJob={id:string;state:string;postcode:string;appointment:{starts_at:string;ends_at:string}|null};
 /** Confirmed jobs in the list that have rain likely, from forecasts already saved. */
@@ -54,7 +54,7 @@ async function rainJobs(jobs:ListedJob[]) {
 }
 export async function readTechnician(id?:string) {
   if(!id){const result=await access();const jobs:ListedJob[]=result.data.jobs,expert=result.data.profile.expert_id;
-   const [rain_jobs,new_messages,distance]=await Promise.all([rainJobs(jobs),unreadMessages(result.db,'technician',jobs.map(job=>job.id)),ownDistances(result.db,expert,jobs.map(job=>job.postcode))]);
+   const [rain_jobs,new_messages,distance]=await Promise.all([rainJobs(jobs),unreadMessages(result.db,'technician',jobs.map(job=>job.id),result.actor),ownDistances(result.db,expert,jobs.map(job=>job.postcode))]);
    const distances=Object.fromEntries(jobs.flatMap(job=>{const km=distance(job.postcode);return km===undefined?[]:[[job.id,km]];}));
    return {account:result.actor,data:{...result.data,rain_jobs,new_messages,distances}};}
   const result=await detailAccess(id);let photos;

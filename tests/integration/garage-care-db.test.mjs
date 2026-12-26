@@ -60,6 +60,7 @@ import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
 import { verifyCareRefundHardening } from "./care-refund-hardening.acceptance.mjs";
 import { verifySavedTechnicians } from "./saved-technicians.acceptance.mjs";
+import { verifyCareWaits } from "./care-waits.acceptance.mjs";
 import { verifyInvoices } from "./invoices.acceptance.mjs";
 import { verifyTechnicianApplications } from "./technician-applications.acceptance.mjs";
 import { verifyCleaningPrices } from "./cleaning-prices.acceptance.mjs";
@@ -223,7 +224,9 @@ before(() => {
     '20270122090000_care_messages.sql',
     '20270123090000_care_cancel_together.sql',
     '20270124090000_care_technician_distance.sql',
+    '20270125090000_care_messages_from_quote.sql',
     '20270126090000_care_technician_job_filters.sql',
+    '20270128090000_care_waits.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -532,7 +535,7 @@ test('The technician on a paid booking says when they set off, pause and arrive,
   verifyTechnicianTrips({ sql, quote });
 });
 
-test('The customer and the technician on a confirmed booking can message each other, and each is emailed once (20270122090000)', () => {
+test('The customer can message each technician who quoted, then the one they choose, and each is emailed once (20270122090000, 20270125090000)', () => {
   verifyMessages({ sql, quote });
 });
 
@@ -582,4 +585,8 @@ test('Cleaning prices are booked at once, paid within the hour or let go, and ne
 
 test('A paid job ends early with a full refund only when both sides agree (20270123090000, D-028)', async () => {
   await verifyCancelTogether({ sql, quote, result });
+});
+
+test('A waiting customer gets a time, technicians a reminder, and a late answer reaches staff (20270128090000, D-030)', () => {
+  verifyCareWaits({ sql, quote });
 });

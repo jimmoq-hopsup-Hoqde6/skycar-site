@@ -1,4 +1,5 @@
 import 'server-only';
+import {emailNotificationsEnabled} from '@/server/notifications/run';
 import {finishDeadline} from '@/server/care/finish-job';
 import {readCancelTogether} from '@/server/care/cancel-together';
 import {aftercareCover,readAftercare,warrantyOffered} from '@/domain/care/aftercare.mjs';
@@ -112,6 +113,15 @@ async function aftercareDates(db:JourneyAccess['db'],id:string){
  const dates=error?null:readAftercare(data);
  return dates&&!warrantyOffered(process.env)?{...dates,warranty_until:null}:dates;
 }
+// When to expect the next step, and how many technicians have the job (D-030). An extra: without it the page shows no time.
+async function journeyWait(db:JourneyAccess['db'],id:string,kind:'quote'|'booking'){
+ const [wait,asked]=await Promise.all([
+  db.from('care_waits').select('asked_first,due_at,chased_at').eq('journey_id',id).eq('kind',kind).maybeSingle(),
+  db.from('care_technician_invitations').select('expert_id',{count:'exact',head:true}).eq('journey_id',id).eq('active',true),
+ ]);
+ if(wait.error||!wait.data||asked.error)return null;
+ return {kind,asked:asked.count??0,asked_first:wait.data.asked_first,due_at:wait.data.due_at,chased:!!wait.data.chased_at,emails:emailNotificationsEnabled()};
+}
 export async function journeySnapshot(access:JourneyAccess) {
  // Price-list quotes (D-027) move to the next free time when theirs has gone. Staff only look.
  const priceLists=cleaningPricesOn()&&access.source.service==='cleaning';
@@ -175,6 +185,7 @@ export async function journeySnapshot(access:JourneyAccess) {
    if(!expert.error&&expert.data)askedFirst={name:expert.data.business_name,until:dispatch.data.asked_first_until,waiting:!dispatch.data.asked_first_ended};
   }
  }
+ const wait=j&&['review','quotes_ready','booking_requested'].includes(j.state)?await journeyWait(access.db,access.id,j.state==='booking_requested'?'booking':'quote'):null;
  // Rain around each offered or booked time. Left out while forecasts are switched off.
  const details=j?.customer_details||access.initialDetails;
  const weather=(j?.state==='quotes_ready'&&visibleQuotes.length)||(j?.starts_at&&['booking_requested','scheduled'].includes(j.state))?await pageForecast(details.postcode):undefined;
@@ -182,7 +193,7 @@ export async function journeySnapshot(access:JourneyAccess) {
  const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await photoManifest(access,'completion'):[];
  const arrival=access.admin||['in_progress','completed'].includes(j?.state??'')?await photoManifest(access,'arrival'):[];
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details,revision:j?.revision||0,
-  ...(technicianReview?{technician_review:technicianReview}:{}),...(askedFirst?{asked_first:askedFirst}:{}),
+  ...(technicianReview?{technician_review:technicianReview}:{}),...(askedFirst?{asked_first:askedFirst}:{}),...(wait?{wait}:{}),
   ...(cleaning?{cleaning:{choice:cleaning.choice,booked:cleaning.booked,held_until:cleaning.held_until}}:{}),
   quotes:visibleQuotes.map(q=>({...q,...(cleaning?.listed.includes(q.id)?{from_price_list:true}:{}),...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),...nearby(q.expert_id),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(farAbove(q)?{far_above_estimate:true}:{}),...(weather===undefined?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,

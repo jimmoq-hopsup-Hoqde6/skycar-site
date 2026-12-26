@@ -9,9 +9,9 @@ const JOURNEY = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 const BASE = 'https://skycar.au';
 
 test('every kind renders a subject, text and html with a link to the journey page', () => {
-  assert.deepEqual(NOTIFICATION_KINDS, ['quote_ready', 'booking_confirmed', 'job_completed', 'finish_reminder', 'finished_automatically', 'booking_cancelled', 'job_invited', 'technician_on_the_way', 'cleaning_booked', 'booking_released', 'fix_needed', 'fix_time_offered', 'fix_booked', 'fix_check', 'rain_expected', 'rain_expected_technician', 'extra_work', 'new_message', 'new_message_technician', 'cancel_offered', 'cancel_offered_technician', 'cancelled_together_technician']);
+  assert.deepEqual(NOTIFICATION_KINDS, ['request_sent', 'quote_late', 'booking_late', 'quote_ready', 'booking_confirmed', 'job_completed', 'finish_reminder', 'finished_automatically', 'booking_cancelled', 'job_invited', 'quote_reminder', 'technician_on_the_way', 'cleaning_booked', 'booking_released', 'fix_needed', 'fix_time_offered', 'fix_booked', 'fix_check', 'rain_expected', 'rain_expected_technician', 'extra_work', 'new_message', 'new_message_technician', 'cancel_offered', 'cancel_offered_technician', 'cancelled_together_technician']);
   for (const kind of NOTIFICATION_KINDS) {
-    const page = ['job_invited', 'cleaning_booked', 'fix_needed', 'fix_booked', 'rain_expected_technician', 'new_message_technician', 'cancel_offered_technician', 'cancelled_together_technician'].includes(kind) ? 'technician/jobs' : 'care/journey';
+    const page = ['job_invited', 'quote_reminder', 'cleaning_booked', 'fix_needed', 'fix_booked', 'rain_expected_technician', 'new_message_technician', 'cancel_offered_technician', 'cancelled_together_technician'].includes(kind) ? 'technician/jobs' : 'care/journey';
     const email = renderJourneyEmail({ kind, journeyId: JOURNEY, service: 'repair' }, { baseUrl: BASE });
     assert.ok(email.subject.length > 5 && email.subject.length < 90, kind);
     assert.match(email.text, new RegExp(`https://skycar\\.au/${page}/${JOURNEY}`), kind);

@@ -25,6 +25,8 @@ try {
   const open = async url => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
     page.setDefaultTimeout(10000); page.on('pageerror', error => errors.push(error.message));
+    // Past the opening door, as on a second page view; tests/ui/opening.mjs covers the door itself.
+    await page.addInitScript(() => sessionStorage.setItem('skycar-opening', '1'));
     await page.goto(url); return page;
   };
   const shot = async (page, name) => {

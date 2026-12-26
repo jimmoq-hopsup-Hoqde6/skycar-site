@@ -1,7 +1,7 @@
 .care-field input {
   width: 100%;
   min-height: 50px;
-  border: 1px solid #36536b;
+  border: 1px solid #48494a;
   border-radius: 10px;
   background: var(--bg);
   color: var(--text);
@@ -70,7 +70,7 @@ body .guest-steps li > span {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  border: 1px solid #466072;
+  border: 1px solid #5b5c5d;
   font-size: 11px;
 }
 body .guest-steps li[aria-current="step"] {
@@ -138,7 +138,7 @@ body .guest-service-choice {
   cursor: pointer;
 }
 body .guest-service-choice:has(input:checked) {
-  background: #1e3948;
+  background: #272829;
   border-color: var(--accent);
 }
 body .guest-service-choice:has(input:focus-visible) {
@@ -190,7 +190,7 @@ body .guest-form .care-field textarea,
 body .guest-form .care-field select {
   font-weight: 400;
   border-radius: 12px;
-  background: #10202e;
+  background: #101112;
 }
 body .guest-form .care-field + .care-field {
   margin-top: 20px;
@@ -264,8 +264,8 @@ body .guest-success-icon {
   width: 66px;
   height: 66px;
   border-radius: 50%;
-  background: #224d46;
-  color: #b2edcf;
+  background: #393a3b;
+  color: #f2f4f5;
 }
 body .guest-success-icon svg {
   width: 34px;
@@ -277,7 +277,7 @@ body .guest-reference {
   gap: 8px;
   text-align: left;
   padding: 20px;
-  background: #0b1b28;
+  background: #0c0d0e;
   border: 1px solid var(--line);
   border-radius: 14px;
   margin: 24px 0;
@@ -338,8 +338,8 @@ body .booking-vehicle-choice > a {
   color: var(--text);
 }
 body .booking-vehicle-choice > div {
-  border-color: #7aac96;
-  background: #16313a;
+  border-color: #a7adb2;
+  background: #1e1f20;
 }
 body .booking-vehicle-choice .eyebrow {
   margin: 0;
@@ -360,8 +360,8 @@ body .booking-vehicle-choice svg {
 body .damage-photos {
   margin: 26px 0;
   padding: 22px;
-  background: #132a36;
-  border: 1px solid #34515d;
+  background: #18191a;
+  border: 1px solid #444546;
   border-radius: 16px;
 }
 body .damage-photo-heading {
@@ -393,9 +393,9 @@ body .damage-photo-grid {
 }
 body .damage-photo-card {
   overflow: hidden;
-  border: 1px solid #365460;
+  border: 1px solid #48494a;
   border-radius: 12px;
-  background: #0d202d;
+  background: #0f1011;
 }
 body .damage-photo-card > svg,
 body .damage-photo-card > img {
@@ -428,7 +428,7 @@ body .damage-upload {
   place-items: center;
   min-height: 48px;
   margin-top: 16px;
-  border: 1px dashed #83bda5;
+  border: 1px dashed #a7adb2;
   border-radius: 10px;
   color: var(--accent);
   font-size: 12px;
@@ -455,10 +455,10 @@ body .damage-photos .care-help {
   font-size: 10px;
 }
 body .booking-summary {
-  border: 1px solid #466b61;
+  border: 1px solid #616263;
   border-radius: 14px;
   padding: 18px;
-  background: #142e35;
+  background: #1b1c1d;
   margin-bottom: 24px;
 }
 body .booking-summary .eyebrow {

@@ -29,6 +29,20 @@ its own address, such as `app.skycar.au`.
       refund, review, and every email.
 - [ ] **One real job** with a known customer before opening to everyone.
 
+## A small launch first, with the owner as the only technician
+
+For invited customers in Adelaide. Everything under "Blocks launch" still applies, except:
+
+- **Technicians:** one is enough. Skycar keeps looking for more after a request, and every quote still reaches the customer.
+- **Payouts:** the owner can finish Stripe's payout form later. The technician's part waits in Stripe until then, for 90 days at
+  most.
+- **Technician contract, warranty reserve, business accounts, vouchers, referrals and cleaning prices** wait for the first
+  outside technician or a later step. Leave their settings off.
+- **Car lookup** can stay off. Customers type their car in.
+
+Reviews and finished-job counts must come from real Skycar jobs. Practice ones stay on the test site: made-up reviews mislead
+customers, which Australian Consumer Law forbids. Past work outside Skycar can be described in the technician's own words.
+
 ## Can wait
 
 Reminders, push notifications, live tracking, switching on [car lookup](VEHICLE_LOOKUP.md) or

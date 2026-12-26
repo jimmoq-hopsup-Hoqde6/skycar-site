@@ -14,7 +14,7 @@ A technician is asked only if all of these are true:
 - they have published open hours in the next two weeks that they haven't [blocked](TECHNICIAN_CALENDAR.md)
 - they haven't already been asked for this job
 
-A customer who has saved a technician can ask them first, for up to 24 hours: see
+A customer who has saved a technician can ask them first, for up to 2 daytime hours: see
 [SAVED_TECHNICIANS.md](SAVED_TECHNICIANS.md).
 
 ### Kinds of job
@@ -54,6 +54,8 @@ The postcode locations are the same as the [weather's](WEATHER.md). When the ser
 `care_postcode_points` too. A postcode without a location is matched without a distance.
 
 ## What the customer sees
+
+While they wait: see [WAITING.md](WAITING.md).
 
 Cleaning prices set in advance appear as quotes straight away: see [CLEANING_PRICES.md](CLEANING_PRICES.md).
 

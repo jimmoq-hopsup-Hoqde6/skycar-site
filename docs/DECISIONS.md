@@ -543,7 +543,9 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
 - **The customer and the technician can message each other in Skycar.**
 - **The chat blocks personal details**, so jobs stay in Skycar: phone numbers, email and street addresses, links, social media
   and bank details. The message isn't sent, and the sender is told why.
-- It opens when the booking is confirmed and closes when the 7-day guarantee is over.
+- **It opens as soon as a technician's quote comes in**, so they can discuss the repair and agree on a day and time before the
+  customer chooses. The customer books what is on the quote, so the technician puts any new time or price there.
+- It closes when the 7-day guarantee is over, or for a technician the customer didn't choose, when they choose another.
 - Skycar staff can read it, and both sides are told so. Photos can't be sent in it.
 - While the chat is on, technicians don't see the customer's phone number. With it off, they do, so they can always reach them.
 - See `docs/MESSAGES.md`.
@@ -589,7 +591,19 @@ Status: Marcel's decision ("I would just try to narrow down location with techni
 - The job still goes to every technician who matches, not only the nearest.
 - Technicians and customers both see roughly how far apart they are.
 
-## D-030 — Job filters, with a radius from where the technician is
+## D-030 — How long a customer waits, and what they see
+Date: 2026-12-26
+Status: Marcel's decision that **a customer must never wait without knowing what is happening**, that the screen starts with
+connecting to available technicians, and that **they get a message that they can close the app** and another when a technician
+answers. The times are defaults Marcel can change.
+
+- We aim for a first quote within 1 hour and a confirmation within 1 hour, counted from 8 am to 6 pm, Adelaide time.
+- A saved technician has 2 of those hours alone with the job. It was 24 hours.
+- Technicians get one reminder halfway. When the time has passed, staff are told, and then the customer.
+- The screen shows only what is true: real numbers, no made-up activity, and no promise of an email while email is off.
+- Staff still confirm each booking by hand. See `docs/WAITING.md`.
+
+## D-031 — Job filters, with a radius from where the technician is
 Date: 2026-12-26
 Status: Marcel's decision (a filter page "like a dating app", with a radius from the technician's exact location). The details
 are defaults Marcel can change. Builds on D-029.

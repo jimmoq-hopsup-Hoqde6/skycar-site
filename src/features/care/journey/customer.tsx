@@ -15,6 +15,7 @@ import {FinishJob} from './finish-job';
 import {WorkProblem} from './work-problem';
 import {Messages} from './messages';
 import {TechnicianTrip} from './technician-trip';
+import {BookingWait,QuotesAnswered,QuoteWait} from './quote-wait';
 import {Aftercare,AftercareNote} from './aftercare';
 import {RateTechnician} from './technician-review';
 import {AskedFirstPanel} from '../saved-technicians';
@@ -29,6 +30,7 @@ import {readCustomerCompletionReviewResult} from '@/domain/care/completion-revie
 import '../request-form.css';
 import '../guest-request-form.css';
 import './journey.css';
+import { SkycarHome } from '@/components/skycar-logo';
 type Attempt={key:string;account:string;action?:string;body?:string;photos?:File[]};
 function canSelectQuote(quote:Quote, now:number){
  return quote.status==='issued' && Date.parse(quote.expires_at)>now;
@@ -74,6 +76,24 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  useEffect(()=>{const refresh=()=>{void load();};const visible=()=>{if(document.visibilityState==='visible')refresh();};queueMicrotask(refresh);window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);document.addEventListener('visibilitychange',visible);return()=>{invalidate();window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);document.removeEventListener('visibilitychange',visible);};},[load,invalidate]);
  // The technician can finish (D-020) or ask to cancel (D-028) while they are with the customer.
  useJobChanges({url:`/api/v1/care/journey/${id}`,account,watching:data?.state==='in_progress'||data?.cancel_together?.offer?.status==='open',signature:jobSignature(data),busy:locked,onChanged:load});
+ // Quotes and confirmations appear by themselves (D-030). Applied quietly, so the page never flickers or loses what is being typed.
+ const waiting=!!data&&['review','quotes_ready','booking_requested'].includes(data.state);const connecting=data?.state==='review'&&!data.wait;
+ useEffect(()=>{
+  if(!waiting||!account)return;
+  let over=false;
+  const timer=window.setInterval(()=>{
+   if(document.visibilityState!=='visible'||locked.current||!canAct.current)return;
+   const version=epoch.current,from=authority.current;
+   api(`/api/v1/care/journey/${id}`).then(result=>{
+    if(over||locked.current||attempt.current||version!==epoch.current||from!==authority.current||result.account!==account)return;
+    const next=readJourney(result.data,id),now=Date.now();
+    if(!['review','quotes_ready','booking_requested'].includes(next.state)){void load();return;}
+    setData(next);setQuoteTime(now);
+    setChosen(current=>next.state==='quotes_ready'?next.quotes.find(quote=>quote.id===current?.id&&canSelectQuote(quote,now))||null:null);
+   }).catch(()=>{/* asked again shortly */});
+  },connecting?4000:15000);
+  return()=>{over=true;window.clearInterval(timer);};
+ },[waiting,connecting,account,id,load]);
  const availableQuotes=data?.state==='quotes_ready'?data.quotes.filter(quote=>canSelectQuote(quote,quoteTime)):[];
  const nextExpiry=availableQuotes.reduce((first,quote)=>Math.min(first,Date.parse(quote.expires_at)),Infinity);
  const updateQuoteTime=useCallback((now:number)=>{
@@ -121,7 +141,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  // The job is done, confirmed and paid, so ask for the rating first thing. Hidden while a problem or refund is open.
  const rate=data?.completion_review.state==='confirmed'&&data.payment.status==='held'&&(data.technician_review==='available'||data.technician_review==='submitted');
  const quoteGroups=groupQuotes(availableQuotes);
- const quoteCard=(q:Quote)=>data&&<article className="journey-quote journey-booking-card" key={q.id} aria-label={`Quote from ${q.expert_name}`}>
+ const quoteCard=(q:Quote)=>data&&<article className="journey-quote journey-booking-card" key={q.expert_id??q.id} aria-label={`Quote from ${q.expert_name}`}>
     <div className="technician-quote-header"><p className="eyebrow">{q.from_price_list?'READY TO BOOK':'YOUR QUOTE'} · {q.expert_name}</p>
      {q.technician&&<TechnicianProfileFacts profile={q.technician} km={q.distance_km}/>}
      {q.expert_id&&<Link className="technician-profile-link" href={'/care/technicians/'+q.expert_id+'/reviews'} aria-label={`Profile and reviews for ${q.expert_name}`}>Profile and reviews</Link>}
@@ -135,6 +155,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
     <div className="journey-booking-change"><h4>{data.request.service==='cleaning'?'If your car needs more work':'If the damage is different in person'}</h4><p>{data.request.service==='cleaning'?'Your technician will explain why and ask you to approve a new price before any extra work starts.':'Your technician will explain what’s changed and ask you to approve a revised quote before any extra work starts.'}</p></div>
     <dl><dt>{q.from_price_list?'Next free time':'Proposed time'}</dt><dd>{date(q.starts_at)}<br/>to {date(q.ends_at)}<QuoteWeather forecast={q.weather}/></dd><dt>{q.from_price_list?'Price held until':'Quote valid until'}</dt><dd>{date(q.expires_at)}</dd></dl>
     <button className="care-entry-button journey-booking-button" disabled={busy||uncertain} onClick={()=>{if(checkCurrentQuote(q,Date.now()))setChosen(q);}}>Choose a time →</button>
+    {q.expert_id&&account&&!data.staff_view&&<Messages role="customer" id={id} account={account} name={q.expert_name} revision={photoRevision} expert={q.expert_id} quoteId={q.id} onQuoteChanged={load}/>}
    </article>;
  // The photos sit right under the sign-off while the customer decides.
  const deciding=data?.state==='completed'&&data.completion_review.state==='awaiting_review'&&!['refunding','refunded'].includes(data.payment.status);
@@ -151,7 +172,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  const hasContact=Boolean(data?.details.name&&data.details.phone);
  const suggestedPostcode=data?.kind==='account'&&!data.details.postcode?readCheckedPostcode(id):'';
  return <main className="journey-shell">
-  <nav className="journey-nav"><Link className="care-entry-wordmark" href="/">skycar<span>●</span></Link><Link href="/garage/jobs">My Jobs ↗</Link></nav>
+  <nav className="journey-nav"><SkycarHome/><Link href="/garage/jobs">My Jobs ↗</Link></nav>
   <header className="journey-header"><p className="eyebrow">YOUR CAR CARE, CONNECTED</p><h1>{visible?data.request.vehicle:'Your service journey'}</h1><p>Photos, expert quotes and every confirmed update. Together.</p></header>
   <div className="journey-toolbar"><span>{loading?'Checking your request…':visible?'Latest recorded status':'Request unavailable'}</span><button type="button" disabled={loading||busy} onClick={()=>void load()}>Refresh</button></div>
   {error&&<div className="care-entry-warning" role="alert"><p>{error}</p>{!visible&&<Link href={`/auth/sign-in?next=${encodeURIComponent(`/care/journey/${id}`)}`}>Sign in for a Garage request</Link>}</div>}
@@ -159,18 +180,17 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
   {data&&state&&<div key={`${data.id}:${account}`} hidden={!visible} inert={!visible}>
    {data.staff_view&&<div className="care-entry-warning" role="note"><p>You’re signed in as Skycar staff. Only the customer can pay for this job or finish it. To do that, <Link href="/auth/sign-out">sign out</Link> and sign in as the customer.</p></div>}
    <ol className="journey-progress" aria-label="Service progress">{['Review','Quote','Appointment','Service','Sign off'].map((label,index)=><li key={label} aria-current={index===state.step?'step':undefined} data-done={index<state.step||signedOff}><span>{index<state.step||signedOff?'✓':index+1}</span>{label}</li>)}</ol>
-   <section className="journey-status"><p className="eyebrow">{data.request.service==='repair'?'REPAIR':'CLEANING'} · {data.kind==='guest'?'GUEST REQUEST':'GARAGE REQUEST'}</p><h2>{state.title}</h2><p>{deciding&&!reported?'Check the photos and your car, then sign off the work.':state.detail}</p>{data.appointment&&!refunded&&data.state!=='cancelled'&&<div className="journey-appointment"><strong>{date(data.appointment.starts_at)}</strong><span>Until {date(data.appointment.ends_at)} · Adelaide time</span><span>{held?'Held until you pay':['scheduled','in_progress','completed'].includes(data.state)?'Confirmed appointment':'Proposed appointment — confirmation required'}</span></div>}</section>
+   {data.state==='review'&&account?<QuoteWait data={data} account={account} supportEmail={supportEmail}/>:<section className="journey-status"><p className="eyebrow">{data.request.service==='repair'?'REPAIR':'CLEANING'} · {data.kind==='guest'?'GUEST REQUEST':'GARAGE REQUEST'}</p><h2>{state.title}</h2><p>{deciding&&!reported?'Check the photos and your car, then sign off the work.':state.detail}</p>{data.state==='booking_requested'&&!refunded&&<BookingWait data={data}/>}{data.appointment&&!refunded&&data.state!=='cancelled'&&<div className="journey-appointment"><strong>{date(data.appointment.starts_at)}</strong><span>Until {date(data.appointment.ends_at)} · Adelaide time</span><span>{held?'Held until you pay':['scheduled','in_progress','completed'].includes(data.state)?'Confirmed appointment':'Proposed appointment — confirmation required'}</span></div>}</section>}
    {payNow&&payment}
    {data.state==='scheduled'&&!refunded&&data.appointment&&selected&&account&&<TechnicianTrip key={`${account}:trip`} id={id} account={account} name={selected.expert_name} appointment={data.appointment} onStarted={load}/>}
-   {selected&&account&&!data.staff_view&&['scheduled','in_progress','completed','cancellation_requested','cancelled'].includes(data.state)&&<Messages key={`${account}:messages`} role="customer" id={id} account={account} name={selected.expert_name} revision={photoRevision}/>}
+   {selected&&account&&!data.staff_view&&['booking_requested','scheduled','in_progress','completed','cancellation_requested','cancelled'].includes(data.state)&&<Messages key={`${account}:messages`} role="customer" id={id} account={account} name={selected.expert_name} revision={photoRevision}/>}
    {deciding&&<FinishJob journey={data} paidBefore={everConfirmed} reportedBefore={reportedBefore} details={issueDetails} disabled={busy||uncertain} onDetails={setIssueDetails} onFinish={()=>void send('confirm_completion',{})} onReport={()=>void send('report_completion_issue',{details:issueDetails})}/>}
    {deciding&&jobPhotos}
    {!!data.invoices?.length&&account&&<BookingInvoices id={id} account={account} invoices={data.invoices} guest={data.kind==='guest'} focus={justConfirmed} onSaved={load}/>}
    {rate&&<RateTechnician id={id} focus={justConfirmed&&!data.invoices?.length}/>}
    {data.asked_first&&account&&['review','quotes_ready'].includes(data.state)&&<AskedFirstPanel id={id} account={account} asked={data.asked_first} quoted={availableQuotes.length>0} onChanged={load}/>}
    {data.cleaning&&account&&!data.staff_view&&['review','quotes_ready'].includes(data.state)&&<ChooseCleaning id={id} account={account} cleaning={data.cleaning} onChanged={load}/>}
-   {data.state==='review'&&<section className="journey-review-callout" aria-label="Quote status"><div className="journey-review-callout-badge"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><h2>Needs technician review</h2><p>A technician will check your photos before confirming a price.</p></div></div><h3>What happens next</h3><p>We’ll let you know when your quote is ready to book.</p></section>}
-   {data.state==='quotes_ready'&&<section className="journey-section"><div className="journey-section-title"><div><p className="eyebrow">YOUR OPTIONS</p><h2>Choose the care that suits you.</h2></div></div>{!availableQuotes.length?<p role="status">There are no current quotes to select. Refresh to check for an updated quote.</p>:quoteGroups.members.length?<>
+   {data.state==='quotes_ready'&&<section className="journey-section"><div className="journey-section-title"><div><p className="eyebrow">YOUR OPTIONS</p><h2>Choose the care that suits you.</h2><QuotesAnswered data={data} quotes={availableQuotes.length}/></div></div>{!availableQuotes.length?<p role="status">There are no current quotes to select. Refresh to check for an updated quote.</p>:quoteGroups.members.length?<>
     <section className="journey-quote-group" aria-labelledby="member-quotes"><h3 id="member-quotes">Preferred technicians</h3><p className="care-help">Selected by Skycar from its exclusive members.</p><div className="journey-quote-grid">{quoteGroups.members.map(quoteCard)}</div></section>
     {!!quoteGroups.others.length&&<details className="journey-quote-group"><summary>Further technicians ({quoteGroups.others.length})</summary><div className="journey-quote-grid">{quoteGroups.others.map(quoteCard)}</div></details>}
    </>:<div className="journey-quote-grid">{availableQuotes.map(quoteCard)}</div>}

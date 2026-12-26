@@ -14,6 +14,8 @@ export async function verifyTechnicianProfiles(page, origin, screenshots) {
     quote(2, 'Experienced Paint Co', 56500, { rating_average: 4.8, rating_count: 12, jobs_completed: 34, next_available: '2027-01-07' }, 'The dent runs into the back door.'),
     quote(3, 'Unverified Details Repairs', 61000, { rating_average: 9, rating_count: 3, jobs_completed: 5, next_available: null }, 'New paint and a new trim are needed.', true),
   ];
+  // Each quote asks whether its chat is on. It is off here.
+  await page.route('**/api/v1/care/journey/' + id + '/messages?*', route => route.fulfill({ headers: { 'X-Skycar-Account': account }, json: { data: { enabled: false } } }));
   await page.route('**/api/v1/care/journey/' + id, route => route.fulfill({
     json: { data: { id, kind: 'guest', state: 'quotes_ready', revision: 1,
       request: { vehicle: 'Synthetic Mazda 3', service: 'repair', description: 'Scratch on the rear bumper', created_at: later(-2) },

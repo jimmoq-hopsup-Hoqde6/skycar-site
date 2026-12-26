@@ -15,6 +15,7 @@ import '../request-form.css';
 import '../guest-request-form.css';
 import {BookingWeather} from './booking-weather';
 import './journey.css';
+import { SkycarHome } from '@/components/skycar-logo';
 
 type QueueItem={id:string;kind:'guest'|'account';service:'repair'|'cleaning';description:string;created_at:string;state:string;problem?:'support'|'fixing'|null;waiting_for_customer?:boolean};
 type Expert={id:string;business_name:string;description:string;services:string[];postcodes:string[];insurance_valid_until:string;active:boolean;technician_account_linked?:boolean;job_types?:string[]|null;travel?:{from:string;km:number}|null};
@@ -30,7 +31,7 @@ function readOperations(value:unknown):Operations{
 function dispatchNote(status:NonNullable<Journey['job_dispatch']>,asked:number){
  if(status==='closed')return null;
  if(status==='pending')return 'Skycar is about to send this job to every available technician who covers it.';
- if(status==='first')return 'The customer asked their saved technician first. It goes to every matching technician if they decline or don’t answer within 24 hours. You can also invite someone below.';
+ if(status==='first')return 'The customer asked their saved technician first. It goes to every matching technician if they decline or don’t answer within 2 hours, counted from 8 am to 6 pm. You can also invite someone below.';
  if(status==='sent')return `Sent automatically to every available technician who covers this job. ${asked} can quote now.`;
  return `Only ${asked} available technician${asked===1?'':'s'} found so far. Skycar keeps looking for two weeks. You can also invite someone below.`;
 }
@@ -87,7 +88,7 @@ export function CareOperations(){
  const command=(action:string,payload:unknown,id=selected)=>run('/api/v1/operations/care',{action,...(['create_expert','bind_technician'].includes(action)?{}:{id}),payload});
  const state=data?states[data.state]:null;const selectedQuote=data?.quotes.find(q=>q.id===data.selected_quote_id);
  return <main className="journey-shell">
-  <nav className="journey-nav"><Link className="care-entry-wordmark" href="/">skycar<span>●</span></Link><Link href="/operations/dashboard">Dashboard</Link><Link href="/operations/technicians">Technicians</Link><Link href="/garage/jobs">Customer view ↗</Link></nav>
+  <nav className="journey-nav"><SkycarHome/><Link href="/operations/dashboard">Dashboard</Link><Link href="/operations/technicians">Technicians</Link><Link href="/garage/jobs">Customer view ↗</Link></nav>
   <header className="journey-header"><p className="eyebrow">PRIVATE OPERATIONS</p><h1>Care command centre.</h1><p>Review requests, issue human-reviewed quotes and record confirmed service work.</p></header>
   {error&&<div className="care-entry-warning" role="alert"><p>{error}</p>{!account&&<Link href="/auth/sign-in?next=%2Foperations%2Fcare">Sign in with an authorised operations account</Link>}</div>}
   {notice&&<div className="operations-success" role="status">{notice}</div>}
@@ -114,7 +115,7 @@ export function CareOperations(){
     {problemReported(data)&&<WorkProblem key={data.id} role="staff" id={data.id} account={account} revision={data.revision} onChanged={()=>{void load(data.id).then(()=>load());}}/>}
     {data.credit&&data.payment.status!=='refunded'&&<section className="journey-panel" aria-label="Skycar credit"><p className="eyebrow">SKYCAR CREDIT</p><p>Skycar covers {money(data.credit.total_cents-data.credit.card_cents)} of this job ({data.credit.credits.map(item=>item.label.replace('Your r','R')).join(', ')}). The customer’s card pays {money(data.credit.card_cents)}, and the technician’s price doesn’t change. A full refund returns the card payment and gives the credit back.</p></section>}
     {['scheduled','in_progress','completed','cancellation_requested','cancelled'].includes(data.state)&&<ExtraWork key={`${data.id}:extra`} role="staff" id={data.id} account={account} revision={data.revision} live={false} confirmed={data.completion_review.state==='confirmed'} onChanged={()=>{void load(data.id);}}/>}
-    {['scheduled','in_progress','completed','cancellation_requested','cancelled'].includes(data.state)&&<Messages key={`${data.id}:messages`} role="staff" id={data.id} account={account} name="" revision={data.revision}/>}
+    <Messages key={`${data.id}:messages`} role="staff" id={data.id} account={account} name="" revision={data.revision}/>
     <CancelTogether role="staff" id={data.id} account={account} view={data.cancel_together} state={data.state} onChanged={()=>{void load(data.id);}}/>
     <OperationsRefund payment={data.payment} payout={data.payout} busy={busy||uncertain} onRefund={reason=>void command('refund_payment',{reason})} onCheck={()=>void command('check_refund',{})}/>
     {data.state==='completed'&&data.completion_review.state==='confirmed'&&data.payout&&<section className="journey-panel" aria-label="Technician payout"><p className="eyebrow">TECHNICIAN PAYOUT</p>{data.payout.status==='transferred'?<><h2>Technician paid {money(data.payout.amount_cents-data.payout.reserve_cents)}</h2><p>{data.payout.reserve_cents>0?`Another ${money(data.payout.reserve_cents)} of their ${money(data.payout.amount_cents)} payout is kept in their warranty reserve. `:''}{data.payout.gst_cents>0?`Includes ${money(data.payout.gst_cents)} GST. `:''}Sent automatically after both sides confirmed{data.payout.transferred_at?` on ${date(data.payout.transferred_at)}`:''}.</p></>:<><h2>{data.payout.status==='pending'?`Payout of ${money(data.payout.amount_cents)} pending`:data.payout.status==='sending'?`Payout of ${money(data.payout.amount_cents)} being sent`:data.payout.status==='unavailable'?'Payout status unavailable':'Payout not sent yet'}</h2><p>{data.payout.status==='sending'?'Stripe hasn’t confirmed this transfer yet. Retry to check — it uses the same Stripe request, so it can never pay twice. Refunds stay blocked until it resolves.':data.payout.status==='pending'?`The automatic transfer has not gone through yet (${data.payout.attempts} attempt${data.payout.attempts===1?'':'s'}). Retrying never pays twice.`:'Both sides have confirmed. If the technician has finished Stripe payout setup, retry to send their payout.'}</p><button className="care-entry-button" type="button" disabled={busy||uncertain} onClick={()=>void command('release_payout',{})}>Retry technician payout</button></>}</section>}
