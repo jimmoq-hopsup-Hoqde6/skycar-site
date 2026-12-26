@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { garageCar, garageLabel, sameGarageCar } from "../../src/domain/garage/car-looks.ts";
+import { garageCar, garageLabel, garageStyle, sameGarageCar } from "../../src/domain/garage/car-looks.ts";
 import { validateVehicleInput } from "../../src/domain/garage/vehicles.mjs";
 import { identifyHandlers } from "../../src/server/vehicle/identify-http.ts";
 import { createSavedLookups, forgetOldLookups, lookupKeepDays } from "../../src/server/vehicle/lookup-results.ts";
@@ -76,5 +76,7 @@ test("a scanned car becomes a Garage car the Garage accepts, and reads the same 
   assert.doesNotMatch(garageLabel(car), /TEST123/);
   assert.ok(sameGarageCar(car, { ...car, registration: "test-123", registration_state: null }));
   assert.ok(!sameGarageCar(car, { ...car, registration_state: "VIC" })); assert.ok(!sameGarageCar({ ...car, registration: null }, { ...car, registration: null }));
+  assert.equal(validateVehicleInput({ ...car, body_style: "van" }, "create").body_style, "van");
+  assert.equal(garageStyle({ body_style: "van" }), "van");
   for (const bad of [{ year_to: 2014 }, { body_style: "boat" }, { colour: "<b>" }]) assert.throws(() => validateVehicleInput({ ...car, ...bad }, "create"));
 });

@@ -27,6 +27,7 @@ export function verifySavedCars({ sql, quote, auth }) {
   const other = change('update', added.id, { ...car, model: 'C200', expected_revision: 3 });
   assert.deepEqual(looks(other), [2015, null, null, null], 'a different model drops the old looks');
   assert.deepEqual(looks(change('create', null, car)), [2015, null, null, null], 'a car typed by hand is unchanged');
+  assert.deepEqual(looks(change('create', null, { ...car, make: 'Renault', model: 'Master', body_style: 'van' })), [2015, null, 'van', null], 'a van keeps its style');
   for (const bad of [{ year_to: 2014 }, { year_to: '2019' }, { year: null, year_to: 2019 }, { body_style: 'boat' }, { colour: '<b>' }])
     assert.throws(() => change('create', null, { ...car, ...bad }), /VALIDATION_FAILED/, JSON.stringify(bad));
   sql(`delete from public.audit_events where actor_user_id=${quote(owner)}; delete from public.vehicles where owner_id=${quote(owner)}; delete from auth.users where id=${quote(owner)}`);

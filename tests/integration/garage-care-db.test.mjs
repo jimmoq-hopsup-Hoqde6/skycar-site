@@ -41,6 +41,7 @@ import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
 import { verifyQuotingLessons } from "./quoting-lessons.acceptance.mjs";
 import { verifyRainAlerts } from "./rain-alerts.acceptance.mjs";
 import { verifyOwnerDashboard } from "./owner-dashboard.acceptance.mjs";
+import { verifyFinishOnTheDay } from './finish-on-the-day.acceptance.mjs';
 import { verifyExtraWork } from "./extra-work.acceptance.mjs";
 import { verifyWorkProblems } from "./work-problems.acceptance.mjs";
 import { verifyTechnicianTrips } from "./technician-trips.acceptance.mjs";
@@ -203,6 +204,9 @@ before(() => {
     '20270109090000_care_extra_work.sql',
     '20270110090000_care_invoices.sql',
     '20270111090000_care_owner_dashboard.sql',
+    '20270112090000_care_dashboard_vouchers_extras.sql',
+    '20270113090000_care_finish_on_the_day.sql',
+    '20270114090000_garage_vans.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -518,7 +522,7 @@ test('Gift vouchers are bought once, pay for all or part of a booking, and are r
   await verifyGiftVouchers({ sql, quote, result });
 });
 
-test('The dashboard adds up bookings, money, technicians and complaints for staff only (20270111090000)', () => {
+test('The dashboard adds up bookings, money, technicians and complaints for staff only (20270111090000, 20270112090000)', () => {
   verifyOwnerDashboard({ sql, quote });
 });
 
@@ -536,4 +540,8 @@ test('Extra work goes ahead only once the customer has paid, with its own refund
 
 test('Finished jobs get one numbered invoice and refunds get one adjustment note', async () => {
   await verifyInvoices({ sql, quote, result, garageCreate, carePayload, auth });
+});
+
+test('An unanswered job finishes by itself after its day, and never while something is open (20270113090000, D-020)', async () => {
+  await verifyFinishOnTheDay({ sql, quote, result });
 });

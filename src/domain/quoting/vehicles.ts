@@ -1,13 +1,14 @@
 // Vehicle types on the quote screen: pictures, tappable panel shapes and wording.
-// The SUV shapes live in panels.ts. The others come from Marcel's live demo at skycar.au and use the
-// same panel keys, so the estimate does not depend on which picture the customer taps.
+// The SUV shapes live in panels.ts. The sedan, hatch and ute come from Marcel's live demo at skycar.au; the van
+// pictures were drawn for Skycar and show no real make. All use the same panel keys, so the estimate does not depend
+// on which picture the customer taps.
 // Side shapes are stored once, for the right side; the left view mirrors them.
 
 import { shapesFor, type Shape, type View } from "./panels.ts";
 
-export const VEHICLES = ["sedan", "hatch", "suv", "ute"] as const;
+export const VEHICLES = ["sedan", "hatch", "suv", "ute", "van"] as const;
 export type Vehicle = (typeof VEHICLES)[number];
-export const VEHICLE_NAMES: Record<Vehicle, string> = { sedan: "Sedan", hatch: "Hatchback", suv: "SUV", ute: "Ute" };
+export const VEHICLE_NAMES: Record<Vehicle, string> = { sedan: "Sedan", hatch: "Hatchback", suv: "SUV", ute: "Ute", van: "Van" };
 
 type Paths = readonly (readonly [key: string, path: string])[];
 type Body = Readonly<{ side: Paths; front: Paths; rear: Paths }>;
@@ -148,6 +149,48 @@ const BODIES: Record<Exclude<Vehicle, "suv">, Body> = {
       ["right-mirror", "M 1130 802 a 24 18 0 1 0 48 0 a 24 18 0 1 0 -48 0 Z"],
     ],
   },
+  van: {
+    side: [
+      ["SIDE-quarter", "M80 158H504V558H394Q388 442 282 442Q190 442 178 520H52L54 330Z"],
+      ["SIDE-rear-door", "M508 165H770V558H508Z"],
+      ["SIDE-front-door", "M774 350H1009L1006 420Q996 456 966 474Q946 494 942 530L940 558H774Z"],
+      ["SIDE-guard", "M1012 355L1080 353Q1120 362 1142 378L1140 410Q1150 446 1184 458L1150 478Q1112 442 1057 442Q1002 442 972 474Q1006 454 1010 420Z"],
+      ["bonnet", "M1066 336Q1160 354 1204 396L1186 394Q1140 366 1080 352L1064 350Z"],
+      ["front-SIDE-bumper", "M1152 480L1212 463L1231 474V570L1220 584H1147Q1162 530 1152 480Z"],
+      ["rear-SIDE-bumper", "M32 520L182 524L176 584H40L32 570Z"],
+      ["SIDE-sill", "M378 560H942V586H378Z"],
+      ["SIDE-a-pillar", "M898 180L914 176L976 242Q1008 280 1012 334H1002Q1000 294 966 256L914 202Z"],
+      ["SIDE-b-pillar", "M758 178H786V348H758Z"],
+      ["SIDE-rear-rim", "M 230 567 a 52 52 0 1 0 104 0 a 52 52 0 1 0 -104 0 Z"],
+      ["SIDE-rear-arch", "M172 567a110 120 0 0 1 220 0h-18a92 98 0 0 0 -184 0Z"],
+      ["SIDE-front-rim", "M 1005 567 a 52 52 0 1 0 104 0 a 52 52 0 1 0 -104 0 Z"],
+      ["SIDE-front-arch", "M947 567a110 120 0 0 1 220 0h-18a92 98 0 0 0 -184 0Z"],
+      ["SIDE-rear-handle", "M 696 405 a 30 14 0 1 0 60 0 a 30 14 0 1 0 -60 0 Z"],
+      ["SIDE-front-handle", "M 776 405 a 28 14 0 1 0 56 0 a 28 14 0 1 0 -56 0 Z"],
+      ["SIDE-mirror", "M1020 272Q1022 262 1038 262Q1056 264 1056 290V334Q1054 350 1036 350Q1020 348 1020 338Z"],
+    ],
+    front: [
+      ["front-whole", "M424 517L512 527H768L856 517L862 606L780 613H500L418 606Z"],
+      ["front-right-bumper", "M424 517L512 527L500 613L418 606Z"],
+      ["front-left-bumper", "M856 517L768 527L780 613L862 606Z"],
+      ["bonnet", "M444 394Q520 422 640 423Q760 422 836 394Q828 432 788 462Q760 468 640 468Q520 468 492 462Q452 432 444 394Z"],
+      ["roof", "M462 134Q470 125 500 122Q640 114 780 122Q810 125 818 134L816 171Q640 158 464 171Z"],
+      ["right-a-pillar", "M444 178L460 174L424 342L412 350Z"],
+      ["left-a-pillar", "M836 178L820 174L856 342L868 350Z"],
+      ["right-mirror", "M 344 300 a 26 48 0 1 0 52 0 a 26 48 0 1 0 -52 0 Z"],
+      ["left-mirror", "M 884 300 a 26 48 0 1 0 52 0 a 26 48 0 1 0 -52 0 Z"],
+    ],
+    rear: [
+      ["rear-whole", "M402 535H878V612L866 622H414L402 612Z"],
+      ["rear-left-bumper", "M402 535H492V622H414L402 612Z"],
+      ["rear-right-bumper", "M878 535H788V622H866L878 612Z"],
+      // Both rear doors, with holes for the two windows.
+      ["boot", "M432 528L431 300L446 134Q448 122 462 121Q640 114 818 121Q832 122 834 134L849 300L848 528Z M476 166L458 298Q457 312 470 312H608Q622 312 622 298V163Q622 151 608 151L490 155Q478 156 476 166Z M804 166Q802 156 790 155L672 151Q658 151 658 163V298Q658 312 672 312H810Q823 312 822 298Z"],
+      ["roof", "M446 116Q450 90 500 86Q640 80 780 86Q830 90 834 116Q640 108 446 116Z"],
+      ["left-c-pillar", "M428 132L442 134L429 300V318H407Z"],
+      ["right-c-pillar", "M852 132L838 134L851 300V318H873Z"],
+    ],
+  },
 };
 
 const isSide = (view: View) => view === "left" || view === "right";
@@ -167,10 +210,13 @@ export function shapePlacement(vehicle: Vehicle, view: View): { scale: number; x
   const side = isSide(view);
   if (vehicle === "suv") { const scale = side ? 1000 / 1774 : 1000 / 560; return { scale, x: 0, y: 31.25 / scale }; }
   if (vehicle === "sedan") return side ? { scale: 0.78125, x: -197, y: 130 } : { scale: 1000 / 832, x: view === "front" ? -14 : -834, y: -469 };
+  if (vehicle === "van") return { scale: 1000 / 1280, x: 0, y: 0 };
   return side ? { scale: 1000 / 1280, x: 13, y: 37 } : { scale: 1000 / 1152, x: view === "front" ? 262 : -365, y: -617 };
 }
 
-/** Utes have a tailgate and tub sides where other cars have a boot lid and rear quarter panels. */
+/** Utes have a tailgate and tub sides, and vans a sliding door and rear doors, where other cars have a boot lid and rear quarter panels. */
 export function vehicleWording(vehicle: Vehicle, text: string) {
+  if (vehicle === "van") return text.replace("rear door", "sliding door").replace("Rear door", "Sliding door").replace("Boot lid", "Rear doors")
+    .replace("rear quarter panel", "rear side panel").replace("Quarter panel", "Rear side panel");
   return vehicle === "ute" ? text.replace("Boot lid", "Tailgate").replace("rear quarter panel", "tub side").replace("Quarter panel", "Tub side") : text;
 }

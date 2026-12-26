@@ -23,7 +23,7 @@ test('technician inbox/detail decode only reviewed scoped fields',()=>{
 });
 // Every field readTechnician sends for one job. A field missing here or in the decoder closes every job page.
 test('a job page accepts everything the server sends for it',async()=>{
-  const sent={...detail,arrival_photos:[],completion_photos:[],own_quotes:[],estimate:null,photo_checks:[],asked_first_until:null,rain_outlook:null};
+  const sent={...detail,arrival_photos:[],completion_photos:[],own_quotes:[],estimate:null,photo_checks:[],asked_first_until:null,rain_outlook:null,customer_answer:null};
   const source=await readFile(new URL('../../src/server/technician/repository.ts',import.meta.url),'utf8');
   const [,fields]=source.match(/return \{account:result\.actor,data:\{\.\.\.result\.data,(arrival_photos.*)\}\};/);
   for(const [,field] of fields.replace(/\{[^{}]*\}/g,'').matchAll(/(?:^|,)([a-z_]+)(?=[:,]|$)/g))assert.ok(Object.hasOwn(sent,field),field);
@@ -32,6 +32,10 @@ test('a job page accepts everything the server sends for it',async()=>{
   assert.equal(response.status,200);
   assert.ok(readTechnicianDetail({...sent,asked_first_until:'2026-12-24T00:00:00Z'},id));
   assert.throws(()=>readTechnicianDetail({...sent,asked_first_until:'soon'},id));
+  const done={...sent,job:{...sent.job,state:'completed',access:'selected'}},customer_answer={answer:'waiting',finish_by:null};
+  assert.ok(readTechnicianDetail({...done,customer_answer},id));
+  assert.throws(()=>readTechnicianDetail({...done,customer_answer:{...customer_answer,answer:'maybe'}},id));
+  assert.throws(()=>readTechnicianDetail({...sent,customer_answer},id));
 });
 test('contact is allowed only for the selected confirmed job detail',()=>{
   const scheduled={...detail,job:{...detail.job,state:'scheduled',access:'selected',contact:{name:'Synthetic owner',phone:'0400000000',address:'1 Test Street'}}};

@@ -1,7 +1,7 @@
 // Finding a customer's car from a photo of its front, or from a typed number plate (docs/VEHICLE_LOOKUP.md).
 // Answers from outside services are checked here before anyone sees them.
 
-import type { Vehicle } from "../quoting/vehicles.ts";
+import { VEHICLES, type Vehicle } from "../quoting/vehicles.ts";
 
 export const STATES = ["ACT", "NSW", "NT", "QLD", "SA", "TAS", "VIC", "WA"] as const;
 export type State = (typeof STATES)[number];
@@ -45,7 +45,7 @@ export function readPlateRequest(value: unknown): Plate | null {
 /** The AI quoting service's answer for one photo of the front of a car. */
 export function readPhotoReading(body: unknown): PhotoReading {
   if (!isRecord(body) || (body.status !== "found" && body.status !== "retake")) throw new Error("Plate photo answer is not readable");
-  const looks = { style: oneOf(["sedan", "hatch", "suv", "ute"] as const, body.body), colour: oneOf(COLOURS, body.colour) };
+  const looks = { style: oneOf(VEHICLES, body.body), colour: oneOf(COLOURS, body.colour) };
   if (body.status === "retake") return { plate: null, ...looks };
   const text = readPlate(body.plate);
   if (!text) throw new Error("Plate photo answer has no plate");
@@ -62,6 +62,7 @@ export function tidyName(value: string) {
 function styleOf(body: unknown): Vehicle | null {
   if (typeof body !== "string") return null;
   if (/\b(ute|utility|pick-?up|cab chassis)\b/i.test(body)) return "ute";
+  if (/\b(van|minivan|campervan|bus|minibus)\b/i.test(body)) return "van";
   if (/\bsuv\b/i.test(body)) return "suv";
   if (/\bhatch(back)?\b/i.test(body)) return "hatch";
   return /\b(sedan|saloon)\b/i.test(body) ? "sedan" : null;
@@ -95,7 +96,7 @@ export function readSavedFound(body: unknown): Found | null {
     if (!isRecord(car) || typeof car.make !== "string" || !car.make || typeof car.model !== "string" || !car.model || !isYear(car.year_from) || !(car.year_to === null || isYear(car.year_to))) return null;
     cars.push({ make: car.make, model: car.model, year_from: car.year_from, year_to: car.year_to });
   }
-  return { cars, style: oneOf(["sedan", "hatch", "suv", "ute"] as const, body.style) };
+  return { cars, style: oneOf(VEHICLES, body.style) };
 }
 
 export const carYears = ({ year_from, year_to }: Car) => year_to === null ? `${year_from} onwards` : year_from === year_to ? String(year_from) : `${year_from}–${year_to}`;

@@ -9,6 +9,7 @@ import { previewEstimate, readEstimateRequest } from "../../src/domain/quoting/e
 test("every vehicle has a picture and known, tappable panels in each view", () => {
   for (const vehicle of VEHICLES) for (const view of VIEWS) {
     assert.ok(existsSync(`public${vehiclePicture(vehicle, view)}`), `${vehicle} ${view} picture`);
+    assert.ok(existsSync(`public${vehiclePicture(vehicle, view).replace(".webp", "-paint.webp")}`), `${vehicle} ${view} colour layer`);
     const shapes = vehicleShapes(vehicle, view);
     assert.ok(shapes.length > 5, `${vehicle} ${view}`);
     for (const shape of shapes) assert.ok(isPart(shape.key), `${vehicle} ${view} ${shape.key}`);
@@ -18,9 +19,12 @@ test("every vehicle has a picture and known, tappable panels in each view", () =
   assert.ok(!vehicleShapes("ute", "left").some(shape => shape.key.startsWith("right-")));
 });
 
-test("utes use tailgate and tub side wording; other cars are unchanged", () => {
+test("utes and vans name their own panels; other cars are unchanged", () => {
   assert.equal(vehicleWording("ute", "Left rear quarter panel"), "Left tub side");
   assert.equal(vehicleWording("ute", "Boot lid"), "Tailgate");
+  assert.equal(vehicleWording("van", "Left rear quarter panel"), "Left rear side panel");
+  assert.equal(vehicleWording("van", "Left rear door handle"), "Left sliding door handle");
+  assert.equal(vehicleWording("van", "Boot lid"), "Rear doors");
   assert.equal(vehicleWording("sedan", "Boot lid"), "Boot lid");
 });
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PRICE_REASONS, estimateDecision, readJobEstimate, suggestedPriceCents } from '../../src/domain/quoting/job-estimate.mjs';
+import { PRICE_REASONS, estimateDecision, farAboveLimitCents, isFarAbove, missingReason, readJobEstimate, suggestedPriceCents } from '../../src/domain/quoting/job-estimate.mjs';
 import { previewEstimate } from '../../src/domain/quoting/estimate.ts';
 import { readSavedEstimate, saveEstimateDecision, saveJobEstimate, saveOnsitePrice } from '../../src/server/quoting/job-estimates.mjs';
 import { readTechnicianCommand } from '../../src/domain/technician/commands.mjs';
@@ -26,6 +26,19 @@ test('a price inside the range confirms the estimate and one outside changes it'
   assert.equal(estimateDecision(complete, 54500), 'confirmed');
   assert.equal(estimateDecision(complete, 54499), 'changed');
   assert.equal(estimateDecision(complete, 63601), 'changed');
+});
+
+test('a price far above the estimate can be sent, with a fuller reason', () => {
+  assert.equal(farAboveLimitCents(complete), 79500);
+  assert.equal(isFarAbove(complete, 79500), false);
+  assert.equal(isFarAbove(complete, 79501), true);
+  assert.equal(missingReason(complete, 60000, undefined), null);
+  assert.equal(missingReason(complete, 79500, undefined), 'ESTIMATE_REASON_REQUIRED');
+  assert.equal(missingReason(complete, 79500, 'Rusty'), null);
+  assert.equal(missingReason(complete, 79501, 'Rusty'), 'ESTIMATE_REASON_TOO_SHORT');
+  assert.equal(missingReason(complete, 500000, 'The dent runs into the door and the sill.'), null);
+  assert.equal(missingReason(complete, 1000, 'Rusty'), null);
+  for (const estimate of [partial, null]) assert.equal(missingReason(estimate, 9000000, undefined), null);
 });
 
 test('a partial or missing estimate suggests nothing and asks for no reason', () => {

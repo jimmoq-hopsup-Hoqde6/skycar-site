@@ -44,11 +44,25 @@ const copy = {
     lines: [appointment ? `We’ll see you on ${appointment}.` : 'Your appointment is confirmed.', 'You can check the details or ask to change it from your booking page.'],
     action: 'View your booking',
   }),
-  job_completed: () => ({
+  job_completed: ({ autoFinish }) => ({
     subject: 'Your Skycar job is done',
     heading: 'Your job is done',
-    lines: ['Your technician has finished and added photos of the completed work.', 'Please take a look and confirm everything is right, or let us know if something isn’t.', 'Then you can rate your technician and keep them for next time.'],
-    action: 'Review the work',
+    lines: ['Your technician has finished and added photos of the completed work.', 'Please look over your car today. If you’re happy, press “Finish job”. If not, you can ask your technician to come back.',
+      ...(autoFinish ? ['If you don’t choose in time, the job finishes by itself and your technician is paid. Your booking shows until when you can choose.'] : []), 'Then you can rate your technician and keep them for next time.'],
+    action: 'Check and finish',
+  }),
+  finish_reminder: ({ autoFinish }) => ({
+    subject: 'Is your Skycar job finished?',
+    heading: 'Are you happy with the work?',
+    lines: ['Your technician is done and is waiting for your answer.', 'If you’re happy, press “Finish job”. If something isn’t right, ask your technician to come back.',
+      ...(autoFinish ? ['If you do neither by midnight tonight, the job finishes by itself and your technician is paid. We don’t do that while a problem is open.'] : [])],
+    action: 'Answer now',
+  }),
+  finished_automatically: () => ({
+    subject: 'Your Skycar job is finished',
+    heading: 'Your job is finished',
+    lines: ['We didn’t hear from you on the day, so your job finished by itself and we’re paying your technician.', 'If something isn’t right, open your booking and tell us. Your satisfaction guarantee still covers you.'],
+    action: 'View your booking',
   }),
   booking_cancelled: () => ({
     subject: 'Your Skycar booking was cancelled',
@@ -73,7 +87,7 @@ const copy = {
   fix_needed: () => ({
     subject: 'A customer reported a problem with your Skycar job',
     heading: 'Please offer a time to fix it',
-    lines: ['A customer has told us something isn’t right with work you finished.', 'Open the job to read what they said and offer a time to come back at no extra cost. If you haven’t been paid for it yet, your payout waits until they confirm the work.'],
+    lines: ['A customer has told us something isn’t right with work you finished.', 'Open the job to read what they said and offer a time to come back at no extra cost. If you haven’t been paid for it yet, your payout waits until the job is finished.'],
     action: 'View the job',
     path: '/technician/jobs/',
     footer: 'You’re receiving this because you’re a Skycar technician.',
@@ -92,10 +106,11 @@ const copy = {
     path: '/technician/jobs/',
     footer: 'You’re receiving this because you’re a Skycar technician.',
   }),
-  fix_check: () => ({
+  fix_check: ({ autoFinish }) => ({
     subject: 'Please check your car again',
     heading: 'Please check the work again',
-    lines: ['The problem you reported has been worked on.', 'Take a look, then confirm everything is right or tell us if something still isn’t.'],
+    lines: ['The problem you reported has been worked on.', 'Take a look today, then press “Finish job” or tell us if something still isn’t right.',
+      ...(autoFinish ? ['If you don’t choose in time, the job finishes by itself and your technician is paid. Your booking shows until when you can choose.'] : [])],
     action: 'Check the work',
   }),
   rain_expected: ({ appointment }) => ({
@@ -123,12 +138,12 @@ const copy = {
 
 export const NOTIFICATION_KINDS = Object.freeze(Object.keys(copy));
 
-export function renderJourneyEmail({ kind, journeyId, service, startsAt, endsAt }, { baseUrl }) {
+export function renderJourneyEmail({ kind, journeyId, service, startsAt, endsAt }, { baseUrl, autoFinish = false }) {
   if (!Object.hasOwn(copy, kind)) throw new Error('UNKNOWN_KIND');
   if (!/^[0-9a-f-]{36}$/i.test(journeyId)) throw new Error('INVALID_JOURNEY');
   const base = new URL(baseUrl);
   if (base.protocol !== 'https:' && base.hostname !== 'localhost') throw new Error('INVALID_BASE_URL');
-  const message = copy[kind]({ appointment: formatAppointment(startsAt, endsAt) });
+  const message = copy[kind]({ appointment: formatAppointment(startsAt, endsAt), autoFinish });
   const link = new URL(`${message.path ?? '/care/journey/'}${journeyId.toLowerCase()}`, base).toString();
   const serviceLine = SERVICE[service] ? `Service: ${SERVICE[service]}` : null;
   const body = [...message.lines, ...(serviceLine ? [serviceLine] : [])];

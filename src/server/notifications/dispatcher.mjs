@@ -8,18 +8,18 @@ import { renderJourneyEmail } from './templates.mjs';
  *   claim: (limit: number) => Promise<any[]>,
  *   finish: (id: string, outcome: string, messageId: string | null, error: string | null) => Promise<string>,
  *   send: (message: any) => Promise<{ outcome: string, messageId?: string | null, error?: string | null }>,
- *   baseUrl: string, limit?: number,
+ *   baseUrl: string, limit?: number, autoFinish?: boolean,
  *   log?: (event: string, fields?: Record<string, unknown>) => void,
  * }} options
  */
-export async function dispatchJourneyNotifications({ claim, finish, send, baseUrl, limit = 10, log = () => {} }) {
+export async function dispatchJourneyNotifications({ claim, finish, send, baseUrl, limit = 10, autoFinish = false, log = () => {} }) {
   const summary = { claimed: 0, sent: 0, retry: 0, failed: 0, skipped: 0 };
   const rows = await claim(limit);
   summary.claimed = rows.length;
   for (const row of rows) {
     let outcome = 'failed', messageId = null, error = null;
     try {
-      const email = renderJourneyEmail({ kind: row.kind, journeyId: row.journey_id, service: row.service, startsAt: row.starts_at, endsAt: row.ends_at }, { baseUrl });
+      const email = renderJourneyEmail({ kind: row.kind, journeyId: row.journey_id, service: row.service, startsAt: row.starts_at, endsAt: row.ends_at }, { baseUrl, autoFinish });
       const result = await send({ to: row.email, ...email, idempotencyKey: `skycar-journey-notification-${row.id}` });
       outcome = result.outcome; messageId = result.messageId ?? null; error = result.error ?? null;
     } catch {

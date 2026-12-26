@@ -9,12 +9,13 @@ Periods are the last 7 days, this month, last month and all time, in Adelaide ti
 
 | Figure | Counts |
 | --- | --- |
-| Customers paid | Card payments received in the period, including GST, before refunds. Credit Skycar covers isn't card money, so it isn't counted. |
-| Refunded | Money sent back in the period, including part refunds made in Stripe. |
-| Paid to technicians | Payouts sent in the period. |
-| Skycar keeps | For the jobs in "Paid to technicians": what the customer paid, less refunds, less the payout. It includes GST Skycar owes. |
+| Customers paid | Card payments received in the period for jobs, extra work and gift vouchers, including GST, before refunds. Using a voucher isn't counted again, and a referral discount isn't money received. |
+| Refunded | Money sent back in the period, including part refunds made in Stripe. The day of a part refund on extra work isn't saved, so it counts on the day that work was paid for. |
+| Paid to technicians | Payouts sent in the period, for jobs and extra work. |
+| Skycar keeps | For the work in "Paid to technicians": what the customer paid by card and voucher, less refunds, less the payout. A referral discount lowers it, because Skycar covers that. It includes GST Skycar owes. |
 | GST to set aside | One eleventh of what those customers paid after refunds, less the GST that registered technicians charged. An estimate for the accountant to check. |
 | Held right now | Paid by customers, technician not paid yet. It includes refunds in progress and doesn't depend on the period. |
+| Gift vouchers not used yet | What is left on vouchers that still work. Skycar owes that work, so it isn't Skycar's yet. It doesn't depend on the period. |
 
 "Skycar keeps" is dated by the payout, so it doesn't equal "Customers paid" less the other figures. It can go below zero.
 Stripe's card fees aren't recorded in the app, so nothing here takes them off.
@@ -30,8 +31,8 @@ Stripe's card fees aren't recorded in the app, so nothing here takes them off.
 
 ## Running it
 
-Needs `20270111090000_care_owner_dashboard.sql`, which adds one read-only function, and `FEATURE_CARE=true`. Without the
-script, the page says it can't be loaded and everything else works as before.
+Needs `20270111090000_care_owner_dashboard.sql` and `20270112090000_care_dashboard_vouchers_extras.sql`, which replaces the first
+one's only function, and `FEATURE_CARE=true`. Run the second script before its release goes live: without it, the page says
+it can't be loaded and everything else works as before.
 
-A new kind of payment, such as extra work paid separately or gift voucher sales, has to be added to that function, or the money
-figures will miss it.
+A new kind of payment, such as a membership fee, has to be added to that function, or the money figures will miss it.

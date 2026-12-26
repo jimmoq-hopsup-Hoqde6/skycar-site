@@ -473,6 +473,7 @@ body .booking-summary p:not(.eyebrow) {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+body .guest-inline-button,
 body .booking-summary button {
   padding: 0;
   background: transparent;

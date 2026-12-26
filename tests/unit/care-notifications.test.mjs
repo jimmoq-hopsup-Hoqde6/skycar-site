@@ -9,7 +9,7 @@ const JOURNEY = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 const BASE = 'https://skycar.au';
 
 test('every kind renders a subject, text and html with a link to the journey page', () => {
-  assert.deepEqual(NOTIFICATION_KINDS, ['quote_ready', 'booking_confirmed', 'job_completed', 'booking_cancelled', 'job_invited', 'technician_on_the_way', 'fix_needed', 'fix_time_offered', 'fix_booked', 'fix_check', 'rain_expected', 'rain_expected_technician', 'extra_work']);
+  assert.deepEqual(NOTIFICATION_KINDS, ['quote_ready', 'booking_confirmed', 'job_completed', 'finish_reminder', 'finished_automatically', 'booking_cancelled', 'job_invited', 'technician_on_the_way', 'fix_needed', 'fix_time_offered', 'fix_booked', 'fix_check', 'rain_expected', 'rain_expected_technician', 'extra_work']);
   for (const kind of NOTIFICATION_KINDS) {
     const page = ['job_invited', 'fix_needed', 'fix_booked', 'rain_expected_technician'].includes(kind) ? 'technician/jobs' : 'care/journey';
     const email = renderJourneyEmail({ kind, journeyId: JOURNEY, service: 'repair' }, { baseUrl: BASE });
@@ -17,6 +17,14 @@ test('every kind renders a subject, text and html with a link to the journey pag
     assert.match(email.text, new RegExp(`https://skycar\\.au/${page}/${JOURNEY}`), kind);
     assert.match(email.html, new RegExp(`href="https://skycar\\.au/${page}/${JOURNEY}"`), kind);
     assert.match(email.text, /scratch and dent repair/, kind);
+  }
+});
+
+test('emails say a job finishes by itself only while that is switched on', () => {
+  for (const kind of ['job_completed', 'fix_check', 'finish_reminder']) {
+    const text = autoFinish => renderJourneyEmail({ kind, journeyId: JOURNEY, service: 'repair' }, { baseUrl: BASE, autoFinish }).text;
+    assert.match(text(true), /finishes by itself/, kind);
+    assert.doesNotMatch(text(false), /by itself/, kind);
   }
 });
 
