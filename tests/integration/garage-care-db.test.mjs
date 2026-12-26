@@ -224,6 +224,7 @@ before(() => {
     '20270122090000_care_messages.sql',
     '20270123090000_care_cancel_together.sql',
     '20270124090000_care_technician_distance.sql',
+    '20270125090000_care_messages_from_quote.sql',
     '20270128090000_care_waits.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
@@ -533,7 +534,7 @@ test('The technician on a paid booking says when they set off, pause and arrive,
   verifyTechnicianTrips({ sql, quote });
 });
 
-test('The customer and the technician on a confirmed booking can message each other, and each is emailed once (20270122090000)', () => {
+test('The customer can message each technician who quoted, then the one they choose, and each is emailed once (20270122090000, 20270125090000)', () => {
   verifyMessages({ sql, quote });
 });
 

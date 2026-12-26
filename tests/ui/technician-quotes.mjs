@@ -19,7 +19,7 @@ try{
   const req=route.request();if(req.method()==='GET'){
    if(!invited)return route.fulfill({status:404,json:{error:{message:'Job unavailable',retryable:false}}});
    if(/arrival-photos\/1$/.test(req.url()))return route.fulfill({body:arrival,contentType:'image/jpeg',headers:{'X-Skycar-Account':account}});
-   return route.fulfill({json:{data:{profile:profile(),job:job(),arrival_photos:account===accountA&&arrival&&['scheduled','in_progress'].includes(state)?[1]:[],own_quotes:account===accountA?quotes.map(({expert_name,expert_description,...q})=>{void expert_name;void expert_description;return q;}):[]}},headers:{'X-Skycar-Account':account}});
+   return route.fulfill({json:{data:{profile:profile(),job:job(),arrival_photos:account===accountA&&arrival&&['scheduled','in_progress'].includes(state)?[1]:[],own_quotes:account===accountA?quotes.map(({expert_name,expert_description,...q})=>{void expert_name;void expert_description;return {...q,technician_price_cents:q.total_price_cents,total_price_cents:62618};}):[]}},headers:{'X-Skycar-Account':account}});
   }
   if(/arrival-photos$/.test(req.url())){
    const form=await new Response(req.postDataBuffer(),{headers:{'Content-Type':req.headers()['content-type']}}).formData();assert.deepEqual([...form.keys()],['photos']);assert.equal(req.headers()['x-skycar-account'],accountA);assert.equal(state,'scheduled');
@@ -86,7 +86,7 @@ try{
  const expires=tech.getByLabel('Quote valid until',{exact:true});
  const starts=tech.getByLabel('Proposed appointment start',{exact:true});
  const ends=tech.getByLabel('Proposed appointment end',{exact:true});
- const submit=tech.getByRole('button',{name:'Send proposal to customer'});
+ const submit=tech.getByRole('button',{name:/^Send (proposal to customer|changed quote)$/});
  const beforeClockChange=commands.length;
  await expires.fill('2027-10-03T01:30');
  await starts.fill('2027-10-03T02:30');

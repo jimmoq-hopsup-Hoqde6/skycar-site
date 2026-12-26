@@ -180,16 +180,16 @@ const copy = {
   }),
   // Chat messages (message-emails.mjs), also outside the queue. The message itself is never in the email.
   new_message: () => ({
-    subject: 'New message from your Skycar technician',
+    subject: 'New message from a Skycar technician',
     heading: 'You have a new message',
-    lines: ['Your technician sent you a message about your booking.', 'Please answer in Skycar. Replies to this email don’t reach your technician.'],
+    lines: ['A technician sent you a message about your job.', 'Please answer in Skycar. Replies to this email don’t reach the technician.'],
     action: 'Read and reply',
     hash: '#messages',
   }),
   new_message_technician: () => ({
-    subject: 'New message from your Skycar customer',
+    subject: 'New message from a Skycar customer',
     heading: 'You have a new message',
-    lines: ['Your customer sent you a message about a job.', 'Please answer in Skycar. Replies to this email don’t reach your customer.'],
+    lines: ['A customer sent you a message about a job.', 'Please answer in Skycar. Replies to this email don’t reach the customer.'],
     action: 'Read and reply',
     path: '/technician/jobs/',
     hash: '#messages',

@@ -33,6 +33,13 @@ function digits(text) {
 // 04…, 02/03/07/08…, +61…, 1300/1800…, however it is spaced.
 const AUSTRALIAN = /(?<!\d)(?:(?:\+|00)?61[^\p{L}\d$]{0,3}0?|0)[^\p{L}\d$]{0,3}[23478](?:[^\p{L}\d$]{0,3}\d){8}(?!\d)|(?<!\d)1[38]00(?:[^\p{L}\d$]{0,3}\d){6}(?!\d)/u;
 const DATE_OR_TIME = /\b\d{1,2}\s*[/.-]\s*\d{1,2}\s*[/.-]\s*(?:20)?\d{2}\b|\b20\d{2}-\d{1,2}-\d{1,2}\b|\b\d{1,2}[:.]\d{2}(?!\d)/g;
+// Only for the count of digits below. A phone number that starts like one is still found in the text as it was typed.
+const DAY = '(?:0?[1-9]|[12]\\d|3[01])', MONTH = '(?:0?[1-9]|1[0-2])', CLOCK = '(?:0?[5-9]|1\\d|2[0-3])(?:00|15|30|45)';
+const DAYS_AND_TIMES = new RegExp(`(?<![\\d/])${DAY}[/.]${MONTH}(?![\\d/])|\\b${DAY} ${MONTH} 20\\d{2}\\b|\\b${CLOCK}\\s*(?:-|–|to)\\s*${CLOCK}\\b`, 'g');
+// "02/01 03/01 04/01": nothing but dates, so it can't be a number with something in front or behind.
+const DATE_LIST = new RegExp(`(?<![\\d/+])(?<!\\d[\\s.-]{1,3})${DAY}/${MONTH}(?:[\\s,]+${DAY}/${MONTH})+(?![\\s.,/-]*\\d)`, 'g');
+// "28 29 30 31": days of the month, in order.
+const dayList = run => { const days = run.match(/\d+/g).map(Number); return days.every((day, index) => day >= 1 && day <= 31 && (!index || day > days[index - 1])); };
 const LONG_NUMBER = /\d(?:[\s.()/_*-]{0,3}\d){7,}/;
 
 const LINK = new RegExp(`https?:|\\bwww\\.|\\b[\\p{L}\\p{N}-]{2,}\\.(?:com|net|org|au|io|biz|info|app)\\b`, 'u');
@@ -48,9 +55,10 @@ const NAMED_STREET = /\b\d+[A-Za-z]?,?\s+(?:\p{Lu}[\p{L}'’-]+\s+){1,2}(?:[Dd]r
 export function personalDetails(text) {
   const value = plain(text);
   if (EMAIL.some(pattern => pattern.test(value))) return 'email';
-  const numbers = digits(value), withoutTimes = numbers.replace(DATE_OR_TIME, ' at ');
+  const numbers = digits(value).replace(DATE_LIST, ' on '), withoutTimes = numbers.replace(DATE_OR_TIME, ' at ');
+  const counted = withoutTimes.replace(DAYS_AND_TIMES, ' at ').replace(/(?<!\d)\d{1,2}(?:[\s,]+\d{1,2}(?!\d))+/g, run => (dayList(run) ? ' on ' : run));
   // A list of times such as "9:30, 10:30, 11:30" is not a phone number.
-  if (AUSTRALIAN.test(withoutTimes) || AUSTRALIAN.test(numbers.replace(/\b\d{1,2}:\d{2}\b|\d{1,2}\/\d{1,2}\/(?:20)?\d{2}\b/g, ' at ')) || LONG_NUMBER.test(withoutTimes)) return 'phone';
+  if (AUSTRALIAN.test(withoutTimes) || AUSTRALIAN.test(numbers.replace(/\b\d{1,2}:\d{2}\b|\d{1,2}\/\d{1,2}\/(?:20)?\d{2}\b/g, ' at ')) || LONG_NUMBER.test(counted)) return 'phone';
   if (LINK.test(value)) return 'link';
   if (SOCIAL.test(value)) return 'social';
   if (BANK.test(value)) return 'bank';

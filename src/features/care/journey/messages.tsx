@@ -1,5 +1,6 @@
 "use client";
-// The chat between the customer and the technician on a booking. Skycar staff can read it on the operations page.
+// The chat between the customer and a technician, from the technician's first quote. Skycar staff can read it on the
+// operations page. Before the customer chooses, each quote has its own chat.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { PERSONAL_DETAILS_MESSAGE, personalDetails } from '@/domain/care/personal-details.mjs';
 import { MAX_MESSAGE, readMessagesView } from '@/domain/care/messages.mjs';
@@ -9,15 +10,20 @@ import './messages.css';
 type View = ReturnType<typeof readMessagesView>;
 type Role = 'customer' | 'technician' | 'staff';
 /** `name`: who the messages are with. `revision` changes when the page around it refreshes. */
-type Props = { role: Role; id: string; account: string; name: string; revision: number };
+type Props = { role: Role; id: string; account: string; name: string; revision: number;
+  /** Before the customer chooses: the technician whose quote this is, and what to do when that quote changes. */
+  expert?: string; quoteId?: string; onQuoteChanged?: () => void; quoting?: boolean };
 const OPEN_REFRESH_MS = 8000, CLOSED_REFRESH_MS = 30000;
 const time = (value: string) => new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Adelaide', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(value));
 
-export function Messages({ role, id, account, name, revision }: Props) {
-  const url = role === 'technician' ? `/api/v1/technician/jobs/${id}/messages` : `/api/v1/care/journey/${id}/messages`;
+const staffLabel = (item: View['messages'][number]) => (item.sender === 'customer' ? `Customer${item.technician ? ` to ${item.technician}` : ''}` : item.technician ?? 'Technician');
+
+export function Messages({ role, id, account, name, revision, expert, quoteId, onQuoteChanged, quoting = !!expert }: Props) {
+  const url = role === 'technician' ? `/api/v1/technician/jobs/${id}/messages` : `/api/v1/care/journey/${id}/messages${expert ? `?expert=${expert}` : ''}`;
   const [view, setView] = useState<View | null>(null);
   const [shown, setShown] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [changed, setChanged] = useState(false);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -49,13 +55,29 @@ export function Messages({ role, id, account, name, revision }: Props) {
     return () => clearInterval(timer);
   }, [live, shown, refresh]);
 
-  // The link in the email opens the conversation.
-  const ready = view?.enabled === true && (view.open || view.messages.length > 0);
+  // The technician changed the price or time while this page was open. Reload it once for each change.
+  const latest = view?.enabled ? view.quote_id : undefined, reported = useRef<string | null | undefined>(quoteId);
   useEffect(() => {
-    if (!ready || linked.current || window.location.hash !== '#messages') return;
+    if (!quoteId || latest === undefined || latest === quoteId || latest === reported.current) return;
+    reported.current = latest;
+    queueMicrotask(() => { if (latest) setChanged(true); onQuoteChanged?.(); });
+  }, [latest, quoteId, onQuoteChanged]);
+  // The booking page also refreshes by itself (D-030), and may show the changed quote before the chat has noticed it.
+  const shownQuote = useRef(quoteId);
+  useEffect(() => {
+    if (!quoteId || quoteId === shownQuote.current) return;
+    if (shownQuote.current) queueMicrotask(() => setChanged(true));
+    shownQuote.current = quoteId;
+  }, [quoteId]);
+
+  // The link in the email opens the conversation. With several quotes, that is the one with something new.
+  const ready = view?.enabled === true && (view.open || view.messages.length > 0);
+  const linkable = ready && (!expert || view.unread > 0);
+  useEffect(() => {
+    if (!linkable || linked.current || window.location.hash !== '#messages') return;
     linked.current = true;
     queueMicrotask(() => { setShown(true); section.current?.scrollIntoView({ block: 'start' }); });
-  }, [ready]);
+  }, [linkable]);
 
   const last = view?.messages.at(-1)?.id ?? 0, unread = view?.unread ?? 0;
   useEffect(() => { if (shown && list.current) list.current.scrollTop = list.current.scrollHeight; }, [shown, last]);
@@ -84,25 +106,28 @@ export function Messages({ role, id, account, name, revision }: Props) {
 
   if (!view || !ready) return null;
   const technician = role === 'technician';
+  const Heading = expert ? 'h4' : 'h2';
   const heading = role === 'staff' ? 'Customer and technician messages' : `Messages with ${name}`;
   const label = unread ? `Read ${unread} new message${unread === 1 ? '' : 's'}` : view.messages.length ? 'Open messages' : `Message ${name}`;
-  return <section ref={section} id="messages" className={`${technician ? 'technician-panel' : 'journey-panel'} journey-chat`} data-unread={unread > 0 || undefined} aria-label="Messages">
-    {!technician && <p className="eyebrow">MESSAGES</p>}
-    <h2>{heading}</h2>
+  return <section ref={section} id={expert ? undefined : 'messages'} className={`${technician ? 'technician-panel' : expert ? 'journey-quote-chat' : 'journey-panel'} journey-chat`} data-unread={unread > 0 || undefined} aria-label={expert ? heading : 'Messages'}>
+    {!technician && !expert && <p className="eyebrow">MESSAGES</p>}
+    <Heading>{heading}</Heading>
+    {changed && <p role="status">{name} changed their quote. Check the price and time above.</p>}
     {!shown ? <>
-      <p role="status">{unread ? `You have ${unread} new message${unread === 1 ? '' : 's'}.` : view.messages.length ? `${view.messages.length} message${view.messages.length === 1 ? '' : 's'}.` : role === 'staff' ? 'No messages yet.' : 'Ask about parking, access or the job.'}</p>
+      <p role="status">{unread ? `You have ${unread} new message${unread === 1 ? '' : 's'}.` : view.messages.length ? `${view.messages.length} message${view.messages.length === 1 ? '' : 's'}.` : role === 'staff' ? 'No messages yet.' : quoting ? (technician ? 'Talk through the repair, or agree on a day and time.' : 'Ask about the repair, or agree on a day and time before you choose.') : 'Ask about parking, access or the job.'}</p>
       {(role !== 'staff' || view.messages.length > 0) && <button type="button" className={technician ? undefined : 'care-entry-button'} onClick={() => setShown(true)}>{label}</button>}
     </> : <>
       {view.messages.length > 0 && <ol ref={list} className="journey-chat-list" role="log" aria-label={heading} tabIndex={0}>
         {view.messages.map(item => <li key={item.id} data-mine={item.sender === role || (role === 'staff' && item.sender === 'technician') || undefined}>
-          <span>{item.sender === role ? 'You' : role === 'staff' ? (item.sender === 'customer' ? 'Customer' : 'Technician') : name} · <time dateTime={item.created_at}>{time(item.created_at)}</time></span>
+          <span>{item.sender === role ? 'You' : role === 'staff' ? staffLabel(item) : name} · <time dateTime={item.created_at}>{time(item.created_at)}</time></span>
           <p>{item.body}</p></li>)}
       </ol>}
       {role !== 'staff' && (view.open ? <form onSubmit={send}>
         <label className={technician ? undefined : 'care-field'}>Your message<textarea value={text} maxLength={MAX_MESSAGE} rows={3} disabled={busy} required onChange={event => { setText(event.currentTarget.value); setError(''); }} /></label>
         <button type="submit" className={technician ? undefined : 'care-entry-button'} disabled={busy || !text.trim()}>{busy ? 'Sending…' : 'Send'}</button>
-      </form> : <p>This chat is closed. You can still read it.</p>)}
+      </form> : <p>This chat is closed. {quoting && technician ? 'It opens again when you send a new quote.' : 'You can still read it.'}</p>)}
       {error && <p role="alert">{error}</p>}
+      {quoting && view.open && <p className="journey-chat-note">{technician ? 'Agreed on another day, time or price? Change it on your quote below. The customer books what is on your quote.' : `If you agree on another day, time or price, ${name} changes the quote. You book what is on the quote.`}</p>}
       {role !== 'staff' && <p className="journey-chat-note">Personal details, such as phone numbers and emails, can’t be sent here. Skycar can read this chat to help if something goes wrong.</p>}
       <button type="button" className={technician ? undefined : 'journey-text-button'} onClick={() => setShown(false)}>Close messages</button>
     </>}
