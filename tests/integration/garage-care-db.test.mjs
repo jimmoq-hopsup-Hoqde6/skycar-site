@@ -45,6 +45,7 @@ import { verifyFinishOnTheDay } from './finish-on-the-day.acceptance.mjs';
 import { verifyExtraWork } from "./extra-work.acceptance.mjs";
 import { verifyTechnicianReserve } from './technician-reserve.acceptance.mjs';
 import { verifyWorkProblems } from "./work-problems.acceptance.mjs";
+import { verifyMessages } from "./messages.acceptance.mjs";
 import { verifyTechnicianTrips } from "./technician-trips.acceptance.mjs";
 import { verifyTechnicianBlockedTimes } from "./technician-blocked-times.acceptance.mjs";
 import { verifyGoogleCalendar } from "./google-calendar.acceptance.mjs";
@@ -215,6 +216,7 @@ before(() => {
     '20270118090000_care_referral_amounts.sql',
     '20270119090000_car_pictures.sql',
     '20270120090000_care_technician_reserve.sql',
+    '20270122090000_care_messages.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -517,6 +519,10 @@ test('A reported problem goes to a fix visit, then to staff, and only the custom
 
 test('The technician on a paid booking says when they set off, pause and arrive, and the customer is told once (20270108090000)', () => {
   verifyTechnicianTrips({ sql, quote });
+});
+
+test('The customer and the technician on a confirmed booking can message each other, and each is emailed once (20270122090000)', () => {
+  verifyMessages({ sql, quote });
 });
 
 test('Customers keep a technician after a finished job and can ask them first next time (20261230090000)', async () => {

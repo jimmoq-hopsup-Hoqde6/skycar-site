@@ -51,6 +51,7 @@ export function readCareJobsPage(value: unknown): CareJobsPage {
       || !roles.has(item.responsible_role) || typeof item.is_overdue !== "boolean"
       || !validDate(item.created_at) || !validDate(item.updated_at)
       || (item.payment_due !== undefined && typeof item.payment_due !== "boolean")
+      || (item.new_messages !== undefined && typeof item.new_messages !== "boolean")
       || !(item.next_update_at === null || validDate(item.next_update_at))
       || !quoteStates.has(item.quote_state) || !assignmentStates.has(item.assignment_state)
       || !(item.fulfilment_state === null || fulfilmentStates.has(item.fulfilment_state)) || item.money_state !== null

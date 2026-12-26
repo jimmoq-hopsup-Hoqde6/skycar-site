@@ -6,7 +6,7 @@ import { dispatchJobs } from '@/server/care/job-dispatch.mjs';
 import { finishUnansweredJobs } from '@/server/care/finish-job';
 import { collectSamplePictures } from '@/server/garage/handler';
 import { checkGoogleCalendars } from '@/server/google/calendar';
-import { emailNotificationsEnabled, runInvoices, runJourneyNotifications } from '@/server/notifications/run';
+import { emailNotificationsEnabled, runInvoices, runMessageEmails, runJourneyNotifications } from '@/server/notifications/run';
 import { runVoucherEmails } from '@/server/vouchers/vouchers';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import { forgetOldLookups } from '@/server/vehicle/lookup-results';
@@ -35,8 +35,9 @@ export async function GET(request: Request) {
     const rain = await runRainAlerts();
     // A problem with invoices must not stop the other emails.
     const invoices = await runInvoices(25).catch(() => { console.error(JSON.stringify({ event: 'invoice_run_failed' })); return { failed: true }; });
+    const messages = await runMessageEmails(25).catch(() => { console.error(JSON.stringify({ event: 'message_email_run_failed' })); return { failed: true }; });
     if (!emailNotificationsEnabled()) return Response.json({ data: { disabled: true, jobs, finished, rain, calendars, invoices } }, { headers });
-    return Response.json({ data: { ...await runJourneyNotifications(25), vouchers: await runVoucherEmails(25), jobs, finished, rain, calendars, invoices } }, { headers });
+    return Response.json({ data: { ...await runJourneyNotifications(25), vouchers: await runVoucherEmails(25), jobs, finished, rain, calendars, invoices, messages } }, { headers });
   } catch {
     return Response.json({ error: { code: 'UNAVAILABLE' } }, { status: 503, headers });
   }
