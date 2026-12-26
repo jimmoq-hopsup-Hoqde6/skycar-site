@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { date } from '@/features/care/journey/types';
 import { applicationApi, ApplicationApiError, isApplication, serviceNames, type ReviewApplication } from './application-api';
 import { MembershipReview } from './membership-review';
+import { ReserveReview } from './reserve-review';
 import './inbox.css';
 import './application.css';
 
@@ -74,5 +75,6 @@ export function TechnicianApplications({ businesses = false }: { businesses?: bo
     </article>)}
     {!!decided.length && <section className="technician-panel"><h2>Already decided</h2><ul>{decided.map(item => <li key={item.id}>{item.business_name}: {item.status}{item.decision_note && ` (${item.decision_note})`}</li>)}</ul></section>}
     {list && <MembershipReview />}
+    {list && <ReserveReview />}
   </main>;
 }

@@ -70,6 +70,7 @@ try {
     if (requestMode === "accountB") return route.fulfill({ json: { data: { items: [accountBJob], next_cursor: null, evaluated_at: "2026-09-20T14:02:00Z" } } });
     if (mode === "empty") return route.fulfill({ json: { data: { items: [], next_cursor: null, evaluated_at: "2026-09-20T14:00:00Z" } } });
     if (mode === "unpaid") return route.fulfill({ json: { data: { items: [{ ...base, quote_state: "accepted", assignment_state: "accepted", fulfilment_state: "scheduled", journey_state: "scheduled", completion_review_state: null, payment_due: true }], next_cursor: null, evaluated_at: "2026-09-20T14:00:00Z" } } });
+    if (mode === "signOff") return route.fulfill({ json: { data: { items: [{ ...base, quote_state: "accepted", assignment_state: "accepted", fulfilment_state: "completed", journey_state: "completed", completion_review_state: "awaiting_review", payment_due: false }], next_cursor: null, evaluated_at: "2026-09-20T14:00:00Z" } } });
     if (url.searchParams.get("vehicle_id") === archivedVehicle.id) return route.fulfill({ json: { data: { items: [noMatch], next_cursor: null, evaluated_at: "2026-09-20T14:00:00Z" } } });
     return route.fulfill({ json: { data: cursor ? { items: [delayed], next_cursor: null, evaluated_at: "2026-09-20T14:01:00Z" } : { items: [base, noMatch], next_cursor: "page-two", evaluated_at: "2026-09-20T14:00:00Z" } } });
   });
@@ -169,6 +170,10 @@ try {
   await page.getByText("Payment needed", { exact: true }).waitFor();
   assert.equal(await page.getByRole("link", { name: /Pay for your booking/ }).getAttribute("href"), `/care/journey/${base.id}`);
   if (process.env.SKYCAR_SHOTS) await page.screenshot({ path: `${process.env.SKYCAR_SHOTS}/my-jobs-unpaid.png`, fullPage: true });
+  mode = "signOff";
+  await page.goto(`${origin}/garage/jobs`);
+  await page.getByText("Sign off needed", { exact: true }).waitFor();
+  assert.equal(await page.locator("dt", { hasText: "Responsible" }).locator("xpath=following-sibling::dd").innerText(), "You");
   console.log("PASS: loading, owner list, A→B focus/pageshow vehicle revalidation, prior-account label redaction, late-response isolation, archived history, pagination, stale retry, session redaction, empty and access-denied states");
 } finally {
   if (browser) await browser.close();
