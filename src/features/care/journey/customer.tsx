@@ -120,7 +120,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,terms={},sup
  }
  const visible=verified&&!loading&&data?.id===id;
  const refunded=data?.payment.status==='refunded'&&['booking_requested','scheduled'].includes(data.state);
- // Booked from a price list, but not paid yet (D-025).
+ // Booked from a price list, but not paid yet (D-026).
  const held=data?.state==='scheduled'&&['not_requested','awaiting_payment'].includes(data.payment.status)?data.cleaning?.held_until??null:null;
  const state=data?refunded?{...states[data.state],title:'Your booking was refunded',detail:'Skycar refunded your payment, so this appointment won’t go ahead.'}:held?{...states.scheduled,title:'Pay to keep your time',detail:'We’re holding this appointment for you. It’s confirmed once you’ve paid.'}:states[data.state]:null;const signedOff=data?.completion_review.state==='confirmed';const selected=data?.quotes.find(q=>q.id===data.selected_quote_id);
  const reported=data?problemReported(data):false;const everConfirmed=data?confirmedBefore(data):false;const finishedItself=data?.events.findLast(event=>event.type==='completion_confirmed'||event.type==='completion_auto_confirmed')?.type==='completion_auto_confirmed';const reportedBefore=!!data?.events.some(event=>event.type==='completion_issue_reported');

@@ -1,5 +1,5 @@
 "use client";
-// Cleaning price lists on the booking page (D-025): choose a package, then a free time, and it's booked.
+// Cleaning price lists on the booking page (D-026): choose a package, then a free time, and it's booked.
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { CAR_SIZES, CLEANING_PACKAGES, PAY_WITHIN_MINUTES, carSize, cleaningPackage, durationText, timesByDay } from '@/domain/care/cleaning.mjs';
 import { api, clock, money, JourneyApiError, type Cleaning, type Quote } from './types';

@@ -84,7 +84,7 @@ const copy = {
     lines: ['They’ve set off for your booking today.', 'Open your booking to see when they expect to arrive.'],
     action: 'See arrival time',
   }),
-  // Cleaning booked and paid straight from a price list (D-025).
+  // Cleaning booked and paid straight from a price list (D-026).
   cleaning_booked: ({ appointment }) => ({
     subject: appointment ? `New cleaning job: ${appointment}` : 'New cleaning job booked',
     heading: 'You have a new booking',

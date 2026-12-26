@@ -30,7 +30,7 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
   const vehicle = useRef<HTMLInputElement>(null);
   const estimateAreas = useRef<unknown[] | null>(null);
   const photoChecks = useRef<unknown[]>([]);
-  // The cleaning package and car size chosen from the price list (D-025).
+  // The cleaning package and car size chosen from the price list (D-026).
   const [cleaning, setCleaning] = useState<{ package: string; size: string } | null>(null);
   // Technicians nearby already have a price for it, so a time comes next instead of a quote.
   const [priced, setPriced] = useState(false);

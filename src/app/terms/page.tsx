@@ -9,7 +9,7 @@ import { featureEnabled } from "@/server/env";
 
 export const metadata: Metadata = { title: "Terms of service | Skycar", description: "How quotes, bookings, payments and refunds work with Skycar." };
 
-// The commercial rules here follow docs/DECISIONS.md D-011 to D-025, and docs/GIFT_VOUCHERS.md. Change both together.
+// The commercial rules here follow docs/DECISIONS.md D-011 to D-026, and docs/GIFT_VOUCHERS.md. Change both together.
 export default async function TermsPage() {
   await connection();
   return <LegalPage title="Terms of service" other={{ href: "/privacy", label: "Privacy" }}>

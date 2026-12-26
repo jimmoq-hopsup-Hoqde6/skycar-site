@@ -57,6 +57,7 @@ jobs:
           node tests/ui/job-matching.mjs
           node tests/ui/cleaning-prices.mjs
           node tests/ui/membership.mjs
+          node tests/ui/technician-reserve.mjs
           node tests/ui/vouchers.mjs
           node tests/ui/referrals.mjs
           node tests/ui/owner-dashboard.mjs

@@ -1,5 +1,5 @@
 import 'server-only';
-// Cleaning price lists (D-025, docs/CLEANING_PRICES.md): prices before a request, the customer's choice, free times,
+// Cleaning price lists (D-026, docs/CLEANING_PRICES.md): prices before a request, the customer's choice, free times,
 // booking at once, and letting go of times nobody paid for.
 import { PAY_WITHIN_MINUTES, cleaningScope, customerOffers, readCleaningChoice } from '@/domain/care/cleaning.mjs';
 import { JourneyError, identifier } from '@/server/care/journey/http';

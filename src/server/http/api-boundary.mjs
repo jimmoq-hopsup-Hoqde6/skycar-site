@@ -39,6 +39,8 @@ export const API_ROUTE_TEMPLATES = Object.freeze({
   operationsDashboard: '/api/v1/operations/dashboard',
   operationsMemberships: '/api/v1/operations/memberships',
   technicianPayouts: '/api/v1/technician/payouts',
+  technicianReserve: '/api/v1/technician/reserve',
+  operationsReserves: '/api/v1/operations/reserves',
   vouchers: '/api/v1/vouchers',
   voucherView: '/api/v1/vouchers/view',
   operationsVouchers: '/api/v1/operations/vouchers',
