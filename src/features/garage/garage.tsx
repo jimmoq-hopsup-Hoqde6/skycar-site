@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AppIcon } from '@/components/app-icon';
 import { ApiError, garageApi, garageAccountPage, type Vehicle, type Page } from './types';
-import { GarageCarPicture } from './car-picture';
+import { SamplePicture } from './sample-picture';
 import { GarageFrame } from './garage-frame';
 import { VehicleEditor } from './vehicle-editor';
 import { AddScannedCar } from './add-scanned-car';
@@ -149,7 +149,7 @@ export function Garage() {
       {loading && !page.items.length && <div className="garage-loading" role="status">Loading your vehicles…<div className="vehicle-skeleton" /></div>}
       {!loading && !error && !page.items.length && <section className="garage-empty"><div className="empty-symbol" aria-hidden="true">{archived ? '↗' : '+'}</div><h2>{archived ? 'No archived vehicles' : 'Every car has a story'}</h2><p>{archived ? 'Cars you archive will appear here with their saved history.' : 'Start yours by adding a vehicle to your Garage.'}</p>{!archived && <button className="primary-button" disabled={locked} onClick={() => { setMutation(null); setEditor('new'); }}>Add your first vehicle</button>}</section>}
       {!error && <div className="vehicles-grid">{page.items.map(vehicle => <article className="vehicle-card" key={vehicle.id}>
-        {accountId && !loading && <PhotoPreview key={accountId} vehicleId={vehicle.id} accountId={accountId} empty={<GarageCarPicture car={vehicle} id={vehicle.id}/>}/>}
+        {accountId && !loading && <PhotoPreview key={accountId} vehicleId={vehicle.id} accountId={accountId} empty={<SamplePicture vehicle={vehicle} id={vehicle.id}/>}/>}
         <div className="vehicle-identity"><p>{vehicle.make}</p><h2>{vehicle.model}</h2><p className="muted">{[garageYears(vehicle), vehicle.variant].filter(Boolean).join(' · ') || 'Year not added'}</p>
           {vehicle.registration && <span className="vehicle-plate">{vehicle.registration}{vehicle.registration_state && <small>{vehicle.registration_state}</small>}</span>}</div>
         <Link className="primary-button vehicle-open" href={`/garage/vehicles/${vehicle.id}`} aria-label={`Open ${vehicle.make} ${vehicle.model}`}>Open <AppIcon name="arrow"/></Link>

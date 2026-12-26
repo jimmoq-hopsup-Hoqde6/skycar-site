@@ -8,7 +8,7 @@ import { adelaideToday, calendarFile, carStatus, COVERS, dueItems, dueText, FUEL
 import { invoiceDate, invoiceTitle, type InvoiceSummary } from '@/domain/care/invoice.mjs';
 import { api, money } from '@/features/care/journey/types';
 import { PAINTS } from '@/features/quoting/car-paint';
-import { GarageCarPicture } from './car-picture';
+import { SamplePicture } from './sample-picture';
 import { GarageFrame } from './garage-frame';
 import { GarageIcon, type GarageIconName } from './garage-icon';
 import { ApiError, garageApi, garageCarRead, type CarDetails, type CarEntry, type CarFile, type CarPageData, type HistoryEvent, type Page, type Vehicle } from './types';
@@ -128,7 +128,7 @@ function Hero({ vehicle, photo }: { vehicle: Vehicle; photo?: CarFile }) {
   const [broken, setBroken] = useState(false);
   return photo && !broken
     ? <div className="car-hero car-hero-photo"><Image unoptimized priority fill src={fileUrl(vehicle.id, photo.id)} alt={`Your ${vehicle.make} ${vehicle.model}`} onError={() => setBroken(true)}/></div>
-    : <div className="car-hero"><GarageCarPicture car={vehicle} id="hero"/></div>;
+    : <div className="car-hero"><SamplePicture vehicle={vehicle} id="hero"/></div>;
 }
 const fileUrl = (car: string, file: string) => `/api/v1/garage/vehicles/${car}/files/${file}`;
 

@@ -1,8 +1,10 @@
-// Technicians' connected Google Calendars, then a retry sweep for jobs still waiting for technicians, then jobs whose customer didn't answer on the day, old plate lookups, rain alerts, and invoices and journey and voucher emails.
+// Technicians' connected Google Calendars, then a retry sweep for jobs still waiting for technicians, then jobs whose customer didn't answer on the day, old plate lookups, rain alerts, and invoices and journey and voucher emails. Sample car pictures are collected after the answer is sent.
 // Call on a schedule with `Authorization: Bearer $CRON_SECRET`.
 import { timingSafeEqual } from 'node:crypto';
+import { after } from 'next/server';
 import { dispatchJobs } from '@/server/care/job-dispatch.mjs';
 import { finishUnansweredJobs } from '@/server/care/finish-job';
+import { collectSamplePictures } from '@/server/garage/handler';
 import { checkGoogleCalendars } from '@/server/google/calendar';
 import { emailNotificationsEnabled, runInvoices, runJourneyNotifications } from '@/server/notifications/run';
 import { runVoucherEmails } from '@/server/vouchers/vouchers';
@@ -25,6 +27,7 @@ export async function GET(request: Request) {
   if (!authorised(request)) return Response.json({ error: { code: 'UNAUTHENTICATED' } }, { status: 401, headers });
   try {
     const db = createSupabaseTrustedServerClient();
+    after(collectSamplePictures);
     const calendars = await checkGoogleCalendars();
     const jobs = await dispatchJobs({ db, limit: 25 });
     const finished = await finishUnansweredJobs(db);

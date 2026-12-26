@@ -7,6 +7,17 @@
 - Everything is typed in or uploaded by the owner. Skycar checks none of it, so nothing says "active" or "verified". "All good" appears only when at least one date is saved and nothing is due within 30 days or 1,000 km.
 - Skycar's own invoices for the car appear under Documents.
 
+## Sample pictures
+Until the customer adds a photo, the page and the Garage list can show a sample picture of the same make, model, year and colour, labelled "Sample picture, not your own car". Off by default; Skycar's drawing shows instead, and also whenever there is no matching picture.
+- Switch on: run `20270115100000_car_pictures.sql`, then set `CAR_PICTURES=on` and `CARIMAGERY_KEY`. The privacy page then names Carimagery.
+- GET `/api/v1/garage/vehicles/{id}/picture`: 200 is the picture, 202 means it is still being made, 204 means use the drawing. The owner must be signed in.
+- Only make, model, year and colour are sent, from Skycar's server. For a range such as 2015-2019 the middle year is sent. Without a colour (or with purple, which Carimagery lacks) nothing is sent.
+- Every picture is saved in Skycar's own private storage (`private-media/car-pictures/`) and listed in `car_pictures`, so each look is paid for once. A car with no picture is asked for again after 30 days.
+- The ten-minute scheduled job collects popular Australian cars (`popular-cars.ts`: 33 shapes in 6 colours, 198 pictures), three at a time. All years of one shape share a picture. Those years come from general knowledge, so correct them there.
+- At most `CAR_PICTURES_MONTHLY` new pictures per calendar month, 100 when blank, which is Carimagery's free allowance. The collecting leaves 20 for customers' own cars until the month's last three days. Pictures fetched with the same key outside Skycar aren't counted.
+- Carimagery's terms (read 2026-12-26) allow storing and commercial use, but not reselling or offering the pictures as a collection. They don't say whether saved pictures that were never shown may be kept after the account closes: get that in writing.
+- Not tried with a real key yet: Australian models, right-hand drive and picture quality are unchecked. Another company only needs a new `PictureSource`; empty `car_pictures` and its storage folder when switching.
+
 ## Left out on purpose
 In the design but not in Skycar yet, so not shown: Skycar+ upgrade, benefits, marketplace, prepare to sell, valuation, messages, search and the customer's name. Reminders show in the app only; nothing is emailed.
 
@@ -20,4 +31,4 @@ In the design but not in Skycar yet, so not shown: Skycar+ upgrade, benefits, ma
 
 Writes need `X-Skycar-Account` and the Skycar origin. Entries use the `Idempotency-Key` as their id, so a retry never saves twice. Removing an entry or file removes its history line too; the audit record stays.
 
-Database: `20270115090000_garage_car_page.sql` adds `vehicle_details`, `vehicle_entries`, `media_assets.label`, `garage_car_command`, `garage_save_vehicle_document` and `garage_remove_vehicle_file`. It replaces nothing existing. Run it before deploying. It takes the place of the unreleased `vehicle_reminders` in PR 187.
+Database: `20270115090000_garage_car_page.sql` adds `vehicle_details`, `vehicle_entries`, `media_assets.label`, `garage_car_command`, `garage_save_vehicle_document` and `garage_remove_vehicle_file`. `20270115100000_car_pictures.sql` adds `car_pictures`. Neither replaces anything existing. Run both before deploying. It takes the place of the unreleased `vehicle_reminders` in PR 187.
