@@ -19,7 +19,10 @@ import {ContactAddress,TechnicianSchedule,TechnicianTripPanel} from './trip';
 import {WorkProblem} from '@/features/care/journey/work-problem';
 import {BookingWeather,RainOutlookNote} from '@/features/care/journey/booking-weather';
 import {readBookingForecast,readRainOutlook} from '@/domain/weather/forecast';
+import {CancelTogether} from '@/features/care/journey/cancel-together';
 import {ExtraWork} from '@/features/care/journey/extra-work';
+import {jobSignature,useJobChanges} from '@/features/care/journey/use-job-changes';
+import type {readCancelView} from '@/domain/care/cancel-together.mjs';
 import './inbox.css';
 
 type Profile={expert_id:string;business_name:string;description:string;services:string[];postcodes:string[];insurance_valid_until:string};
@@ -27,7 +30,7 @@ type Job={id:string;kind:'account'|'guest';vehicle:string;service:'repair'|'clea
 type Inbox={profile:Profile;jobs:Job[];has_more:boolean;rain_jobs?:string[]};
 type OwnQuote={id:string;scope_summary:string;technician_price_cents?:number|null;total_price_cents:number;currency:string;status:string;expires_at:string;starts_at:string;ends_at:string};
 type JobEstimate={status:'estimated'|'needs_review';source:'service'|'preview';low_cents:number|null;high_cents:number|null;lines:{label:string;low_cents:number|null;high_cents:number|null;note:string|null}[]};
-type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];arrival_photos?:number[];completion_photos?:number[];estimate?:JobEstimate|null;photo_checks?:JobPhotoCheck[];asked_first_until?:string|null;customer_answer?:ReturnType<typeof readCustomerAnswer>|null;weather?:unknown;rain_outlook?:unknown};
+type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];arrival_photos?:number[];completion_photos?:number[];estimate?:JobEstimate|null;photo_checks?:JobPhotoCheck[];asked_first_until?:string|null;customer_answer?:ReturnType<typeof readCustomerAnswer>|null;cancel_together?:ReturnType<typeof readCancelView>;weather?:unknown;rain_outlook?:unknown};
 type Attempt={key:string;account:string;id:string;action:'quote'|'decline'|'start'|'complete'|'upload';body?:string;files?:File[];photos?:'arrival'|'completion'};
 // Matches the database rule: before photos can be saved from one hour before the appointment.
 const BEFORE_PHOTOS_OPEN_MS=3_600_000;
@@ -96,7 +99,7 @@ export function TechnicianInbox({id}:{id?:string}){
   const[loading,setLoading]=useState(true);const[error,setError]=useState('');const[status,setStatus]=useState(0);
   const[photoRevision,setPhotoRevision]=useState(0);const[verified,setVerified]=useState(false);const canAct=useRef(false);
   const epoch=useRef(0);const authority=useRef(0);const read=useRef<AbortController|null>(null);
-  const attempt=useRef<Attempt|null>(null);const verifiedScope=useRef('');const photosFor=useRef('');const locked=useRef(false);
+  const attempt=useRef<Attempt|null>(null);const verifiedScope=useRef('');const photosFor=useRef('');const cancelling=useRef(false);const locked=useRef(false);
   const[files,setFiles]=useState<File[]>([]);const[preparing,setPreparing]=useState(false);const[checkedAt,setCheckedAt]=useState(0);const[busy,setBusy]=useState(false);const[uncertain,setUncertain]=useState(false);const[notice,setNotice]=useState('');
   const clearPrivate=useCallback((cancelRead=false)=>{if(cancelRead){epoch.current++;read.current?.abort();setLoading(false);}authority.current++;canAct.current=false;setVerified(false);setNotice('');setFiles([]);setPreparing(false);attempt.current=null;verifiedScope.current='';setUncertain(false);setAccount('');setInbox(null);setDetail(null);},[]);
   const load=useCallback(async()=>{
@@ -111,8 +114,11 @@ export function TechnicianInbox({id}:{id?:string}){
       if(verifiedScope.current!==scope){authority.current++;attempt.current=null;setUncertain(false);setNotice('');setFiles([]);setPreparing(false);}
       if(id){setInbox(null);setDetail(next);// Unsaved before photos must never carry over into the after photos.
         if(photosFor.current!==next.job.state){photosFor.current=next.job.state;setFiles([]);setPreparing(false);}}else{setDetail(null);setInbox(next);}
-      verifiedScope.current=scope;setPhotoRevision(value=>value+1);setAccount(result.account);setCheckedAt(Date.now());canAct.current=true;setVerified(true);
-    }catch(caught){if(version!==epoch.current||controller.signal.aborted)return;setError(caught instanceof Error?caught.message:'Technician jobs could not be loaded.');if(caught instanceof JourneyApiError){setStatus(caught.status);if([401,403,404].includes(caught.status))clearPrivate();}else clearPrivate();}
+      cancelling.current=!!id&&next.cancel_together?.offer?.status==='open';verifiedScope.current=scope;setPhotoRevision(value=>value+1);setAccount(result.account);setCheckedAt(Date.now());canAct.current=true;setVerified(true);
+    }catch(caught){if(version!==epoch.current||controller.signal.aborted)return;
+      // A cancelled job can't be opened any more, so say why it's gone (D-028).
+      if(cancelling.current&&caught instanceof JourneyApiError&&caught.status===404){clearPrivate();setVerified(true);setNotice('This job is cancelled. Don’t do any more work on it. The customer gets a full refund.');return;}
+      setError(caught instanceof Error?caught.message:'Technician jobs could not be loaded.');if(caught instanceof JourneyApiError){setStatus(caught.status);if([401,403,404].includes(caught.status))clearPrivate();}else clearPrivate();}
     finally{if(version===epoch.current)setLoading(false);}
   },[id,clearPrivate]);
   const invalidate=useCallback(()=>{authority.current++;canAct.current=false;epoch.current++;read.current?.abort();},[]);
@@ -120,6 +126,8 @@ export function TechnicianInbox({id}:{id?:string}){
     window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);document.addEventListener('visibilitychange',visible);
     return()=>{invalidate();window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);document.removeEventListener('visibilitychange',visible);};
   },[load,invalidate]);
+  // The customer can answer, or ask to cancel, at any moment while the job is on (D-028).
+  useJobChanges({url:`/api/v1/technician/jobs/${id}`,account,watching:!!detail?.cancel_together&&(detail.job.state==='in_progress'||detail.cancel_together.offer?.status==='open'),signature:jobSignature(detail),busy:locked,onChanged:load});
   async function send(action?:'quote'|'decline'|'start'|'complete'|'upload',payload?:Record<string,unknown>){
     if(locked.current||!canAct.current||loading||preparing||!account||!id||detail?.job.id!==id)return;
     if(!attempt.current){
@@ -188,7 +196,8 @@ export function TechnicianInbox({id}:{id?:string}){
       </section>}
       {job.access==='selected'&&job.state==='scheduled'&&<section className="technician-panel"><h2>Start your confirmed work</h2><p>Start when you are ready to work at the confirmed appointment and the customer has paid. Skycar holds their payment until the job is finished. The customer will see the saved progress.</p>{job.appointment&&Date.parse(job.appointment.starts_at)<=checkedAt?<form key={`${account}:${id}:start`} onSubmit={event=>{event.preventDefault();void send('start',{});}}>{!detail?.arrival_photos?.length&&<p>Save your before photos first.</p>}<fieldset disabled={!detail?.arrival_photos?.length||busy||uncertain||loading||preparing}><label className="technician-check"><input type="checkbox" required/> I am ready to start this confirmed job.</label><button type="submit">Start work</button></fieldset></form>:<p>Work can start at the appointment time. Refresh jobs when it is due.</p>}</section>}
       {job.access==='selected'&&['in_progress','completed'].includes(job.state)&&!!detail?.arrival_photos?.length&&<section className="technician-panel"><h2>Before photos</h2><div className="technician-photos">{detail.arrival_photos.map(slot=><PrivatePhoto key={`${account}:${id}:arrival:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot} set="arrival"/>)}</div></section>}
-      {job.access==='selected'&&['scheduled','in_progress','completed'].includes(job.state)&&<ExtraWork key={`${account}:${id}:extra`} role="technician" id={job.id} account={account} revision={photoRevision} live={job.state==='in_progress'||(job.state==='scheduled'&&!!job.appointment&&Date.parse(job.appointment.starts_at)-3600000<=checkedAt)} onChanged={load}/>}
+      {job.access==='selected'&&['scheduled','in_progress','completed'].includes(job.state)&&<ExtraWork key={`${account}:${id}:extra`} role="technician" id={job.id} account={account} revision={photoRevision} live={job.state==='in_progress'||(job.state==='scheduled'&&!!job.appointment&&Date.parse(job.appointment.starts_at)-3600000<=checkedAt)} canCancel={detail?.cancel_together?.possible} onChanged={load}/>}
+      {detail?.cancel_together&&<CancelTogether role="technician" id={job.id} account={account} view={detail.cancel_together} state={job.state} onChanged={load}/>}
       {detail?.customer_answer&&<CustomerAnswer id={job.id} account={account} answer={detail.customer_answer} onChanged={load}/>}
       {job.access==='selected'&&['in_progress','completed'].includes(job.state)&&<section className="technician-panel">
         <h2>Completion evidence</h2>

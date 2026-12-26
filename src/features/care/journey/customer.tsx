@@ -8,7 +8,9 @@ import {JourneyPayment} from './payment';
 import {REFERRAL_OFFER} from '@/domain/care/credit.mjs';
 import {wholeDollars} from '@/features/referrals/dollars';
 import {PaymentProtection} from './payment-protection';
+import {CancelTogether} from './cancel-together';
 import {ExtraWork} from './extra-work';
+import {jobSignature,useJobChanges} from './use-job-changes';
 import {FinishJob} from './finish-job';
 import {WorkProblem} from './work-problem';
 import {TechnicianTrip} from './technician-trip';
@@ -35,7 +37,7 @@ function scheduleQuoteExpiry(expiresAt:number, onExpiry:(now:number)=>void){
  const timer=window.setTimeout(()=>onExpiry(Date.now()),delay);
  return ()=>window.clearTimeout(timer);
 }
-export function CustomerJourney({id,warranty=false,autoFinish=false,terms={},supportEmail=null}:{id:string;warranty?:boolean;autoFinish?:boolean;terms?:{repair?:ReactNode;cleaning?:ReactNode};supportEmail?:string|null}){
+export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefunds=false,terms={},supportEmail=null}:{id:string;warranty?:boolean;autoFinish?:boolean;agreedRefunds?:boolean;terms?:{repair?:ReactNode;cleaning?:ReactNode};supportEmail?:string|null}){
  const[data,setData]=useState<Journey|null>(null);const[account,setAccount]=useState('');const[loading,setLoading]=useState(true);
  const[error,setError]=useState('');const[busy,setBusy]=useState(false);const[uncertain,setUncertain]=useState(false);
  // Manifest slots may exist before every image has uploaded. Recovery resends the original set.
@@ -68,17 +70,8 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,terms={},sup
  },[id,clearPrivate,setPhotoRecovery]);
  const invalidate=useCallback(()=>{authority.current++;canAct.current=false;epoch.current++;read.current?.abort();},[]);
  useEffect(()=>{const refresh=()=>{void load();};const visible=()=>{if(document.visibilityState==='visible')refresh();};queueMicrotask(refresh);window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);document.addEventListener('visibilitychange',visible);return()=>{invalidate();window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);document.removeEventListener('visibilitychange',visible);};},[load,invalidate]);
- // Ask for the sign-off as soon as the technician is done, while they are still with the customer (D-020).
- const working=data?.state==='in_progress';
- useEffect(()=>{
-  if(!working||!account)return;
-  let over=false;
-  const timer=window.setInterval(()=>{
-   if(document.visibilityState!=='visible'||locked.current)return;
-   api(`/api/v1/care/journey/${id}`).then(result=>{if(!over&&!locked.current&&result.account===account&&result.data?.state!=='in_progress')void load();}).catch(()=>{/* asked again shortly */});
-  },15000);
-  return()=>{over=true;window.clearInterval(timer);};
- },[working,account,id,load]);
+ // The technician can finish (D-020) or ask to cancel (D-028) while they are with the customer.
+ useJobChanges({url:`/api/v1/care/journey/${id}`,account,watching:data?.state==='in_progress'||data?.cancel_together?.offer?.status==='open',signature:jobSignature(data),busy:locked,onChanged:load});
  const availableQuotes=data?.state==='quotes_ready'?data.quotes.filter(quote=>canSelectQuote(quote,quoteTime)):[];
  const nextExpiry=availableQuotes.reduce((first,quote)=>Math.min(first,Date.parse(quote.expires_at)),Infinity);
  const updateQuoteTime=useCallback((now:number)=>{
@@ -150,7 +143,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,terms={},sup
   </section>;
  // Paying is the next thing to do on a confirmed booking, so it comes right after the status.
  const payNow=data?.state==='scheduled'&&['not_requested','awaiting_payment'].includes(data.payment.status);
- const payment=data&&selected&&account&&!(data.staff_view&&['not_requested','awaiting_payment'].includes(data.payment.status))&&(data.state==='scheduled'||data.payment.status!=='not_requested')&&<JourneyPayment id={id} account={account} payment={data.payment} confirmed={everConfirmed} reported={reported} totalCents={selected.total_price_cents} credit={data.credit??null} friendCodes={data.friend_codes===true} giftVouchers={data.gift_vouchers===true} protection={<PaymentProtection warranty={warranty&&data.request.service==='repair'} autoFinish={autoFinish}/>} onChanged={load}/>;
+ const payment=data&&selected&&account&&!(data.staff_view&&['not_requested','awaiting_payment'].includes(data.payment.status))&&(data.state==='scheduled'||data.payment.status!=='not_requested')&&<JourneyPayment id={id} account={account} payment={data.payment} confirmed={everConfirmed} reported={reported} totalCents={selected.total_price_cents} credit={data.credit??null} friendCodes={data.friend_codes===true} giftVouchers={data.gift_vouchers===true} protection={<PaymentProtection warranty={warranty&&data.request.service==='repair'} autoFinish={autoFinish} agreedRefunds={agreedRefunds}/>} onChanged={load}/>;
  const hasContact=Boolean(data?.details.name&&data.details.phone);
  const suggestedPostcode=data?.kind==='account'&&!data.details.postcode?readCheckedPostcode(id):'';
  return <main className="journey-shell">
@@ -176,10 +169,11 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,terms={},sup
     {!!quoteGroups.others.length&&<details className="journey-quote-group"><summary>Further technicians ({quoteGroups.others.length})</summary><div className="journey-quote-grid">{quoteGroups.others.map(quoteCard)}</div></details>}
    </>:<div className="journey-quote-grid">{availableQuotes.map(quoteCard)}</div>}
    {availableQuotes.length>0&&data.quotes.some(q=>q.status==='issued'&&!canSelectQuote(q,quoteTime))&&<p role="status">An earlier quote has expired. You can choose a current quote or refresh for updates.</p>}
-   {chosen&&<form key={chosen.id} className="journey-panel journey-choice" onSubmit={e=>{e.preventDefault();if(!checkCurrentQuote(chosen,Date.now()))return;const form=new FormData(e.currentTarget);void send('select_quote',{quote_id:chosen.id,address:form.get('address')});}}><h3>{chosen.expert_name} · {money(chosen.total_price_cents)} total, all fees included</h3><p className="journey-booking-meta">Proposed time: {date(chosen.starts_at)} to {date(chosen.ends_at)}</p><p>{chosen.scope_summary}</p><label className="care-field">Service street address<input name="address" minLength={5} maxLength={250} required autoComplete="street-address" placeholder="Street address for this appointment" disabled={busy||uncertain}/></label><MobileService service={data.request.service}/><p className="care-help">{data.details.suburb} {data.details.postcode}. Your selected window is a request until operations confirms availability. No payment is taken here. You pay once your booking is confirmed, before the work starts.</p><details className="journey-protection-details"><summary>How you’re protected when you pay upfront</summary><PaymentProtection warranty={warranty&&data.request.service==='repair'} autoFinish={autoFinish}/></details>{!hasContact&&<p className="care-entry-warning" role="status">Add your name and phone under “Service details” below first, so your technician can reach you.</p>}<button className="care-entry-button" disabled={busy||uncertain||!hasContact} type="submit">Request this appointment</button><button className="journey-text-button" disabled={busy||uncertain} onClick={()=>setChosen(null)} type="button">Back to quotes</button></form>}</section>}
+   {chosen&&<form key={chosen.id} className="journey-panel journey-choice" onSubmit={e=>{e.preventDefault();if(!checkCurrentQuote(chosen,Date.now()))return;const form=new FormData(e.currentTarget);void send('select_quote',{quote_id:chosen.id,address:form.get('address')});}}><h3>{chosen.expert_name} · {money(chosen.total_price_cents)} total, all fees included</h3><p className="journey-booking-meta">Proposed time: {date(chosen.starts_at)} to {date(chosen.ends_at)}</p><p>{chosen.scope_summary}</p><label className="care-field">Service street address<input name="address" minLength={5} maxLength={250} required autoComplete="street-address" placeholder="Street address for this appointment" disabled={busy||uncertain}/></label><MobileService service={data.request.service}/><p className="care-help">{data.details.suburb} {data.details.postcode}. Your selected window is a request until operations confirms availability. No payment is taken here. You pay once your booking is confirmed, before the work starts.</p><details className="journey-protection-details"><summary>How you’re protected when you pay upfront</summary><PaymentProtection warranty={warranty&&data.request.service==='repair'} autoFinish={autoFinish} agreedRefunds={agreedRefunds}/></details>{!hasContact&&<p className="care-entry-warning" role="status">Add your name and phone under “Service details” below first, so your technician can reach you.</p>}<button className="care-entry-button" disabled={busy||uncertain||!hasContact} type="submit">Request this appointment</button><button className="journey-text-button" disabled={busy||uncertain} onClick={()=>setChosen(null)} type="button">Back to quotes</button></form>}</section>}
    {data.state==='scheduled'&&!refunded&&<MobileService service={data.request.service} booked/>}
    {!refunded&&<BookingWeather role="customer" forecast={data.weather} supportEmail={supportEmail}/>}
    {account&&['scheduled','in_progress','completed'].includes(data.state)&&<ExtraWork role="customer" id={id} account={account} revision={photoRevision} live={data.state!=='completed'&&data.payment.status==='held'} onChanged={load}/>}
+   {account&&data.cancel_together&&<CancelTogether role="customer" id={id} account={account} view={data.cancel_together} state={data.state} onChanged={load}/>}
    {selected&&<section className="journey-panel"><p className="eyebrow">YOUR SELECTED EXPERT</p><h2>{selected.expert_name}</h2><strong className="journey-price">{money(selected.total_price_cents)}</strong><p>{selected.scope_summary}</p><p>{data.details.address} {data.details.suburb} {data.details.postcode}</p>{(data.payment.status==='not_requested'||data.payment.status==='awaiting_payment')&&<p className="care-help">{data.state==='scheduled'?'Your booking is confirmed — pay above to secure it.':'No payment has been taken through Skycar.'}</p>}</section>}
    {selected?.expert_id&&<Link className="technician-profile-link" href={'/care/technicians/'+selected.expert_id+'/reviews'}>Verified reviews for {selected.expert_name}</Link>}
    {!payNow&&payment}

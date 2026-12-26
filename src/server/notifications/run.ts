@@ -64,22 +64,35 @@ export function alertStaff(kind: string, requestId: string, key: string) {
   });
 }
 
-// Tell the customer that their technician is waiting for an answer about extra work. One try: the technician is with
-// them, and the request is already on their booking page.
-export function emailExtraWork(db: ReturnType<typeof createSupabaseTrustedServerClient>, journeyId: string, extraWorkId: string) {
+type Db = ReturnType<typeof createSupabaseTrustedServerClient>;
+
+// Sent once, straight away, because the other person may be waiting. The same thing is already on their page.
+function emailNow(kind: string, journeyId: string, key: string, address: () => Promise<string | null | undefined>) {
   if (!emailNotificationsEnabled()) return;
   after(async () => {
     let outcome = 'failed';
     try {
-      const guest = await db.from('care_guest_requests').select('payload').eq('id', journeyId).maybeSingle();
-      let to = guest.data?.payload?.email;
-      if (!guest.data) {
-        const request = await db.from('care_requests').select('customer_id').eq('id', journeyId).single();
-        to = (await db.auth.admin.getUserById(request.data?.customer_id)).data.user?.email;
-      }
-      const message = renderJourneyEmail({ kind: 'extra_work', journeyId, service: '', startsAt: null, endsAt: null }, { baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '' });
-      ({ outcome } = await emailSender()({ to, ...message, idempotencyKey: `skycar-extra-work-${extraWorkId}` }));
+      const message = renderJourneyEmail({ kind, journeyId, service: '', startsAt: null, endsAt: null }, { baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '' });
+      ({ outcome } = await emailSender()({ to: await address(), ...message, idempotencyKey: key }));
     } catch { /* logged below */ }
-    if (outcome !== 'sent') console.warn(JSON.stringify({ event: 'extra_work_email_not_sent', journey_id: journeyId, outcome }));
+    if (outcome !== 'sent') console.warn(JSON.stringify({ event: `${kind}_email_not_sent`, journey_id: journeyId, outcome }));
+  });
+}
+
+export function emailCustomerNow(db: Db, kind: string, journeyId: string, itemId: string) {
+  emailNow(kind, journeyId, `skycar-${kind.replaceAll('_', '-')}-${itemId}`, async () => {
+    const guest = await db.from('care_guest_requests').select('payload').eq('id', journeyId).maybeSingle();
+    if (guest.data) return guest.data.payload?.email;
+    const request = await db.from('care_requests').select('customer_id').eq('id', journeyId).single();
+    return (await db.auth.admin.getUserById(request.data?.customer_id)).data.user?.email;
+  });
+}
+
+/** The technician doing the job. */
+export function emailTechnicianNow(db: Db, kind: string, journeyId: string, itemId: string) {
+  emailNow(kind, journeyId, `skycar-${kind.replaceAll('_', '-')}-${itemId}`, async () => {
+    const journey = await db.from('care_journeys').select('expert_id').eq('id', journeyId).single();
+    const account = await db.from('care_technician_accounts').select('user_id').eq('expert_id', journey.data?.expert_id).eq('active', true).single();
+    return (await db.auth.admin.getUserById(account.data?.user_id)).data.user?.email;
   });
 }
