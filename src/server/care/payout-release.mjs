@@ -9,6 +9,7 @@
 //   deps.prepare(journeyId)            -> row from care_payout_prepare (blocked reason or payout)
 //   deps.funding(payoutId)             -> {card_cents, refusals}: what the card paid, and sends that made no transfer
 //   deps.claim(payoutId)               -> {outcome: 'claimed'|'transferred'|'blocked'|'busy', claim_token, reconcile, may_send}
+//   deps.keepBack(payoutId, reconcile) -> cents kept for the technician's warranty reserve (D-025); always the same answer
 //   deps.findTransfer({payoutId, journeyId}) -> the Stripe Transfer already made for this payout, or null
 //   deps.retrievePaymentIntent(id)     -> Stripe PaymentIntent
 //   deps.createTransfer(input)         -> Stripe Transfer (the same idempotency key until a send certainly made none)
@@ -45,6 +46,10 @@ export async function releasePayout(deps, journeyId) {
   }
   // From here no transfer exists for this payout.
   if (!claim.may_send) return record(null, 'not_sent');
+  let kept;
+  try { kept = await deps.keepBack(row.payout_id, claim.reconcile === true); }
+  catch { return record(null, 'not_sent'); }
+  if (!Number.isSafeInteger(kept) || kept < 0 || kept >= row.amount_cents) return record(null, 'not_sent');
   let charge;
   if (fromCharge) {
     let intent;
@@ -56,7 +61,7 @@ export async function releasePayout(deps, journeyId) {
   let transfer;
   try {
     transfer = await deps.createTransfer({
-      payoutId: row.payout_id, journeyId, amountCents: row.amount_cents, destination: row.stripe_account_id, sourceCharge: charge, refusals: funding.refusals,
+      payoutId: row.payout_id, journeyId, amountCents: row.amount_cents - kept, destination: row.stripe_account_id, sourceCharge: charge, refusals: funding.refusals,
     });
   } catch (error) {
     return record(null, deps.isDefinitiveFailure(error) ? 'not_sent' : 'unknown');

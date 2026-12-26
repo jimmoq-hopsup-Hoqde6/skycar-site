@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, JourneyApiError } from "@/features/care/journey/types";
 import { TechnicianNav } from "./nav";
+import { Reserve } from "./reserve";
 import "./inbox.css";
 
 type Status = { state: "not_started" } | { state: "in_progress" | "ready"; gst_registered: boolean };
@@ -58,5 +59,6 @@ export function TechnicianPayouts() {
         </fieldset>
       </form>}
     </section>
+    <Reserve />
   </main>;
 }

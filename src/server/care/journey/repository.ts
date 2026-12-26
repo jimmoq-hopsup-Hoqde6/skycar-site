@@ -102,7 +102,7 @@ function paymentSummary(rows:unknown){const p=Array.isArray(rows)?rows[0]:null;
  if(p&&p.status==='refunding')return {status:'refunding' as const,amount_cents:(Number.isInteger(p.refund_requested_cents)?p.refund_requested_cents:p.amount_cents) as number,source:(p.refund_source==='stripe_dashboard'?'stripe_dashboard':'skycar') as 'skycar'|'stripe_dashboard'};
  return p&&(p.status==='awaiting_payment'||p.status==='held')?{status:p.status as 'awaiting_payment'|'held',amount_cents:p.amount_cents as number,held_at:(p.held_at??null) as string|null,...partial}:{status:'not_requested' as const};}
 // D-013: technician payout, shown to Skycar operations only.
-function payoutRow(rows:unknown){const p=Array.isArray(rows)?rows[0]:null;return p&&(p.status==='pending'||p.status==='sending'||p.status==='transferred')?{status:p.status as 'pending'|'sending'|'transferred',amount_cents:p.amount_cents as number,gst_cents:p.gst_cents as number,attempts:p.attempts as number,transferred_at:(p.transferred_at??null) as string|null}:{status:'none' as const};}
+function payoutRow(rows:unknown,kept:unknown){const p=Array.isArray(rows)?rows[0]:null;return p&&(p.status==='pending'||p.status==='sending'||p.status==='transferred')?{status:p.status as 'pending'|'sending'|'transferred',amount_cents:p.amount_cents as number,gst_cents:p.gst_cents as number,attempts:p.attempts as number,transferred_at:(p.transferred_at??null) as string|null,reserve_cents:(kept as {amount_cents:number}|null)?.amount_cents??0}:{status:'none' as const};}
 // The database accepts reports for as long as either promise could last; the warranty only counts once it is offered.
 async function aftercareDates(db:JourneyAccess['db'],id:string){
  const {data,error}=await db.rpc('care_aftercare',{p_journey:id});
@@ -117,6 +117,7 @@ export async function journeySnapshot(access:JourneyAccess) {
   access.db.rpc('care_payment_summary',{p_journey:access.id}),
   access.admin?access.db.rpc('care_payout_summary',{p_journey:access.id}):Promise.resolve({data:null,error:null}),
   access.db.rpc('care_credit_summary',{p_journey:access.id}),
+  access.admin?access.db.from('care_reserve_holds').select('amount_cents').eq('journey_id',access.id).not('payout_id','is',null).maybeSingle():Promise.resolve({data:null,error:null}),
  ]);
  if(results.slice(0,3).some(r=>r.error))throw new JourneyError('UNAVAILABLE');
  const j=results[0].data; const quotes=results[1].data || [];const now=Date.now();
@@ -181,7 +182,7 @@ export async function journeySnapshot(access:JourneyAccess) {
   ...(!results[5].error&&results[5].data?{credit:results[5].data}:{}),...(access.admin?{staff_view:true}:{}),friend_codes:referralsOn(),gift_vouchers:featureEnabled('VOUCHERS'),...(invoices.length?{invoices}:{}),
   // The invoice comes with the sign-off (D-023).
   ...(invoicesOn()&&j?.completion_review_state==='awaiting_review'&&!invoices.length&&results[3].data?.status==='held'&&!results[3].data.partial_refunded_cents?{invoice_next:true}:{}),
-  ...(access.admin?{payout:results[4].error?{status:'unavailable' as const}:payoutRow(results[4].data)}:{})};
+  ...(access.admin?{payout:results[4].error||results[6].error?{status:'unavailable' as const}:payoutRow(results[4].data,results[6].data)}:{})};
 }
 export async function journeyCommand(access:JourneyAccess,action:string,key:string,payload:unknown) {
  if(['confirm_completion','report_completion_issue'].includes(action)){

@@ -523,3 +523,15 @@ Status: Marcel's decision ("the customer price will be decided based on the dama
   price comes from the panel and damage type the customer selected, as before.
 - The estimate waits up to 20 seconds for photo checks that are still running, then goes ahead without them.
 - A technician still confirms the price (D-021 is unchanged).
+
+## D-025 — The technician's warranty reserve
+Date: 2026-12-26
+Status: Marcel's decision: **10% of each payout, up to $1,000 for each technician**, and Skycar stands behind the warranty (D-017).
+The details are defaults Marcel can change. Off until `TECHNICIAN_RESERVE` is set, and `practice` covers only Stripe test
+payouts. Real payouts need Marcel's yes, and a lawyer and accountant first ([details](TECHNICIAN_RESERVE.md)).
+
+- It pays for redoing work when the technician who did it can't or won't. They always get the first chance, at no charge.
+- It counts the whole payout, including any GST, for jobs and extra work. When some is used, later payouts top it up.
+- **Nothing is kept from a technician who hasn't agreed.** They agree on their Payouts page, and until then are paid in full.
+- What is left goes back once they have no open jobs or problems, and the guarantee and warranty on their last job have ended.
+- Staff pay money out themselves and record it. The app never sends reserve money by itself.
