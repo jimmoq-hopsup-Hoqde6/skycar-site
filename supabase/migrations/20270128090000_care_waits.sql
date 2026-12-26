@@ -98,6 +98,16 @@ create trigger care_start_quote_wait after update of status on public.care_job_d
   for each row when (new.status in ('first', 'sent', 'short') and old.status is distinct from new.status)
   execute function public.care_start_quote_wait();
 
+-- Cleaning prices can be ready at once (20270121090000). That customer isn't told to wait for a quote.
+create function public.care_prices_end_quote_wait() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.care_journey_notifications n where n.journey_id = new.journey_id and n.kind = 'request_sent' and n.status = 'pending';
+  return null;
+end $$;
+create trigger care_prices_end_quote_wait after insert on public.care_journey_events
+  for each row when (new.type = 'prices_ready') execute function public.care_prices_end_quote_wait();
+
 create function public.care_start_booking_wait() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -168,7 +178,7 @@ begin
   return true;
 end $$;
 
-revoke all on function public.care_saved_technician_time(), public.care_start_quote_wait(), public.care_start_booking_wait()
+revoke all on function public.care_saved_technician_time(), public.care_start_quote_wait(), public.care_start_booking_wait(), public.care_prices_end_quote_wait()
   from public, anon, authenticated, service_role;
 revoke all on function public.care_daytime_add(timestamptz, integer), public.care_quote_reminders(integer),
   public.care_overdue_waits(integer), public.care_wait_chased(uuid, text, timestamptz) from public, anon, authenticated;

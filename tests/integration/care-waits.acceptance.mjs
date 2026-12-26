@@ -20,7 +20,7 @@ export function verifyCareWaits({ sql, quote }) {
 
   for (const role of ['anon', 'authenticated']) {
     assert.equal(sql(`select has_table_privilege('${role}','public.care_waits','select')`), 'f');
-    for (const fn of ['care_daytime_add(timestamptz,integer)', 'care_quote_reminders(integer)', 'care_overdue_waits(integer)', 'care_wait_chased(uuid,text,timestamptz)', 'care_start_quote_wait()', 'care_start_booking_wait()', 'care_saved_technician_time()'])
+    for (const fn of ['care_daytime_add(timestamptz,integer)', 'care_quote_reminders(integer)', 'care_overdue_waits(integer)', 'care_wait_chased(uuid,text,timestamptz)', 'care_start_quote_wait()', 'care_start_booking_wait()', 'care_prices_end_quote_wait()', 'care_saved_technician_time()'])
       assert.equal(sql(`select has_function_privilege('${role}','public.${fn}','execute')`), 'f', `${role} ${fn}`);
   }
   assert.equal(sql("select has_table_privilege('service_role','public.care_waits','update')||','||relrowsecurity from pg_class where oid='public.care_waits'::regclass"), 'false,true');
