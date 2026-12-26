@@ -11,6 +11,9 @@ const request = (body, headers = {}) => new Request('https://skycar.test/api/v1/
 });
 const claims = (method, age = 60) => ({ data: { claims: { sub: userId, amr: [{ method, timestamp: now / 1000 - age }] } }, error: null });
 
+const madeLink = (user = {}) => ({ data: { properties: { hashed_token: token }, user: { id: userId, ...user } }, error: null });
+const confirmed = { email_confirmed_at: '2026-01-01T00:00:00Z' };
+
 function setup(auth = {}, enabled = true) {
   const calls = [];
   const logs = [];
@@ -18,55 +21,71 @@ function setup(auth = {}, enabled = true) {
   const session = { data: { user: { id: userId }, session: { user: { id: userId } } }, error: null };
   const client = {
     auth: {
-      signUp: stub('signUp', { data: { user: { id: userId }, session: null }, error: null }),
-      resetPasswordForEmail: stub('resetPasswordForEmail', { data: {}, error: null }),
       verifyOtp: stub('verifyOtp', session), exchangeCodeForSession: stub('exchangeCodeForSession', session),
       getClaims: stub('getClaims', claims('otp')), updateUser: stub('updateUser', { data: { user: { id: userId } }, error: null }),
       getUser: stub('getUser', { data: { user: { id: userId } }, error: null }), signOut: stub('signOut', { error: null }),
     },
     from: () => ({ select: () => ({ eq: async () => ({ data: [{ user_id: userId, role: 'technician' }], error: null }) }) }),
   };
-  const handlers = createAccountHandlers({ connect: async () => client, enabled: () => enabled },
-    { now: () => now, logger: { info: line => logs.push(line), error: line => logs.push(line) } });
-  return { calls, logs, handlers };
+  const background = [];
+  const handlers = createAccountHandlers({
+    connect: async () => client, enabled: () => enabled, take: stub('take', 'ok'),
+    links: () => ({ generateLink: stub('generateLink', madeLink()) }),
+    sendEmail: stub('sendEmail', true), later: task => { background.push(task); },
+  }, { now: () => now, logger: { info: line => logs.push(line), error: line => logs.push(line) } });
+  const settle = async () => { for (const task of background.splice(0)) await task(); };
+  const emails = () => calls.filter(([name]) => name === 'sendEmail').map(([, message]) => message);
+  return { calls, logs, handlers, settle, emails };
 }
 const read = async response => ({ status: response.status, ...(await response.json()) });
 
-test('sign-up emails a link on Skycar’s own address and never uses a password the visitor chose', async () => {
-  const { calls, logs, handlers } = setup();
-  const body = await read(await handlers.signUp(request({ email: ' New@Example.Test ', next: '/technician/apply' })));
+test('sign-up emails a link on Skycar’s own address and never takes a password from the visitor', async () => {
+  const { calls, logs, handlers, emails } = setup();
+  const body = await read(await handlers.signUp(request({ email: ' New@Example.Test ', next: '/technician/apply' }, { 'x-vercel-forwarded-for': '203.0.113.9, 10.0.0.1' })));
   assert.deepEqual(body.data, { emailSent: true });
-  const [, input] = calls[0];
-  assert.equal(input.email, 'new@example.test');
-  assert.ok(input.password.length >= 40);
-  assert.equal(input.options.emailRedirectTo, 'https://skycar.test/auth/confirm?flow=signup&next=%2Ftechnician%2Fapply');
-  assert.doesNotMatch(logs.join(), /example\.test/);
-  await handlers.signUp(request({ email: 'new@example.test' }));
-  assert.notEqual(calls[1][1].password, input.password);
+  assert.deepEqual(calls.slice(0, 2), [['take', 'new@example.test', '203.0.113.9'], ['generateLink', { type: 'magiclink', email: 'new@example.test' }]]);
+  assert.deepEqual(emails(), [{ kind: 'signup', to: 'new@example.test', link: `https://skycar.test/auth/confirm?flow=signup&next=%2Ftechnician%2Fapply&token_hash=${token}` }]);
+  assert.doesNotMatch(logs.join(), /example\.test|pkce_/);
   assert.equal((await handlers.signUp(request({ email: 'new@example.test', password: 'chosen-by-visitor' }))).status, 400);
 });
 
-test('sign-up and reset give the same reply whether or not the email has an account', async () => {
-  const existing = setup({ signUp: { data: { user: null, session: null }, error: { code: 'user_already_exists', status: 422 } },
-    resetPasswordForEmail: { error: { code: 'over_email_send_rate_limit', status: 429 } } });
+test('only the email says whether an address already has an account', async () => {
   const fresh = setup();
-  for (const action of ['signUp', 'requestReset']) {
-    const [a, b] = await Promise.all([existing, fresh].map(async item => read(await item.handlers[action](request({ email: 'a@example.test' })))));
-    assert.deepEqual([a.status, a.data], [b.status, b.data]);
+  const existing = setup({ generateLink: madeLink(confirmed) });
+  const [a, b] = await Promise.all([existing, fresh].map(async item => read(await item.handlers.signUp(request({ email: 'a@example.test' })))));
+  assert.deepEqual([a.status, a.data], [b.status, b.data]);
+  assert.equal(existing.emails()[0].kind, 'existing');
+  assert.match(existing.emails()[0].link, /flow=recovery/);
+
+  const missing = setup({ generateLink: { data: {}, error: { code: 'user_not_found', status: 404 } } });
+  const known = setup({ generateLink: madeLink(confirmed) });
+  const [c, d] = await Promise.all([missing, known].map(async item => read(await item.handlers.requestReset(request({ email: 'a@example.test' })))));
+  assert.deepEqual([c.status, c.data], [d.status, d.data]);
+  // Nobody is looked up until the answer has gone, so its speed shows nothing either.
+  assert.deepEqual([missing.calls.length, known.calls.length], [1, 1]);
+  await missing.settle(); await known.settle();
+  assert.deepEqual(missing.emails(), []); assert.deepEqual(missing.logs.filter(line => /not_sent/.test(line)), []);
+  assert.deepEqual(known.emails(), [{ kind: 'recovery', to: 'a@example.test', link: `https://skycar.test/auth/confirm?flow=recovery&token_hash=${token}` }]);
+});
+
+test('an undelivered sign-up email is never reported as sent, and a lost reset email is logged', async () => {
+  for (const auth of [{ sendEmail: false }, { sendEmail: () => { throw new Error('no key'); } }, { generateLink: { data: {}, error: { status: 500 } } }]) {
+    const signup = setup(auth);
+    assert.equal((await read(await signup.handlers.signUp(request({ email: 'a@example.test' })))).error.code, 'AUTH_UNAVAILABLE');
   }
+  const reset = setup({ generateLink: { data: {}, error: { status: 500 } } });
+  await reset.handlers.requestReset(request({ email: 'a@example.test' })); await reset.settle();
+  assert.match(reset.logs.join(), /account_email_not_sent/);
+  assert.doesNotMatch(reset.logs.join(), /example\.test/);
 });
 
-test('sign-up refuses and signs out when Supabase skips email confirmation', async () => {
-  const { calls, handlers } = setup({ signUp: { data: { user: { id: userId }, session: { user: { id: userId } } }, error: null } });
-  assert.equal((await read(await handlers.signUp(request({ email: 'a@example.test' })))).error.code, 'AUTH_UNAVAILABLE');
-  assert.deepEqual(calls.at(-1), ['signOut', { scope: 'local' }]);
-});
-
-test('undeliverable email and rate limits are reported, never as success', async () => {
-  for (const [error, status] of [[{ code: 'email_address_not_authorized', status: 400 }, 503], [{ code: 'over_request_rate_limit', status: 429 }, 429]]) {
+test('past a limit, or when the count fails, no account is made and no email is sent', async () => {
+  for (const [take, status] of [['recipient_reached', 429], ['visitor_reached', 429], ['total_reached', 503], [() => { throw new Error('down'); }, 503]]) {
     for (const action of ['signUp', 'requestReset']) {
-      const { handlers } = setup({ signUp: { data: {}, error }, resetPasswordForEmail: { error } });
+      const { calls, handlers, settle } = setup({ take });
       assert.equal((await handlers[action](request({ email: 'a@example.test' }))).status, status);
+      await settle();
+      assert.deepEqual(calls.map(([name]) => name), ['take']);
     }
   }
 });

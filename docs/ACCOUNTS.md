@@ -18,35 +18,28 @@ their account for Skycar staff to approve. Everything here stays hidden until `F
   transaction. An account with customer bookings can't become a technician account, because a
   technician can't confirm completed work as a customer.
 
+## The emails
+
+Skycar sends these two emails itself through Resend, like every other Skycar email. Supabase only makes the one-time
+link (`auth.admin.generateLink`), so its email sender, templates, Site URL and redirect URLs are **not used**.
+The wording is in `src/server/auth/account-email.mjs`.
+
+- Signing up with an email that already has an account sends "You already have a Skycar account" with a link to
+  choose a new password. The page says the same thing either way.
+- Limits for any 24 hours (`ACCOUNT_EMAIL_LIMITS`): 5 emails to one address, 20 from one visitor, 60 altogether.
+  Past them nothing is sent, and the log says `account_email_limit`. Raise the total with the Resend plan.
+- An email that couldn't be sent is logged as `account_email_not_sent`, without the address.
+
 ## Turning it on (per environment, in this order)
 
-1. Run migration `20261224090000_care_technician_applications.sql`.
-2. In Supabase → Authentication:
-   - **Email provider:** keep "Confirm email" on. If it is off, Skycar refuses sign-ups.
-   - **SMTP:** add a custom sender. Supabase's built-in one only emails the project's own team.
-   - **Minimum password length:** 10.
-   - **URL configuration:** Site URL = the app's address; add `<app address>/auth/confirm**` as a redirect URL.
-   - **Email templates:** use the two links below. The default links only work in the browser that
-     asked for them, which fails when someone signs up on a computer and reads email on a phone.
-3. Set `FEATURE_ACCOUNTS=true` and redeploy.
-4. Create an account, reset its password and submit one technician application as a check.
-
-Confirm sign up:
-
-```html
-<h2>Welcome to Skycar</h2>
-<p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}">Confirm your email and choose a password</a></p>
-```
-
-Reset password:
-
-```html
-<h2>Reset your Skycar password</h2>
-<p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}">Choose a new password</a></p>
-<p>If you didn't ask for this, you can ignore this email.</p>
-```
+1. Run migrations `20261224090000_care_technician_applications.sql` and `20270130090000_account_email_limits.sql`.
+2. Verify `skycar.au` in Resend, create an API key with "Sending access" only, and save it in the hosting settings as
+   `RESEND_API_KEY`. `NOTIFICATIONS_EMAIL` can stay off: it only switches the booking emails.
+3. In Supabase → Authentication, leave "Confirm email" on (the default) and set the minimum password length to 10.
+4. Set `FEATURE_ACCOUNTS=true` and redeploy.
+5. Create an account, reset its password and submit one technician application as a check.
 
 ## Not included
 
 - Applicants are not emailed the decision; they see it at `/technician/apply`.
-- No CAPTCHA. Supabase's own rate limits apply. Add one before advertising sign-up widely.
+- No CAPTCHA. Only the limits above apply. Add one before advertising sign-up widely.

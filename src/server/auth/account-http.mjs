@@ -1,7 +1,6 @@
 // Self-service accounts: sign-up, password reset, emailed links and choosing a password.
 // Sign-up asks for an email only. The password is chosen after the emailed link proves who owns the
 // address, so nobody can pre-register someone else's email with a password they know.
-import { randomBytes } from 'node:crypto';
 import { API_ROUTE_TEMPLATES, apiResult, withApiBoundary } from '../http/api-boundary.mjs';
 import { defaultWorkspace, fault, normalizedEmail, readJson, safeReturnPath, strictObject } from './http.mjs';
 
@@ -21,10 +20,11 @@ function emailInput(value, keys) {
 }
 
 // readJson has already required the Origin header to equal Skycar's own public origin.
-function emailLink(request, flow, next) {
+function emailLink(request, flow, next, token) {
   const url = new URL('/auth/confirm', request.headers.get('origin'));
   url.searchParams.set('flow', flow);
   if (next) url.searchParams.set('next', next);
+  url.searchParams.set('token_hash', token);
   return url.href;
 }
 
@@ -45,29 +45,39 @@ function recentlyProvedEmail(claims, nowSeconds) {
 
 export function createAccountHandlers(dependencies, boundaryOptions = {}) {
   const now = boundaryOptions.now ?? Date.now;
+  const logger = boundaryOptions.logger ?? console;
   const requireOpen = () => {
     if (!dependencies.enabled()) fault('ACCOUNTS_CLOSED', 403, 'Skycar accounts aren’t open for self-service yet.');
   };
+  // Counted before looking anyone up, so the answer is the same with or without an account.
+  async function requireAllowance(request, email) {
+    // Vercel owns this header, so a visitor can't choose it.
+    const address = request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim() || 'unknown';
+    let taken;
+    try { taken = await dependencies.take(email, address); } catch { unavailable(); }
+    if (taken === 'ok') return;
+    logger.error(JSON.stringify({ event: 'account_email_limit', limit: taken }));
+    if (taken === 'total_reached') unavailable();
+    fault('RATE_LIMITED', 429, 'We’ve already sent several emails. Check your inbox and spam folder, or try again tomorrow.');
+  }
 
   return {
     signUp(request) {
       return withApiBoundary(request, API_ROUTE_TEMPLATES.authSignUp, async () => {
         const { email, next } = emailInput(await readJson(request, INVALID), ['email', 'next']);
         requireOpen();
-        const client = await dependencies.connect();
-        const { data, error } = await client.auth.signUp({
-          email,
-          password: `${randomBytes(32).toString('base64url')}aA1!`, // Never shown; replaced after confirmation.
-          options: { emailRedirectTo: emailLink(request, 'signup', next) },
-        });
-        if (error?.status === 429) fault('RATE_LIMITED', 429, 'Too many attempts. Please wait a few minutes and try again.');
-        // An existing account gets the same reply as a new one, so this can't be used to look people up.
-        if (error && !['user_already_exists', 'email_exists'].includes(error.code)) unavailable();
-        if (data?.session) {
-          // Supabase is not asking for email confirmation. Refuse rather than hand over an unproved address.
-          await client.auth.signOut({ scope: 'local' });
-          unavailable();
-        }
+        await requireAllowance(request, email);
+        // One call for everyone: Supabase creates the account if there is none, with a random password that is
+        // replaced after the link. The page's answer is the same either way; only the email says which it was.
+        let sent = false;
+        try {
+          const { data, error } = await dependencies.links().generateLink({ type: 'magiclink', email });
+          if (error || !data?.properties?.hashed_token) throw new Error('no link');
+          const existing = Boolean(data.user?.email_confirmed_at);
+          const link = emailLink(request, existing ? 'recovery' : 'signup', next, data.properties.hashed_token);
+          sent = await dependencies.sendEmail({ kind: existing ? 'existing' : 'signup', to: email, link });
+        } catch { logger.error(JSON.stringify({ event: 'account_email_not_sent', kind: 'signup', reason: 'LINK_UNAVAILABLE' })); }
+        if (!sent) unavailable();
         return apiResult({ emailSent: true }, privateHeaders);
       }, boundaryOptions);
     },
@@ -76,13 +86,16 @@ export function createAccountHandlers(dependencies, boundaryOptions = {}) {
       return withApiBoundary(request, API_ROUTE_TEMPLATES.authPasswordReset, async () => {
         const { email, next } = emailInput(await readJson(request, INVALID), ['email', 'next']);
         requireOpen();
-        const client = await dependencies.connect();
-        const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: emailLink(request, 'recovery', next) });
-        // The per-address limit applies only to real accounts, so it must look like success.
-        if (error && error.code !== 'over_email_send_rate_limit') {
-          if (error.status === 429) fault('RATE_LIMITED', 429, 'Too many attempts. Please wait a few minutes and try again.');
-          unavailable();
-        }
+        await requireAllowance(request, email);
+        // Done after the reply: only real accounts get an email, and neither the answer nor its speed may show that.
+        dependencies.later(async () => {
+          try {
+            const { data, error } = await dependencies.links().generateLink({ type: 'recovery', email });
+            if (error?.code === 'user_not_found') return;
+            if (error || !data?.properties?.hashed_token) throw new Error('no link');
+            await dependencies.sendEmail({ kind: 'recovery', to: email, link: emailLink(request, 'recovery', next, data.properties.hashed_token) });
+          } catch { logger.error(JSON.stringify({ event: 'account_email_not_sent', kind: 'recovery', reason: 'LINK_UNAVAILABLE' })); }
+        });
         return apiResult({ emailSent: true }, privateHeaders);
       }, boundaryOptions);
     },
