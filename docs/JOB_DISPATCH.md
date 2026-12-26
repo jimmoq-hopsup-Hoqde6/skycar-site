@@ -8,6 +8,7 @@ invite them one at a time, but still can.
 A technician is asked only if all of these are true:
 
 - they do that service, in that postcode
+- the job is within [the distance they travel](#how-far-they-travel)
 - they have confirmed the kinds of job they can do, and this job is one of them
 - their insurance is current and their login is linked and active
 - they have published open hours in the next two weeks that they haven't [blocked](TECHNICIAN_CALENDAR.md)
@@ -32,6 +33,20 @@ One technician does the whole job, so they need every kind it calls for. This us
 selected on the quote screen. A repair request without any goes to every repair technician in the area. Staff can
 still invite anyone by hand.
 
+### How far they travel
+
+On their job inbox, technicians enter the postcode they start from and how far they go (25 km is suggested, 5 to 100 km
+is allowed). They can change it at any time; jobs they already have stay with them. Until they choose, every postcode staff
+approved counts. The distance only narrows those postcodes, so a new area still needs staff.
+
+- There is **no travel fee**. Distance only decides who is asked.
+- Distances are straight lines between the middles of two postcodes, each placed to about 1 km. The drive is longer.
+- Technicians see the distance on each job. Customers see it on each quote ("About 12 km away"), never the postcode.
+- Staff can still invite a technician who is further away.
+
+The postcode locations are the same as the [weather's](WEATHER.md). When the service area grows, add the new postcodes to
+`care_postcode_points` too. A postcode without a location is matched without a distance.
+
 ## What the customer sees
 
 Cleaning prices set in advance appear as quotes straight away: see [CLEANING_PRICES.md](CLEANING_PRICES.md).
@@ -55,7 +70,8 @@ sent a job.
 
 ## Running it
 
-Applied by `20261224100000_care_job_dispatch.sql`. Requests made before it are never sent out. Existing
+Applied by `20261224100000_care_job_dispatch.sql`; distance by `20270124090000_care_technician_distance.sql`, which must run
+before the website that uses it. Requests made before it are never sent out. Existing
 technicians must confirm their kinds of job once before they are sent anything.
 
 Waiting jobs are tried again whenever another job is sent, declined or updated, and every ten minutes by the

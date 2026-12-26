@@ -29,6 +29,7 @@ import {readCustomerCompletionReviewResult} from '@/domain/care/completion-revie
 import '../request-form.css';
 import '../guest-request-form.css';
 import './journey.css';
+import { SkycarHome } from '@/components/skycar-logo';
 type Attempt={key:string;account:string;action?:string;body?:string;photos?:File[]};
 function canSelectQuote(quote:Quote, now:number){
  return quote.status==='issued' && Date.parse(quote.expires_at)>now;
@@ -123,7 +124,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  const quoteGroups=groupQuotes(availableQuotes);
  const quoteCard=(q:Quote)=>data&&<article className="journey-quote journey-booking-card" key={q.expert_id??q.id} aria-label={`Quote from ${q.expert_name}`}>
     <div className="technician-quote-header"><p className="eyebrow">{q.from_price_list?'READY TO BOOK':'YOUR QUOTE'} · {q.expert_name}</p>
-     {q.technician&&<TechnicianProfileFacts profile={q.technician}/>}
+     {q.technician&&<TechnicianProfileFacts profile={q.technician} km={q.distance_km}/>}
      {q.expert_id&&<Link className="technician-profile-link" href={'/care/technicians/'+q.expert_id+'/reviews'} aria-label={`Profile and reviews for ${q.expert_name}`}>Profile and reviews</Link>}
     </div>
     <h3 className="journey-booking-title">{data.request.description}</h3>
@@ -152,7 +153,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  const hasContact=Boolean(data?.details.name&&data.details.phone);
  const suggestedPostcode=data?.kind==='account'&&!data.details.postcode?readCheckedPostcode(id):'';
  return <main className="journey-shell">
-  <nav className="journey-nav"><Link className="care-entry-wordmark" href="/">skycar<span>●</span></Link><Link href="/garage/jobs">My Jobs ↗</Link></nav>
+  <nav className="journey-nav"><SkycarHome/><Link href="/garage/jobs">My Jobs ↗</Link></nav>
   <header className="journey-header"><p className="eyebrow">YOUR CAR CARE, CONNECTED</p><h1>{visible?data.request.vehicle:'Your service journey'}</h1><p>Photos, expert quotes and every confirmed update. Together.</p></header>
   <div className="journey-toolbar"><span>{loading?'Checking your request…':visible?'Latest recorded status':'Request unavailable'}</span><button type="button" disabled={loading||busy} onClick={()=>void load()}>Refresh</button></div>
   {error&&<div className="care-entry-warning" role="alert"><p>{error}</p>{!visible&&<Link href={`/auth/sign-in?next=${encodeURIComponent(`/care/journey/${id}`)}`}>Sign in for a Garage request</Link>}</div>}

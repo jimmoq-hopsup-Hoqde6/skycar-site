@@ -1,4 +1,5 @@
 // Draws an invoice as an A4 PDF using the fonts every PDF reader has, so it needs no library.
+import { INLINE, MARK_PATH, WORD_PATH } from '../../domain/brand/logo.mjs';
 import { invoiceView } from '../../domain/care/invoice.mjs';
 
 // Helvetica letter widths for characters 32 to 126, in thousandths of the font size (Adobe's published metrics).
@@ -41,6 +42,33 @@ function wrap(text, size, limit) {
   return lines;
 }
 
+// Turns one logo outline into PDF drawing commands. The logo only uses straight lines and simple (quadratic) curves.
+function outline(path) {
+  let x = 0, y = 0, startX = 0, startY = 0;
+  const out = [], n = value => value.toFixed(3);
+  for (const [, letter, rest] of path.matchAll(/([MLHVQZ])([^MLHVQZ]*)/g)) {
+    const v = (rest.match(/-?\d*\.?\d+/g) ?? []).map(Number), step = { M: 2, L: 2, H: 1, V: 1, Q: 4, Z: 0 }[letter];
+    if (letter === 'Z') { out.push('h'); x = startX; y = startY; continue; }
+    for (let i = 0; i < v.length; i += step) {
+      if (letter === 'Q') {
+        const [cx, cy, ex, ey] = v.slice(i, i + 4);
+        out.push(`${[x + 2 * (cx - x) / 3, y + 2 * (cy - y) / 3, ex + 2 * (cx - ex) / 3, ey + 2 * (cy - ey) / 3, ex, ey].map(n).join(' ')} c`);
+        x = ex; y = ey; continue;
+      }
+      if (letter === 'H') x = v[i]; else if (letter === 'V') y = v[i]; else { x = v[i]; y = v[i + 1]; }
+      const move = letter === 'M' && i === 0;
+      if (move) { startX = x; startY = y; }
+      out.push(`${n(x)} ${n(y)} ${move ? 'm' : 'l'}`);
+    }
+  }
+  return out.join('\n');
+}
+/** The logo in black with its top left corner at x, y. PDF pages count upwards, so the outlines are flipped. */
+const logo = (x, y, width) => {
+  const scale = width / INLINE.width;
+  return `q 0.04 g ${scale.toFixed(4)} 0 0 ${(-scale).toFixed(4)} ${x} ${y.toFixed(2)} cm\nq ${INLINE.markScale} 0 0 ${INLINE.markScale} 0 ${INLINE.markY} cm\n${outline(MARK_PATH)}\nf Q\nq 1 0 0 1 ${INLINE.wordX} ${INLINE.wordY} cm\n${outline(WORD_PATH)}\nf Q Q`;
+};
+
 const LEFT = 56, RIGHT = 539, TOP = 780, BOTTOM = 64;
 
 export function invoicePdf(invoice) {
@@ -51,7 +79,7 @@ export function invoicePdf(invoice) {
   const rule = () => pages.at(-1).push(`0.8 G 0.7 w ${LEFT} ${y.toFixed(2)} m ${RIGHT} ${y.toFixed(2)} l S`);
   const down = (space, needed = 0) => { y -= space; if (y - needed < BOTTOM) { pages.push([]); y = TOP; } };
 
-  text(LEFT, 'skycar', { size: 24, bold: true });
+  pages[0].push(logo(LEFT, y + 18, 150));
   text(RIGHT, view.title, { size: 20, right: true });
   down(34); text(LEFT, view.seller.name, { bold: true });
   down(15); text(LEFT, `ABN ${view.seller.abn}`);

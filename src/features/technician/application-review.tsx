@@ -7,6 +7,7 @@ import { MembershipReview } from './membership-review';
 import { ReserveReview } from './reserve-review';
 import './inbox.css';
 import './application.css';
+import { SkycarHome } from '@/components/skycar-logo';
 
 function readList(value: unknown): ReviewApplication[] {
   const list = (value as { applications?: unknown } | null)?.applications;
@@ -49,7 +50,7 @@ export function TechnicianApplications({ businesses = false }: { businesses?: bo
   const pending = list?.filter(item => item.status === 'pending') ?? [];
   const decided = list?.filter(item => item.status !== 'pending') ?? [];
   return <main className="technician-shell">
-    <nav className="technician-nav application-nav" aria-label="Operations navigation"><Link className="technician-wordmark" href="/operations/care">skycar<span>●</span></Link><Link href="/operations/dashboard">Dashboard</Link><Link href="/operations/care">Requests</Link><Link href="/operations/technicians" aria-current="page">Technicians</Link>{businesses && <Link href="/operations/businesses">Businesses</Link>}<Link href="/auth/sign-out">Sign out</Link></nav>
+    <nav className="technician-nav application-nav" aria-label="Operations navigation"><SkycarHome href="/operations/care"/><Link href="/operations/dashboard">Dashboard</Link><Link href="/operations/care">Requests</Link><Link href="/operations/technicians" aria-current="page">Technicians</Link>{businesses && <Link href="/operations/businesses">Businesses</Link>}<Link href="/auth/sign-out">Sign out</Link></nav>
     <header><p className="technician-eyebrow">PRIVATE OPERATIONS</p><h1>Technicians</h1><p>Nobody can see or take jobs until you approve them here.</p></header>
     {error && <section className="technician-error" role="alert"><p>{error}</p>{denied && <Link href="/auth/sign-in?next=%2Foperations%2Ftechnicians">Sign in with a Skycar staff account</Link>}</section>}
     {notice && <section className="technician-panel" role="status"><p>{notice}</p></section>}
