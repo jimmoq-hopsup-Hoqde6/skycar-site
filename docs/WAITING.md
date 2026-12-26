@@ -33,7 +33,7 @@ that happens at the next check in the daytime. To change the times, replace `car
 
 ## Emails
 
-`request_sent` goes out as soon as the job does: the customer can close the page. `quote_ready` is unchanged. `quote_late` and
+`request_sent` goes out as soon as the job does: the customer can close the page. It is left out when cleaning prices are ready at once. `quote_ready` is unchanged. `quote_late` and
 `booking_late` are described above. `quote_reminder` goes to technicians.
 
 ## Running it
