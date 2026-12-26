@@ -14,6 +14,8 @@ export async function verifyTechnicianApplications({ sql, auth, quote, result, g
   const roles = id => sql(`select string_agg(role::text,',' order by role) from public.user_roles where user_id=${quote(id)}::uuid`);
   const applicationId = id => sql(`select id from public.care_technician_applications where user_id=${quote(id)}::uuid`);
 
+  const photo = actor => { const id = randomUUID(); json(`select public.care_technician_photo_save(${quote(actor)}::uuid,${quote(id)}::uuid)`); return id; };
+
   const admin = user(), applicant = user(), stranger = user();
   sql(`insert into public.user_roles(user_id,role) values(${quote(admin)},'admin')`);
 
@@ -25,6 +27,8 @@ export async function verifyTechnicianApplications({ sql, auth, quote, result, g
 
   fails(service(submit(user(false))), 'FORBIDDEN');
   fails(service(submit(admin)), 'FORBIDDEN');
+  fails(service(submit(applicant)), 'PHOTO_REQUIRED');
+  photo(applicant);
   for (const bad of [{ services: [] }, { services: ['towing'] }, { services: [null] }, { postcodes: ['50'] }, { postcodes: [null] }, { postcodes: [] }, { insurance_valid_until: '2099-02-30' }, { abn: '1' }, { role: 'admin' }, { contact_name: null }]) {
     fails(service(submit(applicant, bad)), 'VALIDATION_FAILED');
   }
@@ -55,6 +59,8 @@ export async function verifyTechnicianApplications({ sql, auth, quote, result, g
   fails(auth(contractor, contract(contractor)), 'permission denied');
   fails(service(contract(user(false))), 'FORBIDDEN');
   fails(service(contract(contractor, { insurance_valid_until: '2020-01-01' })), 'INSURANCE_EXPIRED');
+  fails(service(contract(contractor)), 'PHOTO_REQUIRED');
+  photo(contractor);
   assert.equal(json(contract(contractor)).revision, 1); assert.equal(kind(contractor), 'contractor');
   json(submit(contractor)); assert.equal(kind(contractor), 'business');
   json(contract(contractor)); assert.equal(kind(contractor), 'contractor');
@@ -64,17 +70,23 @@ export async function verifyTechnicianApplications({ sql, auth, quote, result, g
   assert.equal(sql(`select e.business_name from public.care_experts e join public.care_technician_accounts a on a.expert_id=e.id where a.user_id=${quote(contractor)}::uuid`), 'Sam E.');
 
   // Two staff pressing Approve together create one technician.
-  const both = await Promise.all([1, 2].map(() => result(service(decide(admin, id, 3, 'approved')))));
+  // A photo changed after staff opened the application sends them back to look again.
+  const face = photo(applicant);
+  fails(service(decide(admin, id, 3, 'approved')), 'APPLICATION_CHANGED');
+  assert.equal(json(`select public.care_list_technician_applications(${quote(admin)}::uuid)`).find(item => item.id === id).photo_id, face);
+  const both = await Promise.all([1, 2].map(() => result(service(decide(admin, id, 4, 'approved')))));
+  assert.equal(json(`select public.care_technician_photo_state(${quote(applicant)}::uuid)`).live, face, 'approving the application approves its photo');
   assert.deepEqual(both.map(item => JSON.parse(item.value.split('\n')[0]).replayed).sort(), [false, true]);
   assert.equal(roles(applicant), 'technician');
   assert.equal(sql(`select count(*) from public.care_technician_accounts a join public.care_technician_applications p on p.expert_id=a.expert_id and p.user_id=a.user_id where p.id=${quote(id)}::uuid`), '1');
   assert.equal(sql("select count(*) from public.care_experts where business_name='Application Repairs'"), '1');
   assert.deepEqual(json(`select public.care_technician_read(${quote(applicant)}::uuid,null)`).profile.postcodes, ['5000', '5006'], 'the approved technician can open their inbox');
   fails(service(submit(applicant)), 'ALREADY_APPROVED');
-  fails(service(decide(admin, id, 3, 'declined', 'Changed our minds.')), 'APPLICATION_CHANGED');
+  fails(service(decide(admin, id, 4, 'declined', 'Changed our minds.')), 'APPLICATION_CHANGED');
 
   // Customer bookings and technician work never share an account, including bookings made after applying.
   const booker = user();
+  photo(booker);
   json(submit(booker));
   const vehicle = garageCreate(booker, randomUUID(), 'Applicant');
   sql(auth(booker, `select public.care_submit_request(${quote(randomUUID())}::uuid,${quote(carePayload(vehicle.id))}::jsonb)`));
@@ -84,6 +96,7 @@ export async function verifyTechnicianApplications({ sql, auth, quote, result, g
 
   // Insurance can run out while an application waits.
   const late = user();
+  photo(late);
   json(submit(late));
   sql(`update public.care_technician_applications set insurance_valid_until='2020-01-01' where user_id=${quote(late)}::uuid`);
   fails(service(decide(admin, applicationId(late), 1, 'approved')), 'INSURANCE_EXPIRED');

@@ -5,12 +5,13 @@ import {DamagePhotos} from '@/features/care/damage-photos';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {readTechnicianInbox,readTechnicianDetail} from '@/domain/technician/inbox.mjs';
 import {quotePriceCents,quoteInstant,readTechnicianCommand,readTechnicianCommandResult} from '@/domain/technician/commands.mjs';
-import {api,states,date,money,JourneyApiError} from '@/features/care/journey/types';
+import {api,date,money,JourneyApiError} from '@/features/care/journey/types';
 import {MAX_REASON,MIN_FAR_ABOVE_REASON,MIN_REASON,PRICE_REASONS,estimateDecision,isFarAbove,suggestedPriceCents} from '@/domain/quoting/job-estimate.mjs';
 import {markDetails,type JobPhotoCheck} from '@/domain/quoting/photo-scan';
 import {Rings} from '@/features/quoting/rings';
 import {CleaningPricesPanel} from './cleaning-prices';
 import {TechnicianJobTypes} from './job-types';
+import {ProfilePhotoPanel} from './profile-photo';
 import {TechnicianTravel} from './travel';
 import {aboutKm} from '@/domain/technician/travel.mjs';
 import {MembershipNotice} from './membership';
@@ -36,6 +37,17 @@ type OwnQuote={id:string;scope_summary:string;technician_price_cents?:number|nul
 type JobEstimate={status:'estimated'|'needs_review';source:'service'|'preview';low_cents:number|null;high_cents:number|null;lines:{label:string;low_cents:number|null;high_cents:number|null;note:string|null}[]};
 type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];arrival_photos?:number[];completion_photos?:number[];estimate?:JobEstimate|null;photo_checks?:JobPhotoCheck[];asked_first_until?:string|null;distance_km?:number|null;customer_answer?:ReturnType<typeof readCustomerAnswer>|null;cancel_together?:ReturnType<typeof readCancelView>;weather?:unknown;rain_outlook?:unknown};
 type Attempt={key:string;account:string;id:string;action:'quote'|'decline'|'start'|'complete'|'upload';body?:string;files?:File[];photos?:'arrival'|'completion'};
+// The customer's page has its own wording for the same states.
+const states:Record<string,{title:string;detail:string}>={
+  review:{title:'Waiting for your price',detail:'Check the damage and the photos, then send your price and a time you can do it.'},
+  quotes_ready:{title:'Customer is comparing prices',detail:'At least one technician has sent a price. You can still send or change yours.'},
+  booking_requested:{title:'The customer picked you',detail:'Skycar is checking the time. You’ll see here when it is confirmed.'},
+  scheduled:{title:'Booking confirmed',detail:'Your appointment and what to do next are below.'},
+  in_progress:{title:'Work started',detail:'Save your completion photos when you have finished, then complete the work.'},
+  completed:{title:'Work completed',detail:'Your photos and the record of the work are saved.'},
+  cancellation_requested:{title:'Cancellation requested',detail:'Skycar is checking a cancellation. Keep the time free until it is settled.'},
+  cancelled:{title:'Cancelled',detail:'This job will not go ahead.'},
+};
 // Matches the database rule: before photos can be saved from one hour before the appointment.
 const BEFORE_PHOTOS_OPEN_MS=3_600_000;
 
@@ -50,9 +62,9 @@ function JobEstimatePanel({estimate}:{estimate:JobEstimate}){
   </section>;
 }
 
-function PriceFields({estimate}:{estimate:JobEstimate|null}){
-  const suggested=suggestedPriceCents(estimate);
-  const [price,setPrice]=useState(suggested===null?'':(suggested/100).toFixed(2));
+function PriceFields({estimate,quoted}:{estimate:JobEstimate|null;quoted?:number|null}){
+  const suggested=suggestedPriceCents(estimate),first=quoted??suggested;
+  const [price,setPrice]=useState(first===null?'':(first/100).toFixed(2));
   let decision:'confirmed'|'changed'|null=null,farAbove=false;
   try{const cents=quotePriceCents(price);decision=estimateDecision(estimate,cents);farAbove=isFarAbove(estimate,cents);}catch{/* the price is still being typed */}
   return <>
@@ -159,6 +171,8 @@ export function TechnicianInbox({id}:{id?:string}){
     }finally{locked.current=false;setBusy(false);if(attempt.current)setUncertain(true);}
   }
   const profile=inbox?.profile||detail?.profile;const job=detail?.job;
+  // The quote the customer can book now. A new day, time or price agreed in the chat goes on it.
+  const current=job?.access==='invited'?detail?.own_quotes?.find(quote=>quote.status==='issued'&&Date.parse(quote.expires_at)>checkedAt):undefined;
   const visible=verified&&!loading&&(id?job?.id===id||(!job&&!!notice):!!inbox);
   const next=id?`/technician/jobs/${id}`:'/technician/jobs';
   return <main className="technician-shell">
@@ -169,29 +183,32 @@ export function TechnicianInbox({id}:{id?:string}){
     <div key={`${account}:${profile?.expert_id}:${id||'inbox'}`} hidden={!visible} inert={!visible}>
     {notice&&<section className="technician-panel" role="status"><p>{notice}</p>{!detail&&<Link href="/technician/jobs">Return to your inbox</Link>}</section>}
     {uncertain&&<section className="technician-panel" role="status"><p>The previous action has not been confirmed. Its original details are kept for a safe retry.</p><button disabled={busy||loading||!account} onClick={()=>void send()}>Retry same action</button></section>}
-    {profile&&<section className="technician-profile"><h2>{profile.business_name}</h2><p>{profile.description}</p><p>{profile.services.map(service=>service==='repair'?'Repair':'Cleaning').join(' · ')} · Service postcodes: {profile.postcodes.join(', ')}</p></section>}
+    {profile&&<section className="technician-profile"><h2>{profile.business_name}</h2>{!job&&<><p>{profile.description}</p><p>{profile.services.map(service=>service==='repair'?'Repair':'Cleaning').join(' · ')}</p>{profile.postcodes.length>5?<details><summary>You cover {profile.postcodes.length} postcodes</summary><p>{profile.postcodes.join(', ')}</p></details>:<p>Service postcodes: {profile.postcodes.join(', ')}</p>}</>}</section>}
+    {inbox&&account&&<ProfilePhotoPanel key={`photo:${account}`}/>}
     {inbox&&account&&<><TechnicianJobTypes key={account} account={account}/><CleaningPricesPanel key={`${account}:prices`} account={account}/></>}
     {inbox&&account&&<TechnicianTravel key={`travel:${account}`} account={account}/>}
     {inbox&&account&&<MembershipNotice key={`membership:${account}`} account={account}/>}
     {inbox&&<TechnicianSchedule jobs={inbox.jobs}/>}
-    {inbox&&<section aria-label="Your technician jobs">{inbox.jobs.length===0?<div className="technician-panel"><h2>No jobs shared yet</h2><p>Skycar sends you jobs that match the work you can do, the distance you travel and your open hours. Keep your availability up to date so you’re asked.</p></div>:<ul className="technician-jobs">{inbox.jobs.map(item=><li key={item.id}><Link href={`/technician/jobs/${item.id}`}><span className="technician-eyebrow">{item.service==='repair'?'REPAIR':'CLEANING'} · {item.access==='invited'?'INVITED TO REVIEW':'SELECTED EXPERT'}</span><h2>{item.vehicle}</h2><p>{item.description}</p><strong>{states[item.state].title}</strong><span>Service postcode {item.postcode}{inbox.distances?.[item.id]!==undefined&&` · ${aboutKm(inbox.distances[item.id])} away`}</span>{inbox.rain_jobs?.includes(item.id)&&<span className="rain-label">Rain likely at this booking</span>}{inbox.new_messages?.includes(item.id)&&<span className="message-label">New message</span>}<span className="technician-open">Review job →</span></Link></li>)}</ul>}{inbox.has_more&&<p>Showing your latest 50 jobs. Ask operations about older work.</p>}</section>}
+    {inbox&&<section aria-label="Your technician jobs">{inbox.jobs.length===0?<div className="technician-panel"><h2>No jobs shared yet</h2><p>Skycar sends you jobs that match the work you can do, the distance you travel and your open hours. Keep your availability up to date so you’re asked.</p></div>:<ul className="technician-jobs">{inbox.jobs.map(item=><li key={item.id}><Link href={`/technician/jobs/${item.id}`}><span className="technician-eyebrow">{item.service==='repair'?'REPAIR':'CLEANING'} · {item.access==='invited'?'INVITED TO REVIEW':'YOUR JOB'}</span><h2>{item.vehicle}</h2><p>{item.description}</p><strong>{states[item.state].title}</strong><span>Service postcode {item.postcode}{inbox.distances?.[item.id]!==undefined&&` · ${aboutKm(inbox.distances[item.id])} away`}</span>{inbox.rain_jobs?.includes(item.id)&&<span className="rain-label">Rain likely at this booking</span>}{inbox.new_messages?.includes(item.id)&&<span className="message-label">New message</span>}<span className="technician-open">Review job →</span></Link></li>)}</ul>}{inbox.has_more&&<p>Showing your latest 50 jobs. Ask operations about older work.</p>}</section>}
     {job&&<>
       <section className="technician-panel"><p className="technician-eyebrow">{job.access==='invited'?'INVITATION TO REVIEW — NO BOOKING':'YOUR SELECTED JOB'}</p><h2>{job.vehicle}</h2><h3>{states[job.state].title}</h3><p>{states[job.state].detail}</p><p className="technician-description">{job.description}</p><p>Service postcode {job.postcode}{typeof detail?.distance_km==='number'&&` · ${aboutKm(detail.distance_km)} from where you start`}</p>{job.appointment&&<p><strong>{date(job.appointment.starts_at)}</strong><br/>Until {date(job.appointment.ends_at)} · Adelaide time<br/>{['scheduled','in_progress','completed'].includes(job.state)?'Confirmed appointment':'Appointment requires confirmation'}</p>}</section>
       {job.access==='selected'&&<BookingWeather role="technician" forecast={readBookingForecast(detail?.weather)}/>}
-      {!!detail?.own_quotes?.length&&<section className="technician-panel"><h2>Your saved proposals</h2><p>Only your expert’s quotes are shown. A proposal does not reserve a slot.</p>{detail.own_quotes.map(quote=><article key={quote.id} className="technician-saved-quote"><strong>{quote.technician_price_cents?`Your price ${money(quote.technician_price_cents)} before GST`:money(quote.total_price_cents)} · {quote.status}</strong>{quote.technician_price_cents?<p>Customer total {money(quote.total_price_cents)}, including Skycar’s service fee and GST.</p>:null}<p>{quote.scope_summary}</p><p>{date(quote.starts_at)} to {date(quote.ends_at)} · Adelaide time<br/>Valid until {date(quote.expires_at)}</p></article>)}</section>}
+      {!!detail?.own_quotes?.length&&<section className="technician-panel"><h2>Your saved proposals</h2><p>Only your own prices are shown. A proposal does not reserve a slot.</p>{detail.own_quotes.map(quote=><article key={quote.id} className="technician-saved-quote"><strong>{quote.technician_price_cents?`Your price ${money(quote.technician_price_cents)} before GST`:money(quote.total_price_cents)} · {quote.status}</strong>{quote.technician_price_cents?<p>Customer total {money(quote.total_price_cents)}, including Skycar’s service fee and GST.</p>:null}<p>{quote.scope_summary}</p><p>{date(quote.starts_at)} to {date(quote.ends_at)} · Adelaide time<br/>Valid until {date(quote.expires_at)}</p></article>)}</section>}
       {job.access==='invited'&&detail?.estimate&&<JobEstimatePanel estimate={detail.estimate}/>}
       {job.access==='invited'&&detail?.asked_first_until&&!detail.own_quotes?.some(quote=>quote.status==='issued')&&<section className="technician-panel"><h2>This customer asked for you</h2><p>You’ve worked for them before, so only you have this job until <strong>{date(detail.asked_first_until)}</strong>. After that, other technicians are asked too. If you can’t take it, please decline so they don’t have to wait.</p></section>}
-      {job.access==='invited'&&<section className="technician-panel"><h2>Propose your work and appointment</h2><p>Submit the complete AUD price and a time you can offer. Skycar operations confirms capacity after the customer selects a proposal.</p><form key={`${account}:${id}`} onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);
+      {job.access==='invited'&&!!detail?.own_quotes?.length&&<Messages key={`${account}:${id}:messages`} role="technician" id={job.id} account={account} name="the customer" revision={photoRevision} quoting/>}
+      {job.access==='invited'&&<section className="technician-panel"><h2>{current?'Change your quote':'Propose your work and appointment'}</h2><p>{current?'Agreed on another day, time or price with the customer? Change it here and send it. They book what is on your quote, not what was said in the chat.':'Submit the complete AUD price and a time you can offer. Skycar operations confirms capacity after the customer selects a proposal.'}</p><form key={`${account}:${id}:${current?.id??''}`} onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);
         const time=(name:string)=>quoteInstant(form.get(name),String(form.get(`${name}_occurrence`)??''));
-        try{void send('quote',{scope_summary:form.get('scope_summary'),total_price_cents:quotePriceCents(form.get('total_price')),...(form.has('estimate_reason')?{estimate_reason:String(form.get('estimate_reason')).trim(),estimate_reason_code:form.get('estimate_reason_code')}:{}),expires_at:time('expires_at'),starts_at:time('starts_at'),ends_at:time('ends_at')});}catch(caught){setError(caught instanceof Error?caught.message:'Check your proposal.');}}}>
-        <fieldset disabled={busy||uncertain||loading}><label>Work and inspection scope<textarea name="scope_summary" required minLength={10} maxLength={2000}/></label><PriceFields estimate={detail?.estimate??null}/><p className="care-help">Skycar adds its 15% service fee and GST, and the customer sees one total. You are paid your full price, plus GST if you are GST-registered.</p><div className="technician-form-grid">
-          <QuoteTimeField name="expires_at" label="Quote valid until"/>
-          <QuoteTimeField name="starts_at" label="Proposed appointment start"/>
-          <QuoteTimeField name="ends_at" label="Proposed appointment end"/>
-        </div><RainOutlookNote outlook={readRainOutlook(detail?.rain_outlook)} postcode={job.postcode}/><p>Enter times in this device’s timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Saved appointments display in Adelaide time.</p><button type="submit">Send proposal to customer</button></fieldset>
+        try{if(time('expires_at')>time('starts_at'))throw new Error('“Quote valid until” must be before the appointment starts.');
+          void send('quote',{scope_summary:form.get('scope_summary'),total_price_cents:quotePriceCents(form.get('total_price')),...(form.has('estimate_reason')?{estimate_reason:String(form.get('estimate_reason')).trim(),estimate_reason_code:form.get('estimate_reason_code')}:{}),expires_at:time('expires_at'),starts_at:time('starts_at'),ends_at:time('ends_at')});}catch(caught){setError(caught instanceof Error?caught.message:'Check your proposal.');}}}>
+        <fieldset disabled={busy||uncertain||loading}><label>Work and inspection scope<textarea name="scope_summary" required minLength={10} maxLength={2000} defaultValue={current?.scope_summary}/></label><PriceFields estimate={detail?.estimate??null} quoted={current?.technician_price_cents}/><p className="care-help">Skycar adds its 15% service fee and GST, and the customer sees one total. You are paid your full price, plus GST if you are GST-registered.</p><div className="technician-form-grid">
+          <QuoteTimeField name="expires_at" label="Quote valid until" initial={current?.expires_at}/>
+          <QuoteTimeField name="starts_at" label="Proposed appointment start" initial={current?.starts_at}/>
+          <QuoteTimeField name="ends_at" label="Proposed appointment end" initial={current?.ends_at}/>
+        </div><RainOutlookNote outlook={readRainOutlook(detail?.rain_outlook)} postcode={job.postcode}/><p>Enter times in this device’s timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Saved appointments display in Adelaide time.</p><button type="submit">{current?'Send changed quote':'Send proposal to customer'}</button></fieldset>
       </form><form onSubmit={event=>{event.preventDefault();void send('decline',{});}}><fieldset disabled={busy||uncertain||loading}><label className="technician-check"><input type="checkbox" required/> I cannot take this request and want to withdraw my current proposal.</label><button type="submit">Decline request</button></fieldset></form></section>}
       {job.access==='selected'&&job.state==='scheduled'&&job.appointment&&<TechnicianTripPanel key={`${account}:${id}:trip`} id={job.id} account={account} contact={job.contact} appointment={job.appointment} revision={photoRevision}/>}
-      {job.access==='selected'&&['scheduled','in_progress','completed','cancellation_requested'].includes(job.state)&&<Messages key={`${account}:${id}:messages`} role="technician" id={job.id} account={account} name={job.contact?.name?.trim().split(/\s+/)[0]||'your customer'} revision={photoRevision}/>}
+      {job.access==='selected'&&<Messages key={`${account}:${id}:messages`} role="technician" id={job.id} account={account} name={job.contact?.name?.trim().split(/\s+/)[0]||'your customer'} revision={photoRevision}/>}
       {job.access==='selected'&&job.state==='scheduled'&&<section className="technician-panel"><h2>Before photos</h2>
         {detail?.arrival_photos?.length?<><p>Saved. The customer sees them once work starts.</p><div className="technician-photos">{detail.arrival_photos.map(slot=><PrivatePhoto key={`${account}:${id}:arrival:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot} set="arrival"/>)}</div></>
         :job.appointment&&Date.parse(job.appointment.starts_at)-BEFORE_PHOTOS_OPEN_MS<=checkedAt?<>

@@ -1,6 +1,6 @@
 begin;
 
--- A second way to apply (D-032): a sole trader with their own ABN and no business name. The checks, the staff approval and
+-- A second way to apply (D-033): a sole trader with their own ABN and no business name. The checks, the staff approval and
 -- everything after it stay the same. business_name holds the name customers see, such as "Sam E.".
 alter table public.care_technician_applications add column applicant_kind text not null default 'business'
   check (applicant_kind in ('business','contractor'));

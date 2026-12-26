@@ -539,12 +539,6 @@
 .journey-booking-total .journey-price { font-size: clamp(32px, 6vw, 44px); letter-spacing: -0.03em; }
 .journey-booking-change { padding-top: 16px; border-top: 1px solid var(--line); }
 .journey-booking-button { width: 100%; }
-.journey-review-callout { display: grid; gap: 10px; margin: 24px 0; }
-.journey-review-callout-badge { display: flex; gap: 14px; align-items: flex-start; padding: 20px; border-radius: 16px; border: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.journey-review-callout-badge svg { flex: none; margin-top: 2px; color: var(--accent); }
-.journey-review-callout h2 { margin: 0 0 4px; font-size: 22px; }
-.journey-review-callout h3 { margin: 8px 0 0; font-size: 18px; }
-.journey-review-callout p { margin: 0; line-height: 1.6; color: var(--muted); }
 @media (max-width: 480px) { .journey-booking-scope { grid-template-columns: 1fr; } }
 
 /* Care checkout (#54): pay after Skycar confirms; money held until both sides agree. */

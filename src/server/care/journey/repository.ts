@@ -1,4 +1,5 @@
 import 'server-only';
+import {emailNotificationsEnabled} from '@/server/notifications/run';
 import {finishDeadline} from '@/server/care/finish-job';
 import {readCancelTogether} from '@/server/care/cancel-together';
 import {aftercareCover,readAftercare,warrantyOffered} from '@/domain/care/aftercare.mjs';
@@ -17,6 +18,7 @@ import {careJobPrice} from '@/domain/care/pricing.mjs';
 import {farAboveLimitCents} from '@/domain/quoting/job-estimate.mjs';
 import {readSavedEstimate} from '@/server/quoting/job-estimates.mjs';
 import {verifyCompletionEvidence} from '@/server/care/completion-evidence.mjs';
+import {technicianPhotoFile} from '@/server/technician/photo-files.mjs';
 import { PhotoError,reservePhotoSlot,releasePhotoSlot,recordedPhotoSet,savePhotoSet,healPhotoMarker } from './photo-service.mjs';
 
 type Photo = {bytes:Buffer;mimeType:string;hash:string};
@@ -112,6 +114,26 @@ async function aftercareDates(db:JourneyAccess['db'],id:string){
  const dates=error?null:readAftercare(data);
  return dates&&!warrantyOffered(process.env)?{...dates,warranty_until:null}:dates;
 }
+const BOOKED=['scheduled','in_progress','completed'];
+type TechnicianCard={user_id:string;photo:string|null;expert_id:string;business_name:string;name:string|null;contractor:boolean;abn:string|null;insurer:string|null;insured_until:string;insured:boolean;verified:boolean};
+async function bookedTechnicianCard(db:JourneyAccess['db'],id:string):Promise<TechnicianCard|null>{
+ const {data,error}=await db.rpc('care_booked_technician_card',{p_journey:id});return error?null:data;
+}
+/** The technician's photo for their ID card on this booking. */
+export async function bookedTechnicianPhoto(access:JourneyAccess){
+ const card=await bookedTechnicianCard(access.db,access.id);if(!card?.photo)throw new JourneyError('NOT_FOUND');
+ const file=await technicianPhotoFile(access.db,card.user_id,card.photo);if(!file)throw new JourneyError('UNAVAILABLE');
+ return file;
+}
+// When to expect the next step, and how many technicians have the job (D-030). An extra: without it the page shows no time.
+async function journeyWait(db:JourneyAccess['db'],id:string,kind:'quote'|'booking'){
+ const [wait,asked]=await Promise.all([
+  db.from('care_waits').select('asked_first,due_at,chased_at').eq('journey_id',id).eq('kind',kind).maybeSingle(),
+  db.from('care_technician_invitations').select('expert_id',{count:'exact',head:true}).eq('journey_id',id).eq('active',true),
+ ]);
+ if(wait.error||!wait.data||asked.error)return null;
+ return {kind,asked:asked.count??0,asked_first:wait.data.asked_first,due_at:wait.data.due_at,chased:!!wait.data.chased_at,emails:emailNotificationsEnabled()};
+}
 export async function journeySnapshot(access:JourneyAccess) {
  // Price-list quotes (D-027) move to the next free time when theirs has gone. Staff only look.
  const priceLists=cleaningPricesOn()&&access.source.service==='cleaning';
@@ -147,6 +169,9 @@ export async function journeySnapshot(access:JourneyAccess) {
   const result=await access.db.rpc('care_technician_profiles',{p_experts:[...new Set(visibleQuotes.map(q=>q.expert_id))]});
   if(!result.error&&result.data&&typeof result.data==='object')profiles=result.data;
  }
+ // Who is coming (D-032). The database only answers for a confirmed and paid booking: never while quotes are compared.
+ const card=j&&BOOKED.includes(j.state)?await bookedTechnicianCard(access.db,access.id):null;
+ const idCard=card&&{id:card.expert_id,photo:card.photo,business_name:card.business_name,name:card.name,contractor:card.contractor,abn:card.abn,insurer:card.insurer,insured_until:card.insured_until,insured:card.insured,verified:card.verified,profile:(await access.db.rpc('care_technician_profiles',{p_experts:[card.expert_id]})).data?.[card.expert_id]};
  // Roughly how far away each technician is. An extra: left out if unknown, and their postcode is never sent.
  const place=(j?.customer_details||access.initialDetails).postcode;
  const distance=j?.state==='quotes_ready'&&place?await technicianDistances(access.db,visibleQuotes.map(q=>q.expert_id),[place]):null;
@@ -175,6 +200,7 @@ export async function journeySnapshot(access:JourneyAccess) {
    if(!expert.error&&expert.data)askedFirst={name:expert.data.business_name,until:dispatch.data.asked_first_until,waiting:!dispatch.data.asked_first_ended};
   }
  }
+ const wait=j&&['review','quotes_ready','booking_requested'].includes(j.state)?await journeyWait(access.db,access.id,j.state==='booking_requested'?'booking':'quote'):null;
  // Rain around each offered or booked time. Left out while forecasts are switched off.
  const details=j?.customer_details||access.initialDetails;
  const weather=(j?.state==='quotes_ready'&&visibleQuotes.length)||(j?.starts_at&&['booking_requested','scheduled'].includes(j.state))?await pageForecast(details.postcode):undefined;
@@ -182,14 +208,14 @@ export async function journeySnapshot(access:JourneyAccess) {
  const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await photoManifest(access,'completion'):[];
  const arrival=access.admin||['in_progress','completed'].includes(j?.state??'')?await photoManifest(access,'arrival'):[];
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details,revision:j?.revision||0,
-  ...(technicianReview?{technician_review:technicianReview}:{}),...(askedFirst?{asked_first:askedFirst}:{}),
+  ...(technicianReview?{technician_review:technicianReview}:{}),...(askedFirst?{asked_first:askedFirst}:{}),...(wait?{wait}:{}),
   ...(cleaning?{cleaning:{choice:cleaning.choice,booked:cleaning.booked,held_until:cleaning.held_until}}:{}),
   quotes:visibleQuotes.map(q=>({...q,...(cleaning?.listed.includes(q.id)?{from_price_list:true}:{}),...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),...nearby(q.expert_id),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(farAbove(q)?{far_above_estimate:true}:{}),...(weather===undefined?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
   ...(weather!==undefined&&j?.starts_at?{weather:bookingForecast(weather,j.starts_at,j.ends_at)}:{}),
   events:results[2].data||[],photos:photos.map(v=>v.slot),arrival_photos:arrival.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),
   completion_review:{state:j?.completion_review_state||null,...(j?.completion_review_state==='issue_reported'?{issue_details:j.completion_issue_details}: {})},
-  ...(aftercare?{aftercare}:{}),...(finishBy?{finish_by:finishBy}:{}),...(cancelTogether?{cancel_together:cancelTogether}:{}),
+  ...(aftercare?{aftercare}:{}),...(finishBy?{finish_by:finishBy}:{}),...(idCard?{technician_card:idCard}:{}),...(cancelTogether?{cancel_together:cancelTogether}:{}),
   assessment:{mode:'expert_review'},payment:results[3].error?{status:'unavailable' as const}:paymentSummary(results[3].data),
   // An extra: without it the booking shows the full price, and the card is still charged the right amount.
   ...(!results[5].error&&results[5].data?{credit:results[5].data}:{}),...(access.admin?{staff_view:true}:{}),friend_codes:referralsOn(),gift_vouchers:featureEnabled('VOUCHERS'),...(invoices.length?{invoices}:{}),

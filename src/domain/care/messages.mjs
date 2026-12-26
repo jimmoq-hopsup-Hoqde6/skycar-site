@@ -27,12 +27,14 @@ export function readMessageCommand(value) {
 }
 
 /**
- * `open`: new messages can be sent.
- * @returns {{ enabled: boolean, open: boolean, unread: number, messages: { id: number, sender: 'customer' | 'technician', body: string, created_at: string }[] }}
+ * `open`: new messages can be sent. `quote_id`: the quote the customer can book now, before they choose a technician.
+ * `technician`: only for staff, who see every technician's conversation on the booking.
+ * @returns {{ enabled: boolean, open: boolean, unread: number, messages: { id: number, sender: 'customer' | 'technician', body: string, created_at: string, technician?: string }[], quote_id?: string | null }}
  */
 export function readMessagesView(value) {
   if (!record(value) || typeof value.enabled !== 'boolean' || typeof value.open !== 'boolean' || !whole(value.unread) || !Array.isArray(value.messages)
-    || value.messages.some(item => !record(item) || !whole(item.id) || !['customer', 'technician'].includes(item.sender) || typeof item.body !== 'string'
+    || (value.quote_id !== undefined && value.quote_id !== null && !uuid(value.quote_id))
+    || value.messages.some(item => !record(item) || !whole(item.id) || !['customer', 'technician'].includes(item.sender) || typeof item.body !== 'string' || !['undefined', 'string'].includes(typeof item.technician)
       || typeof item.created_at !== 'string' || !Number.isFinite(Date.parse(item.created_at)))) throw new Error('Unsupported messages');
   return value;
 }

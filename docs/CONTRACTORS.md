@@ -1,4 +1,4 @@
-# Premium Skycar contractors (D-032)
+# Premium Skycar contractors (D-033)
 
 A second way to apply at `/technician/apply`, for a sole trader with their own ABN and no business name. Hidden until
 `FEATURE_CONTRACTORS=true`; it also needs `FEATURE_ACCOUNTS=true`.
@@ -8,7 +8,8 @@ A second way to apply at `/technician/apply`, for a sole trader with their own A
 - The applicant first chooses "I have a business" or "Become a premium Skycar contractor". The second hides the business name.
 - Customers see their first name and last initial ("Sam E."). It is saved as `business_name`, so quotes, profiles, reviews and
   emails need no change. `applicant_kind` on `care_technician_applications` says which way they applied.
-- Everything else is the same: ABN, public liability insurance, staff approval, job sending, prices, payouts.
+- After booking and paying, the customer's [ID card](TECHNICIAN_PHOTOS.md) shows their full name and no business name.
+- Everything else is the same: photo, ABN, public liability insurance, staff approval, job sending, prices, payouts.
 - Staff see the full name and confirm that the ABN is active in the person's own name.
 - It is not the paid preferred technician membership ([MEMBERSHIP.md](MEMBERSHIP.md)). Don't show "premium" to customers: they
   could take it for a quality rating or for that membership.

@@ -12,6 +12,7 @@ const errors = {
   NOT_FOUND: [404, 'This application is no longer available.'],
   VALIDATION_FAILED: [400, INVALID],
   INSURANCE_EXPIRED: [409, 'The insurance on this application has expired.'],
+  PHOTO_REQUIRED: [409, 'Add a clear photo of yourself before sending your application.'],
   ALREADY_APPROVED: [409, 'This application is already approved. Contact Skycar to change your details.'],
   ACCOUNT_HAS_BOOKINGS: [409, 'This account has customer bookings. Technician accounts must be separate, so apply with a different email.'],
   APPLICATION_CHANGED: [409, 'This application has changed. Refresh and read it again before deciding.'],
@@ -50,7 +51,7 @@ export function createApplicationHandlers(dependencies, options = {}) {
       if (typeof body.id !== 'string' || !UUID.test(body.id) || !Number.isInteger(body.revision) || body.revision < 1
         || !(approving || body.decision === 'declined')) throw applicationFault('VALIDATION_FAILED');
       if (approving && (body.details_verified !== true || body.note !== undefined)) {
-        throw new ApiFault('VALIDATION_FAILED', 400, 'Confirm you checked their identity, ABN and insurance before approving.');
+        throw new ApiFault('VALIDATION_FAILED', 400, 'Confirm you checked their photo, ID, ABN and insurance before approving.');
       }
       if (!approving && (!note || note.length < 10 || note.length > 500)) {
         throw new ApiFault('VALIDATION_FAILED', 400, 'Give the applicant a reason of 10 to 500 characters.');

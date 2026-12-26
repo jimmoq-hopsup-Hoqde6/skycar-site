@@ -10,11 +10,12 @@ A technician is asked only if all of these are true:
 - they do that service, in that postcode
 - the job is within [the distance they travel](#how-far-they-travel)
 - they have confirmed the kinds of job they can do, and this job is one of them
+- they have a photo that staff approved ([TECHNICIAN_PHOTOS.md](TECHNICIAN_PHOTOS.md))
 - their insurance is current and their login is linked and active
 - they have published open hours in the next two weeks that they haven't [blocked](TECHNICIAN_CALENDAR.md)
 - they haven't already been asked for this job
 
-A customer who has saved a technician can ask them first, for up to 24 hours: see
+A customer who has saved a technician can ask them first, for up to 2 daytime hours: see
 [SAVED_TECHNICIANS.md](SAVED_TECHNICIANS.md).
 
 ### Kinds of job
@@ -48,6 +49,8 @@ The postcode locations are the same as the [weather's](WEATHER.md). When the ser
 `care_postcode_points` too. A postcode without a location is matched without a distance.
 
 ## What the customer sees
+
+While they wait: see [WAITING.md](WAITING.md).
 
 Cleaning prices set in advance appear as quotes straight away: see [CLEANING_PRICES.md](CLEANING_PRICES.md).
 
