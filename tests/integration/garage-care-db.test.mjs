@@ -36,6 +36,7 @@ import { verifyGiftVouchers } from "./gift-vouchers.acceptance.mjs";
 import { verifyCarePayments } from "./care-payments.acceptance.mjs";
 import { verifyTechnicianReviews } from "./technician-reviews.acceptance.mjs";
 import { verifyJobDispatch } from "./job-dispatch.acceptance.mjs";
+import { verifyTechnicianDistance } from "./technician-distance.acceptance.mjs";
 import { seedMembershipBackfill, verifyMemberships } from "./memberships.acceptance.mjs";
 import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
 import { verifyQuotingLessons } from "./quoting-lessons.acceptance.mjs";
@@ -221,6 +222,7 @@ before(() => {
     '20270121090000_care_cleaning_prices.sql',
     '20270122090000_care_messages.sql',
     '20270123090000_care_cancel_together.sql',
+    '20270124090000_care_technician_distance.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -510,6 +512,10 @@ test('Dealers and fleets apply from a customer account, staff approve, and one a
 
 test('New requests go to every matching technician (20261224100000)', async () => {
   await verifyJobDispatch({ sql, quote, result });
+});
+
+test('A job only goes to technicians who travel that far (20270124090000)', () => {
+  verifyTechnicianDistance({ sql, quote });
 });
 
 test('Preferred technicians ask to join, staff approve, and membership ends after six free months unless they agree to pay (20261225100000)', async () => {

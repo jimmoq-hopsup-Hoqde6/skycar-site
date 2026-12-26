@@ -123,7 +123,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  const quoteGroups=groupQuotes(availableQuotes);
  const quoteCard=(q:Quote)=>data&&<article className="journey-quote journey-booking-card" key={q.id} aria-label={`Quote from ${q.expert_name}`}>
     <div className="technician-quote-header"><p className="eyebrow">{q.from_price_list?'READY TO BOOK':'YOUR QUOTE'} · {q.expert_name}</p>
-     {q.technician&&<TechnicianProfileFacts profile={q.technician}/>}
+     {q.technician&&<TechnicianProfileFacts profile={q.technician} km={q.distance_km}/>}
      {q.expert_id&&<Link className="technician-profile-link" href={'/care/technicians/'+q.expert_id+'/reviews'} aria-label={`Profile and reviews for ${q.expert_name}`}>Profile and reviews</Link>}
     </div>
     <h3 className="journey-booking-title">{data.request.description}</h3>

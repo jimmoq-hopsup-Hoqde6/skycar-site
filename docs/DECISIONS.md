@@ -579,3 +579,12 @@ set: `practice` covers only Stripe test payments, and `on` (real refunds without
 - Once a technician has been paid for any part of the job it can't be cancelled this way.
 - Without the technician's agreement, customers can still ask Skycar to cancel before the work starts, and staff still decide
   every other refund (D-014).
+
+## D-029 — Technicians nearby, and no travel fee
+Date: 2026-12-26
+Status: Marcel's decision ("I would just try to narrow down location with technician"). The details are defaults Marcel can change.
+
+- **Customers never pay extra for distance.** Skycar sends each job to technicians who are close enough instead.
+- Each technician chooses where they start from and how far they go; 25 km is suggested. See [JOB_DISPATCH.md](JOB_DISPATCH.md).
+- The job still goes to every technician who matches, not only the nearest.
+- Technicians and customers both see roughly how far apart they are.
