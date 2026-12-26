@@ -40,7 +40,7 @@ function releaseNote(item: Item) {
   return item.release_from && Date.parse(item.release_from) > Date.now() ? `If they leave now, it can go back from ${day(item.release_from)}, when the promises on their last job end.` : null;
 }
 
-/** Staff see each technician's warranty reserve and record what was paid out of it (D-024). */
+/** Staff see each technician's warranty reserve and record what was paid out of it (D-025). */
 export function ReserveReview() {
   const [view, setView] = useState<{ on: boolean; list: Item[] } | null>(null);
   const [busy, setBusy] = useState(false);

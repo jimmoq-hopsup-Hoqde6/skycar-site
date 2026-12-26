@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-// D-024: 10% of each payout is kept, up to $1,000, from technicians who agreed.
+// D-025: 10% of each payout is kept, up to $1,000, from technicians who agreed.
 export async function verifyTechnicianReserve({ sql, quote, result }) {
   for (const table of ['care_reserve_agreements', 'care_reserve_holds', 'care_reserve_movements', 'care_reserve_entries'])
     assert.equal(sql(`select string_agg(has_table_privilege(r,'public.${table}',a)::text,',' order by r,a) from unnest(array['anon','authenticated','service_role']) r, unnest(array['insert','select']) a`),

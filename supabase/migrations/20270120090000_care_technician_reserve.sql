@@ -1,6 +1,6 @@
 begin;
 
--- The technician's warranty reserve (Marcel, 26 December 2026, D-024). Part of each payout is kept until the reserve
+-- The technician's warranty reserve (Marcel, 26 December 2026, D-025). Part of each payout is kept until the reserve
 -- reaches its cap, so Skycar can pay someone else to redo work the technician won't or can't put right.
 -- The app only keeps money while TECHNICIAN_RESERVE is on, and only from technicians who agreed to it.
 -- This script only adds: no existing function, trigger, table or check is changed.

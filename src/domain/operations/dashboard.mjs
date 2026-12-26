@@ -36,7 +36,7 @@ export function readDashboard(value) {
         'vouchers_sold_cents', 'extras_paid_cents', 'vouchers_unused_cents']),
       // Below zero when a refund came after the technician was paid.
       ...numbers(value.money, ['kept_cents', 'gst_cents'], whole),
-      // Technicians' warranty reserves (D-024).
+      // Technicians' warranty reserves (D-025).
       ...numbers({ reserves_cents: 0, ...value.money }, ['reserves_cents']),
     },
     months: /** @type {any[]} */ (value.months).map(item => {

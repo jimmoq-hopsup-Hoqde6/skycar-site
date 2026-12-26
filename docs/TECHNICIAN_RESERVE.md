@@ -1,7 +1,7 @@
 # Technicians' warranty reserve
 
 Skycar gives customers the 7-day guarantee and the 2-year repair warranty (D-017), so Skycar pays if a technician won't fix
-their own work. The reserve covers that: 10% of each payout, up to $1,000 for each technician (D-024).
+their own work. The reserve covers that: 10% of each payout, up to $1,000 for each technician (D-025).
 
 ## How it works
 

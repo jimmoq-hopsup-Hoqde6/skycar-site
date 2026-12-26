@@ -552,6 +552,6 @@ test('An unanswered job finishes by itself after its day, and never while someth
   await verifyFinishOnTheDay({ sql, quote, result });
 });
 
-test('Part of each payout is kept for the warranty reserve, up to its cap, only from technicians who agreed (20270120090000, D-024)', async () => {
+test('Part of each payout is kept for the warranty reserve, up to its cap, only from technicians who agreed (20270120090000, D-025)', async () => {
   await verifyTechnicianReserve({ sql, quote, result });
 });

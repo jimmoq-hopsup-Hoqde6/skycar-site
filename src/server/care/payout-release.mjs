@@ -9,7 +9,7 @@
 //   deps.prepare(journeyId)            -> row from care_payout_prepare (blocked reason or payout)
 //   deps.funding(payoutId)             -> {card_cents, refusals}: what the card paid, and sends that made no transfer
 //   deps.claim(payoutId)               -> {outcome: 'claimed'|'transferred'|'blocked'|'busy', claim_token, reconcile, may_send}
-//   deps.keepBack(payoutId, reconcile) -> cents kept for the technician's warranty reserve (D-024); always the same answer
+//   deps.keepBack(payoutId, reconcile) -> cents kept for the technician's warranty reserve (D-025); always the same answer
 //   deps.findTransfer({payoutId, journeyId}) -> the Stripe Transfer already made for this payout, or null
 //   deps.retrievePaymentIntent(id)     -> Stripe PaymentIntent
 //   deps.createTransfer(input)         -> Stripe Transfer (the same idempotency key until a send certainly made none)

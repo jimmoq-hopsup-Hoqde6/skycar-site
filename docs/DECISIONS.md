@@ -515,7 +515,7 @@ Status: Marcel's decision. The details are defaults Marcel can change. Builds on
 - A job that is never signed off, for example while a problem is open, gets its invoice 7 days after the work was done.
   Customers are entitled to proof of what they paid, so it can't be withheld for good.
 
-## D-024 — The technician's warranty reserve
+## D-025 — The technician's warranty reserve
 Date: 2026-12-26
 Status: Marcel's decision: **10% of each payout, up to $1,000 for each technician**, and Skycar stands behind the warranty (D-017).
 The details are defaults Marcel can change. Off until `TECHNICIAN_RESERVE` is set, and `practice` covers only Stripe test

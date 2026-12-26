@@ -1,4 +1,4 @@
-// The technician's warranty reserve (D-024, docs/TECHNICIAN_RESERVE.md). The database owns the rules; this checks what is shown.
+// The technician's warranty reserve (D-025, docs/TECHNICIAN_RESERVE.md). The database owns the rules; this checks what is shown.
 
 /** `practice` works with Stripe's test keys only. `on` covers real payouts.
  * @param {Record<string, string | undefined>} env */

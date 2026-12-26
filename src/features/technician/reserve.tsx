@@ -13,7 +13,7 @@ export function ReserveEntries({ entries }: { entries: ReserveData['entries'] })
   return <ul>{entries.map((item, index) => <li key={`${item.at}:${index}`}>{day(item.at)}: {names[item.kind]}, {money(item.amount_cents)}{item.note && ` (${item.note})`}</li>)}</ul>;
 }
 
-/** The technician's warranty reserve (D-024). Shows nothing while it is off, unless Skycar already keeps some of their money. */
+/** The technician's warranty reserve (D-025). Shows nothing while it is off, unless Skycar already keeps some of their money. */
 export function Reserve() {
   const [view, setView] = useState<{ on: boolean; reserve: ReserveData; account: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
