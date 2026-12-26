@@ -5,6 +5,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { checkCoverage, isPostcodeShape, normalisePostcode, type CoverageOutcome } from "@/domain/care/coverage";
 import type { SupportContact } from "@/domain/care/support-contact";
+import { MobileService } from "@/features/care/mobile-service";
 import { CoverageNotice, CoveragePostcodeError } from "@/features/care/coverage-notice";
 
 export type Place = Readonly<{ suburb: string; postcode: string }>;
@@ -41,6 +42,7 @@ export function QuoteArea({ place, contact, onDone, onBack }: { place: Place | n
       </form>
       {outcome && <CoverageNotice outcome={outcome} contact={contact} busy={busy} onRetry={() => void check()} onChangePostcode={() => input.current?.focus()}/>}
       {outcome?.kind === "unknown" && <button type="button" className="secondary" onClick={() => onDone({ suburb: suburb.trim(), postcode: normalisePostcode(postcode) })}>See an estimate anyway</button>}
+      <MobileService service="repair"/>
       <button type="button" className="car-link" onClick={onBack}>Back to photos</button>
       <p className="cam-help">We only ask for your street address when you book.</p>
     </main>

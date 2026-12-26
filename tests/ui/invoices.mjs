@@ -19,7 +19,17 @@ try {
   const row = (number, more = {}) => ({ id: `dddddddd-dddd-4ddd-8ddd-dddddddd${number}`, number, kind: 'invoice', gst: true, issued_at: now, total_cents: 75900, vehicle: 'Toyota Corolla 2020', vehicle_id: null, saved: false, ...more });
   let invoices = [row(1001)], signedIn = false, account = `guest:${id}`;
   const journey = () => ({ id, kind: 'guest', state: 'completed', revision: 3, request: { vehicle: 'Toyota Corolla 2020', service: 'repair', description: 'Scratch on the rear bumper', created_at: now }, details: { name: 'Pat Example', phone: '0400000000', suburb: 'Adelaide', postcode: '5000' }, quotes: [], selected_quote_id: null, appointment: null, events: [], photos: [], completion_photos: [], completion_review: { state: 'awaiting_review' }, ...(invoices.length ? { invoices } : {}) });
-  await page.route(`**/api/v1/care/journey/${id}`, route => route.fulfill({ json: { data: journey() }, headers: { 'X-Skycar-Account': account } }));
+  // The invoice comes with the customer's sign-off (D-023).
+  let waiting = true;
+  await page.route(`**/api/v1/care/journey/${id}`, route => {
+    const headers = { 'X-Skycar-Account': account };
+    if (route.request().method() === 'POST') {
+      assert.deepEqual(route.request().postDataJSON(), { action: 'confirm_completion', payload: {} });
+      waiting = false;
+      return route.fulfill({ json: { data: { id, state: 'completed', revision: 4, review_state: 'confirmed', replayed: false } }, headers });
+    }
+    return route.fulfill({ json: { data: waiting ? { ...journey(), completion_review: { state: 'awaiting_review' }, invoices: undefined, invoice_next: true } : journey() }, headers });
+  });
   await page.route(`**/api/v1/care/journey/${id}/invoice*`, route => {
     if (route.request().method() === 'GET') return route.fulfill({ body: '%PDF-1.4', contentType: 'application/pdf', headers: { 'Content-Disposition': 'attachment; filename="Skycar-tax-invoice-1001.pdf"' } });
     if (!signedIn) return route.fulfill({ status: 401, json: { error: { code: 'UNAUTHENTICATED', message: 'Sign in' } } });
@@ -28,7 +38,13 @@ try {
   });
 
   await page.goto(`${origin}/care/journey/${id}`);
-  await page.getByRole('heading', { name: 'Your invoice' }).waitFor();
+  await page.getByRole('heading', { name: 'Sign off the repair to get your invoice' }).waitFor();
+  assert.equal(await page.getByRole('heading', { name: 'Your invoice', exact: true }).count(), 0);
+  assert.equal(await page.locator('[aria-current=step]').innerText().then(text => text.split('\n').at(-1)), 'Sign off');
+  await shot('sign-off');
+  await page.getByRole('button', { name: 'Sign off the repair' }).click();
+  await page.getByRole('heading', { name: 'Your invoice', exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'booking-invoices', 'the invoice is brought to the customer');
   await page.getByText('23 December 2026 · $759.00').waitFor();
   await shot('booking-invoice');
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download Tax invoice 1001 as a PDF' }).click()]);
@@ -63,7 +79,7 @@ try {
   await page.getByText('We couldn’t load your invoices.').waitFor();
   assert.equal(await page.getByText('Tax invoice 1002').count(), 0);
   account = user; garage = { on: true, invoices: [] }; await page.reload();
-  await page.getByText('When a job is completed, its invoice appears here.').waitFor();
+  await page.getByText('When you sign off a job, its invoice appears here.').waitFor();
   garage = { on: false, invoices: [] }; await page.reload();
   await page.getByRole('heading', { name: 'Corolla' }).waitFor(); await page.waitForTimeout(300);
   assert.equal(await page.getByRole('heading', { name: 'Invoices' }).count(), 0, 'hidden while invoices are off');

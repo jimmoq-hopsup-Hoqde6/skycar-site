@@ -20,6 +20,11 @@ export async function issueInvoices(db: Db, limit: number) {
   return data as number;
 }
 
+/** Right after a customer signs off, so the invoice is there when their page reloads (D-023). The retry picks up a failure. */
+export async function issueSignedOffInvoice(db: Db) {
+  try { await issueInvoices(db, 10); } catch { console.error(JSON.stringify({ event: 'invoice_run_failed' })); }
+}
+
 export function sendInvoiceEmails(db: Db, options: Pick<Parameters<typeof dispatchInvoiceEmails>[0], 'send' | 'baseUrl' | 'limit'>) {
   return dispatchInvoiceEmails({
     ...options,

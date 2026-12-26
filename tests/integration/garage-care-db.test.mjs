@@ -49,6 +49,7 @@ import { verifyTechnicianBlockedTimes } from "./technician-blocked-times.accepta
 import { verifyGoogleCalendar } from "./google-calendar.acceptance.mjs";
 import { verifyRequestPhotoChecks } from "./request-photo-checks.acceptance.mjs";
 import { verifySavedCars } from "./saved-cars.acceptance.mjs";
+import { verifyGarageCarPage } from "./garage-car-page.acceptance.mjs";
 import { verifySharedLimits } from "./photo-check-limits.acceptance.mjs";
 import { verifyTechnicianProfiles } from "./technician-profiles.acceptance.mjs";
 import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
@@ -207,6 +208,8 @@ before(() => {
     '20270112090000_care_dashboard_vouchers_extras.sql',
     '20270113090000_care_finish_on_the_day.sql',
     '20270114090000_garage_vans.sql',
+    '20270115090000_garage_car_page.sql',
+    '20270116090000_care_invoice_after_sign_off.sql',
     '20270118090000_care_referral_amounts.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
@@ -468,6 +471,7 @@ test('Only the booking customer can rate a confirmed repair, independently of pa
   await verifySharedLimits({ sql, run, table: 'public.photo_check_uses', name: 'public.photo_check_take' });
   await verifySharedLimits({ sql, run, table: 'public.vehicle_lookup_uses', name: 'public.vehicle_lookup_take' });
   verifySavedCars({ sql, quote, auth });
+  verifyGarageCarPage({ sql, quote, auth });
 });
 
 test('Quotes show each technician’s rating, completed jobs and next free day only (20261223110000, #202)', () => {
