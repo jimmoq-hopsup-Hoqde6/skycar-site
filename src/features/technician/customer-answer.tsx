@@ -1,5 +1,5 @@
 "use client";
-// After the technician finishes: ask the customer to press "Finish job" before leaving, and show the answer (D-020).
+// After the technician finishes: ask the customer to sign off the work before leaving, and show the answer (D-020, D-023).
 import { useEffect } from 'react';
 import { lastDay, type readCustomerAnswer } from '@/domain/care/finish-job.mjs';
 import { api } from '@/features/care/journey/types';
@@ -23,8 +23,8 @@ export function CustomerAnswer({ id, account, answer: { answer, finish_by }, onC
   if (answer === 'problem') return null; // The reported problem has its own panel.
   return <section className="technician-panel" aria-label="Customer’s answer">
     {answer === 'finished' ? <><h2>The job is finished</h2><p>Nothing more is needed from the customer.</p></>
-      : <><h2>Before you leave, ask the customer to check the car</h2>
-        <p>They open their booking on their phone and press <strong>Finish job</strong>. If something isn’t right, fix it now if you can, or they can ask you to come back. This page updates by itself.</p>
-        {finish_by && <p>If they don’t choose by the end of {lastDay(finish_by)}, the job finishes by itself.</p>}</>}
+      : <><h2>Before you leave, ask the customer to sign off the work</h2>
+        <p>They check the car, open their booking on their phone and press <strong>Sign off</strong>. If something isn’t right, fix it now if you can, or they can ask you to come back. This page updates by itself.</p>
+        {finish_by && <p>If they don’t answer by the end of {lastDay(finish_by)}, the job finishes by itself.</p>}</>}
   </section>;
 }

@@ -76,7 +76,7 @@ try {
   // Before paying, the customer reads what protects them.
   await page.goto(journey);
   await pay.getByRole('heading', { name: 'You’re protected when you pay upfront' }).waitFor();
-  for (const promise of ['No extra costs.', 'Nothing is added without your OK.', 'Skycar holds your payment.', 'If something isn’t right, tell us before you finish the job.']) await pay.getByText(promise).waitFor();
+  for (const promise of ['No extra costs.', 'Nothing is added without your OK.', 'Skycar holds your payment.', 'If something isn’t right, tell us before you sign off.']) await pay.getByText(promise).waitFor();
   assert.equal(await pay.getByText(/warranty/i).count(), 0, 'the hidden warranty is never promised');
   assert.equal(await extra.count(), 0, 'nothing about extra work until there is some');
   await fits(); await shot(pay, 'payment-protection');

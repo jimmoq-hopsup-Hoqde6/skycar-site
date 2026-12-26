@@ -45,6 +45,7 @@ jobs:
         run: |
           export PLAYWRIGHT_MODULE="$RUNNER_TEMP/skycar-browser/node_modules/playwright/index.mjs"
           node tests/ui/care-entry.mjs
+          node tests/ui/mobile-service.mjs
           node tests/ui/care-my-jobs.mjs
           node tests/ui/care-status.mjs
           node tests/ui/customer-journey.mjs
@@ -83,6 +84,7 @@ jobs:
           node tests/ui/booking-weather.mjs
           node tests/ui/invoices.mjs
           node tests/ui/opening.mjs
+          node tests/ui/garage-car-page.mjs
           npm run start -- --hostname 127.0.0.1 -p 3100 > "$RUNNER_TEMP/skycar-garage.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
