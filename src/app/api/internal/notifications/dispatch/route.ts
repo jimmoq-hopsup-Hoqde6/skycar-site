@@ -1,14 +1,17 @@
-// Technicians' connected Google Calendars, then a retry sweep for jobs still waiting for technicians, then jobs whose customer didn't answer on the day, old plate lookups, rain alerts, and invoices and journey and voucher emails. Sample car pictures are collected after the answer is sent.
+// Technicians' connected Google Calendars, then a retry sweep for jobs still waiting for technicians, then cleaning times nobody paid for, customers who have waited too long, jobs whose customer didn't answer on the day, refunds for jobs both sides cancelled, old plate lookups and technician locations, rain alerts, and invoices and journey and voucher emails. Sample car pictures are collected after the answer is sent.
 // Call on a schedule with `Authorization: Bearer $CRON_SECRET`.
 import { timingSafeEqual } from 'node:crypto';
 import { after } from 'next/server';
 import { dispatchJobs } from '@/server/care/job-dispatch.mjs';
+import { cleaningPricesOn, releaseUnpaidCleaning } from '@/server/care/cleaning';
+import { refundAgreedJobs } from '@/server/care/cancel-together';
 import { finishUnansweredJobs } from '@/server/care/finish-job';
 import { collectSamplePictures } from '@/server/garage/handler';
 import { checkGoogleCalendars } from '@/server/google/calendar';
-import { emailNotificationsEnabled, runInvoices, runJourneyNotifications } from '@/server/notifications/run';
+import { emailNotificationsEnabled, runInvoices, runMessageEmails, runWaitFollowUps, runJourneyNotifications } from '@/server/notifications/run';
 import { runVoucherEmails } from '@/server/vouchers/vouchers';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
+import { forgetOldLocations } from '@/server/technician/travel-repository';
 import { forgetOldLookups } from '@/server/vehicle/lookup-results';
 import { runRainAlerts } from '@/server/weather/run';
 export const runtime = 'nodejs';
@@ -29,14 +32,19 @@ export async function GET(request: Request) {
     const db = createSupabaseTrustedServerClient();
     after(collectSamplePictures);
     const calendars = await checkGoogleCalendars();
-    const jobs = await dispatchJobs({ db, limit: 25 });
+    const jobs = await dispatchJobs({ db, limit: 25, listPrices: cleaningPricesOn() });
+    const released = await releaseUnpaidCleaning(db);
+    const waits = await runWaitFollowUps();
     const finished = await finishUnansweredJobs(db);
+    const refunds = await refundAgreedJobs(db);
     await forgetOldLookups(db);
+    await forgetOldLocations(db);
     const rain = await runRainAlerts();
     // A problem with invoices must not stop the other emails.
     const invoices = await runInvoices(25).catch(() => { console.error(JSON.stringify({ event: 'invoice_run_failed' })); return { failed: true }; });
-    if (!emailNotificationsEnabled()) return Response.json({ data: { disabled: true, jobs, finished, rain, calendars, invoices } }, { headers });
-    return Response.json({ data: { ...await runJourneyNotifications(25), vouchers: await runVoucherEmails(25), jobs, finished, rain, calendars, invoices } }, { headers });
+    const messages = await runMessageEmails(25).catch(() => { console.error(JSON.stringify({ event: 'message_email_run_failed' })); return { failed: true }; });
+    if (!emailNotificationsEnabled()) return Response.json({ data: { disabled: true, jobs, released, waits, finished, refunds, rain, calendars, invoices } }, { headers });
+    return Response.json({ data: { ...await runJourneyNotifications(25), vouchers: await runVoucherEmails(25), jobs, released, waits, finished, refunds, rain, calendars, invoices, messages } }, { headers });
   } catch {
     return Response.json({ error: { code: 'UNAVAILABLE' } }, { status: 503, headers });
   }

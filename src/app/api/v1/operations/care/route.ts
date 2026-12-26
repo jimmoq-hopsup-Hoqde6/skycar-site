@@ -37,10 +37,10 @@ export async function GET(request:Request){return journeyBoundary(async()=>{
  const links=await db.from('care_technician_accounts').select('expert_id').eq('active',true);
  if(links.error)throw new JourneyError('UNAVAILABLE');
  // Read apart from the list above, so the page still opens before the job types update is applied.
- const jobTypes=await db.from('care_experts').select('id,job_types').limit(200);
- const types=new Map((jobTypes.data??[]).map(row=>[row.id,row.job_types]));
+ const jobTypes=await db.from('care_experts').select('id,job_types,base_postcode,travel_km').limit(200);
+ const types=new Map((jobTypes.data??[]).map(row=>[row.id,row]));
  const linked=new Set(links.data.map(link=>link.expert_id));
- return journeyJson({queue,experts:experts.data?.map(expert=>({...expert,technician_account_linked:linked.has(expert.id),job_types:types.get(expert.id)??null})),integrations:{assessment:process.env.QUOTING_SERVICE_URL?'AI estimates connected; a technician confirms every price':'AI estimates not connected; technicians price every job',payments:process.env.STRIPE_SECRET_KEY?.startsWith('sk_live_')?'Real card payments: customers pay after confirmation and Skycar holds the money':'Practice payments only: no real money moves',notifications:emailNotificationsEnabled()?'Email updates on':'Email updates off'}},200,actor);
+ return journeyJson({queue,experts:experts.data?.map(expert=>({...expert,technician_account_linked:linked.has(expert.id),job_types:types.get(expert.id)?.job_types??null,travel:types.get(expert.id)?.base_postcode?{from:types.get(expert.id)!.base_postcode,km:types.get(expert.id)!.travel_km}:null})),integrations:{assessment:process.env.QUOTING_SERVICE_URL?'AI estimates connected; a technician confirms every price':'AI estimates not connected; technicians price every job',payments:process.env.STRIPE_SECRET_KEY?.startsWith('sk_live_')?'Real card payments: customers pay after confirmation and Skycar holds the money':'Practice payments only: no real money moves',notifications:emailNotificationsEnabled()?'Email updates on':'Email updates off'}},200,actor);
 });}
 export async function POST(request:Request){return journeyBoundary(async()=>{
  const {db,actor}=await operationsAccess();const body=await commandBody(request);const action=String(body.action);

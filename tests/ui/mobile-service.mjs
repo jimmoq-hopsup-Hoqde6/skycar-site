@@ -29,6 +29,8 @@ try {
   await page.route(coverage.pattern, coverage.handler);
 
   // Before a service is chosen, the water tap is listed as cleaning and detailing only.
+  // Start past the opening door, which has its own test.
+  await page.addInitScript(() => sessionStorage.setItem('skycar-opening', '1'));
   await page.goto(origin); await check('home', true);
   await box.getByText('for cleaning and detailing only').waitFor();
   await page.goto(`${origin}/care/start`); await check('start', true);

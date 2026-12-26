@@ -34,6 +34,7 @@ try{
  });
  const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
  await page.route(/\/api\/v1\/care\/journey\/[^/]+\/extra-work$/,route=>route.fulfill({json:{data:{enabled:false,items:[]}},headers:{'X-Skycar-Account':account}}));
+ await page.route(/\/api\/v1\/care\/journey\/[^/]+\/messages$/,route=>route.fulfill({json:{data:{enabled:false,open:false,unread:0,messages:[]}},headers:{'X-Skycar-Account':account}}));
  await page.route(/\/api\/v1\/care\/journey\/[^/]+\/photos(?:\/\d+)?(?:\?.*)?$/,async route=>{
   if(route.request().method()==='GET')return route.fulfill({body:pixel,contentType:'image/png',headers:{'X-Skycar-Account':account}});
   uploads.push({key:route.request().headers()['idempotency-key'],body:await route.request().postDataBuffer()});

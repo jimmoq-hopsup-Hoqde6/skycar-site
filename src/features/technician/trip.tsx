@@ -27,7 +27,7 @@ export function TechnicianSchedule({ jobs }: { jobs: ScheduledJob[] }) {
 
 export function ContactAddress({ contact }: { contact: Record<string, string> }) {
   const url = directionsUrl(contact), lines = <>{contact.address}<br />{contact.suburb} {contact.postcode}</>;
-  return <address>{contact.name}<br />{contact.phone && <a href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`}>{contact.phone}</a>}<br />
+  return <address>{contact.name}<br />{contact.phone ? <a href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`}>{contact.phone}</a> : <a href="#messages">Send them a message</a>}<br />
     {url ? <a href={url} target="_blank" rel="noreferrer" aria-label={`Directions to ${contact.address}, ${contact.suburb}`}>{lines}</a> : lines}</address>;
 }
 

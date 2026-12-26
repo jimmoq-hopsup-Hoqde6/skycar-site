@@ -5,9 +5,9 @@ import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {mountCheckout,requirePaymentsOn,type EmbeddedCheckout} from '@/features/payments/stripe-js';
 import {FriendCode} from '@/features/referrals/friend-code';
 import {VoucherCode} from '@/features/vouchers/voucher-code';
-import {api,money,type Journey,type JourneyPayment} from './types';
+import {api,clock,money,type Journey,type JourneyPayment} from './types';
 
-export function JourneyPayment({id,account,payment,confirmed,reported,totalCents,credit,friendCodes,giftVouchers,protection,onChanged}:{id:string;protection:ReactNode;credit:NonNullable<Journey['credit']>|null;friendCodes:boolean;giftVouchers:boolean;confirmed:boolean;reported:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
+export function JourneyPayment({id,account,payment,confirmed,reported,totalCents,credit,friendCodes,giftVouchers,protection,heldUntil=null,onChanged}:{id:string;heldUntil?:string|null;protection:ReactNode;credit:NonNullable<Journey['credit']>|null;friendCodes:boolean;giftVouchers:boolean;confirmed:boolean;reported:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
  const [phase,setPhase]=useState<'idle'|'starting'|'open'|'confirming'>('idle');
  const [error,setError]=useState<string|null>(null);
  const mountRef=useRef<HTMLDivElement>(null);const checkoutRef=useRef<EmbeddedCheckout|null>(null);
@@ -66,8 +66,9 @@ export function JourneyPayment({id,account,payment,confirmed,reported,totalCents
  if(payment.status==='unavailable')return <section className="journey-panel journey-payment" aria-label="Payment"><p className="eyebrow">PAYMENT</p><p role="status">We couldn’t check your payment right now. Refresh in a moment — please don’t pay again until it shows.</p></section>;
 
  return <section className="journey-panel journey-payment" aria-label="Payment">
-  <p className="eyebrow">YOUR BOOKING IS CONFIRMED</p>
+  <p className="eyebrow">{heldUntil?'WE’RE HOLDING YOUR TIME':'YOUR BOOKING IS CONFIRMED'}</p>
   <h2>{cardCents?`Pay securely: ${money(cardCents)} total`:'Your gift voucher covers it all'}</h2>
+  {heldUntil&&<p>Pay by <strong>{clock(heldUntil)}</strong> to keep your time. After that, others can book it.</p>}
   <CreditLines credit={credit} onRemove={phase==='idle'?removeVoucher:undefined}/>
   {protection}
   {phase==='confirming'&&<p role="status">Confirming your payment…</p>}

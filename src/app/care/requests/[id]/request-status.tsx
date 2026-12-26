@@ -7,6 +7,7 @@ import { eventLabels, readReceipt, statusSummary } from "@/domain/care/presentat
 import { readCareSubmission } from "@/domain/care/submission";
 import { clearPendingCareRetry, readPendingCareRetry, savePendingCareRetry } from "@/domain/care/retry-recovery";
 import styles from "./status.module.css";
+import { SkycarHome } from "@/components/skycar-logo";
 
 const windows = { one_to_two_business_days: "1–2 business days", seven_to_fourteen_days: "7–14 days", flexible: "Flexible" };
 class RequestError extends Error {
@@ -142,7 +143,7 @@ function RequestStatusView({ id }: { id: string }) {
     : summary?.connected === "appointment_requested" ? "Skycar availability team"
     : summary?.connected ? null : receipt?.responsible_role === "customer" ? "You" : "Skycar operations";
   return <main className={styles.shell}>
-    <nav className={styles.nav} aria-label="Page"><Link href="/">SKYCAR</Link><Link href="/garage/jobs">My Jobs</Link><span>Care / Your request</span></nav>
+    <nav className={styles.nav} aria-label="Page"><SkycarHome/><Link href="/garage/jobs">My Jobs</Link><span>Care / Your request</span></nav>
     <header><p className={styles.eyebrow}>YOUR CARE REQUEST</p><h1>Every update,<br />in one place.</h1><p className={styles.intro}>What is recorded, what happens next, and when to expect an update.</p></header>
     <div className={styles.toolbar}><span aria-live="polite">{busy ? "Checking your request…" : checked ? `Last verified ${date(checked)}` : "Status not verified"}</span><button disabled={busy} onClick={() => update()}>Refresh status</button></div>
     {error && <div className={styles.warning} role="alert"><strong>{error}</strong>{receipt && <p>The details below were last verified at {checked && date(checked)} and may have changed.</p>}</div>}
