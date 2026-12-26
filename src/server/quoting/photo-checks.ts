@@ -2,6 +2,7 @@
 // the request, so it is sealed: they can't change it, read past prices in it, or attach it to a different photo.
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { partLabel } from "../../domain/quoting/panels.ts";
+import type { QuoteArea } from "../../domain/quoting/estimate.ts";
 import { readJobPhotoChecks, readServiceScan, type JobPhotoCheck, type ServiceScan } from "../../domain/quoting/photo-scan.ts";
 
 type Check = { panel: string; scan: ServiceScan };
@@ -9,24 +10,45 @@ type StoredPhoto = { hash: string };
 type Db = any;
 
 const MAX_SEAL = 8_000;
-const sealKey = (secret: string) => createHash("sha256").update(`skycar-photo-check:${secret}`).digest();
+const sealKey = (secret: string, purpose = "check") => createHash("sha256").update(`skycar-photo-${purpose}:${secret}`).digest();
 const hashOf = (photo: Uint8Array) => createHash("sha256").update(photo).digest("hex");
 const log = (event: string) => console.error(JSON.stringify({ event }));
 
-export function sealPhotoCheck(photo: Uint8Array, check: Check, secret: string): string {
-  const iv = randomBytes(12), cipher = createCipheriv("aes-256-gcm", sealKey(secret), iv);
-  const sealed = Buffer.concat([cipher.update(JSON.stringify({ photo: hashOf(photo), ...check }), "utf8"), cipher.final()]);
+function seal(value: object, key: Buffer): string {
+  const iv = randomBytes(12), cipher = createCipheriv("aes-256-gcm", key, iv);
+  const sealed = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), sealed]).toString("base64url");
 }
 
-function openPhotoCheck(seal: unknown, secret: string): (Check & { photo: string }) | null {
-  if (typeof seal !== "string" || seal.length > MAX_SEAL) return null;
+/** Throws when the seal was changed or made for something else. */
+function open(sealed: string, key: Buffer) {
+  const bytes = Buffer.from(sealed, "base64url"), decipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12), { authTagLength: 16 });
+  decipher.setAuthTag(bytes.subarray(12, 28));
+  return JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8"));
+}
+
+export const sealPhotoCheck = (photo: Uint8Array, check: Check, secret: string) => seal({ photo: hashOf(photo), ...check }, sealKey(secret));
+
+function openPhotoCheck(sealed: unknown, secret: string): (Check & { photo: string }) | null {
+  if (typeof sealed !== "string" || sealed.length > MAX_SEAL) return null;
   try {
-    const bytes = Buffer.from(seal, "base64url"), decipher = createDecipheriv("aes-256-gcm", sealKey(secret), bytes.subarray(0, 12), { authTagLength: 16 });
-    decipher.setAuthTag(bytes.subarray(12, 28));
-    const { photo, panel, scan } = JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8"));
+    const { photo, panel, scan } = open(sealed, sealKey(secret));
     return { photo, panel, scan: readServiceScan(scan) };
   } catch { return null; }
+}
+
+/** What the photo says about the price: only the marks the AI is sure of. Null when there are none. */
+export function sealDamage({ panel, scan }: Check, secret: string): string | null {
+  const seen = scan.marks.filter(mark => mark.sure).map(({ kind, size, paint }) => ({ kind, size, paint }));
+  return seen.length ? seal({ panel, seen }, sealKey(secret, "damage")) : null;
+}
+
+/** The area as the quoting service prices it. A check that can't be opened, or is for another panel, is left out. */
+export function areaForPricing({ checks = [], ...area }: QuoteArea, secret: string | undefined) {
+  const seen = !secret ? [] : checks.flatMap(sealed => {
+    try { const check = open(sealed, sealKey(secret, "damage")); return check.panel === area.panel ? check.seen : []; } catch { return []; }
+  });
+  return seen.length ? { ...area, seen } : area;
 }
 
 /** Keeps the check of each photo that was really sent. A lost check is logged and never affects the request. */

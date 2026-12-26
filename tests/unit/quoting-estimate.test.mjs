@@ -49,6 +49,8 @@ test("estimate requests accept only known panels, their own add-ons, a damage ty
     { areas: [area("left-front-door", { parts: ["left-front-door", "left-front-door"] })] },
     { areas: [area("left-guard", { damage: "rust" })] },
     { areas: [area("left-guard", { photos: 0 })] },
+    { areas: [area("left-guard", { checks: "sealed" })] }, { areas: [area("left-guard", { checks: [5] })] },
+    { areas: [area("left-guard", { checks: Array(4).fill("sealed") })] }, { areas: [area("left-guard", { checks: ["x".repeat(1201)] })] },
     { areas: Array.from({ length: 13 }, () => area("left-guard")) },
   ];
   for (const body of bad) assert.throws(() => readEstimateRequest(body), EstimateInputError, JSON.stringify(body));
@@ -143,7 +145,7 @@ test("the estimate endpoint rejects bad input, other sites and oversized bodies"
   assert.equal((await api.create(post("{nope"))).status, 400);
   assert.equal((await api.create(post({ areas: [area("right-guard")] }, { origin: "https://evil.example" }))).status, 403);
   assert.equal((await api.create(post({ areas: [area("right-guard")] }, { "content-type": "text/plain" }))).status, 415);
-  assert.equal((await api.create(post({ pad: "x".repeat(9000) }))).status, 413);
+  assert.equal((await api.create(post({ pad: "x".repeat(33_000) }))).status, 413);
 });
 
 test("a service failure becomes one retryable 503 with no internal details", async () => {
