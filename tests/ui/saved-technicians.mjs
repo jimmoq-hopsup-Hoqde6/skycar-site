@@ -50,9 +50,9 @@ try {
   // Nothing to rate until the customer has checked the work. Then the prompt comes to them.
   const prompt = page.getByRole('region', { name: 'Rate your technician' });
   await page.goto(`${origin}/care/journey/${id}`);
-  await page.getByRole('button', { name: 'Finish job' }).waitFor();
+  await page.getByRole('button', { name: /^Sign off the /  }).waitFor();
   assert.equal(await prompt.count(), 0);
-  await page.getByRole('button', { name: 'Finish job' }).click();
+  await page.getByRole('button', { name: /^Sign off the /  }).click();
   await prompt.getByRole('heading', { name: 'Rate your technician' }).waitFor();
   await page.waitForFunction(() => document.activeElement?.textContent === 'Rate your technician');
   assert.ok(await prompt.getByRole('heading').evaluate(node => { const box = node.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; }), 'the prompt is on screen');

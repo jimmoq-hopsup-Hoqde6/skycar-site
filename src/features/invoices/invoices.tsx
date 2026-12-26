@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoiceDate, invoiceTitle, type InvoiceSummary } from "@/domain/care/invoice.mjs";
 import { api, JourneyApiError, money } from "@/features/care/journey/types";
 import "./invoices.css";
@@ -17,8 +17,15 @@ function InvoiceList({ invoices, href }: { invoices: InvoiceSummary[]; href: (in
 }
 
 /** On the booking. A guest who is signed in can keep the invoice in their Garage. */
-export function BookingInvoices({ id, account, invoices, guest, onSaved }: { id: string; account: string; invoices: InvoiceSummary[]; guest: boolean; onSaved: () => Promise<void> }) {
+export function BookingInvoices({ id, account, invoices, guest, focus = false, onSaved }: { id: string; account: string; invoices: InvoiceSummary[]; guest: boolean; focus?: boolean; onSaved: () => Promise<void> }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [signIn, setSignIn] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null);
+  // Straight after the customer signs off the work, bring the invoice to them (D-023).
+  useEffect(() => {
+    if (!focus) return;
+    title.current?.focus({ preventScroll: true });
+    title.current?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [focus]);
   async function save() {
     setBusy(true); setError(""); setSignIn(false);
     try {
@@ -31,7 +38,7 @@ export function BookingInvoices({ id, account, invoices, guest, onSaved }: { id:
     } finally { setBusy(false); }
   }
   return <section className="journey-panel" aria-labelledby="booking-invoices">
-    <h2 id="booking-invoices">{invoices.length > 1 ? "Your invoices" : "Your invoice"}</h2>
+    <h2 id="booking-invoices" ref={title} tabIndex={-1}>{invoices.length > 1 ? "Your invoices" : "Your invoice"}</h2>
     <InvoiceList invoices={invoices} href={invoice => `/api/v1/care/journey/${id}/invoice?invoice=${invoice.id}`}/>
     {guest && (invoices.every(invoice => invoice.saved) ? <p className="care-help">Saved in your <Link href="/garage">Garage</Link>.</p>
       : <button className="journey-text-button" type="button" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save to my Garage"}</button>)}
@@ -62,7 +69,7 @@ export function GarageInvoices({ accountId }: { accountId: string }) {
   return <section className="garage-invoices" aria-labelledby="garage-invoices">
     <h2 id="garage-invoices">Invoices</h2>
     {state === "failed" ? <p role="alert">We couldn’t load your invoices. <button className="text-button" onClick={() => setAttempt(value => value + 1)}>Try again</button></p>
-      : !cars.length ? <p>When a job is completed, its invoice appears here.</p>
+      : !cars.length ? <p>When you sign off a job, its invoice appears here.</p>
       : cars.map(([car, invoices]) => <div key={car}><h3>{invoices[0].vehicle ?? "Other"}</h3><InvoiceList invoices={invoices} href={invoice => `/api/v1/garage/invoices/${invoice.id}`}/></div>)}
   </section>;
 }

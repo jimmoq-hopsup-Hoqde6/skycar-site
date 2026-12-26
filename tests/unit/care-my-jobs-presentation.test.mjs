@@ -75,8 +75,8 @@ test("recorded journey states outrank stale request projections", () => {
   assert.equal(careJobSummary(issue).status, "Completion issue reported");
   assert.equal(careJobLink(issue), "View completion issue");
   const waiting = { ...base, fulfilment_state: "completed", journey_state: "completed", completion_review_state: "awaiting_review" };
-  assert.equal(careJobAction(waiting), "Confirm completion or report an issue");
-  assert.equal(careJobLink(waiting), "Review completion");
+  assert.equal(careJobAction(waiting), "Sign off the work");
+  assert.equal(careJobLink(waiting), "Check and sign off");
   const review = { ...base, customer_stage: "no_match", next_action: "choose_recovery", responsible_role: "customer", next_update_at: null, journey_state: "review", completion_review_state: null };
   assert.equal(careJobSummary(review).status, "Request in review");
   assert.throws(() => readCareJobsPage({ items: [{ ...base, journey_state: "booked" }], next_cursor: null, evaluated_at: "2026-09-20T13:30:00Z" }));

@@ -41,16 +41,16 @@ try{
   }
   return route.fulfill({json:{data:problem},headers:{'X-Skycar-Account':activeAccount}});
  });
- const main=page.locator('main'),finish=page.getByRole('region',{name:'Finish your job'}),shot=async name=>{if(process.env.SKYCAR_SHOTS)await page.screenshot({path:`${process.env.SKYCAR_SHOTS}/${name}.png`,fullPage:true});};
+ const main=page.locator('main'),finish=page.getByRole('region',{name:'Sign off the work'}),shot=async name=>{if(process.env.SKYCAR_SHOTS)await page.screenshot({path:`${process.env.SKYCAR_SHOTS}/${name}.png`,fullPage:true});};
  await page.goto(`${origin}/care/journey/${id}`);await finish.getByText(/Skycar then pays your technician/).waitFor();
- // Finish job is the big choice, on screen without scrolling far; rescheduling is smaller, below it, but always visible (D-020).
+ // Signing off is the big choice, on screen without scrolling far; rescheduling is smaller, below it, but always visible (D-020).
  assert.equal(await main.getByText(/finishes by itself/).count(),0,'nothing is promised while automatic finishing is off');
- finishBy=new Date(Date.now()+3*3600000).toISOString();await page.reload();await finish.getByText(/If you don’t choose by .*, the job finishes by itself and your technician is paid/).waitFor();
- const choice=finish.getByText('Not happy with the work? Reschedule technician'),big=await finish.getByRole('button',{name:'Finish job'}).boundingBox(),small=await choice.boundingBox();
+ finishBy=new Date(Date.now()+3*3600000).toISOString();await page.reload();await finish.getByText(/If you don’t sign off or report a problem by .*, the job finishes by itself and your technician is paid/).waitFor();
+ const choice=finish.getByText('Not happy with the work? Reschedule technician'),big=await finish.getByRole('button',{name:'Sign off the repair'}).boundingBox(),small=await choice.boundingBox();
  assert.ok(big.height>=60&&small.height>=44&&small.y>big.y+big.height);assert.equal(await finish.getByLabel('What isn’t right?').isVisible(),false);await shot('customer-finish');
  for(const width of [320,1440,390]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
  assert.equal(await page.getByRole('link',{name:'Review your technician'}).count(),0);
- await page.getByRole('button',{name:'Finish job'}).click();await page.getByRole('button',{name:'Check same action'}).waitFor();
+ await page.getByRole('button',{name:'Sign off the repair'}).click();await page.getByRole('button',{name:'Check same action'}).waitFor();
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.getByRole('button',{name:'Check same action'}).waitFor();await page.getByRole('button',{name:'Check same action'}).click();await page.getByRole('heading',{name:'Your job is finished'}).waitFor();
  // Focus revalidation may briefly replace the outcome with its loading state.
  // Wait for the required visible notice, retaining the payment safety assertion.
@@ -66,7 +66,7 @@ try{
  if(process.env.SKYCAR_SHOTS)await page.screenshot({path:`${process.env.SKYCAR_SHOTS}/fix-offered.png`,fullPage:true});
  await page.getByRole('button',{name:'Accept this time'}).click();await page.getByRole('button',{name:'Try the same action again'}).click();await page.getByRole('heading',{name:'Your fix visit is booked'}).waitFor();
  assert.equal(problemCommands.length,2);assert.deepEqual(problemCommands[0],problemCommands[1],'an unconfirmed acceptance repeats the exact key and body');assert.deepEqual(problemCommands[0].body,{action:'accept_time',payload:{starts_at:visit.starts_at}});
- assert.equal(await page.getByRole('button',{name:'Finish job'}).count(),0,'an open problem can never be confirmed for payout');
+ assert.equal(await page.getByRole('button',{name:'Sign off the repair'}).count(),0,'an open problem can never be confirmed for payout');
  for(const width of [320,390,1440]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
  assert.equal(await page.getByRole('link',{name:'Review your technician'}).count(),0);
  // Satisfaction guarantee and repair warranty (D-017): work that was confirmed can still be reported while either lasts.

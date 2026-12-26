@@ -470,7 +470,7 @@ Date: 2026-12-24
 Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Automatic finishing is off until
 `AUTO_FINISH_JOBS` is set, and covers only Stripe test payments with `practice`. Real payments need Marcel's yes and `on`.
 
-- **When the technician is done, the customer decides that day.** The main button is **"Finish job"**, which releases the payment.
+- **When the technician is done, the customer decides that day.** The main button (now "Sign off", D-023) releases the payment.
   A smaller **"Reschedule technician"** is for work they aren't happy with: it opens the D-016 fix visit and the payment stays held.
 - **If they do neither, the job finishes by itself and the technician is paid.** This happens at midnight Adelaide time. Work
   finished from 8 pm gets until the end of the next day.
@@ -478,7 +478,7 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
   message and the terms say it happens, and only while it is switched on.
 - It never happens while a problem is open, after a refund has started, or once Skycar support has had to settle a problem.
   After a fix visit, or when the customer takes the problem back, a new day starts.
-- The 7-day guarantee (D-017) runs from then, exactly as if the customer had pressed "Finish job".
+- The 7-day guarantee (D-017) runs from then, exactly as if the customer had signed off the work.
 - Jobs more than two days late are left for the customer or staff, so switching this on never pays out a backlog.
 - The technician is asked to have the customer look at the car before leaving, and sees the answer.
 
@@ -503,3 +503,14 @@ Status: Marcel's decision. Where it is shown is a default Marcel can change.
 - Customers see this on the first page, when choosing a service, when giving their area, when entering the address, on a
   confirmed booking and in the terms. It is information only: nothing asks them to tick it or stops a request.
 - The list lives in `src/domain/care/site-needs.mjs`. Change the terms with it.
+
+## D-023 — The customer signs off the work to get the invoice
+Date: 2026-12-26
+Status: Marcel's decision. The details are defaults Marcel can change. Builds on D-020 and replaces its button name.
+
+- **Signing off is the last step of every booking.** The button is "Sign off the repair" (or "service" for cleaning and
+  detailing). The progress steps end with "Sign off", and My Jobs says when it is needed.
+- **The invoice comes with the sign-off.** It shows on the booking straight away. The page only says so while invoices are on.
+- Nobody can be made to press a button, so D-020 still applies: an unanswered job finishes by itself, and the invoice follows.
+- A job that is never signed off, for example while a problem is open, gets its invoice 7 days after the work was done.
+  Customers are entitled to proof of what they paid, so it can't be withheld for good.
