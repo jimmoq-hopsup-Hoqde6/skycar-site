@@ -1,4 +1,5 @@
-import { MARK_PATH, STACK } from "@/components/skycar-logo";
+import { STACK } from "@/components/skycar-logo";
+import { MARK_PATH } from "@/domain/brand/logo.mjs";
 import { outlines, pointAlong } from "./logo-path";
 
 // The door is a set of photographs of one 3D scene (scripts/opening/render-door.py): the metal logo standing off a dark

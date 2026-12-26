@@ -2,16 +2,16 @@
 .garage-app{color-scheme:light;--bg:#f6f8fb;--panel:#fff;--line:#e1e6ee;--text:#0e1a2f;--muted:#5a687d;--accent:#1259d8;--good:#0f7a43;--bad:#b3261e;min-height:100vh;display:grid;grid-template-columns:248px minmax(0,1fr);background:var(--bg);color:var(--text)}
 body:has(.garage-app){background:#f6f8fb}
 .garage-side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:32px;padding:30px 16px 20px;background:linear-gradient(180deg,#15181d,#090b0e);color:#b8bfc9}
-.garage-side-logo{display:block;padding:0 12px;color:#eef1f4}.garage-side-logo svg{display:block;width:170px;height:auto}
+.garage-side .skycar-home{margin:-10px 12px}
 .garage-side nav{display:grid;gap:6px}
 .garage-side nav a,.garage-side-out{display:flex;align-items:center;gap:14px;min-height:48px;padding:0 14px;border-radius:10px;color:inherit;text-decoration:none;font-size:15px}
 .garage-side a:hover{color:#fff}.garage-side nav a[aria-current]{background:#262b33;color:#fff;box-shadow:inset 3px 0 #dfe4ea}
 .garage-side-out{margin-top:auto}
-.garage-app .garage-side :focus-visible,.garage-app .garage-top-logo:focus-visible{outline-color:#fff}
+.garage-app .garage-side :focus-visible,.garage-app .garage-top .skycar-home:focus-visible{outline-color:#fff}
 .garage-icon{flex:none;width:22px;height:22px}
 .garage-page{min-width:0}
 .garage-top{display:flex;align-items:center;gap:16px;min-height:64px;padding:0 32px;background:#fff;border-bottom:1px solid var(--line)}
-.garage-top-logo{display:none;color:#eef1f4}.garage-top-logo svg{display:block;width:128px;height:auto}
+.garage-top .skycar-home{display:none}
 .garage-trail{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px}.garage-trail a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:var(--muted)}.garage-trail .garage-icon{width:14px;height:14px;color:var(--muted)}.garage-trail span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .garage-app .garage-shell{max-width:1320px;margin:0 auto;padding:28px 32px 56px}
 .garage-app .garage-top:not(:has(.garage-trail)){display:none}
@@ -37,6 +37,6 @@ body:has(.garage-app){background:#f6f8fb}
 .garage-app .garage-empty .empty-symbol{background:#e9edf3;color:var(--text)}.garage-app .vehicle-skeleton{background:#e9edf3}
 .garage-app .vehicle-fields input,.garage-app .vehicle-fields select,.garage-app .garage-editor input[type=file]{background:#fff;border-color:#aeb8c6;color:var(--text)}.garage-app .garage-editor input[type=file]::file-selector-button{background:#e9edf3;color:var(--text)}.garage-app .vehicle-fields input[aria-invalid=true]{border-color:var(--bad)}.garage-app .field-error{color:var(--bad)}
 .garage-app .garage-quick-actions a{background:#fff;color:var(--text);font-size:15px}.garage-app .garage-offer{background:#fff}
-@media(max-width:900px){.garage-app{display:block}.garage-side{display:none}.garage-top{min-height:60px;padding:0 20px;background:#0e1115;border:0;color:#c9d0d9}.garage-app .garage-top:not(:has(.garage-trail)){display:flex}.garage-top-logo{display:block;margin-right:auto}.garage-app .garage-shell{padding:22px 20px 32px}.garage-trail{display:none}}
+@media(max-width:900px){.garage-app{display:block}.garage-side{display:none}.garage-top{min-height:60px;padding:0 20px;background:#0e1115;border:0;color:#c9d0d9}.garage-app .garage-top:not(:has(.garage-trail)){display:flex}.garage-top .skycar-home{display:inline-flex;margin-right:auto}.garage-app .garage-shell{padding:22px 20px 32px}.garage-trail{display:none}}
 @media(max-width:720px){.garage-app .garage-header h1{font-size:32px}.garage-app .garage-header p:not(.eyebrow){font-size:15px}.garage-app .garage-header .primary-button{width:46px;height:46px;min-height:46px;padding:0}}
 .sample-picture{position:relative;width:100%;aspect-ratio:16/9}.garage-app .vehicle-card .vehicle-photo-preview .sample-picture img,.sample-picture img{object-fit:contain}.sample-picture small{position:absolute;right:10px;bottom:8px;padding:3px 8px;border-radius:6px;background:rgb(255 255 255/.85);color:var(--muted);font-size:12px}

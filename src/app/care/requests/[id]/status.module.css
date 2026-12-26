@@ -6,7 +6,7 @@
 }
 .nav {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: 20px;
   border-bottom: 1px solid var(--line);
   padding-bottom: 24px;
@@ -14,10 +14,17 @@
   font-size: 0.85rem;
 }
 .nav a {
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  color: var(--text);
+  color: var(--muted);
   text-decoration: none;
+  white-space: nowrap;
+}
+.nav > a:first-child {
+  margin-right: auto;
+}
+@media (max-width: 480px) {
+  .nav span {
+    display: none;
+  }
 }
 .shell header {
   padding: 40px 0 24px;

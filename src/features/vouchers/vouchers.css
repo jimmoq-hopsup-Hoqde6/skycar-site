@@ -1,14 +1,10 @@
 .voucher-shell{max-width:960px;margin:auto;padding:28px 20px 130px}
 .voucher-nav{display:flex;align-items:center;justify-content:space-between}
-.voucher-wordmark{font-size:30px;font-weight:800;letter-spacing:-1.5px;color:var(--text);text-decoration:none}
-.voucher-wordmark span{font-size:12px;color:var(--accent);margin-left:4px}
 .voucher-shell h1{font-size:clamp(34px,8vw,52px);font-weight:500;letter-spacing:-.04em;margin:44px 0 8px}
 .voucher-lede{color:var(--muted);margin:0 0 28px;max-width:52ch}
 .voucher-columns{display:grid;gap:28px;align-items:start}
 .voucher-card{display:flex;flex-direction:column;gap:18px;padding:24px;border:1px solid #3a5b6e;border-radius:20px;background:linear-gradient(145deg,#1f4252,#101e2c);max-width:460px}
 .voucher-card header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;color:var(--muted);font-size:14px}
-.voucher-card-brand{font-size:22px;font-weight:800;letter-spacing:-1px;color:var(--text)}
-.voucher-card-brand i{font-size:9px;font-style:normal;color:var(--accent);margin-left:3px}
 .voucher-card p{margin:0;overflow-wrap:anywhere}
 .voucher-card-value{font-size:56px;font-weight:600;letter-spacing:-.04em;line-height:1}
 .voucher-card-message{white-space:pre-line;padding-left:14px;border-left:2px solid var(--accent)}

@@ -25,6 +25,7 @@ import {readCustomerCompletionReviewResult} from '@/domain/care/completion-revie
 import '../request-form.css';
 import '../guest-request-form.css';
 import './journey.css';
+import { SkycarHome } from '@/components/skycar-logo';
 type Attempt={key:string;account:string;action?:string;body?:string;photos?:File[]};
 function canSelectQuote(quote:Quote, now:number){
  return quote.status==='issued' && Date.parse(quote.expires_at)>now;
@@ -154,7 +155,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,terms={},sup
  const hasContact=Boolean(data?.details.name&&data.details.phone);
  const suggestedPostcode=data?.kind==='account'&&!data.details.postcode?readCheckedPostcode(id):'';
  return <main className="journey-shell">
-  <nav className="journey-nav"><Link className="care-entry-wordmark" href="/">skycar<span>●</span></Link><Link href="/garage/jobs">My Jobs ↗</Link></nav>
+  <nav className="journey-nav"><SkycarHome/><Link href="/garage/jobs">My Jobs ↗</Link></nav>
   <header className="journey-header"><p className="eyebrow">YOUR CAR CARE, CONNECTED</p><h1>{visible?data.request.vehicle:'Your service journey'}</h1><p>Photos, expert quotes and every confirmed update. Together.</p></header>
   <div className="journey-toolbar"><span>{loading?'Checking your request…':visible?'Latest recorded status':'Request unavailable'}</span><button type="button" disabled={loading||busy} onClick={()=>void load()}>Refresh</button></div>
   {error&&<div className="care-entry-warning" role="alert"><p>{error}</p>{!visible&&<Link href={`/auth/sign-in?next=${encodeURIComponent(`/care/journey/${id}`)}`}>Sign in for a Garage request</Link>}</div>}

@@ -12,3 +12,12 @@ preferred no sound there. The door also rolls up after a successful sign-in.
 - The pictures in `public/images/opening` are renders of one 3D scene, one light per picture, made by `scripts/opening/render-door.py`. The app mixes them live, which is how the light moves. The layout they assume is `STACK` in `src/components/skycar-logo.tsx`; if the logo changes, render them again.
 - `src/features/opening/timeline.ts` holds the timing; `scripts/sounds/make-signature.py` makes the sound. Change them together.
 - The sound is calculated, not recorded, and contains no third-party material. The lettering outlines come from Archivo (SIL Open Font License 1.1).
+
+## The logo everywhere else
+
+There is one Skycar logo. Its outlines are in `src/domain/brand/logo.mjs`.
+
+- Page headers use `SkycarHome` (the logo as a link home); other places use `SkycarLogo`. Both are in `src/components/skycar-logo.tsx`. Never type the name in place of the logo: `tests/unit/brand.test.mjs` fails if a page does.
+- It is polished steel on dark pages. Light pages set `--logo-top` and `--logo-bottom` to make it black.
+- Emails show `public/images/brand/skycar-email.png`, made by `scripts/brand/make-email-logo.mjs`. Run that again if the logo changes.
+- Invoices draw the outlines straight into the PDF.

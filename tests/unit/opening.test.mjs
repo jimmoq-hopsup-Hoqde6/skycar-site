@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { outlines, pointAlong } from '../../src/features/opening/logo-path.ts';
 
-const logo = readFileSync(new URL('../../src/components/skycar-logo.tsx', import.meta.url), 'utf8');
+const logo = readFileSync(new URL('../../src/domain/brand/logo.mjs', import.meta.url), 'utf8');
 const path = name => logo.match(new RegExp(`${name} = "([^"]+)"`))[1];
 
 test('the logo artwork becomes one mark and six letters with their holes', () => {

@@ -1,4 +1,4 @@
-import { MARK_PATH } from '@/components/skycar-logo';
+import { MARK_PATH } from "@/domain/brand/logo.mjs";
 
 // Skycar app icon: the logo mark on the dark background. Drawn in code so every icon size stays sharp
 // and there are no image files to keep in sync.

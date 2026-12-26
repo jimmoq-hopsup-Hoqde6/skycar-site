@@ -8,6 +8,7 @@ import { careJobAction, careJobLink, careJobSummary, journeyStateLabel, readCare
 import { connectedCareStage } from "@/domain/care/presentation";
 import { garageApi, type Vehicle } from "@/features/garage/types";
 import "./my-jobs.css";
+import { SkycarHome } from "@/components/skycar-logo";
 
 class JobsError extends Error {
   constructor(public status: number, public retryable = false) { super("Jobs request failed"); }
@@ -139,7 +140,7 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
   const filteredVehicle = vehicleId ? vehicleMap.get(vehicleId) : null;
   return <main className="jobs-shell" aria-busy={loading || loadingMore}>
     <nav className="jobs-nav" aria-label="Main navigation">
-      <Link className="jobs-wordmark" href="/">skycar<span>●</span></Link>
+      <SkycarHome/>
       <div><Link href="/garage">Garage</Link><Link href="/care/request/garage">Request care</Link><span aria-current="page">My Jobs</span></div>
     </nav>
     <header className="jobs-header"><div><p className="eyebrow">GARAGE · MY JOBS</p><h1>Your care.<br /><span>All together.</span></h1><p>See what Skycar has recorded and what needs to happen next.</p><p><Link href="/care/technicians">Your saved technicians</Link></p></div></header>
