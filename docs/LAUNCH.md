@@ -45,6 +45,9 @@ customers, which Australian Consumer Law forbids. Past work outside Skycar can b
 
 ## Can wait
 
+**Premium Skycar contractors** (technicians without a business name) stay off until a lawyer has answered the questions in
+[CONTRACTORS.md](CONTRACTORS.md).
+
 Reminders, push notifications, live tracking, switching on [car lookup](VEHICLE_LOOKUP.md) or
 [referral rewards](REFERRALS.md), [business accounts](BUSINESS_ACCOUNTS.md), selling [gift vouchers](GIFT_VOUCHERS.md), service book, favourites, community and
 the full admin panel.

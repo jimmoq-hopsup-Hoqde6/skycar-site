@@ -6,6 +6,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const INVALID = 'Check the application details.';
 const errors = {
   ACCOUNTS_CLOSED: [403, 'Technician applications aren’t open yet.'],
+  CONTRACTORS_CLOSED: [403, 'Contractor applications aren’t open yet.'],
   UNAUTHENTICATED: [401, 'Sign in to continue.'],
   FORBIDDEN: [403, 'This account can’t do that.'],
   NOT_FOUND: [404, 'This application is no longer available.'],

@@ -47,6 +47,22 @@ export async function verifyTechnicianApplications({ sql, auth, quote, result, g
   assert.equal(roles(applicant), 'customer');
   assert.equal(json(submit(applicant)).revision, 3);
 
+  // The second way to apply (20270129090000): same checks, no business name. Applying again as a business drops the kind.
+  const contractor = user();
+  const kind = id => sql(`select applicant_kind from public.care_technician_applications where user_id=${quote(id)}::uuid`);
+  const contract = (actor, changes = {}) => submit(actor, { business_name: 'Sam E.', ...changes }).replace('care_submit_technician_application', 'care_submit_contractor_application');
+  assert.equal(kind(applicant), 'business');
+  fails(auth(contractor, contract(contractor)), 'permission denied');
+  fails(service(contract(user(false))), 'FORBIDDEN');
+  fails(service(contract(contractor, { insurance_valid_until: '2020-01-01' })), 'INSURANCE_EXPIRED');
+  assert.equal(json(contract(contractor)).revision, 1); assert.equal(kind(contractor), 'contractor');
+  json(submit(contractor)); assert.equal(kind(contractor), 'business');
+  json(contract(contractor)); assert.equal(kind(contractor), 'contractor');
+  assert.equal(json(`select public.care_list_technician_applications(${quote(admin)}::uuid)`).find(item => item.id === applicationId(contractor)).applicant_kind, 'contractor');
+  json(decide(admin, applicationId(contractor), 3, 'approved'));
+  assert.equal(kind(contractor), 'contractor', 'approval keeps the kind'); assert.equal(roles(contractor), 'technician');
+  assert.equal(sql(`select e.business_name from public.care_experts e join public.care_technician_accounts a on a.expert_id=e.id where a.user_id=${quote(contractor)}::uuid`), 'Sam E.');
+
   // Two staff pressing Approve together create one technician.
   const both = await Promise.all([1, 2].map(() => result(service(decide(admin, id, 3, 'approved')))));
   assert.deepEqual(both.map(item => JSON.parse(item.value.split('\n')[0]).replayed).sort(), [false, true]);

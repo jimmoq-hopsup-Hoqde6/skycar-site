@@ -10,3 +10,13 @@
 .technician-shell button.application-submit{background:#151617;color:#fff;border-color:#151617}
 .application-nav{flex-wrap:wrap;gap:12px 20px}
 .application-nav a{overflow-wrap:normal;white-space:nowrap}
+.application-ways{list-style:none;margin:16px 0;padding:0;display:grid;gap:12px}
+.application-ways li{display:flex;flex-direction:column;gap:4px;padding:16px;border:1px solid #c8c9ca;border-radius:12px}
+.application-kinds legend{font-size:20px;font-weight:700;padding:0}
+.technician-shell label.application-kind{flex-direction:row;align-items:flex-start;gap:12px;margin:12px 0 0;padding:16px;border:1px solid #c8c9ca;border-radius:12px;cursor:pointer}
+.application-kind:has(input:checked){border-color:#15181b;box-shadow:inset 0 0 0 1px #15181b}
+.application-kind input{flex:none;width:20px;height:20px;min-height:0;margin:2px 0 0;color-scheme:light;accent-color:#15181b}
+.application-kind>span{display:flex;flex-direction:column;gap:4px}
+.application-kind>span>span,.application-ways span{font-weight:400;color:#575859}
+.application-terms{margin-top:24px}
+.application-terms ul{margin:8px 0 16px;padding-left:20px;display:grid;gap:6px}

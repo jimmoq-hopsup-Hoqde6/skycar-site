@@ -9,6 +9,9 @@ import './inbox.css';
 import './application.css';
 import { SkycarHome } from '@/components/skycar-logo';
 
+// A contractor's business name is only a short form of their own name, so staff see the full one.
+const applicantName = (item: ReviewApplication) => item.applicant_kind === 'contractor' ? item.contact_name : item.business_name;
+
 function readList(value: unknown): ReviewApplication[] {
   const list = (value as { applications?: unknown } | null)?.applications;
   if (!Array.isArray(list) || list.some(item => !isApplication(item) || typeof (item as ReviewApplication).id !== 'string')) throw new Error('The applications could not be verified. Please refresh.');
@@ -41,7 +44,7 @@ export function TechnicianApplications({ businesses = false }: { businesses?: bo
     setBusy(true); setError(''); setNotice('');
     try {
       await applicationApi('/api/v1/operations/technician-applications', { id: application.id, revision: application.revision, decision, ...(decision === 'approved' ? { details_verified: true } : { note }) });
-      setNotice(decision === 'approved' ? `${application.business_name} is approved and can now be invited to jobs.` : `${application.business_name} was declined. They can see your reason.`);
+      setNotice(decision === 'approved' ? `${applicantName(application)} is approved and can now be invited to jobs.` : `${applicantName(application)} was declined. They can see your reason.`);
     } catch (caught) { fail(caught); }
     await load();
     setBusy(false);
@@ -57,16 +60,17 @@ export function TechnicianApplications({ businesses = false }: { businesses?: bo
     {!list && !error && <p role="status">Loading applications…</p>}
     {list && <h2>Applications</h2>}
     {list && !pending.length && <section className="technician-panel"><h3>Nothing to review</h3><p>New applications appear here.</p></section>}
-    {pending.map(item => <article className="technician-panel" key={`${item.id}:${item.revision}`} aria-label={item.business_name}>
-      <p className="technician-eyebrow">APPLIED {date(item.submitted_at)}</p><h2>{item.business_name}</h2><p>{item.description}</p>
+    {pending.map(item => <article className="technician-panel" key={`${item.id}:${item.revision}`} aria-label={applicantName(item)}>
+      <p className="technician-eyebrow">APPLIED {date(item.submitted_at)}</p><h2>{applicantName(item)}</h2><p>{item.description}</p>
       <dl className="application-details">
+        {item.applicant_kind === 'contractor' && <><dt>Applying as</dt><dd>Premium Skycar contractor, no business name. Customers will see “{item.business_name}”.</dd></>}
         <dt>Name</dt><dd>{item.contact_name}</dd><dt>Phone</dt><dd>{item.phone}</dd><dt>Email</dt><dd>{item.email}</dd>
         <dt>ABN</dt><dd>{item.abn} · <a href={`https://abr.business.gov.au/ABN/View?abn=${encodeURIComponent(item.abn)}`} target="_blank" rel="noreferrer">Check on the ABN register</a></dd>
         <dt>Services</dt><dd>{serviceNames(item.services)}</dd><dt>Postcodes</dt><dd>{item.postcodes.join(', ')}</dd>
         <dt>Insurance</dt><dd>{item.insurer}, policy {item.insurance_policy_number}, until {item.insurance_valid_until}</dd>
       </dl>
       <form onSubmit={event => { event.preventDefault(); void decide(item, 'approved'); }}>
-        <label className="technician-check"><input type="checkbox" required disabled={busy} /> I checked their identity, ABN and insurance certificate.</label>
+        <label className="technician-check"><input type="checkbox" required disabled={busy} /> {item.applicant_kind === 'contractor' ? 'I checked their identity and insurance certificate, and that the ABN is active in their own name.' : 'I checked their identity, ABN and insurance certificate.'}</label>
         <button type="submit" className="application-submit" disabled={busy}>Approve technician</button>
       </form>
       <form onSubmit={event => { event.preventDefault(); void decide(item, 'declined', String(new FormData(event.currentTarget).get('note'))); }}>
@@ -74,7 +78,7 @@ export function TechnicianApplications({ businesses = false }: { businesses?: bo
         <button type="submit" className="application-secondary" disabled={busy}>Decline</button>
       </form>
     </article>)}
-    {!!decided.length && <section className="technician-panel"><h2>Already decided</h2><ul>{decided.map(item => <li key={item.id}>{item.business_name}: {item.status}{item.decision_note && ` (${item.decision_note})`}</li>)}</ul></section>}
+    {!!decided.length && <section className="technician-panel"><h2>Already decided</h2><ul>{decided.map(item => <li key={item.id}>{applicantName(item)}{item.applicant_kind === 'contractor' && ' (contractor)'}: {item.status}{item.decision_note && ` (${item.decision_note})`}</li>)}</ul></section>}
     {list && <MembershipReview />}
     {list && <ReserveReview />}
   </main>;

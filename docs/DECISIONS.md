@@ -588,3 +588,15 @@ Status: Marcel's decision ("I would just try to narrow down location with techni
 - Each technician chooses where they start from and how far they go; 25 km is suggested. See [JOB_DISPATCH.md](JOB_DISPATCH.md).
 - The job still goes to every technician who matches, not only the nearest.
 - Technicians and customers both see roughly how far apart they are.
+
+## D-032 — Technicians without a business name
+Date: 2026-12-26
+Status: Marcel's decision ("Become a premium Skycar contractor"). The details are defaults Marcel can change. Off until
+`FEATURE_CONTRACTORS=true`, which waits for a lawyer.
+
+- **A sole trader with their own ABN can apply without a business name.** They are contractors, not employees. ABN, insurance and
+  staff approval stay the same, and staff also check that the ABN is in the person's own name.
+- Customers see a short name, such as "Sam E.", wherever a business name would be.
+- "Premium" is only the name of this way to apply. Customers never see it, and it has nothing to do with the paid preferred
+  technician membership: no fee, and no quotes shown first.
+- The page never promises work or income. How it works: [CONTRACTORS.md](CONTRACTORS.md).

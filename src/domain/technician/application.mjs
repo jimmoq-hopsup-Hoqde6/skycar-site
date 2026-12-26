@@ -6,8 +6,14 @@ const TEXT_FIELDS = {
   insurer: [2, 120, 'Enter your insurance company.'],
   insurance_policy_number: [2, 60, 'Enter your policy number.'],
 };
-const FIELDS = [...Object.keys(TEXT_FIELDS), 'phone', 'abn', 'services', 'postcodes', 'insurance_valid_until'];
+const FIELDS = [...Object.keys(TEXT_FIELDS), 'phone', 'abn', 'services', 'postcodes', 'insurance_valid_until', 'applicant_kind'];
 const ABN_WEIGHTS = [10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19];
+
+// What customers see for a contractor, who has no business name: "Sam Example" becomes "Sam E.".
+export function contractorPublicName(fullName) {
+  const names = String(fullName).trim().split(/\s+/);
+  return names.length > 1 ? `${names[0]} ${[...names.at(-1)][0].toUpperCase()}.` : names[0];
+}
 
 export class ApplicationInputError extends Error {
   constructor(fieldErrors) { super('Check the highlighted details.'); this.fieldErrors = fieldErrors; }
@@ -31,8 +37,10 @@ export function readTechnicianApplication(value, now = new Date()) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !FIELDS.includes(key))) {
     throw new ApplicationInputError({});
   }
+  if (value.applicant_kind !== undefined && !['business', 'contractor'].includes(value.applicant_kind)) throw new ApplicationInputError({});
   const errors = {};
   const result = {};
+  if (value.applicant_kind === 'contractor') value = { ...value, business_name: contractorPublicName(value.contact_name ?? '') };
   for (const [field, [min, max, message]] of Object.entries(TEXT_FIELDS)) {
     result[field] = typeof value[field] === 'string' ? value[field].trim() : '';
     if (result[field].length < min || result[field].length > max) errors[field] = message;
@@ -50,6 +58,11 @@ export function readTechnicianApplication(value, now = new Date()) {
   result.insurance_valid_until = value.insurance_valid_until;
   if (!realDate(value.insurance_valid_until) || value.insurance_valid_until < adelaideToday(now)) {
     errors.insurance_valid_until = 'Enter the date your current insurance runs out.';
+  }
+  // A contractor's public name comes from their full name, so any problem with it belongs there.
+  if (value.applicant_kind === 'contractor') {
+    if (errors.business_name) { delete errors.business_name; errors.contact_name = TEXT_FIELDS.contact_name[2]; }
+    result.applicant_kind = 'contractor';
   }
   if (Object.keys(errors).length) throw new ApplicationInputError(errors);
   return result;

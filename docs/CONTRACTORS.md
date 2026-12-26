@@ -1,0 +1,46 @@
+# Premium Skycar contractors (D-032)
+
+A second way to apply at `/technician/apply`, for a sole trader with their own ABN and no business name. Hidden until
+`FEATURE_CONTRACTORS=true`; it also needs `FEATURE_ACCOUNTS=true`.
+
+## How it works
+
+- The applicant first chooses "I have a business" or "Become a premium Skycar contractor". The second hides the business name.
+- Customers see their first name and last initial ("Sam E."). It is saved as `business_name`, so quotes, profiles, reviews and
+  emails need no change. `applicant_kind` on `care_technician_applications` says which way they applied.
+- Everything else is the same: ABN, public liability insurance, staff approval, job sending, prices, payouts.
+- Staff see the full name and confirm that the ABN is active in the person's own name.
+- It is not the paid preferred technician membership ([MEMBERSHIP.md](MEMBERSHIP.md)). Don't show "premium" to customers: they
+  could take it for a quality rating or for that membership.
+- Turning the setting off closes new contractor applications. People already approved keep working.
+
+## Turning it on
+
+1. A lawyer has answered the questions below, and the page's wording and the technician contract match the answers.
+2. Run `20270129090000_care_contractor_applications.sql`.
+3. Set `FEATURE_CONTRACTORS=true` and redeploy.
+
+## Questions for the lawyer
+
+Someone who gets all their work through Skycar can look like an employee, whatever the contract calls them.
+
+1. Judged on how the work really happens ([Fair Work's test](https://fairwork.gov.au/find-help-for/independent-contractors/whole-of-relationship-test)),
+   are they contractors? What in the app should change to keep it that way: the 2-year warranty, the 10% reserve, customer payments
+   held by Skycar, required photos, the ID card?
+2. Can they send someone else to do a job? The app has no way to do that today, and Fair Work's test asks about it.
+3. Is Skycar a digital labour platform, and could they be
+   ["employee-like" workers](https://www.fairwork.gov.au/find-help-for/regulated-workers/employee-like-workers) with minimum standards
+   and protection from unfair removal?
+4. Is "premium Skycar contractor" safe as a name? Could it suggest a job, a quality rating or guaranteed work?
+5. ASIC says a sole trader without a registered business name must use
+   [their first name and surname and nothing else](https://asic.gov.au/for-business/registering-a-business-name/). Is "Sam E." fine on
+   quotes if the full name shows after booking?
+6. Do they need a different contract from technicians with a business, and must they accept it in the app before approval?
+7. Which insurance must they hold besides public liability, and does South Australian work injury cover apply to them?
+
+## Questions for the accountant
+
+1. Does Skycar owe them super? The ATO says an ABN doesn't rule it out when a contract is
+   [mainly for the person's own labour](https://www.ato.gov.au/businesses-and-organisations/super-for-employers/work-out-if-you-have-to-pay-super/super-for-independent-contractors).
+2. Do their payouts count for [South Australian payroll tax](https://revenuesa.sa.gov.au/payrolltax/contractors)?
+3. Which records or yearly reports about contractor payments does Skycar need?

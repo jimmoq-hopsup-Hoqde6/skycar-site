@@ -36,18 +36,18 @@ const stub = createServer(async (req, res) => {
   if (url.pathname === '/auth/v1/logout') { res.writeHead(204); return res.end(); }
   if (url.pathname === '/rest/v1/user_roles') return reply(people[url.searchParams.get('user_id').slice(3)].roles.map(role => ({ user_id: url.searchParams.get('user_id').slice(3), role })));
   if (url.pathname === '/rest/v1/care_technician_applications') return reply(application ? [application] : []);
-  if (url.pathname === '/rest/v1/rpc/care_submit_technician_application') { application = { ...body.p_payload, id: '33333333-3333-4333-8333-333333333333', email: people[body.p_actor].email, status: 'pending', revision: (application?.revision ?? 0) + 1, submitted_at: new Date().toISOString(), decision_note: null }; return reply({ status: 'pending' }); }
+  if (/care_submit_(technician|contractor)_application$/.test(url.pathname)) { application = { ...body.p_payload, applicant_kind: url.pathname.includes('contractor') ? 'contractor' : 'business', id: '33333333-3333-4333-8333-333333333333', email: people[body.p_actor].email, status: 'pending', revision: (application?.revision ?? 0) + 1, submitted_at: new Date().toISOString(), decision_note: null }; return reply({ status: 'pending' }); }
   if (url.pathname === '/rest/v1/rpc/care_list_technician_applications') { assert.equal(body.p_actor, staff); return reply(application ? [application] : []); }
   if (url.pathname === '/rest/v1/rpc/care_decide_technician_application') { assert.equal(body.p_revision, application.revision); application = { ...application, status: body.p_decision, decision_note: body.p_note }; if (body.p_decision === 'approved') people[applicant].roles = ['technician']; return reply({ status: body.p_decision }); }
   return reply({ message: `Unexpected ${req.url}` }, 500);
 });
 stub.listen(0, '127.0.0.1'); await once(stub, 'listening');
-const start = (port, accounts) => spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '-p', String(port)], { stdio: 'ignore',
-  env: { ...process.env, SKYCAR_ENV: 'demo', FEATURE_ACCOUNTS: accounts, NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${stub.address().port}`, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'synthetic-only', SUPABASE_SECRET_KEY: `sb_secret_${'x'.repeat(24)}` } });
-const servers = [start(3197, 'true'), start(3198, 'false')];
+const start = (port, accounts, contractors = 'false') => spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '-p', String(port)], { stdio: 'ignore',
+  env: { ...process.env, SKYCAR_ENV: 'demo', FEATURE_ACCOUNTS: accounts, FEATURE_CONTRACTORS: contractors, NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${stub.address().port}`, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'synthetic-only', SUPABASE_SECRET_KEY: `sb_secret_${'x'.repeat(24)}` } });
+const servers = [start(3197, 'true'), start(3198, 'false'), start(3199, 'true', 'true')];
 let browser;
 try {
-  for (const base of [origin, 'http://127.0.0.1:3198']) {
+  for (const base of [origin, 'http://127.0.0.1:3198', 'http://127.0.0.1:3199']) {
     let ready = false; for (let i = 0; i < 150 && !ready; i++) { try { ready = (await fetch(base)).ok; } catch { await new Promise(resolve => setTimeout(resolve, 100)); } } assert.ok(ready, 'server started');
   }
   // Switched off: no links, closed pages, and the API refuses.
@@ -77,6 +77,7 @@ try {
   await page.getByRole('button', { name: 'Save password and continue' }).click();
   await page.waitForURL(`${origin}/technician/apply`); assert.equal(passwords[applicant], 'correct horse battery');
 
+  assert.equal(await page.getByText(/contractor/i).count(), 0, 'the second way to join is switched off');
   await page.getByRole('button', { name: 'Send application' }).click();
   await page.getByText('Check your ABN. It has 11 digits.').waitFor(); assert.equal(application, null);
   for (const [label, value] of [['Your full name', 'Sam Example'], ['Phone', '0400 000 000'], ['Business name', 'Example Repairs'], ['ABN', '51 824 753 556'], ['What you do', 'Mobile bumper and scratch repair'], ['Postcodes you’ll travel to', '5000, 5006'], ['Insurance company', 'Example Insurance'], ['Policy number', 'PL-1'], ['Insured until', '2099-12-31']]) await page.getByLabel(label).fill(value);
@@ -108,6 +109,32 @@ try {
   await desk.goto(`${origin}/auth/sign-in`); await desk.getByLabel('Email').fill('new@example.test'); await desk.getByLabel('Password').fill('a different long password'); await desk.getByRole('button', { name: 'Sign in securely' }).click(); await desk.waitForURL(`${origin}/technician/jobs`);
   await desk.goto(`${origin}/auth/update-password`); await desk.getByLabel('New password').fill('stolen browser change'); await desk.getByRole('button', { name: 'Save password and continue' }).click();
   await desk.getByText('Open a fresh link from your email before choosing a password.').waitFor(); assert.equal(passwords[applicant], 'a different long password');
+  // The second way to join, for a sole trader without a business name (D-032). Its own setting opens it.
+  const contractorBody = { contact_name: 'Sam Example', phone: '0400 000 000', abn: '51 824 753 556', description: 'Mobile scratch repair', services: ['repair'], postcodes: ['5000'], insurer: 'Example Insurance', insurance_policy_number: 'PL-1', insurance_valid_until: '2099-12-31', applicant_kind: 'contractor' };
+  application = null; people[applicant].roles = ['customer']; passwords[applicant] = 'correct horse battery';
+  const both = 'http://127.0.0.1:3199'; const solo = await open();
+  await solo.goto(`${both}/technician/apply`); await solo.getByRole('heading', { name: 'Two ways to join' }).waitFor(); await shot(solo, 'two-ways');
+  await solo.goto(`${both}/auth/sign-in?next=%2Ftechnician%2Fapply`); await solo.getByLabel('Email').fill('new@example.test'); await solo.getByLabel('Password').fill(passwords[applicant]); await solo.getByRole('button', { name: 'Sign in securely' }).click();
+  await solo.getByRole('group', { name: 'How do you work?' }).waitFor(); assert.equal(await solo.getByRole('button', { name: 'Send application' }).count(), 0, 'nothing is chosen for them');
+  await solo.getByLabel(/I have a business/).check(); await solo.getByRole('textbox', { name: 'Business name' }).waitFor();
+  await solo.getByLabel(/Become a premium Skycar contractor/).check(); assert.equal(await solo.getByRole('textbox', { name: 'Business name' }).count(), 0);
+  await solo.getByText('Skycar can’t promise jobs or income.').waitFor();
+  for (const [label, value] of [['Your full name', 'Sam Example'], ['Phone', '0400 000 000'], ['ABN, in your own name', '51 824 753 556'], ['What you do', 'Mobile bumper and scratch repair'], ['Postcodes you’ll travel to', '5000, 5006'], ['Insurance company', 'Example Insurance'], ['Policy number', 'PL-1'], ['Insured until', '2099-12-31']]) await solo.getByLabel(label).fill(value);
+  await solo.getByLabel('Scratch and dent repair').check(); await solo.getByText('Customers will see you as Sam E.').waitFor(); await shot(solo, 'contractor-apply');
+  await solo.getByRole('button', { name: 'Send application' }).click(); await solo.getByRole('heading', { name: 'We’re reviewing your application' }).waitFor();
+  assert.equal(application.applicant_kind, 'contractor'); assert.equal(application.business_name, 'Sam E.');
+  await solo.getByRole('button', { name: 'Change my details' }).click(); assert.ok(await solo.getByLabel(/Become a premium Skycar contractor/).isChecked());
+  const crew = await open();
+  await crew.goto(`${both}/auth/sign-in?next=%2Foperations%2Ftechnicians`); await crew.getByLabel('Email').fill('staff@example.test'); await crew.getByLabel('Password').fill(passwords[staff]); await crew.getByRole('button', { name: 'Sign in securely' }).click();
+  await crew.getByRole('heading', { name: 'Sam Example' }).waitFor(); await crew.getByText('Premium Skycar contractor, no business name.').waitFor(); await shot(crew, 'contractor-review');
+  await crew.getByLabel(/the ABN is active in their own name/).check(); await crew.getByRole('button', { name: 'Approve technician' }).click(); await crew.getByText('Sam Example is approved and can now be invited to jobs.').waitFor();
+  // Switched off, the API refuses it too.
+  people[applicant].roles = ['customer']; application = null;
+  const refused = await solo.evaluate(async body => { const answer = await fetch('/api/v1/technician/application', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return answer.status; }, contractorBody);
+  assert.equal(refused, 200, 'open with its setting');
+  application = null; await page.goto(`${origin}/auth/sign-in`); await page.getByLabel('Email').fill('new@example.test'); await page.getByLabel('Password').fill(passwords[applicant]); await page.getByRole('button', { name: 'Sign in securely' }).click(); await page.waitForURL(url => !url.pathname.startsWith('/auth/'));
+  assert.equal(await page.evaluate(async body => (await fetch('/api/v1/technician/application', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).status, contractorBody), 403);
+  assert.equal(application, null);
   assert.deepEqual(errors, []);
-  console.log('PASS: sign-up, emailed link, password, technician application, staff approval, reset, used links, switched-off state');
+  console.log('PASS: sign-up, emailed link, password, technician application, contractor application, staff approval, reset, used links, switched-off state');
 } finally { await browser?.close(); for (const server of servers) server.kill('SIGTERM'); await new Promise(resolve => stub.close(resolve)); }
