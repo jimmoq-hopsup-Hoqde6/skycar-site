@@ -1,10 +1,10 @@
 "use client";
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ApplicationApiError, applicationApi } from '@/features/technician/application-api';
 import { isVoucherToken, lastDay, readVoucher, voucherMoney, voucherState } from '@/domain/vouchers/voucher.mjs';
 import { VoucherCard } from './voucher-card';
 import './vouchers.css';
+import { SkycarHome } from '@/components/skycar-logo';
 
 type Loaded = { voucher: ReturnType<typeof readVoucher>; justPaid: boolean };
 
@@ -43,7 +43,7 @@ export function VoucherView() {
 
   const voucher = loaded?.voucher, state = voucher && voucherState(voucher);
   return <main className="voucher-shell voucher-view" id="main-content">
-    <nav className="voucher-nav" aria-label="Main navigation"><Link className="voucher-wordmark" href="/" aria-label="Skycar home">skycar<span>●</span></Link></nav>
+    <nav className="voucher-nav" aria-label="Main navigation"><SkycarHome/></nav>
     {!voucher && !error && <p role="status">Opening your voucher…</p>}
     {error && <><h1>We couldn’t open the voucher</h1><p role="alert">{error}</p></>}
     {voucher && <>

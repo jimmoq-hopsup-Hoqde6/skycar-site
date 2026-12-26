@@ -4,6 +4,7 @@ import 'server-only';
 import { createFullRefund, createTechnicianTransfer, findTechnicianTransfer, listRefunds, retrievePaymentIntent, retrieveRefund } from '@/server/payments/stripe';
 import type { paidCareCheckout } from '@/server/payments/stripe-core.mjs';
 import { isDefinitiveStripeFailure, runRefund, runRefundCheck } from '@/server/care/refund-flow.mjs';
+import { reserveOn } from '@/domain/technician/reserve.mjs';
 import { releasePayout } from '@/server/care/payout-release.mjs';
 import { alertStaff } from '@/server/notifications/run';
 import type { createSupabaseTrustedServerClient } from '@/server/supabase/server';
@@ -96,6 +97,7 @@ export async function releaseExtraWorkPayouts(db: Db, journeyId: string) {
         // Extra work is always paid by card in full, so its own charge covers the payout.
         funding: async () => ({ card_cents: total_price_cents, refusals: 0 }),
         claim: async () => (await extraWorkRpc<unknown[]>(db, 'care_extra_payout_claim', { p_id: id }))[0],
+        keepBack: (_payout: string, reconcile: boolean) => extraWorkRpc<number>(db, 'care_reserve_hold', { p_payout: null, p_extra: id, p_on: reserveOn(process.env), p_reconcile: reconcile }),
         findTransfer: findTechnicianTransfer, retrievePaymentIntent, createTransfer: createTechnicianTransfer,
         recordAttempt: (_payout: string, token: string, transfer: string | null, result: string) => extraWorkRpc<string>(db, 'care_extra_payout_record', { p_id: id, p_token: token, p_transfer: transfer, p_outcome: result }),
         isDefinitiveFailure: isDefinitiveStripeFailure,

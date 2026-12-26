@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isAbn, readTechnicianApplication } from '../../src/domain/technician/application.mjs';
+import { contractorPublicName, isAbn, readTechnicianApplication } from '../../src/domain/technician/application.mjs';
 import { applicationFault, createApplicationHandlers } from '../../src/server/technician/application-http.mjs';
 
 const now = new Date('2026-12-23T14:00:00Z'); // Already 24 December in Adelaide.
@@ -27,6 +27,20 @@ test('applications are tidied and each problem names its field', () => {
   }
   readTechnicianApplication({ ...valid, insurance_valid_until: '2026-12-24' }, now);
   assert.throws(() => readTechnicianApplication({ ...valid, role: 'admin' }, now));
+});
+
+test('a contractor needs no business name and customers see a short one', () => {
+  for (const [full, seen] of [[' Sam  Example ', 'Sam E.'], ['Ana Maria de souza', 'Ana S.'], ['Sam', 'Sam'], ['', '']]) assert.equal(contractorPublicName(full), seen);
+  const { business_name, ...own } = valid;
+  const read = readTechnicianApplication({ ...own, applicant_kind: 'contractor' }, now);
+  assert.equal(read.business_name, 'Sam E.'); assert.equal(read.applicant_kind, 'contractor');
+  assert.equal(readTechnicianApplication({ ...valid, applicant_kind: 'contractor' }, now).business_name, 'Sam E.', 'a sent business name is ignored');
+  assert.ok(!('applicant_kind' in readTechnicianApplication(valid, now)));
+  for (const [changes, fields] of [[{ contact_name: '' }, 'contact_name'], [{ abn: '1' }, 'abn'], [{ insurance_valid_until: '2020-01-01' }, 'insurance_valid_until']]) {
+    assert.throws(() => readTechnicianApplication({ ...own, applicant_kind: 'contractor', ...changes }, now), error => Object.keys(error.fieldErrors).join() === fields);
+  }
+  assert.throws(() => readTechnicianApplication(own, now), error => Object.keys(error.fieldErrors).join() === 'business_name');
+  assert.throws(() => readTechnicianApplication({ ...valid, applicant_kind: 'employee' }, now));
 });
 
 test('submissions are same-site and return field errors', async () => {

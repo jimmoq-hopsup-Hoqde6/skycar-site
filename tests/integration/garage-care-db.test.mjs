@@ -36,14 +36,19 @@ import { verifyGiftVouchers } from "./gift-vouchers.acceptance.mjs";
 import { verifyCarePayments } from "./care-payments.acceptance.mjs";
 import { verifyTechnicianReviews } from "./technician-reviews.acceptance.mjs";
 import { verifyJobDispatch } from "./job-dispatch.acceptance.mjs";
+import { verifyTechnicianDistance } from "./technician-distance.acceptance.mjs";
+import { verifyTechnicianPhotos } from "./technician-photos.acceptance.mjs";
 import { seedMembershipBackfill, verifyMemberships } from "./memberships.acceptance.mjs";
 import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
 import { verifyQuotingLessons } from "./quoting-lessons.acceptance.mjs";
 import { verifyRainAlerts } from "./rain-alerts.acceptance.mjs";
 import { verifyOwnerDashboard } from "./owner-dashboard.acceptance.mjs";
+import { verifyCancelTogether } from './cancel-together.acceptance.mjs';
 import { verifyFinishOnTheDay } from './finish-on-the-day.acceptance.mjs';
 import { verifyExtraWork } from "./extra-work.acceptance.mjs";
+import { verifyTechnicianReserve } from './technician-reserve.acceptance.mjs';
 import { verifyWorkProblems } from "./work-problems.acceptance.mjs";
+import { verifyMessages } from "./messages.acceptance.mjs";
 import { verifyTechnicianTrips } from "./technician-trips.acceptance.mjs";
 import { verifyTechnicianBlockedTimes } from "./technician-blocked-times.acceptance.mjs";
 import { verifyGoogleCalendar } from "./google-calendar.acceptance.mjs";
@@ -56,8 +61,10 @@ import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
 import { verifyCareRefundHardening } from "./care-refund-hardening.acceptance.mjs";
 import { verifySavedTechnicians } from "./saved-technicians.acceptance.mjs";
+import { verifyCareWaits } from "./care-waits.acceptance.mjs";
 import { verifyInvoices } from "./invoices.acceptance.mjs";
 import { verifyTechnicianApplications } from "./technician-applications.acceptance.mjs";
+import { verifyCleaningPrices } from "./cleaning-prices.acceptance.mjs";
 import { verifyBusinessAccounts } from "./business-accounts.acceptance.mjs";
 
 const database = process.env.GARAGE_CARE_TEST_DATABASE_URL;
@@ -213,6 +220,15 @@ before(() => {
     '20270117090000_care_list_payment_due.sql',
     '20270118090000_care_referral_amounts.sql',
     '20270119090000_car_pictures.sql',
+    '20270120090000_care_technician_reserve.sql',
+    '20270121090000_care_cleaning_prices.sql',
+    '20270122090000_care_messages.sql',
+    '20270123090000_care_cancel_together.sql',
+    '20270124090000_care_technician_distance.sql',
+    '20270125090000_care_messages_from_quote.sql',
+    '20270127090000_care_technician_photos.sql',
+    '20270128090000_care_waits.sql',
+    '20270129090000_care_contractor_applications.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -229,6 +245,9 @@ before(() => {
   for (const migration of migrations.filter(name => name > sunset && name < memberships)) file(`supabase/migrations/${migration}`);
   seedMembershipBackfill({ sql, quote });
   for (const migration of migrations.filter(name => name >= memberships)) file(`supabase/migrations/${migration}`);
+  // The other tests' technicians are let off the photo rule. verifyTechnicianPhotos turns it on for its own.
+  assert.match(sql("select column_default from information_schema.columns where table_name='care_experts' and column_name='photo_required'"), /true/, 'new technicians need a photo');
+  sql('alter table public.care_experts alter column photo_required set default false');
 });
 
 test('combined Garage and Care migrations preserve ownership, history, retries, races and atomic writes', async () => {
@@ -504,6 +523,14 @@ test('New requests go to every matching technician (20261224100000)', async () =
   await verifyJobDispatch({ sql, quote, result });
 });
 
+test('A job only goes to technicians who travel that far (20270124090000)', () => {
+  verifyTechnicianDistance({ sql, quote });
+});
+
+test('Technicians need a checked photo before new jobs, and customers see the ID card only once booked and paid (20270127090000)', () => {
+  verifyTechnicianPhotos({ sql, quote });
+});
+
 test('Preferred technicians ask to join, staff approve, and membership ends after six free months unless they agree to pay (20261225100000)', async () => {
   await verifyMemberships({ sql, quote, result });
 });
@@ -515,6 +542,10 @@ test('A reported problem goes to a fix visit, then to staff, and only the custom
 
 test('The technician on a paid booking says when they set off, pause and arrive, and the customer is told once (20270108090000)', () => {
   verifyTechnicianTrips({ sql, quote });
+});
+
+test('The customer can message each technician who quoted, then the one they choose, and each is emailed once (20270122090000, 20270125090000)', () => {
+  verifyMessages({ sql, quote });
 });
 
 test('Customers keep a technician after a finished job and can ask them first next time (20261230090000)', async () => {
@@ -551,4 +582,20 @@ test('Finished jobs get one numbered invoice and refunds get one adjustment note
 
 test('An unanswered job finishes by itself after its day, and never while something is open (20270113090000, D-020)', async () => {
   await verifyFinishOnTheDay({ sql, quote, result });
+});
+
+test('Part of each payout is kept for the warranty reserve, up to its cap, only from technicians who agreed (20270120090000, D-025)', async () => {
+  await verifyTechnicianReserve({ sql, quote, result });
+});
+
+test('Cleaning prices are booked at once, paid within the hour or let go, and never double-booked (20270121090000, D-027)', async () => {
+  await verifyCleaningPrices({ sql, quote, result });
+});
+
+test('A paid job ends early with a full refund only when both sides agree (20270123090000, D-028)', async () => {
+  await verifyCancelTogether({ sql, quote, result });
+});
+
+test('A waiting customer gets a time, technicians a reminder, and a late answer reaches staff (20270128090000, D-030)', () => {
+  verifyCareWaits({ sql, quote });
 });

@@ -6,6 +6,8 @@ import { requestEstimate } from '@/server/quoting/estimate';
 import { saveJobEstimate } from '@/server/quoting/job-estimates.mjs';
 import { savePhotoChecks } from '@/server/quoting/photo-checks';
 import { sendJobToTechnicians } from '@/server/care/job-dispatch-run';
+import { cleaningPricesOn, saveCleaningChoice } from '@/server/care/cleaning';
+import { dispatchJobs } from '@/server/care/job-dispatch.mjs';
 import { jobNeeds } from '@/domain/care/job-types.mjs';
 import { readEstimateRequest } from '@/domain/quoting/estimate';
 import { askSavedTechnicianFirst } from '@/server/care/saved-technicians';
@@ -21,7 +23,7 @@ export const runtime = 'nodejs';
 export const POST = guestHandler({
   enabled: () => featureEnabled('CARE'),
   receiptHeaders: (key: string, receipt: {id:string}) => ({'Set-Cookie':guestCookie(requireSupabaseSecretConfig().secretKey,receipt.id,key,getPublicEnvironment()!=='demo')}),
-  save: async (key: string, payload: Record<string,unknown>, request: Request, photos: {bytes: Buffer; mimeType: string; hash: string}[], estimateAreas?: unknown, photoChecks?: unknown, savedTechnician?: unknown) => {
+  save: async (key: string, payload: Record<string,unknown>, request: Request, photos: {bytes: Buffer; mimeType: string; hash: string}[], estimateAreas?: unknown, photoChecks?: unknown, savedTechnician?: unknown, cleaning?: unknown) => {
     let secretKey:string;
     try { ({secretKey}=requireSupabaseSecretConfig()); }
     catch(error) {
@@ -35,6 +37,13 @@ export const POST = guestHandler({
     const client = createSupabaseTrustedServerClient();
     const receipt = await saveGuestIntake({client,key,payload,fingerprint,photos});
     await askSavedTechnicianFirst(request, receipt.id, savedTechnician, client);
+    // Listed prices should be there when the customer opens their booking, so they don't wait for the work below.
+    if (cleaning !== undefined && payload.service === 'cleaning' && cleaningPricesOn()) {
+      try {
+        await saveCleaningChoice(client, { p_journey: receipt.id, p_actor: null, p_guest_key: key }, cleaning);
+        await dispatchJobs({ db: client, id: receipt.id, limit: 1, listPrices: true });
+      } catch { console.error(JSON.stringify({ event: 'cleaning_choice_not_saved', id: receipt.id })); }
+    }
     alertStaff('new_request',receipt.id,key);
     // After the reply, so a slow quoting service never holds up the customer's confirmation.
     // The estimate comes first: technicians should find it on the job when they open it.

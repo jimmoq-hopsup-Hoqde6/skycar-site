@@ -321,7 +321,7 @@ Status: Accepted by the owner (Marcel) on 8 December 2026 ("refunds only Skycar"
 
 Only Skycar operations staff can refund, from the operations screen, in full, with a
 written reason (10–500 characters). The staff account and reason are stored with the
-refund. Technicians and customers can never trigger a refund.
+refund. Technicians and customers can never trigger a refund, except by agreeing together to cancel (D-028).
 
 A refund is refused once the technician has been paid; Skycar must reverse that transfer
 in Stripe first. While a refund is being sent the payment is `refunding`, which blocks
@@ -523,3 +523,106 @@ Status: Marcel's decision ("the customer price will be decided based on the dama
   price comes from the panel and damage type the customer selected, as before.
 - The estimate waits up to 20 seconds for photo checks that are still running, then goes ahead without them.
 - A technician still confirms the price (D-021 is unchanged).
+
+## D-025 — The technician's warranty reserve
+Date: 2026-12-26
+Status: Marcel's decision: **10% of each payout, up to $1,000 for each technician**, and Skycar stands behind the warranty (D-017).
+The details are defaults Marcel can change. Off until `TECHNICIAN_RESERVE` is set, and `practice` covers only Stripe test
+payouts. Real payouts need Marcel's yes, and a lawyer and accountant first ([details](TECHNICIAN_RESERVE.md)).
+
+- It pays for redoing work when the technician who did it can't or won't. They always get the first chance, at no charge.
+- It counts the whole payout, including any GST, for jobs and extra work. When some is used, later payouts top it up.
+- **Nothing is kept from a technician who hasn't agreed.** They agree on their Payouts page, and until then are paid in full.
+- What is left goes back once they have no open jobs or problems, and the guarantee and warranty on their last job have ended.
+- Staff pay money out themselves and record it. The app never sends reserve money by itself.
+
+## D-026 — Chat between the customer and the technician
+Date: 2026-12-26
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until `FEATURE_CHAT=true`.
+
+- **The customer and the technician can message each other in Skycar.**
+- **The chat blocks personal details**, so jobs stay in Skycar: phone numbers, email and street addresses, links, social media
+  and bank details. The message isn't sent, and the sender is told why.
+- **It opens as soon as a technician's quote comes in**, so they can discuss the repair and agree on a day and time before the
+  customer chooses. The customer books what is on the quote, so the technician puts any new time or price there.
+- It closes when the 7-day guarantee is over, or for a technician the customer didn't choose, when they choose another.
+- Skycar staff can read it, and both sides are told so. Photos can't be sent in it.
+- While the chat is on, technicians don't see the customer's phone number. With it off, they do, so they can always reach them.
+- See `docs/MESSAGES.md`.
+
+## D-027 — Cleaning and detailing prices set in advance
+Date: 2026-12-26
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until `FEATURE_CLEANING_PRICES=true`.
+
+- **Technicians set their cleaning and detailing prices in advance**, for each service and car size, on their own page.
+  Customers see the prices before giving any contact details. **Repairs are still quoted per job.**
+- Five services (exterior clean, inside and out, deep interior, exterior detail and polish, full detail) and three car sizes.
+- D-011 applies unchanged: the technician types their price before GST, and the customer sees one total.
+- Publishing a price is the technician's agreement to it, so a booking needs no confirmation by staff or the technician. The same
+  checks run as when staff confirm one: area, insurance, published hours, blocked times and other bookings.
+- There is at least 3 hours' notice and 30 minutes between jobs.
+- An unpaid time is held for an hour, then others can book it. The customer keeps their request and can choose again.
+- A price a customer has been shown stands for 24 hours, even if the technician changes their list.
+- A technician without a price can still be asked for a quote, as before.
+
+## D-028 — Cancel together, with an immediate refund
+Date: 2026-12-26
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until `AGREED_REFUNDS` is
+set: `practice` covers only Stripe test payments, and `on` (real refunds without staff) needs Marcel's own yes. Amends D-014.
+
+- **If the customer refuses extra work, only the quoted repair goes ahead**, at its price.
+- **If the customer and the technician agree to cancel, the customer is refunded immediately**, in full, including extra work
+  they paid for. The technician isn't paid for the job.
+- Either one asks from the booking or job page, from the moment it is booked and paid until the work is marked done. The other
+  agrees or keeps the job. Nobody can agree for the other, and an unanswered question changes nothing.
+- The reason comes from a fixed list, so contact details can't be passed on.
+- Agreeing cancels the job in the database first, then sends the refund to Stripe. If Stripe can't be reached or refuses, the
+  scheduled run tries again for a week and staff get at most one email a day. Repeating it never refunds twice.
+- Once a technician has been paid for any part of the job it can't be cancelled this way.
+- Without the technician's agreement, customers can still ask Skycar to cancel before the work starts, and staff still decide
+  every other refund (D-014).
+
+## D-029 — Technicians nearby, and no travel fee
+Date: 2026-12-26
+Status: Marcel's decision ("I would just try to narrow down location with technician"). The details are defaults Marcel can change.
+
+- **Customers never pay extra for distance.** Skycar sends each job to technicians who are close enough instead.
+- Each technician chooses where they start from and how far they go; 25 km is suggested. See [JOB_DISPATCH.md](JOB_DISPATCH.md).
+- The job still goes to every technician who matches, not only the nearest.
+- Technicians and customers both see roughly how far apart they are.
+
+## D-030 — How long a customer waits, and what they see
+Date: 2026-12-26
+Status: Marcel's decision that **a customer must never wait without knowing what is happening**, that the screen starts with
+connecting to available technicians, and that **they get a message that they can close the app** and another when a technician
+answers. The times are defaults Marcel can change.
+
+- We aim for a first quote within 1 hour and a confirmation within 1 hour, counted from 8 am to 6 pm, Adelaide time.
+- A saved technician has 2 of those hours alone with the job. It was 24 hours.
+- Technicians get one reminder halfway. When the time has passed, staff are told, and then the customer.
+- The screen shows only what is true: real numbers, no made-up activity, and no promise of an email while email is off.
+- Staff still confirm each booking by hand. See `docs/WAITING.md`.
+
+## D-032 — Technician photos and the Verified Skycar ID card
+Date: 2026-12-26
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **Every technician must have a proper photo of themselves, checked against their ID at sign-up.** Staff look at the ID and don't keep a copy.
+- **Customers don't see the photo while they compare quotes.** It appears once they have booked. Skycar reads that as confirmed and
+  paid, so nobody can book, look and cancel.
+- **After booking the customer can open a Verified Skycar ID card**, with photo, name, registration, ABN and insurance.
+- "Registration" is a Skycar number, because the ABN is already the business registration.
+- "Verified technician" shows only while the photo, ABN and insurance were checked by staff and the insurance is current.
+- See `docs/TECHNICIAN_PHOTOS.md`.
+
+## D-033 — Technicians without a business name
+Date: 2026-12-26
+Status: Marcel's decision ("Become a premium Skycar contractor"). The details are defaults Marcel can change. Off until
+`FEATURE_CONTRACTORS=true`, which waits for a lawyer.
+
+- **A sole trader with their own ABN can apply without a business name.** They are contractors, not employees. ABN, insurance and
+  staff approval stay the same, and staff also check that the ABN is in the person's own name.
+- Customers see a short name, such as "Sam E.", wherever a business name would be.
+- "Premium" is only the name of this way to apply. Customers never see it, and it has nothing to do with the paid preferred
+  technician membership: no fee, and no quotes shown first.
+- The page never promises work or income. How it works: [CONTRACTORS.md](CONTRACTORS.md).

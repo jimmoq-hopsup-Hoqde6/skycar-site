@@ -26,6 +26,7 @@ import { PhotoCheck, checkPhoto, type PhotoCheckState } from "./photo-check";
 import { holdPhotos, pickRequestPhotos } from "./photo-handoff";
 import "./quote-screen.css";
 import "./demo-journey.css";
+import { SkycarLogo } from "@/components/skycar-logo";
 
 type Photo = { name: string; url: string; file?: File; check?: PhotoCheckState; spot?: Spot };
 type Area = { id: string; panel: string; parts: string[]; number: number; damage: Damage; photos: Record<string, Photo> };
@@ -330,7 +331,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
 
   return <div className="quote-screen">
     <article>
-      <header><b>SKYCAR</b><span>Damage quote</span></header>
+      <header><SkycarLogo/><span>Damage quote</span></header>
 
       {stage === "car" && <CarScan practice={carScan === "practice"} onDone={onCar}/>}
 

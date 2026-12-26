@@ -6,6 +6,7 @@ import { ApplicationApiError, applicationApi } from '@/features/technician/appli
 import { VOUCHER_MESSAGE_MAX, VOUCHER_PRESETS, voucherMoney } from '@/domain/vouchers/voucher.mjs';
 import { VoucherCard } from './voucher-card';
 import './vouchers.css';
+import { SkycarHome } from '@/components/skycar-logo';
 
 const blank = { recipient_name: '', buyer_name: '', buyer_email: '', recipient_email: '', message: '' };
 
@@ -47,7 +48,7 @@ export function BuyVoucher({ emailOn }: { emailOn: boolean }) {
     {fields[error] ? <span className="voucher-field-error">{fields[error]}</span> : help && <span className="voucher-help">{help}</span>}</label>;
 
   return <main className="voucher-shell" id="main-content">
-    <nav className="voucher-nav" aria-label="Main navigation"><Link className="voucher-wordmark" href="/" aria-label="Skycar home">skycar<span>●</span></Link></nav>
+    <nav className="voucher-nav" aria-label="Main navigation"><SkycarHome/></nav>
     <h1>Give a gift voucher</h1>
     <p className="voucher-lede">For a scratch or dent repair, or a car clean, at their place. Valid for 3 years, with no fees.</p>
     <div className="voucher-columns">
