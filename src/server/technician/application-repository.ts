@@ -1,6 +1,7 @@
 import 'server-only';
 import { featureEnabled } from '@/server/env';
 import { createSupabaseServerClient, createSupabaseTrustedServerClient } from '@/server/supabase/server';
+import type { TechnicianApplicationInput } from '@/features/technician/application-api';
 import { applicationFault } from './application-http.mjs';
 
 type Role = 'admin' | 'technician' | 'customer';
@@ -28,12 +29,14 @@ export async function readOwnApplication() {
   const { actor, email, roles, db } = await account();
   if (roles.has('technician')) return { email, technician: true, application: null };
   if (!featureEnabled('ACCOUNTS')) throw applicationFault('ACCOUNTS_CLOSED');
-  return { email, technician: false, application: result(await db.from('care_technician_applications').select(APPLICANT_FIELDS).eq('user_id', actor).maybeSingle()) };
+  const fields = featureEnabled('CONTRACTORS') ? `${APPLICANT_FIELDS},applicant_kind` : APPLICANT_FIELDS;
+  return { email, technician: false, application: result(await db.from('care_technician_applications').select(fields).eq('user_id', actor).maybeSingle()) };
 }
-export async function submitApplication(payload: unknown) {
+export async function submitApplication({ applicant_kind: kind, ...payload }: TechnicianApplicationInput) {
   const { actor, db } = await account();
   if (!featureEnabled('ACCOUNTS')) throw applicationFault('ACCOUNTS_CLOSED');
-  return result(await db.rpc('care_submit_technician_application', { p_actor: actor, p_payload: payload }));
+  if (kind === 'contractor' && !featureEnabled('CONTRACTORS')) throw applicationFault('CONTRACTORS_CLOSED');
+  return result(await db.rpc(kind === 'contractor' ? 'care_submit_contractor_application' : 'care_submit_technician_application', { p_actor: actor, p_payload: payload }));
 }
 export async function listApplications() {
   const { actor, db } = await staff();

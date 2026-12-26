@@ -17,6 +17,7 @@ their account for Skycar staff to approve. Everything here stays hidden until `F
   Approval creates the expert, swaps the `customer` role for `technician` and links the account, in one
   transaction. An account with customer bookings can't become a technician account, because a
   technician can't confirm completed work as a customer.
+- **A second way to apply**, for a sole trader without a business name, has its own setting: [CONTRACTORS.md](CONTRACTORS.md).
 
 ## Turning it on (per environment, in this order)
 
