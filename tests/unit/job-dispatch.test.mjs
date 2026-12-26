@@ -4,6 +4,9 @@ import { dispatchJobs } from '../../src/server/care/job-dispatch.mjs';
 import { groupQuotes } from '../../src/domain/care/quote-groups.mjs';
 import { jobNeeds } from '../../src/domain/care/job-types.mjs';
 import { createJobTypesHandlers } from '../../src/server/technician/job-types-http.mjs';
+import { createTravelHandlers } from '../../src/server/technician/travel-http.mjs';
+import { aboutKm, readKm, readTravel } from '../../src/domain/technician/travel.mjs';
+import { readFileSync } from 'node:fs';
 import { pickRequestPhotos } from '../../src/features/quoting/photo-handoff.ts';
 
 function fakeDb({ due = [], broken = [] } = {}) {
@@ -68,4 +71,33 @@ test('a technician saves only known job types, from Skycar', async () => {
   const read = await handlers.read(new Request('https://skycar.test/api/v1/technician/job-types'));
   assert.equal(read.headers.get('x-skycar-account'), account);
   assert.equal((await read.json()).data.job_types, null);
+});
+
+test('a technician saves a starting postcode and a distance, from Skycar', async () => {
+  const saved = [], account = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const handlers = createTravelHandlers({
+    read: async () => ({ account, data: { base_postcode: null, travel_km: null, postcodes: 3, in_reach: 3 } }),
+    save: async (travel, who) => { saved.push([travel, who]); return { account, data: { ...travel, postcodes: 3, in_reach: 1 } }; },
+  }, { logger: { info() {}, error() {} }, origin: { appOrigin: 'https://skycar.test', environment: 'staging' } });
+  const put = (body, headers = {}) => handlers.save(new Request('https://skycar.test/api/v1/technician/travel', { method: 'PUT', body: JSON.stringify(body),
+    headers: { origin: 'https://skycar.test', 'content-type': 'application/json', 'x-skycar-account': account, ...headers } }));
+  const good = { base_postcode: '5000', travel_km: 25 };
+  assert.equal((await put(good)).status, 200);
+  assert.equal((await put(good, { origin: 'https://elsewhere.test' })).status, 403);
+  for (const bad of [{ ...good, travel_km: 4 }, { ...good, travel_km: 101 }, { ...good, travel_km: 12.5 }, { ...good, base_postcode: '500' }, { base_postcode: '5000' }, { ...good, extra: 1 }, null]) assert.equal((await put(bad)).status, 400);
+  assert.deepEqual(saved, [[good, account]]);
+  assert.equal((await (await handlers.read(new Request('https://skycar.test/api/v1/technician/travel'))).json()).data.base_postcode, null);
+  for (const bad of [{ base_postcode: '5000', travel_km: null, postcodes: 1, in_reach: 1 }, { ...good, postcodes: 1, in_reach: 2 }]) assert.throws(() => readTravel(bad));
+});
+
+test('distances are worded roughly, and anything odd is left out', () => {
+  assert.deepEqual([0, 1.9, 2, 11.6].map(aboutKm), ['Less than 2 km', 'Less than 2 km', 'About 2 km', 'About 12 km']);
+  assert.deepEqual([0, 12.4, -1, '12', null, NaN, 5000].map(readKm), [0, 12.4, undefined, undefined, undefined, undefined, undefined]);
+});
+
+test('every covered postcode has the same location for distance as for weather', () => {
+  const { areas } = JSON.parse(readFileSync('src/server/weather/postcode-areas.json', 'utf8'));
+  const script = readFileSync('supabase/migrations/20270124090000_care_technician_distance.sql', 'utf8');
+  const points = Object.fromEntries([...script.matchAll(/\('(\d{4})',(-?[\d.]+),(-?[\d.]+)\)/g)].map(([, code, lat, lng]) => [code, [Number(lat), Number(lng)]]));
+  assert.deepEqual(points, areas);
 });

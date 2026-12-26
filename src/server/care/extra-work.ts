@@ -2,7 +2,7 @@ import 'server-only';
 // Extra work on site (D-018): the technician sends it, the customer approves and pays or says no, staff can refund it.
 import { readExtraWorkCommand, readExtraWorkView } from '@/domain/care/extra-work.mjs';
 import { featureEnabled } from '@/server/env';
-import { emailExtraWork } from '@/server/notifications/run';
+import { emailCustomerNow } from '@/server/notifications/run';
 import { createCareCheckoutSession, expireCheckoutSession } from '@/server/payments/stripe';
 import type { createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import { JourneyError, commandBody } from './journey/http';
@@ -34,7 +34,7 @@ export async function runTechnicianExtraWork(db: Db, journeyId: string, actor: s
   const row = await extraWorkRpc<Row>(db, 'care_extra_work_send', {
     p_actor: actor, p_id: command.id, p_journey: journeyId, p_description: command.description, p_price_cents: command.price_cents,
   });
-  emailExtraWork(db, journeyId, command.id);
+  emailCustomerNow(db, 'extra_work', journeyId, command.id);
   return { status: row.status };
 }
 

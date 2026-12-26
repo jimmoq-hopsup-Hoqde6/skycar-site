@@ -21,10 +21,20 @@ technicians get a reminder ([WAITING.md](WAITING.md)). Off until switched on.
 A paid voucher queues one email to the buyer and, if asked for, one to the person it is for ([GIFT_VOUCHERS.md](GIFT_VOUCHERS.md)).
 They use the same sender, retries and retry route. Nothing is queued while emails are switched off.
 
+## Chat messages
+
+Someone with unread chat messages gets one email that says so, without the message ([MESSAGES.md](MESSAGES.md)). It uses the same
+sender and retry route.
+
+## Straight away
+
+Extra work (D-018) and cancelling together (D-028) skip the queue, because the other person may be waiting at the car. Each
+email is tried once and never repeated; the same news is on their page.
+
 ## Staff alerts
 
 Staff get an email when a customer sends a request, picks a quote and time, asks to cancel, or reports a problem, and when a
-quote or confirmation is late. It holds
+refund both sides agreed to can't be sent, or a quote or confirmation is late. It holds
 only the request reference and a link to `/operations/care`. It is sent straight after the customer's action and tried three
 times; a failure is logged as `staff_alert_not_sent`, and the item is still in the queue.
 

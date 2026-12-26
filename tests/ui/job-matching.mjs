@@ -1,4 +1,4 @@
-// Technicians confirm which jobs they can do; customers see preferred technicians first (mock API).
+// Technicians confirm which jobs they can do and how far they travel; customers see preferred technicians first (mock API).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
@@ -21,9 +21,10 @@ try {
   // ---- Technician ----
   const account = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', headers = { 'X-Skycar-Account': account };
   const tech = await open();
-  let types = null, failNext = false;
+  let types = null, failNext = false, travel = { base_postcode: null, travel_km: null, postcodes: 60, in_reach: 60 };
   const saves = [];
-  await tech.route('**/api/v1/technician/jobs', route => route.fulfill({ headers, json: { data: { jobs: [], has_more: false,
+  await tech.route('**/api/v1/technician/jobs', route => route.fulfill({ headers, json: { data: { has_more: false, distances: { 'dddddddd-dddd-4ddd-8ddd-dddddddddddd': 11.6 },
+    jobs: [{ id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', kind: 'guest', vehicle: 'Synthetic Mazda 3', service: 'repair', description: 'Scratch on the rear bumper', postcode: '5159', state: 'review', access: 'invited', created_at: '2026-12-26T00:00:00Z', appointment: null, contact: null }],
     profile: { expert_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', business_name: 'Synthetic Panel Care', description: 'Repairs', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' } } } }));
   await tech.route('**/api/v1/technician/job-types', route => {
     if (route.request().method() === 'PUT') {
@@ -32,6 +33,14 @@ try {
       types = route.request().postDataJSON().job_types; saves.push(types);
     }
     return route.fulfill({ headers, json: { data: { services: ['repair'], job_types: types } } });
+  });
+  await tech.route('**/api/v1/technician/travel', route => {
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON();
+      if (body.base_postcode === '9999') return route.fulfill({ status: 400, headers, json: { error: { message: 'Enter a postcode in Adelaide.', retryable: false } } });
+      travel = { ...body, postcodes: 60, in_reach: body.travel_km < 20 ? 0 : 41 };
+    }
+    return route.fulfill({ headers, json: { data: travel } });
   });
   await tech.goto(`${origin}/technician/jobs`);
   await tech.getByRole('heading', { name: 'Confirm the jobs you can do' }).waitFor();
@@ -56,12 +65,35 @@ try {
   await tech.getByText('Choose at least one kind of job you can do.').waitFor();
   assert.equal(saves.length, 1);
 
+  // How far they travel.
+  const panel = tech.locator('section', { has: tech.locator('#travel-title') });
+  await tech.getByText('Service postcode 5159 · About 12 km away').waitFor();
+  await panel.getByRole('heading', { name: 'Choose how far you travel' }).waitFor();
+  assert.equal(await panel.getByLabel('Furthest you’ll go').inputValue(), '25', 'a sensible suggestion');
+  await panel.getByLabel('Postcode you start from').fill('9999');
+  await panel.getByRole('button', { name: 'Save my distance' }).click();
+  await panel.getByText('Enter a postcode in Adelaide.').waitFor();
+  assert.equal(await panel.getByLabel('Postcode you start from').inputValue(), '9999', 'kept after a refused save');
+  await panel.getByLabel('Postcode you start from').fill('5000');
+  await panel.screenshot({ path: `${shots}/technician-distance.png` });
+  await panel.getByRole('button', { name: 'Save my distance' }).click();
+  await panel.getByText('Up to 25 km from 5000').waitFor();
+  await panel.getByText('That covers 41 of your 60 service postcodes.').waitFor();
+  await panel.screenshot({ path: `${shots}/technician-distance-saved.png` });
+  await tech.locator('.technician-jobs').screenshot({ path: `${shots}/technician-job-distance.png` });
+  await panel.getByText('Change', { exact: true }).click();
+  await panel.getByLabel('Furthest you’ll go').selectOption('10');
+  await panel.getByRole('button', { name: 'Save changes' }).click();
+  await panel.getByText(/None of your service postcodes are this close/).waitFor();
+  await fits(tech);
+
   // ---- Customer ----
   const id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
   const later = hours => new Date(Date.now() + hours * 3600000).toISOString();
   const quote = (n, member) => ({ id: `${n}0000000-0000-4000-8000-000000000000`, expert_id: `${n}1111111-1111-4111-8111-111111111111`, expert_name: `Repairer ${n}`,
     expert_description: 'Synthetic repairer', scope_summary: 'Repaint the rear bumper scratch.', total_price_cents: 40000 + n * 1000, currency: 'AUD', status: 'issued',
-    expires_at: later(24), starts_at: '2027-01-08T00:00:00Z', ends_at: '2027-01-08T04:00:00Z', member });
+    expires_at: later(24), starts_at: '2027-01-08T00:00:00Z', ends_at: '2027-01-08T04:00:00Z', member,
+    technician: { rating_average: 4.8, rating_count: 12, jobs_completed: 31, next_available: '2027-01-08' }, ...(n === 4 ? {} : { distance_km: n * 4 }) });
   let quotes = [quote(1, false), quote(2, true), quote(3, true), quote(4, false), quote(5, true), quote(6, true)];
   const customer = await open();
   await customer.route(`**/api/v1/care/journey/${id}`, route => route.fulfill({ headers: { 'X-Skycar-Account': `guest:${id}` }, json: { data: { id, kind: 'guest', state: 'quotes_ready', revision: 1,
@@ -73,6 +105,8 @@ try {
   const names = scope => scope.getByRole('article').evaluateAll(cards => cards.map(card => card.getAttribute('aria-label').at(-1)).join(''));
   assert.equal(await names(preferred), '235', 'three members, lowest price first');
   assert.equal(await names(customer), '235', 'the rest wait behind the button');
+  await preferred.getByRole('article', { name: 'Quote from Repairer 2' }).getByText('About 8 km away').waitFor();
+  await preferred.getByRole('article').first().screenshot({ path: `${shots}/quote-distance.png` });
   await customer.locator('.journey-section').first().screenshot({ path: `${shots}/preferred-technicians.png` });
   await customer.getByText('Further technicians (3)').click();
   assert.equal(await names(customer), '235146', 'every quote is there');
@@ -86,5 +120,5 @@ try {
   assert.equal(await customer.getByText(/Preferred technicians|Further technicians/).count(), 0, 'one plain list without members');
 
   assert.deepEqual(errors, []);
-  console.log('PASS: technicians confirm their jobs; three preferred technicians, then every other quote.');
+  console.log('PASS: technicians confirm their jobs and distance; three preferred technicians, then every other quote.');
 } finally { await browser?.close(); server.kill('SIGTERM'); }

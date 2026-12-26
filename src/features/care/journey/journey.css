@@ -87,15 +87,15 @@
 }
 .journey-progress li[aria-current="step"] > span,
 .journey-progress li[data-done="true"] > span {
-  color: #0a2025;
+  color: #0e0f10;
   background: var(--accent);
   border-color: var(--accent);
 }
 .journey-status {
-  border: 1px solid #37666b;
+  border: 1px solid #5b5c5d;
   border-radius: 22px;
   padding: 30px;
-  background: linear-gradient(120deg, #17323e, #112330);
+  background: linear-gradient(120deg, #1f2021, #121314);
   margin-bottom: 24px;
 }
 .journey-status h2 {
@@ -105,12 +105,12 @@
   margin: 10px 0;
 }
 .journey-status > p:last-child {
-  color: #b3c8cd;
+  color: #c3c4c5;
   font-size: 14px;
 }
 .journey-appointment {
   margin-top: 24px;
-  border-top: 1px solid #375059;
+  border-top: 1px solid #444546;
   padding-top: 20px;
   display: flex;
   flex-direction: column;
@@ -158,9 +158,9 @@
 .journey-quote {
   display: flex;
   flex-direction: column;
-  border: 1px solid #3b5869;
+  border: 1px solid #4f5051;
   border-radius: 18px;
-  background: #132633;
+  background: #151617;
   padding: 24px;
 }
 .journey-quote h3 {
@@ -204,7 +204,7 @@
 }
 .journey-panel {
   border: 1px solid var(--line);
-  background: #112431;
+  background: #131415;
   border-radius: 18px;
   padding: 26px;
   margin: 20px 0;
@@ -243,7 +243,7 @@
   margin: 16px 0;
 }
 .journey-shell .care-field input {
-  background: #0b1c28;
+  background: #0c0d0e;
 }
 .journey-shell fieldset {
   border: 0;
@@ -282,7 +282,7 @@
   min-width: 0;
   border-radius: 12px;
   overflow: hidden;
-  background: #0a1924;
+  background: #0a0b0c;
 }
 .journey-private-photos img {
   width: 100%;
@@ -354,7 +354,7 @@
 .operations-queue button {
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #112431;
+  background: #131415;
   text-align: left;
   padding: 16px;
   color: var(--text);
@@ -364,7 +364,7 @@
 }
 .operations-queue button[aria-pressed="true"] {
   border-color: var(--accent);
-  background: #193841;
+  background: #242526;
 }
 .operations-queue strong {
   font-size: 13px;
@@ -410,7 +410,7 @@
   padding: 30px;
   border: 1px solid var(--line);
   border-radius: 18px;
-  background: #132633;
+  background: #151617;
 }
 .operations-access p {
   font-size: 14px;
@@ -554,7 +554,7 @@
 
 .technician-profile-link { color: var(--accent); text-underline-offset: 4px; font-size: 14px; overflow-wrap: anywhere; }
 .technician-review-link { margin-top: 8px; }
-.journey-problem blockquote{margin:12px 0;padding:12px 16px;border-left:4px solid var(--accent,#29aa91);white-space:pre-wrap;overflow-wrap:anywhere}.journey-problem fieldset{border:0;margin:0;padding:0;min-width:0}.journey-problem .journey-text-button{display:block;margin-top:12px}
+.journey-problem blockquote{margin:12px 0;padding:12px 16px;border-left:4px solid var(--accent,#15181b);white-space:pre-wrap;overflow-wrap:anywhere}.journey-problem fieldset{border:0;margin:0;padding:0;min-width:0}.journey-problem .journey-text-button{display:block;margin-top:12px}
 .journey-trip { border-color: var(--accent); }
 .journey-trip[data-status="paused"] { border-color: var(--line); }
 .journey-shell .journey-trip p:not(.eyebrow) { font-size: 16px; color: var(--text); }
@@ -562,7 +562,7 @@
 .journey-credit{margin:0;display:grid;gap:8px;font-size:15px}.journey-credit div{display:flex;align-items:center;justify-content:space-between;gap:16px}.journey-credit dt{color:var(--muted)}.journey-credit dd{margin:0;font-variant-numeric:tabular-nums}.journey-credit div:last-child{border-top:1px solid var(--line);padding-top:8px;font-weight:700}.journey-credit div:last-child dt{color:var(--text)}
 .friend-code summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--accent);font-size:15px}.friend-code form{display:grid;gap:10px}.friend-code .care-field{margin:0}.friend-code input{text-transform:uppercase;letter-spacing:.08em}.friend-code button{justify-self:start}
 /* Extra work and what the customer is promised when paying upfront (D-018). */
-.journey-extra article + article { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line, #dde6e8); }
+.journey-extra article + article { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line, #e3e4e5); }
 .journey-extra .care-entry-button { margin-top: 12px; }
 .journey-extra summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .journey-finish { border-color: var(--accent); }
@@ -576,3 +576,4 @@
 .journey-protection ul { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 10px; line-height: 1.55; }
 .journey-protection-details { margin: 14px 0; }
 .journey-protection-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.journey-problem .journey-finish-problem { border-top: 0; margin-top: 4px; padding-top: 0; }

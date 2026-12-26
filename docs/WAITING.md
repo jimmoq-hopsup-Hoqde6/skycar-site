@@ -1,6 +1,6 @@
 # Waiting for a quote or a confirmation
 
-A customer who has asked for something always sees what is happening now and when to expect the next step (D-029).
+A customer who has asked for something always sees what is happening now and when to expect the next step (D-030).
 
 ## What the customer sees
 

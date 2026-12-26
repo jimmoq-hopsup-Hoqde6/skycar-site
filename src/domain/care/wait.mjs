@@ -1,4 +1,4 @@
-// What a waiting customer sees (D-029). The times come from care_waits in the database.
+// What a waiting customer sees (D-030). The times come from care_waits in the database.
 const ZONE = 'Australia/Adelaide';
 const day = date => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, dateStyle: 'short' }).format(date);
 

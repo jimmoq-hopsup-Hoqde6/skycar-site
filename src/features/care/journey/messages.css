@@ -1,0 +1,13 @@
+.journey-chat { scroll-margin-top: 16px; }
+.journey-chat[data-unread] { border-color: var(--accent, #15181b); }
+.journey-chat-list { list-style: none; margin: 16px 0; padding: 4px; max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.journey-chat-list li { max-width: 85%; align-self: flex-start; }
+.journey-chat-list li[data-mine] { align-self: flex-end; }
+.journey-chat-list span { display: block; margin-bottom: 4px; font-size: 13px; opacity: .8; }
+.journey-chat-list li[data-mine] span { text-align: right; }
+.journey-chat .journey-chat-list p { margin: 0; padding: 10px 14px; border-radius: 14px; background: #eeeff0; color: #151617; font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.journey-chat .journey-chat-list li[data-mine] p { background: #3a3b3c; color: #fff; }
+.journey-chat-list:focus-visible { outline: 3px solid var(--accent, #15181b); outline-offset: 2px; }
+.journey-chat .journey-chat-note { font-size: 14px; }
+.journey-chat form { margin: 12px 0; }
+.journey-chat p[role="alert"] { padding: 12px 14px; border: 1px solid #e6cba3; border-radius: 12px; background: #fff6e8; color: #151617; font-size: 16px; }

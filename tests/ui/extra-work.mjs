@@ -103,7 +103,7 @@ try {
   assert.equal(await extra.getByText('$200.00').count(), 0, 'the customer sees only their own price');
   await fits(); await shot(extra, 'customer-approve-or-decline');
   await extra.getByRole('button', { name: 'No, just do the original job' }).click();
-  await extra.getByText('You said no. Your original job stays at the same price.').waitFor();
+  await extra.getByText('You said no. Only the work in your quote goes ahead, at the same price.').waitFor();
   await pay.getByText('You’ve paid $632.50').waitFor();
   await page.goto(job);
   await extra.getByText('The customer said no. Do the original job at the original price.').waitFor();

@@ -36,14 +36,18 @@ import { verifyGiftVouchers } from "./gift-vouchers.acceptance.mjs";
 import { verifyCarePayments } from "./care-payments.acceptance.mjs";
 import { verifyTechnicianReviews } from "./technician-reviews.acceptance.mjs";
 import { verifyJobDispatch } from "./job-dispatch.acceptance.mjs";
+import { verifyTechnicianDistance } from "./technician-distance.acceptance.mjs";
 import { seedMembershipBackfill, verifyMemberships } from "./memberships.acceptance.mjs";
 import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
 import { verifyQuotingLessons } from "./quoting-lessons.acceptance.mjs";
 import { verifyRainAlerts } from "./rain-alerts.acceptance.mjs";
 import { verifyOwnerDashboard } from "./owner-dashboard.acceptance.mjs";
+import { verifyCancelTogether } from './cancel-together.acceptance.mjs';
 import { verifyFinishOnTheDay } from './finish-on-the-day.acceptance.mjs';
 import { verifyExtraWork } from "./extra-work.acceptance.mjs";
+import { verifyTechnicianReserve } from './technician-reserve.acceptance.mjs';
 import { verifyWorkProblems } from "./work-problems.acceptance.mjs";
+import { verifyMessages } from "./messages.acceptance.mjs";
 import { verifyTechnicianTrips } from "./technician-trips.acceptance.mjs";
 import { verifyTechnicianBlockedTimes } from "./technician-blocked-times.acceptance.mjs";
 import { verifyGoogleCalendar } from "./google-calendar.acceptance.mjs";
@@ -59,6 +63,7 @@ import { verifySavedTechnicians } from "./saved-technicians.acceptance.mjs";
 import { verifyCareWaits } from "./care-waits.acceptance.mjs";
 import { verifyInvoices } from "./invoices.acceptance.mjs";
 import { verifyTechnicianApplications } from "./technician-applications.acceptance.mjs";
+import { verifyCleaningPrices } from "./cleaning-prices.acceptance.mjs";
 import { verifyBusinessAccounts } from "./business-accounts.acceptance.mjs";
 
 const database = process.env.GARAGE_CARE_TEST_DATABASE_URL;
@@ -214,6 +219,11 @@ before(() => {
     '20270117090000_care_list_payment_due.sql',
     '20270118090000_care_referral_amounts.sql',
     '20270119090000_car_pictures.sql',
+    '20270120090000_care_technician_reserve.sql',
+    '20270121090000_care_cleaning_prices.sql',
+    '20270122090000_care_messages.sql',
+    '20270123090000_care_cancel_together.sql',
+    '20270124090000_care_technician_distance.sql',
     '20270125090000_care_waits.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
@@ -506,6 +516,10 @@ test('New requests go to every matching technician (20261224100000)', async () =
   await verifyJobDispatch({ sql, quote, result });
 });
 
+test('A job only goes to technicians who travel that far (20270124090000)', () => {
+  verifyTechnicianDistance({ sql, quote });
+});
+
 test('Preferred technicians ask to join, staff approve, and membership ends after six free months unless they agree to pay (20261225100000)', async () => {
   await verifyMemberships({ sql, quote, result });
 });
@@ -517,6 +531,10 @@ test('A reported problem goes to a fix visit, then to staff, and only the custom
 
 test('The technician on a paid booking says when they set off, pause and arrive, and the customer is told once (20270108090000)', () => {
   verifyTechnicianTrips({ sql, quote });
+});
+
+test('The customer and the technician on a confirmed booking can message each other, and each is emailed once (20270122090000)', () => {
+  verifyMessages({ sql, quote });
 });
 
 test('Customers keep a technician after a finished job and can ask them first next time (20261230090000)', async () => {
@@ -555,6 +573,18 @@ test('An unanswered job finishes by itself after its day, and never while someth
   await verifyFinishOnTheDay({ sql, quote, result });
 });
 
-test('A waiting customer gets a time, technicians a reminder, and a late answer reaches staff (20270125090000, D-029)', () => {
+test('Part of each payout is kept for the warranty reserve, up to its cap, only from technicians who agreed (20270120090000, D-025)', async () => {
+  await verifyTechnicianReserve({ sql, quote, result });
+});
+
+test('Cleaning prices are booked at once, paid within the hour or let go, and never double-booked (20270121090000, D-027)', async () => {
+  await verifyCleaningPrices({ sql, quote, result });
+});
+
+test('A paid job ends early with a full refund only when both sides agree (20270123090000, D-028)', async () => {
+  await verifyCancelTogether({ sql, quote, result });
+});
+
+test('A waiting customer gets a time, technicians a reminder, and a late answer reaches staff (20270125090000, D-030)', () => {
   verifyCareWaits({ sql, quote });
 });

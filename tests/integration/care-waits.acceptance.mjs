@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { OPEN_WEEK, publishAvailability } from './availability-fixture.mjs';
 
-// 20270125090000_care_waits.sql (D-029): how long a customer waits, and what happens when nobody answers.
+// 20270125090000_care_waits.sql (D-030): how long a customer waits, and what happens when nobody answers.
 export function verifyCareWaits({ sql, quote }) {
   const q = value => `${quote(value)}::uuid`;
   const last = statement => sql(`begin;set local role service_role;${statement};commit;`).split('\n').filter(Boolean).at(-1) ?? '';
@@ -26,7 +26,7 @@ export function verifyCareWaits({ sql, quote }) {
   assert.equal(sql("select has_table_privilege('service_role','public.care_waits','update')||','||relrowsecurity from pg_class where oid='public.care_waits'::regclass"), 'false,true');
 
   sql("update public.care_job_dispatches set status='closed'; delete from public.care_waits");
-  const HOME = '5169', NOBODY = '5170';
+  const HOME = '5163', NOBODY = '5167';
   const technician = name => {
     const user = randomUUID(), expert = randomUUID();
     sql(`insert into auth.users(id,email) values(${q(user)},${quote(`${name}@waits.test`)});

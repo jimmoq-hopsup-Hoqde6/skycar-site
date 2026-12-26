@@ -8,6 +8,7 @@ import { api, date, type AskedFirst } from './journey/types';
 import './request-form.css';
 import './journey/journey.css';
 import './saved-technicians.css';
+import { SkycarHome } from '@/components/skycar-logo';
 
 type SavedTechnician = { expert_id: string; name: string; can_take: boolean | null; profile?: TechnicianProfile };
 
@@ -84,7 +85,7 @@ export function SavedTechnicians() {
     finally { setBusy(false); }
   }
   return <main className="journey-shell saved-technicians">
-    <nav className="journey-nav"><Link className="care-entry-wordmark" href="/">skycar<span>●</span></Link><Link href="/garage/jobs">My Jobs</Link></nav>
+    <nav className="journey-nav"><SkycarHome/><Link href="/garage/jobs">My Jobs</Link></nav>
     <header className="journey-header"><p className="eyebrow">SAVED FOR NEXT TIME</p><h1>Your technicians</h1><p>When you book again, you can ask one of them first.</p></header>
     {error && <p className="care-entry-warning" role="alert">{error}</p>}
     {!technicians ? !error && <p role="status">Loading your technicians…</p> : !technicians.length

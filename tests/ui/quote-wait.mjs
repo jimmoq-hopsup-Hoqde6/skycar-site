@@ -1,4 +1,4 @@
-// Mocked browser acceptance: the wait for a quote updates by itself, says when to expect the next step, and never loses what is being typed (D-029).
+// Mocked browser acceptance: the wait for a quote updates by itself, says when to expect the next step, and never loses what is being typed (D-030).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';

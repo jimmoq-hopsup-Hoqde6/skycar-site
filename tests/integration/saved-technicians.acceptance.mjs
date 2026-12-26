@@ -134,7 +134,7 @@ export async function verifySavedTechnicians({ sql, quote }) {
   assert.equal(askFirst(silent), true);
   assert.deepEqual(dispatch(silent.id), { status: 'first', asked: 1, added: 1 });
   assert.deepEqual(invited(silent.id), [mine.expert]);
-  assert.equal(sql(`select abs(extract(epoch from asked_first_until-public.care_daytime_add(clock_timestamp(),120)))<30 from public.care_job_dispatches where request_id=${q(silent.id)}`), 't', 'two daytime hours to answer (D-029)');
+  assert.equal(sql(`select abs(extract(epoch from asked_first_until-public.care_daytime_add(clock_timestamp(),120)))<30 from public.care_job_dispatches where request_id=${q(silent.id)}`), 't', 'two daytime hours to answer (D-030)');
   assert.deepEqual(dispatch(silent.id), { status: 'first', asked: 1, added: 0 }, 'an early run changes nothing');
   assert.equal(due(silent.id), false);
   timeUp(silent.id);

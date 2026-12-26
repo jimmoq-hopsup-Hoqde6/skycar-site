@@ -1,6 +1,6 @@
 begin;
 
--- How long a customer waits, and what happens when nobody answers (docs/WAITING.md, D-029).
+-- How long a customer waits, and what happens when nobody answers (docs/WAITING.md, D-030).
 --
 -- 1. care_waits: one row while a request waits for its first quote, and one while a chosen quote waits for its booking to be
 --    confirmed. due_at is the time shown to the customer. It counts only from 8 am to 6 pm, Adelaide time.
