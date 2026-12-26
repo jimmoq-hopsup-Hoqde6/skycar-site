@@ -1,5 +1,5 @@
 "use client";
-// A technician's own price list for cleaning and detailing (D-024): five services, three car sizes.
+// A technician's own price list for cleaning and detailing (D-025): five services, three car sizes.
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { CAR_SIZES, CLEANING_PACKAGES, PRICE_LIMITS, TIME_CHOICES, durationText, readCleaningPrices } from '@/domain/care/cleaning.mjs';

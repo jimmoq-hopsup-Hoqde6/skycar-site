@@ -1,4 +1,4 @@
-// Cleaning price lists (D-024): the technician sets prices; the customer compares, picks a time and pays. Mocked API only.
+// Cleaning price lists (D-025): the technician sets prices; the customer compares, picks a time and pays. Mocked API only.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { careJobPrice } from '../../src/domain/care/pricing.mjs';

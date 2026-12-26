@@ -1,4 +1,4 @@
-# Cleaning price lists (D-024)
+# Cleaning price lists (D-025)
 
 Technicians set a price for each cleaning or detailing service and car size. Customers compare them, pick a free time and are
 booked at once. Repairs, and cleaning jobs nobody has priced, are still quoted.

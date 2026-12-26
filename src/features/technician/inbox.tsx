@@ -40,7 +40,7 @@ function JobEstimatePanel({estimate}:{estimate:JobEstimate}){
     {estimate.source==='preview'&&<p><strong>Test preview.</strong> Typical prices, not the AI quoting service.</p>}
     <p><strong>{estimateRange(estimate.low_cents,estimate.high_cents)}</strong>{estimate.low_cents===null?'':estimate.status==='estimated'?' before GST and Skycar’s fee':' before GST and Skycar’s fee, for the parts it could price'}</p>
     <ul>{estimate.lines.map((line,index)=><li key={index}>{line.label}: {estimateRange(line.low_cents,line.high_cents)}{line.note&&line.low_cents!==null?`. ${line.note}`:''}</li>)}</ul>
-    <p>It is based on the damage the customer selected, not on their photos. You confirm the final price.</p>
+    <p>It is based on the damage the customer selected and, when the AI could see it clearly, the damage in their photos. You confirm the final price.</p>
   </section>;
 }
 

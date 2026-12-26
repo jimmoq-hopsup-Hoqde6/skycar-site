@@ -120,7 +120,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,terms={},sup
  }
  const visible=verified&&!loading&&data?.id===id;
  const refunded=data?.payment.status==='refunded'&&['booking_requested','scheduled'].includes(data.state);
- // Booked from a price list, but not paid yet (D-024).
+ // Booked from a price list, but not paid yet (D-025).
  const held=data?.state==='scheduled'&&['not_requested','awaiting_payment'].includes(data.payment.status)?data.cleaning?.held_until??null:null;
  const state=data?refunded?{...states[data.state],title:'Your booking was refunded',detail:'Skycar refunded your payment, so this appointment won’t go ahead.'}:held?{...states.scheduled,title:'Pay to keep your time',detail:'We’re holding this appointment for you. It’s confirmed once you’ve paid.'}:states[data.state]:null;const signedOff=data?.completion_review.state==='confirmed';const selected=data?.quotes.find(q=>q.id===data.selected_quote_id);
  const reported=data?problemReported(data):false;const everConfirmed=data?confirmedBefore(data):false;const finishedItself=data?.events.findLast(event=>event.type==='completion_confirmed'||event.type==='completion_auto_confirmed')?.type==='completion_auto_confirmed';const reportedBefore=!!data?.events.some(event=>event.type==='completion_issue_reported');
@@ -209,7 +209,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,terms={},sup
      {!rate&&data.technician_review==='available'&&<Link className="care-entry-button technician-review-link" href={'/care/journey/'+id+'/review'}>Review your technician</Link>}
      {!rate&&data.technician_review==='submitted'&&<p role="status">Your verified booking review is published.</p>}
      {data.technician_review==='unavailable'&&<p role="status">We couldn’t check your technician review. Refresh to try again.</p>}
-     {data.friend_codes&&<p><Link href="/garage/invite">Invite a friend, and you both get {wholeDollars(REFERRAL_OFFER.reward_cents)} off</Link></p>}
+     {data.friend_codes&&<p><Link href="/garage/invite">Invite a friend and get {wholeDollars(REFERRAL_OFFER.reward_cents)} off a job</Link></p>}
    </section>}
    {data.state==='completed'&&data.completion_review.state==='issue_reported'&&<section className="journey-panel journey-completion-outcome"><p className="eyebrow">REPORT SAVED</p><h2>You reported a problem</h2><blockquote>{data.completion_review.issue_details}</blockquote><p className="care-help">{!everConfirmed&&'Your payment stays held by Skycar. '}Only you, your technician and Skycar can see this.</p></section>}
    <Aftercare journey={data} now={quoteTime} terms={terms[data.request.service==='repair'?'repair':'cleaning']} details={issueDetails} disabled={busy||uncertain} onDetails={setIssueDetails} onReport={()=>void send('report_completion_issue',{details:issueDetails})}/>

@@ -28,7 +28,7 @@ export function guestHandler({enabled, save, receiptHeaders = (key,receipt) => {
       try {
         while (true) {
           const {done,value} = await reader.read(); if (done) break;
-          if (bytes.length + value.length > (multipart ? 2_800_000 : 16384)) { await reader.cancel(); throw new GuestError('PAYLOAD_TOO_LARGE'); }
+          if (bytes.length + value.length > (multipart ? 2_800_000 : 40_960)) { await reader.cancel(); throw new GuestError('PAYLOAD_TOO_LARGE'); }
           const next = new Uint8Array(bytes.length + value.length); next.set(bytes); next.set(value,bytes.length); bytes = next;
         }
       } finally { reader.releaseLock(); }
