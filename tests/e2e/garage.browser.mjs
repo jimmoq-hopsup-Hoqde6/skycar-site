@@ -38,7 +38,6 @@ try {
     if (mode === 'unauthenticated') return failure(401, 'UNAUTHENTICATED', 'Sign in to access your Garage.');
     if (mode === 'failure' && request.method() === 'GET') return failure(503, 'TEMPORARILY_UNAVAILABLE', 'Garage verification failed.', true);
     if (request.method() === 'GET') {
-      if (url.pathname.endsWith('/history')) return success({ items: [{ id: 'history-1', event_type: 'vehicle_added', occurred_at: '2026-09-20T00:00:00Z', source: 'garage', payload: {} }], nextCursor: null });
       const requestMode = mode;
       if (requestMode === 'delayedA') {
         delayedGarageStarted?.();
@@ -94,9 +93,7 @@ try {
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await page.getByRole('heading', { name: 'Corolla', exact: true }).waitFor();
   check(await page.getByRole('heading', { name: 'CX-5', exact: true }).count() === 1, 'same screen can recover after successful ownership revalidation');
-  await page.getByRole('button', { name: 'History +' }).first().click();
-  await page.getByText('Added to Garage').waitFor();
-  check(await page.getByText('Added to Garage').count() === 1, 'history renders');
+  check(await page.getByRole('link', { name: 'Open Toyota Corolla' }).getAttribute('href') === `/garage/vehicles/${vehicles[0].id}`, 'each car opens its own page, where its history is (tests/ui/garage-car-page.mjs)');
   await page.getByRole('button', { name: 'Edit details' }).first().click();
   await page.getByLabel('Model', { exact: true }).fill('Unsaved change');
   await page.getByRole('button', { name: 'Save vehicle', exact: true }).click();

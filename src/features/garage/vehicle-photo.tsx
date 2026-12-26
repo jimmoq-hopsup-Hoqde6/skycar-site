@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ApiError, garageAccountPage, garageApi, type Vehicle } from './types';
-import './garage.css';
+import { GarageFrame } from './garage-frame';
 import { PhotoPreview } from './photo-preview';
 
 type Attempt = { file: File; key: string; accountId: string };
@@ -114,9 +114,8 @@ export function VehiclePhoto({ vehicleId }: { vehicleId: string }) {
     } finally { if (mounted.current) setBusy(false); }
   }
 
-  return <main className="garage-shell">
-    <nav className="garage-nav" aria-label="Main navigation"><Link className="wordmark" href="/">skycar<span>●</span></Link><Link href="/garage">Back to Garage</Link></nav>
-    <header className="garage-header"><div><p className="eyebrow">PRIVATE VEHICLE PHOTO</p><h1>Add a vehicle photo</h1><p>JPEG, PNG or WebP, up to 4 MB. Your photo is stored privately.</p></div></header>
+  return <GarageFrame trail="Add a photo">
+    <header className="garage-header"><div><h1>Add a vehicle photo</h1><p>JPEG, PNG or WebP, up to 4 MB. Your photo is stored privately.</p></div></header>
     {error && <p className="form-error" role="alert">{error}</p>}
     {notice && <p className="garage-notice" role="status">{notice}</p>}
     {!vehicle && error && <div className="editor-actions"><button className="primary-button" type="button" disabled={busy} onClick={() => void reloadVehicle()}>Reload vehicle</button><Link href={`/auth/sign-in?next=${encodeURIComponent(`/garage/vehicles/${vehicleId}/photo`)}`}>Sign in to your Garage</Link></div>}
@@ -131,6 +130,6 @@ export function VehiclePhoto({ vehicleId }: { vehicleId: string }) {
         <p>Choose a smaller image if your phone photo exceeds 4 MB.</p>
       </form>}
     </section> : !error && <p role="status">Verifying your vehicle…</p>}
-    <footer className="garage-footer"><Link href="/garage">Back to Garage</Link> · <Link href="/auth/sign-out">Sign out on this device</Link></footer>
-  </main>;
+    <footer className="garage-footer"><Link href={`/garage/vehicles/${vehicleId}`}>Back to your car</Link> · <Link href="/auth/sign-out">Sign out on this device</Link></footer>
+  </GarageFrame>;
 }
