@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { autoFinishOn } from "@/domain/care/finish-job.mjs";
 import { LegalPage } from "@/features/legal/legal-page";
-import { vouchersOnSale } from "@/server/vouchers/vouchers";
+import { featureEnabled } from "@/server/env";
 
 export const metadata: Metadata = { title: "Terms of service | Skycar", description: "How quotes, bookings, payments and refunds work with Skycar." };
 
@@ -29,7 +29,7 @@ export default async function TermsPage() {
     <p>Every service also has our <Link href="/guarantee">satisfaction guarantee</Link>, which adds to those rights.</p>
     <h2>Cancelling and refunds</h2>
     <p>You can ask to cancel from your booking any time before the work starts. If you have already paid and the work hasn’t started, we refund the full amount. If we or the technician cancel, we refund the full amount. Refunds go back to the card you paid with. Only Skycar can issue them.</p>
-    {vouchersOnSale() && <>
+    {featureEnabled("VOUCHERS") && <>
       <h2 id="gift-vouchers">Gift vouchers</h2>
       <ul>
         <li>A voucher pays for any Skycar repair or clean. Enter its code before you pay. If the job costs less, the rest stays on the voucher. If it costs more, you pay the difference by card.</li>

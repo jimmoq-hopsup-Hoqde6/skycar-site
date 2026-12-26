@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { COLOURS } from '@/domain/vehicle/identify';
+import { VEHICLE_NAMES, VEHICLES } from '@/domain/quoting/vehicles';
 import type { ApiError, Vehicle } from './types';
 
-type Draft = { make: string; model: string; variant: string; year: string; registration: string; registration_state: string };
-const blank: Draft = { make: '', model: '', variant: '', year: '', registration: '', registration_state: '' };
+type Draft = { make: string; model: string; variant: string; year: string; registration: string; registration_state: string; body_style: string; colour: string };
+const blank: Draft = { make: '', model: '', variant: '', year: '', registration: '', registration_state: '', body_style: '', colour: '' };
 const states = ['ACT', 'NSW', 'NT', 'QLD', 'SA', 'TAS', 'VIC', 'WA'];
 
 /** `bare` leaves out the panel and heading, for use inside a pop-up. */
@@ -15,9 +17,9 @@ export function VehicleEditor({ vehicle, attempt, saving, error, onClose, onSave
   const [draft, setDraft] = useState<Draft>(() => {
     if (attempt) {
       const saved = JSON.parse(attempt.body);
-      return { make: saved.make, model: saved.model, variant: saved.variant ?? '', year: saved.year?.toString() ?? '', registration: saved.registration ?? '', registration_state: saved.registration_state ?? '' };
+      return { make: saved.make, model: saved.model, variant: saved.variant ?? '', year: saved.year?.toString() ?? '', registration: saved.registration ?? '', registration_state: saved.registration_state ?? '', body_style: saved.body_style ?? '', colour: saved.colour ?? '' };
     }
-    return vehicle ? { make: vehicle.make, model: vehicle.model, variant: vehicle.variant ?? '', year: vehicle.year?.toString() ?? '', registration: vehicle.registration ?? '', registration_state: vehicle.registration_state ?? '' } : blank;
+    return vehicle ? { make: vehicle.make, model: vehicle.model, variant: vehicle.variant ?? '', year: vehicle.year?.toString() ?? '', registration: vehicle.registration ?? '', registration_state: vehicle.registration_state ?? '', body_style: vehicle.body_style ?? '', colour: vehicle.colour ?? '' } : blank;
   });
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
@@ -25,7 +27,7 @@ export function VehicleEditor({ vehicle, attempt, saving, error, onClose, onSave
 
   function save(event: React.FormEvent) {
     event.preventDefault();
-    const body = JSON.stringify({ ...draft, make: draft.make.trim(), model: draft.model.trim(), variant: draft.variant.trim() || null, year: draft.year === '' ? null : Number(draft.year), registration: draft.registration.trim() || null, registration_state: draft.registration_state || null, ...(vehicle ? { expected_revision: vehicle.revision } : {}) });
+    const body = JSON.stringify({ ...draft, make: draft.make.trim(), model: draft.model.trim(), variant: draft.variant.trim() || null, year: draft.year === '' ? null : Number(draft.year), registration: draft.registration.trim() || null, registration_state: draft.registration_state || null, body_style: draft.body_style || null, colour: draft.colour || null, ...(vehicle ? { expected_revision: vehicle.revision } : {}) });
     onSave(body);
   }
   function field(name: keyof Draft, label: string, required = false, maxLength?: number) {
@@ -41,6 +43,12 @@ export function VehicleEditor({ vehicle, attempt, saving, error, onClose, onSave
       {field('make', 'Make', true, 80)}{field('model', 'Model', true, 80)}{field('variant', 'Variant', false, 120)}{field('year', 'Year')}{field('registration', 'Registration', false, 16)}
       <label>State or territory<span className="optional"> · Optional</span><select value={draft.registration_state} onChange={event => setDraft({ ...draft, registration_state: event.target.value })}>
         <option value="">Choose state</option>{states.map(state => <option key={state}>{state}</option>)}
+      </select></label>
+      <label>Colour<span className="optional"> · Optional</span><select value={draft.colour} onChange={event => setDraft({ ...draft, colour: event.target.value })}>
+        <option value="">Choose colour</option>{COLOURS.map(colour => <option key={colour} value={colour}>{colour[0].toUpperCase() + colour.slice(1)}</option>)}
+      </select></label>
+      <label>Style<span className="optional"> · Optional</span><select value={draft.body_style} onChange={event => setDraft({ ...draft, body_style: event.target.value })}>
+        <option value="">Choose style</option>{VEHICLES.map(style => <option key={style} value={style}>{VEHICLE_NAMES[style]}</option>)}
       </select></label>
     </fieldset>
     {error && <div className="form-error" role="alert"><p>{error.message}</p>{uncertain && <p>The save may have reached us. Retry the same save to confirm it before making another change.</p>}</div>}

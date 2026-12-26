@@ -8,6 +8,7 @@ import { vouchersOnSale } from "@/server/vouchers/vouchers";
 import { referralsOn } from "@/server/referrals/settings.mjs";
 import { weatherMode } from "@/server/weather/met";
 import { googleCalendarMode } from "@/server/google/settings.mjs";
+import { samplePicturesOn } from "@/server/garage/sample-picture";
 import { photoScanEnabled } from "@/server/quoting/photo-scan-http";
 
 export const metadata: Metadata = { title: "Privacy | Skycar", description: "How Skycar collects, uses and protects your details." };
@@ -43,6 +44,7 @@ export default async function PrivacyPage() {
       <li><strong>Google Maps:</strong> gets the service address when your technician opens directions to it.</li>
       {photoScanEnabled() && <li><strong>Anthropic, our AI photo check:</strong> when you add a photo on the quote screen, it is sent there to find the damage. We remove hidden details such as where it was taken, and don’t send your name or contact details. Anthropic may keep it for up to 30 days.</li>}
       {carLookup && <li><strong>Companies that find your car, if you use the scan:</strong> Anthropic (its AI reads the plate, style and colour from your photo, and may keep the photo for up to 30 days) and PlateAPI, in Australia (finds the car for a number plate, and keeps a record of the plate for 12 months).</li>}
+      {samplePicturesOn() && <li><strong>Carimagery, in Romania:</strong> gets the make, model, year and colour of a car in a Garage, to send back a sample picture of one like it. It never gets your number plate, your name or your photos.</li>}
       {weatherMode() === "on" && <li><strong>MET Norway, our weather service,</strong> gets the rough location of a booking’s postcode, so we can warn you about rain. It never gets your name, address or booking.</li>}
       {googleCalendar && <li><strong>Google, if a technician connects Google Calendar:</strong> we add their Skycar jobs to a “Skycar jobs” calendar in their own Google account, with the type of job, time, postcode and a link. We don’t send customers’ names, phone numbers, addresses or photos. We use what Google sends us only to block those times. We don’t share it, use it for ads or train AI with it, and we delete it when the technician disconnects. Our use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noreferrer">Google API Services User Data Policy</a>, including its Limited Use requirements.</li>}
       <li><strong>The public</strong> can see the star rating and comment you leave for a technician. Leave out anything private.</li>

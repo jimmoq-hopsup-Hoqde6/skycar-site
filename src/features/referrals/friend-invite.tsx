@@ -8,7 +8,7 @@ import './referrals.css';
 
 export function FriendInvite({ code }: { code: string }) {
   useEffect(() => saveFriendCode(code), [code]);
-  const off = wholeDollars(REFERRAL_OFFER.reward_cents);
+  const off = wholeDollars(REFERRAL_OFFER.friend_cents);
   return <main className="invite-shell invite-landing">
     <nav className="invite-nav"><Link className="invite-wordmark" href="/">skycar<span>●</span></Link></nav>
     <header><p className="eyebrow">FROM A FRIEND</p><h1>{off} off your first Skycar job</h1>
@@ -19,6 +19,6 @@ export function FriendInvite({ code }: { code: string }) {
       <p>We’ll fill it in when you pay. If you pay on another device, type it in there.</p>
       <Link className="invite-primary" href="/care/start">Get started</Link>
     </section>
-    <p className="invite-small">For new customers, on a first job of {wholeDollars(REFERRAL_OFFER.min_total_cents)} or more. One discount per person. It can’t be swapped for cash.</p>
+    <p className="invite-small">For new customers, on a first job of {wholeDollars(REFERRAL_OFFER.friend_min_total_cents)} or more. One discount per person. It can’t be swapped for cash.</p>
   </main>;
 }

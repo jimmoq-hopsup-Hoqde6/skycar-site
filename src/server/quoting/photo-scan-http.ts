@@ -4,7 +4,7 @@
 import { isTrustedWriteOrigin } from "../http/request-origin.mjs";
 import { isPart, parentPart } from "../../domain/quoting/panels.ts";
 import { customerScan, readServiceScan, type ServiceScan } from "../../domain/quoting/photo-scan.ts";
-import { sealPhotoCheck } from "./photo-checks.ts";
+import { sealDamage, sealPhotoCheck } from "./photo-checks.ts";
 import type { TakeCheck } from "./photo-check-limit.ts";
 import { serviceEndpoint } from "./service-endpoint.ts";
 
@@ -109,7 +109,7 @@ export function photoScanHandlers({ enabled, scan, sealSecret, allow = createSca
         try { result = await scan({ panel, photo }); }
         catch { throw new ScanHttpError("SCAN_UNAVAILABLE"); }
         // The seal travels with the customer's request, so technicians get the full check without paying for a second one.
-        const seal = sealSecret && result.status === "found" ? { seal: sealPhotoCheck(photo, { panel, scan: result }, sealSecret) } : {};
+        const seal = sealSecret && result.status === "found" ? { seal: sealPhotoCheck(photo, { panel, scan: result }, sealSecret), damage: sealDamage({ panel, scan: result }, sealSecret) } : {};
         return json({ data: { ...customerScan(result), ...seal } }, 200);
       } catch (error) {
         const code: Code = error instanceof ScanHttpError ? error.code : "INTERNAL_ERROR";

@@ -18,6 +18,11 @@ export function verifyGarageCarPage({ sql, quote, auth }) {
   for (const name of ['garage_save_vehicle_document(uuid,uuid,uuid,text,text,text,bigint,text,uuid,uuid)', 'garage_remove_vehicle_file(uuid,uuid,uuid,uuid)'])
     for (const role of ['anon', 'authenticated']) assert.equal(sql(`select has_function_privilege('${role}','public.${name}','execute')`), 'f');
 
+  for (const role of ['anon', 'authenticated']) for (const action of ['select', 'insert', 'update', 'delete']) assert.equal(sql(`select has_table_privilege('${role}','public.car_pictures','${action}')`), 'f');
+  assert.equal(sql(`set role service_role; insert into public.car_pictures(look,mime_type) values ('bmw|x5|2022|grey','image/webp'),('bmw|x9|2022|grey',null); select count(*) from public.car_pictures`).split('\n').at(-1), '2');
+  assert.throws(() => sql(`insert into public.car_pictures(look,mime_type) values ('bmw|x7|2022|grey','text/html')`), /check constraint/);
+  sql('truncate public.car_pictures');
+
   send('details', { fuel: 'diesel', rego_expires_on: '2027-12-12', service_due_km: 84000 });
   send('details', { fuel: 'diesel' });
   assert.equal(events('vehicle_details_updated'), 1, 'saving the same thing again is not a change');

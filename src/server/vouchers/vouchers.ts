@@ -15,10 +15,10 @@ import { createSupabaseServerClient } from '@/server/supabase/server';
 type Order = NonNullable<ReturnType<typeof readVoucherOrder>['order']>;
 type Paid = NonNullable<ReturnType<typeof paidVoucherCheckout>>;
 
-// Vouchers can be sold. On the live site they also need working emails: the emailed copy is how a buyer who
+// Vouchers can be sold. FEATURE_VOUCHERS alone lets a booking be paid with one; VOUCHER_SALES=on also opens the shop. On the live site they also need working emails: the emailed copy is how a buyer who
 // closes the page gets their voucher back.
 export function vouchersOnSale() {
-  return featureEnabled('VOUCHERS') && featureEnabled('CARE') && (getPublicEnvironment() !== 'production' || emailNotificationsEnabled());
+  return featureEnabled('VOUCHERS') && process.env.VOUCHER_SALES === 'on' && featureEnabled('CARE') && (getPublicEnvironment() !== 'production' || emailNotificationsEnabled());
 }
 
 async function call(name: string, args: Record<string, unknown>) {
