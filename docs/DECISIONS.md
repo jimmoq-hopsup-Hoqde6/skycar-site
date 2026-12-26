@@ -515,6 +515,15 @@ Status: Marcel's decision. The details are defaults Marcel can change. Builds on
 - A job that is never signed off, for example while a problem is open, gets its invoice 7 days after the work was done.
   Customers are entitled to proof of what they paid, so it can't be withheld for good.
 
+## D-024 — The damage in the photo sets the AI estimate
+Date: 2026-12-26
+Status: Marcel's decision ("the customer price will be decided based on the damage"). The details are defaults Marcel can change.
+
+- When the AI is sure of a mark in the customer's photo, its kind, size and depth set the estimate for that panel. Otherwise the
+  price comes from the panel and damage type the customer selected, as before.
+- The estimate waits up to 20 seconds for photo checks that are still running, then goes ahead without them.
+- A technician still confirms the price (D-021 is unchanged).
+
 ## D-025 — The technician's warranty reserve
 Date: 2026-12-26
 Status: Marcel's decision: **10% of each payout, up to $1,000 for each technician**, and Skycar stands behind the warranty (D-017).

@@ -50,6 +50,7 @@ export function readCareJobsPage(value: unknown): CareJobsPage {
       || !stages.has(item.customer_stage) || !actions.has(item.next_action)
       || !roles.has(item.responsible_role) || typeof item.is_overdue !== "boolean"
       || !validDate(item.created_at) || !validDate(item.updated_at)
+      || (item.payment_due !== undefined && typeof item.payment_due !== "boolean")
       || !(item.next_update_at === null || validDate(item.next_update_at))
       || !quoteStates.has(item.quote_state) || !assignmentStates.has(item.assignment_state)
       || !(item.fulfilment_state === null || fulfilmentStates.has(item.fulfilment_state)) || item.money_state !== null
@@ -85,6 +86,7 @@ export function careJobSummary(item: CareRequestSummary) {
   if (journey === "completed") return { status: "Sign off needed", detail: "Your technician is done. Check your car, then sign off the work or tell us what isn’t right.", tone: "action" as const };
   if (item.fulfilment_state === "paused") return { status: "Service paused", detail: "Recorded work is paused. The appointment remains on this journey until Skycar updates it.", tone: "delayed" as const };
   if (journey === "in_progress") return { status: "Service in progress", detail: "The expert has started the recorded work.", tone: "received" as const };
+  if (journey === "scheduled" && item.payment_due) return { status: "Payment needed", detail: "Your booking is confirmed. Pay before the work starts to secure it.", tone: "action" as const };
   if (journey === "scheduled") return { status: "Appointment confirmed", detail: "Skycar has confirmed the expert and appointment details.", tone: "received" as const };
   if (journey === "booking_requested") return { status: "Appointment requested", detail: "Your preferred time is recorded, but expert availability is not confirmed yet.", tone: "delayed" as const };
   if (journey === "quotes_ready") return { status: "Quote ready", detail: "A human-reviewed quote is ready for your decision.", tone: "action" as const };
@@ -128,6 +130,7 @@ export function careJobAction(item: CareRequestSummary) {
   if (journey === "completed") return "Sign off the work";
   if (item.fulfilment_state === "paused") return "Waiting for Skycar to resume";
   if (journey === "in_progress") return "Expert completing the work";
+  if (journey === "scheduled" && item.payment_due) return "Pay for your booking";
   if (journey === "scheduled") return "Attend confirmed appointment";
   if (journey === "booking_requested") return "Skycar availability check";
   if (journey === "quotes_ready") return "Review your quotes";
@@ -153,5 +156,6 @@ export function careJobLink(item: CareRequestSummary) {
   if (journey === "completed" && review !== "confirmed") return "Check and sign off";
   if (journey === "completed" || connected === "completed") return "View completion record";
   if (journey === "quotes_ready" || connected === "quote_ready") return "Review quotes";
+  if (journey === "scheduled" && item.payment_due) return "Pay for your booking";
   return "Open service journey";
 }

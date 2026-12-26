@@ -12,6 +12,8 @@ export type CareRequestSummary = Omit<CareReceipt, "description" | "preferred_wi
   vehicle_archived: boolean;
   is_overdue: boolean;
   journey_state?: "review" | "quotes_ready" | "booking_requested" | "scheduled" | "in_progress" | "completed" | "cancellation_requested" | "cancelled" | null;
+  /** A confirmed booking that still has to be paid. Absent before script 20270117090000. */
+  payment_due?: boolean;
   completion_review_state?: "awaiting_review" | "confirmed" | "issue_reported" | null;
 };
 export type CareListRows = {

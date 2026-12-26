@@ -18,6 +18,7 @@ try {
   const fits = async () => { for (const width of [320, 390, 768, 1024, 1280, 1440]) { await page.setViewportSize({ width, height: 1000 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `fits ${width}`); } };
 
   let account = A, mode = 'ok', next = 1, invoices = [];
+  let picture = 'off';
   const sent = [], event = (event_type, payload, days = 0) => ({ id: `event-${next++}`, event_type, occurred_at: new Date(Date.now() + days * 86400000).toISOString(), source: 'garage', payload });
   const vehicle = { id, make: 'BMW', model: 'X5', variant: 'xDrive30d M Sport', year: 2019, registration: 'DEMO01', registration_state: 'SA', year_to: null, body_style: 'suv', colour: 'grey', revision: 1, archived_at: null, created_at: '2026-09-20T00:00:00Z', updated_at: '2026-09-20T00:00:00Z' };
   const car = { vehicle, details: null, entries: [], files: [], history: { items: [event('vehicle_added', {}, -300)], nextCursor: null } };
@@ -29,6 +30,7 @@ try {
     const request = route.request(), path = new URL(request.url()).pathname.split(id)[1], headers = request.headers();
     if (request.method() === 'GET') {
       if (path === '/photo') return route.fulfill({ status: 204, headers: { 'X-Skycar-Account': account } });
+      if (path === '/picture') return picture === 'ready' ? route.fulfill({ path: 'public/images/quote-car-front.webp', contentType: 'image/webp' }) : route.fulfill({ status: picture === 'pending' ? 202 : 204, headers: { 'X-Skycar-Picture': picture, 'Retry-After': '1' } });
       if (path.startsWith('/files/')) return route.fulfill({ path: 'public/images/quote-car-front.webp', contentType: 'image/webp' });
       return mode === 'signedout' ? fail(route, 401, 'UNAUTHENTICATED') : mode === 'offline' ? fail(route, 503, 'TEMPORARILY_UNAVAILABLE', true) : ok(route, account === B ? { ...car, vehicle: { ...vehicle, model: 'Other owner' }, entries: [], details: null } : car);
     }
@@ -62,6 +64,14 @@ try {
   await button('Add your dates', false).waitFor();
   assert.equal(await page.getByText('All good').count(), 0);
   await fits(); await page.setViewportSize({ width: 390, height: 844 }); await shot('car-empty-phone'); await page.setViewportSize({ width: 1440, height: 1000 });
+
+  // Without a photo: the drawing, a hint when the colour is missing, or a sample picture once it is made.
+  const open = async state => { picture = state; await page.reload(); await card('Odometer').waitFor(); };
+  await open('colour'); await page.getByText('Add your car’s colour to see a matching picture').waitFor();
+  await button('Edit car').click(); assert.equal(await dialog.getByLabel('Colour').inputValue(), 'grey'); assert.equal(await dialog.getByLabel('Style').inputValue(), 'suv'); await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await open('pending'); await page.getByRole('img', { name: 'Drawing of a grey SUV' }).waitFor(); picture = 'ready';
+  await page.getByRole('img', { name: 'Sample picture: grey 2019 BMW X5' }).waitFor(); await page.getByText('Sample picture, not your own car').waitFor();
+  await open('none'); await page.getByRole('img', { name: 'Drawing of a grey SUV' }).waitFor(); assert.equal(await page.getByText('Sample picture').count(), 0);
 
   // Odometer: an unclear failure keeps the form, and the retry reuses its key.
   await button('Add reading →').or(button('Add reading')).first().click();

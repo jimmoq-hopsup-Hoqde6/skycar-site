@@ -1,15 +1,17 @@
 # Referral rewards
 
-A customer shares their code. A friend who is new to Skycar gets $20 off their first job, and the customer gets $20 off
+A customer shares their code. A friend who is new to Skycar gets $20 off their first job, and the customer gets $25 off
 a later one. Off unless `REFERRALS=on`.
 
 ## Rules
 
-Only the $20 for each side came up in the owner's conversation on 23 December 2026. The rest are defaults he can change.
+On 26 December 2026 Marcel agreed that both people get a discount, then lowered the referring customer's from $50 to $25.
+The friend's stays at $20. The rest are defaults Marcel can change.
 
 | Rule | Default |
 | --- | --- |
-| Smallest job | $200, for both discounts. Skycar's fee on a $200 job is about $23.70, which covers one $20 discount. |
+| Smallest job for the friend's $20 | $200. Skycar's fee on a $200 job is about $23.70, which covers it before card fees. |
+| Smallest job for the $25 reward | $250. Skycar's fee on a $250 job is about $30, or about $25 after card fees. On a smaller job the reward would cost more than Skycar earns. |
 | When the reward is earned | When the friend confirms the finished work, so not for a cancelled booking. |
 | Who counts as new | Nobody with an earlier paid booking on the same account, email or phone. A fully refunded one doesn't count. |
 | How long a reward lasts | 12 months |
@@ -23,8 +25,8 @@ The amounts live in `care_referral_rules()`. Change them there in a new migratio
 
 ## What it costs
 
-Skycar pays both discounts. The technician always gets their full price. A referral used on both sides costs $40. On a
-$420 job, Skycar's 15% fee is about $49.80 before Stripe's charges. The accountant should confirm how the discount is
+Skycar pays both discounts. The technician always gets their full price. A referral used on both sides costs $45. On a
+$650 job, Skycar's 15% fee is about $77, or about $65 after card fees, so two such jobs bring in about $130 and leave about $85. The accountant should confirm how the discount is
 treated for GST, together with D-011.
 
 ## How it works
@@ -40,8 +42,8 @@ Taking the money off is shared with gift vouchers: [CREDITS.md](CREDITS.md).
 
 ## Switching it on
 
-1. Run `20270104080000_care_credits.sql`, then `20270105090000_care_referrals.sql`, before the release. With no codes
-   made, payments work as before.
+1. Run `20270104080000_care_credits.sql`, `20270105090000_care_referrals.sql`, then
+   `20270118090000_care_referral_amounts.sql`, before the release. With no codes made, payments work as before.
 2. Set `REFERRALS=on` and redeploy. Customers need sign-up (`FEATURE_ACCOUNTS`) to get a code.
 
 Switching it off stops new codes and new friend discounts. Rewards already earned, and codes already on a booking, still

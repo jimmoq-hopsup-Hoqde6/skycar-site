@@ -34,6 +34,8 @@ type Outcome = { kind: "estimate"; estimate: Estimate } | { kind: "unavailable";
 const SAMPLE_PHOTO = "/images/quote-sample-scratch.webp";
 const SCENE_W = 1000, SCENE_H = 562.5;
 const MIN_SCAN_MS = 2600;
+/** A photo check usually takes 3 to 7 seconds. After this the estimate goes ahead without it. */
+const MAX_CHECK_WAIT_MS = 20_000;
 const LESSON_KEY = "skycar-quote.panel-tap.learned.v1";
 
 const photoCount = (area: Area) => Object.keys(area.photos).length;
@@ -84,6 +86,8 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
   const addPhoto = useRef<HTMLButtonElement>(null);
   const partSelect = useRef<HTMLSelectElement>(null);
   const urls = useRef(new Set<string>());
+  /** Each photo's check by its preview address, so the estimate can wait for the ones still running. */
+  const checks = useRef(new Map<string, Promise<PhotoCheckState>>());
 
   const selected = useMemo(() => areas.filter(area => area.parts.length), [areas]);
   const active = areas.find(area => area.id === activeId);
@@ -183,7 +187,9 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     setHelp("");
     if (!photoScan) return;
     // The customer can carry on while this runs. The answer goes to this photo only, and is dropped if it was removed.
-    const check = await checkPhoto(file, active.panel);
+    const checking = checkPhoto(file, active.panel);
+    checks.current.set(url, checking);
+    const check = await checking;
     setAreas(current => current.map(area => (area.photos[step.id]?.url === url ? { ...area, photos: { ...area.photos, [step.id]: { ...area.photos[step.id], check } } } : area)));
   }
 
@@ -207,11 +213,12 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     const minimum = new Promise(resolve => setTimeout(resolve, MIN_SCAN_MS));
     let result: Outcome;
     try {
+      const areas = await estimateAreas();
       const response = await fetch("/api/v1/quoting/estimates", {
         method: "POST", cache: "no-store", credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        // Only panel names, damage type and photo counts go to the estimate, never photos.
-        body: JSON.stringify({ areas: estimateAreas() }),
+        // Panel names, damage type, photo counts and the sealed photo checks go to the estimate, never photos.
+        body: JSON.stringify({ areas }),
         signal: AbortSignal.timeout(15000),
       });
       const envelope = await response.json();
@@ -248,9 +255,14 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     setActiveId(id); setSourceOpen(false); setHelp("");
   }
 
-  /** The selected damage in the form the estimate needs. No photos. */
-  function estimateAreas() {
-    return selected.map(area => ({ panel: area.panel, parts: area.parts, damage: area.damage, photos: Math.min(3, photoCount(area)) }));
+  /** The selected damage in the form the estimate needs, with what the AI saw in the photos. No photos. */
+  async function estimateAreas() {
+    const wait = new Promise<null>(resolve => setTimeout(resolve, MAX_CHECK_WAIT_MS, null));
+    return Promise.all(selected.map(async area => {
+      const seen = await Promise.all(Object.values(area.photos).map(photo => Promise.race([checks.current.get(photo.url), wait])));
+      const sealed = seen.flatMap(check => (check && typeof check === "object" && check.damage) || []).slice(0, 3);
+      return { panel: area.panel, parts: area.parts, damage: area.damage, photos: Math.min(3, photoCount(area)), ...(sealed.length ? { checks: sealed } : {}) };
+    }));
   }
 
   async function sendToTechnicians() {
@@ -260,12 +272,12 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     const photos = selected.map(area => Object.values(area.photos).filter(photo => photo.file));
     const chosen = pickRequestPhotos(photos);
     // A photo with the customer's own ring drawn on it is a different picture, so the AI's rings no longer belong to it.
-    const checks = chosen.flatMap(photo => (!photo.spot && typeof photo.check === "object" && photo.check.seal) || []);
+    const seals = chosen.flatMap(photo => (!photo.spot && typeof photo.check === "object" && photo.check.seal) || []);
     const lines = selected.map(area => `${displayName(area, selected)} (${area.damage === "unsure" ? "damage type not sure" : area.damage})`);
     const estimate = outcome?.kind === "estimate" ? outcome.estimate : null;
     const range = estimate && estimate.low_cents !== null && estimate.high_cents !== null ? formatRange(estimate.low_cents, estimate.high_cents) : null;
     const description = `Damage selected on the quote screen: ${lines.join("; ")}.${range ? ` Preliminary estimate ${range}, all fees and GST included.` : ""}`;
-    try { sessionStorage.setItem(QUOTE_HANDOFF_KEY, JSON.stringify({ description: description.slice(0, 2000), areas: estimateAreas(), photos: photos.flat().length, checks, ...(car?.label ? { vehicle: carText(car) } : {}), ...(area ?? {}) })); } catch { /* the form still works without it */ }
+    try { sessionStorage.setItem(QUOTE_HANDOFF_KEY, JSON.stringify({ description: description.slice(0, 2000), areas: await estimateAreas(), photos: photos.flat().length, checks: seals, ...(car?.label ? { vehicle: carText(car) } : {}), ...(area ?? {}) })); } catch { /* the form still works without it */ }
     holdPhotos(await Promise.all(chosen.flatMap(photo => photo.file ? withRing(photo.file, photo.spot) : [])));
     router.push("/care/request?service=repair&from=quote");
   }
@@ -413,18 +425,18 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
           </section>}
 
           <div className="capture-next"><p id="quote-status" aria-live="polite">{status}</p><button type="button" className="primary" onClick={onContinue} aria-describedby="quote-status">Continue</button></div>
-          <p className="cam-help">{photoScan ? "The estimate uses only the parts you select and the damage type." : "Your photos stay on this device for the estimate. Only the parts you select and the damage type are sent."}</p>
+          <p className="cam-help">{photoScan ? "The estimate uses the parts you select and the damage the AI can see in your photos." : "Your photos stay on this device for the estimate. Only the parts you select and the damage type are sent."}</p>
         </main>
       </section>}
 
       {stage === "scanning" && <section className="analysis-stage" aria-label="Preparing your estimate">
-        <div className="analysis-heading"><h1>Preparing your estimate.</h1><p role="status">Using the panels and damage types you selected.</p></div>
+        <div className="analysis-heading"><h1>Preparing your estimate.</h1><p role="status">{photoScan ? "Using the parts you selected and the damage in your photos." : "Using the panels and damage types you selected."}</p></div>
         <figure className="scan-figure">
           {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the customer's own photo */}
           <div className="scan-view">{featured && <img src={featured.url} alt={`Repair photo for ${displayName(selected[0], selected)}`}/>}<span className="scan-corners" aria-hidden="true"/><span className="scan-light" aria-hidden="true"/></div>
           <figcaption><span>{selected[0] ? vehicleWording(vehicle, partLabel(selected[0].panel)) : ""}</span><span>{totalPhotos === 1 ? "1 photo" : `${totalPhotos} photos`}</span></figcaption>
         </figure>
-        <div className="scan-footer"><span className="scan-mark" aria-hidden="true"/><span>{photoScan ? "The price comes from the parts you selected, not your photos." : "Example of the AI photo scan. The price doesn’t use your photos yet."}</span></div>
+        <div className="scan-footer"><span className="scan-mark" aria-hidden="true"/><span>{photoScan ? "If the AI can’t see the damage clearly, the price comes from the parts you selected." : "Example of the AI photo scan. The price doesn’t use your photos yet."}</span></div>
       </section>}
 
       {stage === "estimate" && <section className="assessment" aria-labelledby="estimate-title">
