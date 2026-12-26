@@ -25,7 +25,7 @@ try {
   const saves = [];
   await tech.route('**/api/v1/technician/jobs', route => route.fulfill({ headers, json: { data: { has_more: false, distances: { 'dddddddd-dddd-4ddd-8ddd-dddddddddddd': 11.6 },
     jobs: [{ id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', kind: 'guest', vehicle: 'Synthetic Mazda 3', service: 'repair', description: 'Scratch on the rear bumper', postcode: '5159', state: 'review', access: 'invited', created_at: '2026-12-26T00:00:00Z', appointment: null, contact: null }],
-    profile: { expert_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', business_name: 'Synthetic Panel Care', description: 'Repairs', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' } } } }));
+    profile: { expert_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', business_name: 'Synthetic Panel Care', description: 'Repairs', services: ['repair'], postcodes: ['5000', '5006', '5007', '5008', '5009', '5159'], insurance_valid_until: '2030-12-31' } } } }));
   await tech.route('**/api/v1/technician/job-types', route => {
     if (route.request().method() === 'PUT') {
       if (failNext) { failNext = false; return route.fulfill({ status: 503, headers, json: { error: { message: 'Please retry.', retryable: true } } }); }
@@ -68,6 +68,11 @@ try {
   // How far they travel.
   const panel = tech.locator('section', { has: tech.locator('#travel-title') });
   await tech.getByText('Service postcode 5159 · About 12 km away').waitFor();
+  // A long postcode list stays folded away, and the job uses the technician's own wording.
+  assert.equal(await tech.getByText('5000, 5006, 5007').isVisible(), false);
+  await tech.getByText('You cover 6 postcodes').click();
+  await tech.getByText('5000, 5006, 5007').waitFor();
+  await tech.getByText('Waiting for your price').waitFor();
   await panel.getByRole('heading', { name: 'Choose how far you travel' }).waitFor();
   assert.equal(await panel.getByLabel('Furthest you’ll go').inputValue(), '25', 'a sensible suggestion');
   await panel.getByLabel('Postcode you start from').fill('9999');
