@@ -64,7 +64,7 @@ export function WorkProblem({ role, id, account, revision, onChanged }: Props) {
   const { open, last, confirmed_before: paid } = view, off = busy || uncertain;
   const did = last?.note && <><p>{last.outcome === 'fixed' ? 'What the technician did' : 'What Skycar support did'} last time:</p><blockquote>{last.note}</blockquote></>;
   if (!open) return last?.note ? box(last.outcome === 'fixed' ? 'The fix is finished' : 'Skycar support has finished', <>{did}
-    <p>{role === 'customer' ? 'Please check the car, then finish the job or tell us if it still isn’t right.' : 'The customer has been asked to check the car again.'}</p></>) : null;
+    <p>{role === 'customer' ? 'Please check the car, then sign off the work or tell us if it still isn’t right.' : 'The customer has been asked to check the car again.'}</p></>) : null;
 
   const visit = open.starts_at && open.ends_at ? <p><strong>{date(open.starts_at)}</strong><br />until {date(open.ends_at)}</p> : null;
   const noteForm = (action: string, label: string, placeholder: string, button: string) => <form onSubmit={(event: FormEvent<HTMLFormElement>) => {

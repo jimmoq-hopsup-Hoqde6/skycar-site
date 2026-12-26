@@ -57,7 +57,8 @@ try {
 
   await page.route(/\/api\/v1\/garage\/vehicles(?:\/.*)?(?:\?.*)?$/, async route => {
     const url = new URL(route.request().url());
-    if (url.pathname.endsWith('/history')) return route.fulfill({ json: { data: { items: state === 'completed' ? [{ id: 'history-1', event_type: 'care_service_completed', occurred_at: now, source: 'skycar_care', payload: { journey_id: id, quote_id: quoteId, expert_id: expertId } }] : [], nextCursor: null } } });
+    const history = { items: state === 'completed' ? [{ id: 'history-1', event_type: 'care_service_completed', occurred_at: now, source: 'skycar_care', payload: { journey_id: id, quote_id: quoteId, expert_id: expertId } }] : [], nextCursor: null };
+    if (url.pathname.endsWith('/car')) return route.fulfill({ json: { meta: { accountId: customerAccount }, data: { vehicle, details: null, entries: [], files: [], history } } });
     if (url.pathname.endsWith('/photo')) return route.fulfill({ status: 204, headers: { 'X-Skycar-Account': customerAccount } });
     return route.fulfill({ json: { meta: { accountId: customerAccount }, data: { items: url.searchParams.get('archived') === 'true' ? [] : [vehicle], nextCursor: null } } });
   });
@@ -195,22 +196,9 @@ try {
   assert.equal(await page.getByText('Update overdue', { exact: true }).count(), 0);
   await page.goto(`${origin}/garage`);
   await page.getByRole('heading', { name: 'Corolla' }).waitFor();
-  await page.waitForTimeout(250);
-  const historyResponse = page.waitForResponse(response => response.url().includes(`/${vehicleId}/history`));
-  await page.getByRole('button', { name: 'History +' }).click();
-  await historyResponse;
-  try {
-    await page.getByText('Care service completed', { exact: true }).waitFor({ timeout: 2000 });
-  } catch {
-    // A page-show account revalidation can intentionally close private history.
-    // Reopen it only after the replacement account check has settled.
-    await page.reload();
-    await page.getByRole('heading', { name: 'Corolla' }).waitFor();
-    await page.waitForTimeout(500);
-    await page.getByRole('button', { name: 'History +' }).click();
-    try { await page.getByText('Care service completed', { exact: true }).waitFor(); }
-    catch (error) { console.error('Garage history body:', await page.locator('body').innerText()); throw error; }
-  }
+  await page.getByRole('link', { name: 'Open Toyota Corolla' }).click();
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await page.getByRole('region', { name: 'History' }).getByText('Skycar service completed', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.equal(selectionAttempts.length, 2);
   assert.deepEqual(commands, ['select_quote', 'confirm', 'start', 'complete']);

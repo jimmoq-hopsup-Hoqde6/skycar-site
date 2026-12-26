@@ -85,7 +85,7 @@ try {
   assert.equal(await signIn.getAttribute('href'), '/auth/sign-in?next=%2Fgarage');
   out.garage.cars = []; await out.page.goto(`${origin}/garage`);
   await add(out.page).click(); await out.page.locator('.vehicle-card', { hasText: 'GLC' }).waitFor();
-  await out.page.locator('.vehicle-year', { hasText: '2015–2019' }).waitFor(); await add(out.page).waitFor({ state: 'detached' }); await shot(out.page, '11-garage');
+  await out.page.locator('.vehicle-identity .muted', { hasText: '2015–2019' }).waitFor(); await add(out.page).waitFor({ state: 'detached' }); await shot(out.page, '11-garage');
   assert.deepEqual(errors, []);
   console.log('PASS: a saved car skips the scan, and a scanned car can be added to the Garage once');
 } finally { if (browser) await browser.close(); server.kill('SIGTERM'); }

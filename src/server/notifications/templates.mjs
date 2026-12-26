@@ -47,14 +47,14 @@ const copy = {
   job_completed: ({ autoFinish }) => ({
     subject: 'Your Skycar job is done',
     heading: 'Your job is done',
-    lines: ['Your technician has finished and added photos of the completed work.', 'Please look over your car today. If you’re happy, press “Finish job”. If not, you can ask your technician to come back.',
-      ...(autoFinish ? ['If you don’t choose in time, the job finishes by itself and your technician is paid. Your booking shows until when you can choose.'] : []), 'Then you can rate your technician and keep them for next time.'],
-    action: 'Check and finish',
+    lines: ['Your technician has finished and added photos of the completed work.', 'Please look over your car today. If you’re happy, press “Sign off”. If not, you can ask your technician to come back.',
+      ...(autoFinish ? ['If you do nothing in time, the job finishes by itself and your technician is paid. Your booking shows until when you can answer.'] : []), 'Then you can rate your technician and keep them for next time.'],
+    action: 'Check and sign off',
   }),
   finish_reminder: ({ autoFinish }) => ({
-    subject: 'Is your Skycar job finished?',
+    subject: 'Please sign off your Skycar job',
     heading: 'Are you happy with the work?',
-    lines: ['Your technician is done and is waiting for your answer.', 'If you’re happy, press “Finish job”. If something isn’t right, ask your technician to come back.',
+    lines: ['Your technician is done and is waiting for your answer.', 'If you’re happy, press “Sign off”. If something isn’t right, ask your technician to come back.',
       ...(autoFinish ? ['If you do neither by midnight tonight, the job finishes by itself and your technician is paid. We don’t do that while a problem is open.'] : [])],
     action: 'Answer now',
   }),
@@ -109,8 +109,8 @@ const copy = {
   fix_check: ({ autoFinish }) => ({
     subject: 'Please check your car again',
     heading: 'Please check the work again',
-    lines: ['The problem you reported has been worked on.', 'Take a look today, then press “Finish job” or tell us if something still isn’t right.',
-      ...(autoFinish ? ['If you don’t choose in time, the job finishes by itself and your technician is paid. Your booking shows until when you can choose.'] : [])],
+    lines: ['The problem you reported has been worked on.', 'Take a look today, then press “Sign off” or tell us if something still isn’t right.',
+      ...(autoFinish ? ['If you do nothing in time, the job finishes by itself and your technician is paid. Your booking shows until when you can answer.'] : [])],
     action: 'Check the work',
   }),
   rain_expected: ({ appointment }) => ({

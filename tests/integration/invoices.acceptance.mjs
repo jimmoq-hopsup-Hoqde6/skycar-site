@@ -30,7 +30,7 @@ export async function verifyInvoices({ sql, quote, result, garageCreate, carePay
     insert into public.care_experts(id,business_name,description,services,postcodes,insurance_valid_until)
       values(${quote(expert)},'Invoice studio','Synthetic repairer',array['repair'],array['5000'],'2030-12-31');`);
   const guest = JSON.stringify({ name: 'Invoice Owner', phone: '0400000000', email: 'owner@invoice.test', postcode: '5000', suburb: 'Adelaide', vehicle: 'Synthetic Corolla', service: 'repair', description: 'A synthetic scratch' });
-  const job = ({ account = false, state = 'completed', paid = true } = {}) => {
+  const job = ({ account = false, state = 'completed', paid = true, event = 'completion_confirmed' } = {}) => {
     let id = randomUUID(), vehicle = null;
     if (account) {
       vehicle = garageCreate(customer, randomUUID(), 'Invoice car').id;
@@ -43,13 +43,14 @@ export async function verifyInvoices({ sql, quote, result, garageCreate, carePay
         values(${quote(chosen)},${quote(id)},${quote(expert)},'Invoice studio','Synthetic','Repaint the rear bumper',60000,'selected',now()-interval '31 hours',now()-interval '30 hours',now()-interval '28 hours');
       ${paid ? `insert into public.care_payments(journey_id,quote_id,amount_cents,status,stripe_checkout_session_id,stripe_payment_intent_id,held_at)
         values(${quote(id)},${quote(chosen)},75900,'held',${quote(`cs_test_${id.replaceAll('-', '')}`)},${quote(`pi_${id.replaceAll('-', '')}`)},now());` : ''}
-      update public.care_journeys set selected_quote_id=${quote(chosen)},state=${quote(state)} where id=${quote(id)};`);
+      update public.care_journeys set selected_quote_id=${quote(chosen)},state=${quote(state)} where id=${quote(id)};
+      ${event ? `insert into public.care_journey_events(journey_id,type,occurred_at) values(${quote(id)},${quote(event)},now());` : ''}`);
     return { id, vehicle };
   };
   const rows = j => JSON.parse(sql(`select coalesce(jsonb_agg(to_jsonb(i) order by number),'[]') from public.care_invoices i where journey_id=${quote(j.id)}`));
 
   // Nothing before the work is completed and paid, then exactly one, even when two servers ask at once.
-  const working = job({ state: 'in_progress' }), unpaid = job({ paid: false }), done = job({ account: true });
+  const working = job({ state: 'in_progress', event: null }), unpaid = job({ paid: false }), done = job({ account: true });
   const both = await Promise.all([result(issueSql()), result(issueSql())]);
   assert.deepEqual(both.map(answer => Number(answer.value)).sort(), [0, 1]);
   assert.equal(rows(working).length + rows(unpaid).length, 0);
@@ -62,6 +63,17 @@ export async function verifyInvoices({ sql, quote, result, garageCreate, carePay
   assert.equal(issue(), 0);
   assert.equal(sql(`select count(*) = max(number) - min(number) + 1 from public.care_invoices`), 't', 'numbers have no gaps');
   reject(() => sql(`update public.care_invoices set document='{}' where id=${quote(invoice.id)}`), 'INVALID_TRANSITION');
+
+  // The customer signs off first (D-023), or the job finishes by itself. After 7 days it is due without either.
+  const waiting = job({ event: 'work_completed' }), untouched = job({ event: null });
+  assert.equal(issue(), 0);
+  sql(`insert into public.care_journey_events(journey_id,type,occurred_at) values(${quote(waiting.id)},'completion_auto_confirmed',now())`);
+  assert.equal(issue(), 1);
+  assert.equal(rows(waiting).length, 1);
+  sql(`insert into public.care_journey_events(journey_id,type,occurred_at) values(${quote(untouched.id)},'work_completed',now()-interval '8 days')`);
+  assert.equal(issue(), 1);
+  assert.equal(rows(untouched).length, 1);
+  assert.equal(sql(`select string_agg(has_function_privilege(r,'public.care_invoice_due(uuid)','execute')::text,',' order by r) from unnest(array['anon','authenticated','service_role']) r`), 'false,false,false');
 
   // Not registered for GST: no GST anywhere.
   const plain = job();
