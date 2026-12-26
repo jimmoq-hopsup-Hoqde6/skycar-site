@@ -27,7 +27,7 @@ export function FriendCode({ id, account, onSaved }: { id: string; account: stri
   return <details className="friend-code" open={fromLink !== ''}><summary>Have a friend’s code?</summary>
     <form onSubmit={save}>
       <label className="care-field">Friend’s code<input value={code} onChange={event => setCode(event.target.value)} required maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} disabled={busy} /></label>
-      <p className="care-help">{wholeDollars(REFERRAL_OFFER.reward_cents)} off your first Skycar job, if it’s {wholeDollars(REFERRAL_OFFER.min_total_cents)} or more.</p>
+      <p className="care-help">{wholeDollars(REFERRAL_OFFER.friend_cents)} off your first Skycar job, if it’s {wholeDollars(REFERRAL_OFFER.friend_min_total_cents)} or more.</p>
       {error && <p role="alert" className="journey-payment-error">{error}</p>}
       <button className="journey-text-button" type="submit" disabled={busy}>{busy ? 'Checking…' : 'Use this code'}</button>
     </form>
