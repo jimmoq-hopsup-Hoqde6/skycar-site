@@ -132,8 +132,8 @@ try {
   });
   await desk.goto(`${origin}/operations/technicians`);
   const review = desk.getByRole('article', { name: 'Photo from Example Mobile Repairs' });
-  await review.getByRole('button', { name: 'Approve photo' }).click(); assert.deepEqual(decided, [], 'the check must be ticked first');
   await review.screenshot({ path: `${shots}/photo-staff.png` });
+  await review.getByRole('button', { name: 'Approve photo' }).click(); assert.deepEqual(decided, [], 'the check must be ticked first');
   await review.getByRole('checkbox').check(); await review.getByRole('button', { name: 'Approve photo' }).click();
   await review.waitFor({ state: 'detached' });
   assert.deepEqual(decided, [{ id: photo, decision: 'approved', same_person: true }]);
