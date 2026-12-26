@@ -45,6 +45,7 @@ import { verifyFinishOnTheDay } from './finish-on-the-day.acceptance.mjs';
 import { verifyExtraWork } from "./extra-work.acceptance.mjs";
 import { verifyTechnicianReserve } from './technician-reserve.acceptance.mjs';
 import { verifyWorkProblems } from "./work-problems.acceptance.mjs";
+import { verifyMessages } from "./messages.acceptance.mjs";
 import { verifyTechnicianTrips } from "./technician-trips.acceptance.mjs";
 import { verifyTechnicianBlockedTimes } from "./technician-blocked-times.acceptance.mjs";
 import { verifyGoogleCalendar } from "./google-calendar.acceptance.mjs";
@@ -217,6 +218,7 @@ before(() => {
     '20270119090000_car_pictures.sql',
     '20270120090000_care_technician_reserve.sql',
     '20270121090000_care_cleaning_prices.sql',
+    '20270122090000_care_messages.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -521,6 +523,10 @@ test('The technician on a paid booking says when they set off, pause and arrive,
   verifyTechnicianTrips({ sql, quote });
 });
 
+test('The customer and the technician on a confirmed booking can message each other, and each is emailed once (20270122090000)', () => {
+  verifyMessages({ sql, quote });
+});
+
 test('Customers keep a technician after a finished job and can ask them first next time (20261230090000)', async () => {
   await verifySavedTechnicians({ sql, quote });
 });
@@ -561,6 +567,6 @@ test('Part of each payout is kept for the warranty reserve, up to its cap, only 
   await verifyTechnicianReserve({ sql, quote, result });
 });
 
-test('Cleaning prices are booked at once, paid within the hour or let go, and never double-booked (20270121090000, D-026)', async () => {
+test('Cleaning prices are booked at once, paid within the hour or let go, and never double-booked (20270121090000, D-027)', async () => {
   await verifyCleaningPrices({ sql, quote, result });
 });

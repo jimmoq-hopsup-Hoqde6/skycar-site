@@ -20,6 +20,11 @@ off the work yet, and one when a job finished by itself (D-020). Both get one wh
 A paid voucher queues one email to the buyer and, if asked for, one to the person it is for ([GIFT_VOUCHERS.md](GIFT_VOUCHERS.md)).
 They use the same sender, retries and retry route. Nothing is queued while emails are switched off.
 
+## Chat messages
+
+Someone with unread chat messages gets one email that says so, without the message ([MESSAGES.md](MESSAGES.md)). It uses the same
+sender and retry route.
+
 ## Staff alerts
 
 Staff get an email when a customer sends a request, picks a quote and time, asks to cancel, or reports a problem. It holds

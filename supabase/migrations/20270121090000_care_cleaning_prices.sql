@@ -1,4 +1,4 @@
--- Cleaning price lists (D-026): technicians set their price for each cleaning package and car size in advance.
+-- Cleaning price lists (D-027): technicians set their price for each cleaning package and car size in advance.
 -- Customers see those prices straight away, choose a free time and are booked at once. Repairs are still quoted per job.
 -- See docs/CLEANING_PRICES.md. Nothing here runs until FEATURE_CLEANING_PRICES is on.
 --

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { publishAvailability, weekOf } from './availability-fixture.mjs';
 
-// 20270121090000_care_cleaning_prices.sql (D-026): price lists for cleaning, booked straight away and paid within the hour.
+// 20270121090000_care_cleaning_prices.sql (D-027): price lists for cleaning, booked straight away and paid within the hour.
 export async function verifyCleaningPrices({ sql, quote, result }) {
   const q = value => `${quote(value)}::uuid`;
   const service = statement => `begin;set local role service_role;${statement};commit;`;

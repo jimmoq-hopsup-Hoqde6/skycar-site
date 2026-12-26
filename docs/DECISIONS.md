@@ -536,7 +536,19 @@ payouts. Real payouts need Marcel's yes, and a lawyer and accountant first ([det
 - What is left goes back once they have no open jobs or problems, and the guarantee and warranty on their last job have ended.
 - Staff pay money out themselves and record it. The app never sends reserve money by itself.
 
-## D-026 — Cleaning and detailing prices set in advance
+## D-026 — Chat between the customer and the technician
+Date: 2026-12-26
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until `FEATURE_CHAT=true`.
+
+- **The customer and the technician can message each other in Skycar.**
+- **The chat blocks personal details**, so jobs stay in Skycar: phone numbers, email and street addresses, links, social media
+  and bank details. The message isn't sent, and the sender is told why.
+- It opens when the booking is confirmed and closes when the 7-day guarantee is over.
+- Skycar staff can read it, and both sides are told so. Photos can't be sent in it.
+- While the chat is on, technicians don't see the customer's phone number. With it off, they do, so they can always reach them.
+- See `docs/MESSAGES.md`.
+
+## D-027 — Cleaning and detailing prices set in advance
 Date: 2026-12-26
 Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until `FEATURE_CLEANING_PRICES=true`.
 

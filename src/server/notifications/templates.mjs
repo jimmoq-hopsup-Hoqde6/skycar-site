@@ -84,7 +84,7 @@ const copy = {
     lines: ['They’ve set off for your booking today.', 'Open your booking to see when they expect to arrive.'],
     action: 'See arrival time',
   }),
-  // Cleaning booked and paid straight from a price list (D-026).
+  // Cleaning booked and paid straight from a price list (D-027).
   cleaning_booked: ({ appointment }) => ({
     subject: appointment ? `New cleaning job: ${appointment}` : 'New cleaning job booked',
     heading: 'You have a new booking',
@@ -149,6 +149,23 @@ const copy = {
     lines: ['Your technician found something that isn’t in your quote.', 'Open your booking to see the work and its price. It only goes ahead if you approve and pay for it. If you say no, your original job stays at the same price.'],
     action: 'See the extra work',
   }),
+  // Chat messages (message-emails.mjs), also outside the queue. The message itself is never in the email.
+  new_message: () => ({
+    subject: 'New message from your Skycar technician',
+    heading: 'You have a new message',
+    lines: ['Your technician sent you a message about your booking.', 'Please answer in Skycar. Replies to this email don’t reach your technician.'],
+    action: 'Read and reply',
+    hash: '#messages',
+  }),
+  new_message_technician: () => ({
+    subject: 'New message from your Skycar customer',
+    heading: 'You have a new message',
+    lines: ['Your customer sent you a message about a job.', 'Please answer in Skycar. Replies to this email don’t reach your customer.'],
+    action: 'Read and reply',
+    path: '/technician/jobs/',
+    hash: '#messages',
+    footer: 'You’re receiving this because you’re a Skycar technician.',
+  }),
 };
 
 export const NOTIFICATION_KINDS = Object.freeze(Object.keys(copy));
@@ -159,7 +176,7 @@ export function renderJourneyEmail({ kind, journeyId, service, startsAt, endsAt 
   const base = new URL(baseUrl);
   if (base.protocol !== 'https:' && base.hostname !== 'localhost') throw new Error('INVALID_BASE_URL');
   const message = copy[kind]({ appointment: formatAppointment(startsAt, endsAt), autoFinish });
-  const link = new URL(`${message.path ?? '/care/journey/'}${journeyId.toLowerCase()}`, base).toString();
+  const link = new URL(`${message.path ?? '/care/journey/'}${journeyId.toLowerCase()}${message.hash ?? ''}`, base).toString();
   const serviceLine = SERVICE[service] ? `Service: ${SERVICE[service]}` : null;
   const body = [...message.lines, ...(serviceLine ? [serviceLine] : [])];
   const text = [`${message.heading}`, '', ...body, '', `${message.action}: ${link}`, '', '— Skycar car care'].join('\n');

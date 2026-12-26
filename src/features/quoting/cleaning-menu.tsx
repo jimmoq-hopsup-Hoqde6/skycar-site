@@ -1,6 +1,6 @@
 "use client";
 
-// Cleaning and detailing prices before any contact details (D-026): where the car is, then every package with what is
+// Cleaning and detailing prices before any contact details (D-027): where the car is, then every package with what is
 // included and what technicians nearby charge for this size of car.
 
 import Link from "next/link";

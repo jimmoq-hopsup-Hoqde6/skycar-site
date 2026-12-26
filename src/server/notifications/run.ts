@@ -2,11 +2,13 @@
 // set, so merging this changes nothing until the owner switches it on in the hosting settings.
 import { after } from 'next/server';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
+import { featureEnabled } from '@/server/env';
 import { autoFinishOn } from '@/domain/care/finish-job.mjs';
 import { createResendSender } from './email-sender.mjs';
 import { dispatchJourneyNotifications, supabaseNotificationStore } from './dispatcher.mjs';
 import { invoicesOn, issueInvoices, sendInvoiceEmails } from '@/server/care/invoices';
 import { sendStaffAlert } from './staff-alerts.mjs';
+import { sendMessageEmails } from './message-emails.mjs';
 import { renderJourneyEmail } from './templates.mjs';
 
 export function emailNotificationsEnabled() {
@@ -50,6 +52,16 @@ export function kickJourneyNotifications() {
     try { await runJourneyNotifications(10); } catch { console.warn(JSON.stringify({ event: 'notification_dispatch_failed' })); }
     try { await runInvoices(); } catch { console.error(JSON.stringify({ event: 'invoice_run_failed' })); }
   });
+}
+
+// Tell the other side about chat messages they haven't read (docs/MESSAGES.md).
+export async function runMessageEmails(limit = 10, journeyId: string | null = null) {
+  if (!emailNotificationsEnabled() || !featureEnabled('CHAT')) return { disabled: true };
+  return sendMessageEmails({ db: createSupabaseTrustedServerClient(), send: emailSender(), baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '', limit, journeyId });
+}
+export function kickMessageEmails(journeyId: string) {
+  if (!emailNotificationsEnabled()) return;
+  after(async () => { try { await runMessageEmails(2, journeyId); } catch { console.warn(JSON.stringify({ event: 'message_email_dispatch_failed' })); } });
 }
 
 // Tell staff about a customer action once the response has been sent. `key` is the customer's own

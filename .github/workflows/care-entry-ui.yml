@@ -70,6 +70,7 @@ jobs:
           node tests/ui/technician-completion.mjs
           node tests/ui/technician-price-reasons.mjs
           node tests/ui/technician-trip.mjs
+          node tests/ui/messages.mjs
           node tests/ui/extra-work.mjs
           node tests/ui/customer-completion-review.mjs
           node tests/ui/photo-picker-refresh.mjs

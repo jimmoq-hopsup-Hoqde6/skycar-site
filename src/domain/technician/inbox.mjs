@@ -28,7 +28,7 @@ export function readTechnicianJob(value,{id,detail=false,withPhotos=detail}={}) 
   return value;
 }
 export function readTechnicianInbox(value) {
-  if(!exact(value,['profile','jobs','has_more',...(Object.hasOwn(value??{},'rain_jobs')?['rain_jobs']:[])]) || (Object.hasOwn(value,'rain_jobs')&&(!Array.isArray(value.rain_jobs)||!value.rain_jobs.every(uuid))) || !Array.isArray(value.jobs) || value.jobs.length>50 || typeof value.has_more!=='boolean') throw new Error('Unsupported technician inbox');
+  if(!exact(value,['profile','jobs','has_more',...['rain_jobs','new_messages'].filter(key=>Object.hasOwn(value??{},key))]) || ['rain_jobs','new_messages'].some(key=>Object.hasOwn(value,key)&&(!Array.isArray(value[key])||!value[key].every(uuid))) || !Array.isArray(value.jobs) || value.jobs.length>50 || typeof value.has_more!=='boolean') throw new Error('Unsupported technician inbox');
   readTechnicianProfile(value.profile);value.jobs.forEach(job=>readTechnicianJob(job));
   if(new Set(value.jobs.map(job=>job.id)).size!==value.jobs.length)throw new Error('Duplicate technician job');
   return value;

@@ -1,4 +1,4 @@
-// Cleaning and detailing packages (D-026). Technicians price each one for three car sizes; customers book at that price.
+// Cleaning and detailing packages (D-027). Technicians price each one for three car sizes; customers book at that price.
 // Ids and limits match 20270121090000_care_cleaning_prices.sql. `includes` is what the customer sees and what the booking says.
 import { careJobPrice } from './pricing.mjs';
 
