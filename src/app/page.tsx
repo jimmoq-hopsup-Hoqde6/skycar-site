@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { AppIcon } from "@/components/app-icon";
 import { SERVICE_CHOICES } from "@/domain/care/service-choices";
 import { readSupportContact, telHref } from "@/domain/care/support-contact";
+import { MobileService } from "@/features/care/mobile-service";
 import { featureEnabled, getPublicEnvironment } from "@/server/env";
 import { carScanMode } from "@/server/vehicle/identify-http";
 import { vouchersOnSale } from "@/server/vouchers/vouchers";
@@ -29,6 +30,7 @@ export default async function Home() {
       <StudioCar className="home-car-scene"/>
     </section>
     <section className="home-services" aria-labelledby="services-title"><div className="home-section-heading"><div><p className="eyebrow">A LITTLE CARE GOES A LONG WAY</p><h2 id="services-title">{scan ? "How can we help?" : "What does your car need?"}</h2></div><p>Start with a simple request.</p></div><div className="home-service-grid">{cards.map(item=><Link className="home-service-card" href={item.href} key={item.href} aria-label={item.label}><span className="home-service-icon"><AppIcon name={item.icon}/></span><h3>{item.title}</h3><p>{item.detail}</p><span className="home-service-link">{item.label}<AppIcon name="arrow"/></span></Link>)}</div></section>
+    <MobileService/>
     <section className="home-garage-section"><div className="home-garage-mark"><AppIcon name="garage"/></div><div><p className="eyebrow">MADE PERSONAL</p><h2>A home for every car.</h2><p>Your vehicle details, saved history and service requests. Together in your private Garage.</p><Link href="/garage">Explore your Garage <AppIcon name="arrow"/></Link></div></section>
     <section className="home-process" aria-labelledby="process-title"><p className="eyebrow">CLEAR FROM THE START</p><h2 id="process-title">Your next step, always clear.</h2><ol><li><span>01</span><div><h3>Tell us what you need</h3><p>Choose repair or cleaning and share the details.</p></div></li><li><span>02</span><div><h3>We review your request</h3><p>Pricing, coverage and appointments need confirmation.</p></div></li><li><span>03</span><div><h3>Keep the details together</h3><p>Save your reference. Account requests are tracked in My Jobs.</p></div></li></ol></section>
     <section className="home-about" aria-labelledby="about-title"><p className="eyebrow">WHO WE ARE</p><h2 id="about-title">Built by someone who repairs cars.</h2><p>Skycar was founded by Marcel Kuhn, owner of Mobile Car Scratch Repair Adelaide.</p><p className="home-contact">{contact.email && <a href={`mailto:${contact.email}`}>{contact.email}</a>}{contact.phone && <a href={telHref(contact.phone)}>{contact.phone}</a>}</p></section>

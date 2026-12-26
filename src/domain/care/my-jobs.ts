@@ -71,7 +71,7 @@ export function journeyStateLabel(item: CareRequestSummary) {
   if (!journey) return null;
   if (journey === "completed" && item.completion_review_state === "issue_reported") return "Completion issue reported";
   if (journey === "completed" && item.completion_review_state === "confirmed") return "Completion confirmed";
-  if (journey === "completed" && item.completion_review_state === "awaiting_review") return "Awaiting your completion review";
+  if (journey === "completed" && item.completion_review_state === "awaiting_review") return "Waiting for you to sign off";
   return journeyLabels[journey] ?? null;
 }
 
@@ -81,8 +81,8 @@ export function careJobSummary(item: CareRequestSummary) {
   if (journey === "cancellation_requested") return { status: "Cancellation requested", detail: "Skycar still holds the recorded appointment until the cancellation is confirmed.", tone: "delayed" as const };
   if (journey === "cancelled") return { status: "Request cancelled", detail: "This service journey is closed and no appointment is confirmed.", tone: "delayed" as const };
   if (journey === "completed" && review === "issue_reported") return { status: "Completion issue reported", detail: "Your private completion issue is saved with this service journey.", tone: "action" as const };
-  if (journey === "completed" && review === "confirmed") return { status: "Service complete", detail: "You confirmed completion. The record stays in this journey and your Garage history.", tone: "received" as const };
-  if (journey === "completed") return { status: "Service complete", detail: "Completion evidence is saved. Confirm the work or report a private issue in the service journey.", tone: "action" as const };
+  if (journey === "completed" && review === "confirmed") return { status: "Service complete", detail: "The work is signed off. The record stays in this journey and your Garage history.", tone: "received" as const };
+  if (journey === "completed") return { status: "Sign off needed", detail: "Your technician is done. Check your car, then sign off the work or tell us what isn’t right.", tone: "action" as const };
   if (item.fulfilment_state === "paused") return { status: "Service paused", detail: "Recorded work is paused. The appointment remains on this journey until Skycar updates it.", tone: "delayed" as const };
   if (journey === "in_progress") return { status: "Service in progress", detail: "The expert has started the recorded work.", tone: "received" as const };
   if (journey === "scheduled") return { status: "Appointment confirmed", detail: "Skycar has confirmed the expert and appointment details.", tone: "received" as const };
@@ -125,7 +125,7 @@ export function careJobAction(item: CareRequestSummary) {
   if (journey === "cancelled") return "No further action";
   if (journey === "completed" && review === "issue_reported") return "Skycar reviewing your issue";
   if (journey === "completed" && review === "confirmed") return "View completion record";
-  if (journey === "completed") return "Confirm completion or report an issue";
+  if (journey === "completed") return "Sign off the work";
   if (item.fulfilment_state === "paused") return "Waiting for Skycar to resume";
   if (journey === "in_progress") return "Expert completing the work";
   if (journey === "scheduled") return "Attend confirmed appointment";
@@ -150,7 +150,7 @@ export function careJobLink(item: CareRequestSummary) {
   const connected = connectedCareStage(item);
   if (journey === "cancellation_requested") return "View cancellation request";
   if (journey === "completed" && review === "issue_reported") return "View completion issue";
-  if (journey === "completed" && review !== "confirmed") return "Review completion";
+  if (journey === "completed" && review !== "confirmed") return "Check and sign off";
   if (journey === "completed" || connected === "completed") return "View completion record";
   if (journey === "quotes_ready" || connected === "quote_ready") return "Review quotes";
   return "Open service journey";

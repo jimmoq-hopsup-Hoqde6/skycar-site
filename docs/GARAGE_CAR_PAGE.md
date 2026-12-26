@@ -9,7 +9,7 @@
 
 ## Sample pictures
 Until the customer adds a photo, the page and the Garage list can show a sample picture of the same make, model, year and colour, labelled "Sample picture, not your own car". Off by default; Skycar's drawing shows instead, and also whenever there is no matching picture.
-- Switch on: run `20270115100000_car_pictures.sql`, then set `CAR_PICTURES=on` and `CARIMAGERY_KEY`. The privacy page then names Carimagery.
+- Switch on: run `20270117090000_car_pictures.sql`, then set `CAR_PICTURES=on` and `CARIMAGERY_KEY`. The privacy page then names Carimagery.
 - GET `/api/v1/garage/vehicles/{id}/picture`: 200 is the picture, 202 means it is still being made, 204 means use the drawing. The owner must be signed in.
 - Only make, model, year and colour are sent, from Skycar's server. For a range such as 2015-2019 the middle year is sent. Without a colour (or with purple, which Carimagery lacks) nothing is sent.
 - Every picture is saved in Skycar's own private storage (`private-media/car-pictures/`) and listed in `car_pictures`, so each look is paid for once. A car with no picture is asked for again after 30 days.
@@ -31,4 +31,4 @@ In the design but not in Skycar yet, so not shown: Skycar+ upgrade, benefits, ma
 
 Writes need `X-Skycar-Account` and the Skycar origin. Entries use the `Idempotency-Key` as their id, so a retry never saves twice. Removing an entry or file removes its history line too; the audit record stays.
 
-Database: `20270115090000_garage_car_page.sql` adds `vehicle_details`, `vehicle_entries`, `media_assets.label`, `garage_car_command`, `garage_save_vehicle_document` and `garage_remove_vehicle_file`. `20270115100000_car_pictures.sql` adds `car_pictures`. Neither replaces anything existing. Run both before deploying. It takes the place of the unreleased `vehicle_reminders` in PR 187.
+Database: `20270115090000_garage_car_page.sql` adds `vehicle_details`, `vehicle_entries`, `media_assets.label`, `garage_car_command`, `garage_save_vehicle_document` and `garage_remove_vehicle_file`. `20270117090000_car_pictures.sql` adds `car_pictures`. Neither replaces anything existing. Run both before deploying. It takes the place of the unreleased `vehicle_reminders` in PR 187.

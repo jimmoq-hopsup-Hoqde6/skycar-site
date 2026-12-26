@@ -9,7 +9,7 @@ import { JourneyError,identifier } from './http';
 import {referralsOn} from '@/server/referrals/settings.mjs';
 import {bookingForecast} from '@/domain/weather/forecast';
 import {pageForecast} from '@/server/weather/run';
-import {bookingInvoices} from '@/server/care/invoices';
+import {bookingInvoices,invoicesOn} from '@/server/care/invoices';
 import {careJobPrice} from '@/domain/care/pricing.mjs';
 import {farAboveLimitCents} from '@/domain/quoting/job-estimate.mjs';
 import {readSavedEstimate} from '@/server/quoting/job-estimates.mjs';
@@ -178,7 +178,9 @@ export async function journeySnapshot(access:JourneyAccess) {
   ...(aftercare?{aftercare}:{}),...(finishBy?{finish_by:finishBy}:{}),
   assessment:{mode:'expert_review'},payment:results[3].error?{status:'unavailable' as const}:paymentSummary(results[3].data),
   // An extra: without it the booking shows the full price, and the card is still charged the right amount.
-  ...(!results[5].error&&results[5].data?{credit:results[5].data}:{}),friend_codes:referralsOn(),gift_vouchers:featureEnabled('VOUCHERS'),...(invoices.length?{invoices}:{}),
+  ...(!results[5].error&&results[5].data?{credit:results[5].data}:{}),...(access.admin?{staff_view:true}:{}),friend_codes:referralsOn(),gift_vouchers:featureEnabled('VOUCHERS'),...(invoices.length?{invoices}:{}),
+  // The invoice comes with the sign-off (D-023).
+  ...(invoicesOn()&&j?.completion_review_state==='awaiting_review'&&!invoices.length&&results[3].data?.status==='held'&&!results[3].data.partial_refunded_cents?{invoice_next:true}:{}),
   ...(access.admin?{payout:results[4].error?{status:'unavailable' as const}:payoutRow(results[4].data)}:{})};
 }
 export async function journeyCommand(access:JourneyAccess,action:string,key:string,payload:unknown) {
