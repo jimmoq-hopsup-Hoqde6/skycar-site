@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ApplicationInputError, readTechnicianApplication } from '@/domain/technician/application.mjs';
 import { applicationApi, ApplicationApiError, isApplication, type Application } from './application-api';
+import { loadPhotoState, PHOTO_ADVICE, PHOTO_USE, PhotoPicker, uploadPhoto } from './profile-photo';
 import './inbox.css';
 import './application.css';
 import { SkycarHome } from '@/components/skycar-logo';
@@ -17,6 +18,8 @@ function readOwn(value: unknown): Own {
 export function TechnicianApplication() {
   const [own, setOwn] = useState<Own | null>(null);
   const [editing, setEditing] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [savedPhoto, setSavedPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState<number | null>(null);
@@ -26,7 +29,11 @@ export function TechnicianApplication() {
     if (caught instanceof ApplicationApiError) { setFields(caught.fieldErrors); setStatus(caught.status); if (caught.status === 401) setOwn(null); }
   };
   const load = useCallback(async () => {
-    try { setOwn(readOwn(await applicationApi('/api/v1/technician/application'))); setError(''); setStatus(200); }
+    try {
+      const next = readOwn(await applicationApi('/api/v1/technician/application'));
+      if (!next.technician) { const { latest } = await loadPhotoState(); setSavedPhoto(latest?.status === 'pending' ? latest.id : null); }
+      setOwn(next); setError(''); setStatus(200);
+    }
     catch (caught) { fail(caught); }
   }, []);
   useEffect(() => { queueMicrotask(() => void load()); }, [load]);
@@ -43,6 +50,8 @@ export function TechnicianApplication() {
     const text = (name: string) => String(form.get(name) ?? '');
     setError(''); setFields({});
     let body: object;
+    const noPhoto: Record<string, string> = photo || savedPhoto ? {} : { photo: 'Add a clear photo of yourself.' };
+    setFields(noPhoto);
     try {
       body = readTechnicianApplication({
         ...Object.fromEntries(['contact_name', 'phone', 'abn', 'business_name', 'description', 'insurer', 'insurance_policy_number', 'insurance_valid_until'].map(name => [name, text(name)])),
@@ -50,12 +59,16 @@ export function TechnicianApplication() {
         postcodes: text('postcodes').split(/[\s,]+/).filter(Boolean),
       });
     } catch (caught) {
-      if (caught instanceof ApplicationInputError) setFields(caught.fieldErrors);
+      if (caught instanceof ApplicationInputError) setFields({ ...caught.fieldErrors, ...noPhoto });
       setError('Check the highlighted details.');
       return;
     }
+    if (noPhoto.photo) { setError('Check the highlighted details.'); return; }
     setBusy(true);
-    try { await applicationApi('/api/v1/technician/application', body); setEditing(false); await load(); }
+    try {
+      if (photo) { const { latest } = await uploadPhoto(photo); setSavedPhoto(latest?.id ?? null); setPhoto(null); }
+      await applicationApi('/api/v1/technician/application', body); setEditing(false); await load();
+    }
     catch (caught) { fail(caught); }
     setBusy(false);
   }
@@ -81,6 +94,8 @@ export function TechnicianApplication() {
     {showForm && <form className="technician-panel" onSubmit={submit} onChange={clearFieldError} noValidate key={application?.revision ?? 0}>
       <h2>{application ? 'Update your details' : 'Tell us about your business'}</h2>
       <p>Applying as {own.email}</p>
+      <h3 id="photo-title">Your photo</h3><p>{PHOTO_ADVICE}</p><p className="technician-note">{PHOTO_USE}</p>
+      <PhotoPicker file={photo} saved={savedPhoto} disabled={busy} invalid={fields.photo} onChange={file => { setPhoto(file); setFields(({ photo: _fixed, ...rest }) => rest); }}/>
       <label>Your full name<input {...field('contact_name')} autoComplete="name" defaultValue={application?.contact_name} />{note('contact_name')}</label>
       <label>Phone<input {...field('phone')} type="tel" autoComplete="tel" defaultValue={application?.phone} />{note('phone')}</label>
       <label>Business name<input {...field('business_name')} autoComplete="organization" defaultValue={application?.business_name} />{note('business_name')}</label>
@@ -94,7 +109,7 @@ export function TechnicianApplication() {
       <label>Insurance company<input {...field('insurer')} defaultValue={application?.insurer} />{note('insurer')}</label>
       <label>Policy number<input {...field('insurance_policy_number')} defaultValue={application?.insurance_policy_number} />{note('insurance_policy_number')}</label>
       <label>Insured until<input {...field('insurance_valid_until')} type="date" defaultValue={application?.insurance_valid_until} />{note('insurance_valid_until')}</label>
-      <p className="technician-note">Skycar uses these details to check your application. Customers see your business name and description once you’re approved. See our <Link href="/privacy">privacy policy</Link> and <Link href="/terms">terms</Link>.</p>
+      <p className="technician-note">Skycar uses these details to check your application, and will ask to see your photo ID. We don’t keep a copy of it. Customers see your business name and description on your quotes. Once they’ve booked and paid, your Skycar ID card also shows your name, photo, ABN, insurance company and when your insurance runs out. See our <Link href="/privacy">privacy policy</Link> and <Link href="/terms">terms</Link>.</p>
       <button type="submit" className="application-submit" disabled={busy}>{busy ? 'Sending…' : 'Send application'}</button>
     </form>}
   </main>;

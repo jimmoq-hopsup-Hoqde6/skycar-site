@@ -11,6 +11,7 @@ import {markDetails,type JobPhotoCheck} from '@/domain/quoting/photo-scan';
 import {Rings} from '@/features/quoting/rings';
 import {CleaningPricesPanel} from './cleaning-prices';
 import {TechnicianJobTypes} from './job-types';
+import {ProfilePhotoPanel} from './profile-photo';
 import {TechnicianTravel} from './travel';
 import {aboutKm} from '@/domain/technician/travel.mjs';
 import {MembershipNotice} from './membership';
@@ -183,6 +184,7 @@ export function TechnicianInbox({id}:{id?:string}){
     {notice&&<section className="technician-panel" role="status"><p>{notice}</p>{!detail&&<Link href="/technician/jobs">Return to your inbox</Link>}</section>}
     {uncertain&&<section className="technician-panel" role="status"><p>The previous action has not been confirmed. Its original details are kept for a safe retry.</p><button disabled={busy||loading||!account} onClick={()=>void send()}>Retry same action</button></section>}
     {profile&&<section className="technician-profile"><h2>{profile.business_name}</h2>{!job&&<><p>{profile.description}</p><p>{profile.services.map(service=>service==='repair'?'Repair':'Cleaning').join(' · ')}</p>{profile.postcodes.length>5?<details><summary>You cover {profile.postcodes.length} postcodes</summary><p>{profile.postcodes.join(', ')}</p></details>:<p>Service postcodes: {profile.postcodes.join(', ')}</p>}</>}</section>}
+    {inbox&&account&&<ProfilePhotoPanel key={`photo:${account}`}/>}
     {inbox&&account&&<><TechnicianJobTypes key={account} account={account}/><CleaningPricesPanel key={`${account}:prices`} account={account}/></>}
     {inbox&&account&&<TechnicianTravel key={`travel:${account}`} account={account}/>}
     {inbox&&account&&<MembershipNotice key={`membership:${account}`} account={account}/>}
