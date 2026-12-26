@@ -2,6 +2,7 @@
 // The browser never talks to the service directly, so its address and key stay on the server.
 
 import { isTrustedWriteOrigin } from "../http/request-origin.mjs";
+import { areaForPricing } from "./photo-checks.ts";
 import { serviceEndpoint } from "./service-endpoint.ts";
 import {
   EstimateInputError,
@@ -28,7 +29,7 @@ const errors: Record<Code, { status: number; message: string; retryable: boolean
   INTERNAL_ERROR: { status: 500, message: "Unable to prepare an estimate.", retryable: false },
 };
 
-const MAX_BODY_BYTES = 8 * 1024;
+const MAX_BODY_BYTES = 32 * 1024; // up to 12 areas with 3 sealed photo checks each
 
 async function readBody(request: Request): Promise<unknown> {
   if (!isTrustedWriteOrigin(request)) throw new EstimateHttpError("CSRF_FAILED");
@@ -81,7 +82,7 @@ export function createEstimateProvider({ serviceUrl, serviceKey, environment = "
     const response = await fetcher(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json", ...(serviceKey ? { Authorization: `Bearer ${serviceKey}` } : {}) },
-      body: JSON.stringify({ areas: input.areas }),
+      body: JSON.stringify({ areas: input.areas.map(area => areaForPricing(area, serviceKey)) }),
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),

@@ -16,7 +16,7 @@ export async function saveJobEstimate({ db, requestId, areas, requestEstimate })
     try { estimate = await requestEstimate(request); } catch { log('job_estimate_unavailable'); }
     // The first saved estimate stands when the same request is sent again.
     const { error } = await db.from('care_request_estimates').upsert(
-      { request_id: requestId, areas: request.areas, estimate }, { onConflict: 'request_id', ignoreDuplicates: true });
+      { request_id: requestId, areas: request.areas.map(({ panel, parts, damage, photos }) => ({ panel, parts, damage, photos })), estimate }, { onConflict: 'request_id', ignoreDuplicates: true });
     if (error) log('job_estimate_not_saved');
   } catch { log('job_estimate_not_saved'); }
 }

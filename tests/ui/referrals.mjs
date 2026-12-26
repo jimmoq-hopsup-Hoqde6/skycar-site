@@ -29,7 +29,7 @@ try {
   const fits = async () => { for (const width of [320, 1440, 390]) { await page.setViewportSize({ width, height: 844 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `width ${width}`); } };
 
   // ---- The customer: sign in, get a code, share it, see rewards. ----
-  let referrals = { code: null, reward_cents: 2000, min_total_cents: 20000, reward_months: 12, rewards_per_year: 10, friends_waiting: 0, rewards: [] }, signedIn = false;
+  let referrals = { code: null, friend_cents: 2000, min_total_cents: 20000, reward_cents: 2500, reward_min_total_cents: 25000, reward_months: 12, rewards_per_year: 10, friends_waiting: 0, rewards: [] }, signedIn = false;
   await page.route('**/api/v1/care/referrals', route => {
     if (!signedIn) return route.fulfill({ status: 401, json: { error: { message: 'Sign in to continue.', retryable: false } } });
     if (route.request().method() === 'POST') referrals = { ...referrals, code: 'ABCD2345' };
@@ -40,15 +40,17 @@ try {
   signedIn = true;
   await page.reload();
   await page.getByText('No rewards yet.').waitFor();
+  await page.getByRole('heading', { name: 'Give $20, get $25' }).waitFor();
   await page.getByRole('button', { name: 'Get my code' }).click();
   await page.getByText('ABCD-2345', { exact: true }).waitFor();
   await page.evaluate(() => { Object.defineProperty(navigator, 'share', { value: data => { window.shared = data; return Promise.resolve(); }, configurable: true }); });
   await page.getByRole('button', { name: 'Share with a friend' }).click();
   assert.equal(await page.evaluate(() => window.shared.url), `${origin}/invite/ABCD2345`);
-  const reward = (state, expires_at = '2027-12-01T00:00:00Z') => ({ state, amount_cents: 2000, expires_at });
+  assert.equal(await page.evaluate(() => window.shared.text), 'Get $20 off your first Skycar job.', 'the friend is told their own amount');
+  const reward = (state, expires_at = '2027-12-01T00:00:00Z') => ({ state, amount_cents: 2500, expires_at });
   referrals = { ...referrals, friends_waiting: 1, rewards: [reward('ready'), reward('used'), reward('cancelled')] };
   await page.reload();
-  await page.getByRole('heading', { name: 'You have $20 to use' }).waitFor();
+  await page.getByRole('heading', { name: 'You have $25 to use' }).waitFor();
   await page.getByText('1 friend has booked.').waitFor();
   await fits();
   await page.screenshot({ path: `${shots}/referral-invite.png`, fullPage: true });
@@ -98,7 +100,7 @@ try {
   await page.reload();
   await panel.getByRole('heading', { name: 'You’ve paid $400.00' }).waitFor();
   await panel.getByText('−$20.00').waitFor();
-  assert.equal(await page.getByRole('link', { name: 'Invite a friend, and you both get $20 off' }).getAttribute('href'), '/garage/invite');
+  assert.equal(await page.getByRole('link', { name: 'Invite a friend and get $25 off a job' }).getAttribute('href'), '/garage/invite');
 
   // ---- Staff looking at an unpaid booking: they can't pay, so they are told why instead of getting a Pay button. ----
   payment = { status: 'not_requested' }; state = 'scheduled'; staff_view = true;

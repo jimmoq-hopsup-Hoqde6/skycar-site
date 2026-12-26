@@ -212,6 +212,7 @@ before(() => {
     '20270115090000_garage_car_page.sql',
     '20270116090000_care_invoice_after_sign_off.sql',
     '20270117090000_care_list_payment_due.sql',
+    '20270118090000_care_referral_amounts.sql',
     '20270119090000_car_pictures.sql',
     '20270122090000_care_messages.sql',
   ], 'combined verification must include every public migration in filename order');
@@ -526,7 +527,7 @@ test('Customers keep a technician after a finished job and can ask them first ne
   await verifySavedTechnicians({ sql, quote });
 });
 
-test('Referral rewards and vouchers come off the card payment once, and a refund gives them back (20270104080000, 20270105090000)', async () => {
+test('Referral rewards and vouchers come off the card payment once, and a refund gives them back (20270104080000, 20270105090000, 20270118090000)', async () => {
   await verifyCreditsAndReferrals({ sql, quote, result });
 });
 
