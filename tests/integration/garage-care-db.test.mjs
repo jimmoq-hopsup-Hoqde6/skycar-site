@@ -224,7 +224,7 @@ before(() => {
     '20270122090000_care_messages.sql',
     '20270123090000_care_cancel_together.sql',
     '20270124090000_care_technician_distance.sql',
-    '20270125090000_care_waits.sql',
+    '20270128090000_care_waits.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -585,6 +585,6 @@ test('A paid job ends early with a full refund only when both sides agree (20270
   await verifyCancelTogether({ sql, quote, result });
 });
 
-test('A waiting customer gets a time, technicians a reminder, and a late answer reaches staff (20270125090000, D-030)', () => {
+test('A waiting customer gets a time, technicians a reminder, and a late answer reaches staff (20270128090000, D-030)', () => {
   verifyCareWaits({ sql, quote });
 });

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { OPEN_WEEK, publishAvailability } from './availability-fixture.mjs';
 
-// 20270125090000_care_waits.sql (D-030): how long a customer waits, and what happens when nobody answers.
+// 20270128090000_care_waits.sql (D-030): how long a customer waits, and what happens when nobody answers.
 export function verifyCareWaits({ sql, quote }) {
   const q = value => `${quote(value)}::uuid`;
   const last = statement => sql(`begin;set local role service_role;${statement};commit;`).split('\n').filter(Boolean).at(-1) ?? '';

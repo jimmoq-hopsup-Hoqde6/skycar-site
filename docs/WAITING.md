@@ -38,7 +38,7 @@ that happens at the next check in the daytime. To change the times, replace `car
 
 ## Running it
 
-- Apply `20270125090000_care_waits.sql` before deploying. Requests sent before it show the screen without a time.
+- Apply `20270128090000_care_waits.sql` before deploying. Requests sent before it show the screen without a time.
 - Reminders and follow-ups run from the scheduled call every 10 minutes (`CRON_SECRET`). They need `NOTIFICATIONS_EMAIL=on`, and
   the staff ones `NOTIFICATIONS_STAFF_EMAIL`. Without them the screen still works, but nobody is told that a wait is late.
 - `select kind, due_at, reminded_at, chased_at from care_waits order by started_at desc limit 20;` shows recent waits.
