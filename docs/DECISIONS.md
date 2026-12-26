@@ -321,7 +321,7 @@ Status: Accepted by the owner (Marcel) on 8 December 2026 ("refunds only Skycar"
 
 Only Skycar operations staff can refund, from the operations screen, in full, with a
 written reason (10–500 characters). The staff account and reason are stored with the
-refund. Technicians and customers can never trigger a refund.
+refund. Technicians and customers can never trigger a refund, except by agreeing together to cancel (D-028).
 
 A refund is refused once the technician has been paid; Skycar must reverse that transfer
 in Stripe first. While a refund is being sent the payment is `refunding`, which blocks
@@ -523,3 +523,20 @@ Status: Marcel's decision ("the customer price will be decided based on the dama
   price comes from the panel and damage type the customer selected, as before.
 - The estimate waits up to 20 seconds for photo checks that are still running, then goes ahead without them.
 - A technician still confirms the price (D-021 is unchanged).
+
+## D-028 — Cancel together, with an immediate refund
+Date: 2026-12-26
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until `AGREED_REFUNDS` is
+set: `practice` covers only Stripe test payments, and `on` (real refunds without staff) needs Marcel's own yes. Amends D-014.
+
+- **If the customer refuses extra work, only the quoted repair goes ahead**, at its price.
+- **If the customer and the technician agree to cancel, the customer is refunded immediately**, in full, including extra work
+  they paid for. The technician isn't paid for the job.
+- Either one asks from the booking or job page, from the moment it is booked and paid until the work is marked done. The other
+  agrees or keeps the job. Nobody can agree for the other, and an unanswered question changes nothing.
+- The reason comes from a fixed list, so contact details can't be passed on.
+- Agreeing cancels the job in the database first, then sends the refund to Stripe. If Stripe can't be reached or refuses, the
+  scheduled run tries again for a week and staff get at most one email a day. Repeating it never refunds twice.
+- Once a technician has been paid for any part of the job it can't be cancelled this way.
+- Without the technician's agreement, customers can still ask Skycar to cancel before the work starts, and staff still decide
+  every other refund (D-014).

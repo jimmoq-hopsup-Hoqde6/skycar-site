@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
+import { agreedRefundsOn } from "@/domain/care/cancel-together.mjs";
 import { autoFinishOn } from "@/domain/care/finish-job.mjs";
 import { LegalPage } from "@/features/legal/legal-page";
 import { featureEnabled } from "@/server/env";
@@ -28,7 +29,7 @@ export default async function TermsPage() {
     <p>Report it from your booking or contact us. Our services come with guarantees that cannot be excluded under Australian Consumer Law, including that they are provided with due care and skill. If we don’t meet them, you may be entitled to have the problem fixed, a refund, or compensation, depending on how serious it is.</p>
     <p>Every service also has our <Link href="/guarantee">satisfaction guarantee</Link>, which adds to those rights.</p>
     <h2>Cancelling and refunds</h2>
-    <p>You can ask to cancel from your booking any time before the work starts. If you have already paid and the work hasn’t started, we refund the full amount. If we or the technician cancel, we refund the full amount. Refunds go back to the card you paid with. Only Skycar can issue them.</p>
+    <p>You can ask to cancel from your booking any time before the work starts. If you have already paid and the work hasn’t started, we refund the full amount. If we or the technician cancel, we refund the full amount.{agreedRefundsOn(process.env) && ' If you and the technician agree to cancel, before or during the work, the job stops and we refund everything you paid straight away.'} Refunds go back to the card you paid with. Only Skycar can issue them.</p>
     {featureEnabled("VOUCHERS") && <>
       <h2 id="gift-vouchers">Gift vouchers</h2>
       <ul>

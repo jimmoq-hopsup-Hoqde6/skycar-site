@@ -127,12 +127,34 @@ const copy = {
     path: '/technician/jobs/',
     footer: 'You’re receiving this because you’re a Skycar technician.',
   }),
-  // Sent straight away while the technician is at the car (emailExtraWork), not through the queue.
+  // From here on: sent straight away (emailCustomerNow, emailTechnicianNow), not through the queue.
   extra_work: () => ({
     subject: 'Your technician found extra work',
     heading: 'Your OK is needed for extra work',
     lines: ['Your technician found something that isn’t in your quote.', 'Open your booking to see the work and its price. It only goes ahead if you approve and pay for it. If you say no, your original job stays at the same price.'],
     action: 'See the extra work',
+  }),
+  cancel_offered: () => ({
+    subject: 'Your technician asks to cancel your Skycar job',
+    heading: 'Do you agree to cancel?',
+    lines: ['Your technician has asked to cancel your job.', 'Open your booking to answer. If you agree, the job stops and we refund everything you paid straight away. If you say no, the job goes ahead as booked.'],
+    action: 'Answer now',
+  }),
+  cancel_offered_technician: () => ({
+    subject: 'The customer asks to cancel your Skycar job',
+    heading: 'Do you agree to cancel?',
+    lines: ['The customer has asked to cancel this job.', 'Open the job to answer. If you agree, the customer is refunded in full and you aren’t paid for it. If you say no, the job goes ahead as booked.'],
+    action: 'Answer now',
+    path: '/technician/jobs/',
+    footer: 'You’re receiving this because you’re a Skycar technician.',
+  }),
+  cancelled_together_technician: () => ({
+    subject: 'Your Skycar job was cancelled',
+    heading: 'The customer agreed to cancel',
+    lines: ['This job is cancelled, as you suggested. Please don’t do any more work on it.', 'The customer gets a full refund, so you aren’t paid for this job.'],
+    action: 'See your jobs',
+    path: '/technician/jobs/',
+    footer: 'You’re receiving this because you’re a Skycar technician.',
   }),
 };
 
