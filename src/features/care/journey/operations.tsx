@@ -28,7 +28,7 @@ function readOperations(value:unknown):Operations{
 function dispatchNote(status:NonNullable<Journey['job_dispatch']>,asked:number){
  if(status==='closed')return null;
  if(status==='pending')return 'Skycar is about to send this job to every available technician who covers it.';
- if(status==='first')return 'The customer asked their saved technician first. It goes to every matching technician if they decline or don’t answer within 24 hours. You can also invite someone below.';
+ if(status==='first')return 'The customer asked their saved technician first. It goes to every matching technician if they decline or don’t answer within 2 hours, counted from 8 am to 6 pm. You can also invite someone below.';
  if(status==='sent')return `Sent automatically to every available technician who covers this job. ${asked} can quote now.`;
  return `Only ${asked} available technician${asked===1?'':'s'} found so far. Skycar keeps looking for two weeks. You can also invite someone below.`;
 }

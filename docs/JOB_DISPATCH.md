@@ -13,7 +13,7 @@ A technician is asked only if all of these are true:
 - they have published open hours in the next two weeks that they haven't [blocked](TECHNICIAN_CALENDAR.md)
 - they haven't already been asked for this job
 
-A customer who has saved a technician can ask them first, for up to 24 hours: see
+A customer who has saved a technician can ask them first, for up to 2 daytime hours: see
 [SAVED_TECHNICIANS.md](SAVED_TECHNICIANS.md).
 
 ### Kinds of job
@@ -33,6 +33,8 @@ selected on the quote screen. A repair request without any goes to every repair 
 still invite anyone by hand.
 
 ## What the customer sees
+
+While they wait: see [WAITING.md](WAITING.md).
 
 Every quote is shown. Up to three from members come first as "Preferred technicians", lowest price
 first. The rest are under "Further technicians". If no member has quoted, all quotes are in one list.

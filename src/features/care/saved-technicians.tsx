@@ -38,7 +38,7 @@ export function SavedTechnicianChoice({ service, postcode, value, onChange }: { 
       return <label key={item.expert_id} data-off={!item.can_take}><input type="radio" name="saved_choice" disabled={!item.can_take} checked={value === item.expert_id} onChange={() => onChange(item.expert_id)}/>
         <span><strong>{item.name} first</strong><small>{!item.can_take ? 'Not available for this job right now.' : facts ? `Your saved technician · ${facts.rating ? `★ ${facts.rating} · ` : ''}${facts.jobs}` : 'Your saved technician'}</small></span></label>;
     })}
-    <p className="care-help">If your technician can’t do it or doesn’t answer within 24 hours, we ask everyone else.</p>
+    <p className="care-help">If your technician can’t do it or doesn’t answer within 2 hours (counted from 8 am to 6 pm), we ask everyone else.</p>
   </fieldset>;
 }
 

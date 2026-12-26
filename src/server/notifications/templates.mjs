@@ -32,6 +32,24 @@ ${body.map(line => `<tr><td style="padding-top:12px;font-size:16px;line-height:1
 }
 
 const copy = {
+  request_sent: () => ({
+    subject: 'We’ve got your Skycar request',
+    heading: 'Your request is on its way',
+    lines: ['You can close Skycar now. We’ll email you when a technician sends a quote.', 'Technicians answer from 8 am to 6 pm. Open your request to see who we’ve asked and when to expect your first quote. You pay nothing until your booking is confirmed.'],
+    action: 'View your request',
+  }),
+  quote_late: () => ({
+    subject: 'We’re still working on your Skycar quote',
+    heading: 'Your quote is taking longer than it should',
+    lines: ['We don’t have a quote for you yet, and we’re sorry about the wait. Skycar staff have been told to follow it up.', 'You don’t need to do anything. We’ll email you when a quote arrives.'],
+    action: 'View your request',
+  }),
+  booking_late: () => ({
+    subject: 'We’re still confirming your Skycar booking',
+    heading: 'Your booking is taking longer than it should',
+    lines: ['Your booking isn’t confirmed yet, and we’re sorry about the wait. Skycar staff have been told again.', 'You don’t need to do anything. We’ll email you when it’s confirmed, and you pay after that.'],
+    action: 'View your booking',
+  }),
   quote_ready: () => ({
     subject: 'Your Skycar quote is ready',
     heading: 'Your quote is ready',
@@ -73,7 +91,16 @@ const copy = {
   job_invited: () => ({
     subject: 'New Skycar job to quote',
     heading: 'A new job is ready for your quote',
-    lines: ['A customer in your area has sent a job, and you’re one of the technicians asked to quote.', 'Open it to see the photos and details, then send your price and a time, or decline.'],
+    lines: ['A customer in your area has sent a job, and you’re one of the technicians asked to quote.', 'Open it to see the photos and details, then send your price and a time, or decline. The customer is waiting, so please answer within the hour if you can.'],
+    action: 'View the job',
+    path: '/technician/jobs/',
+    footer: 'You’re receiving this because you’re a Skycar technician.',
+  }),
+  // Sent straight away by followUpWaits, not through the queue.
+  quote_reminder: () => ({
+    subject: 'A customer is still waiting for your quote',
+    heading: 'Can you do this job?',
+    lines: ['A customer sent this job and has no quote yet.', 'Please send your price and a time, or decline so we can ask someone else.'],
     action: 'View the job',
     path: '/technician/jobs/',
     footer: 'You’re receiving this because you’re a Skycar technician.',

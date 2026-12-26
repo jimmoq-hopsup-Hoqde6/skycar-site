@@ -56,6 +56,7 @@ import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
 import { verifyCareRefundHardening } from "./care-refund-hardening.acceptance.mjs";
 import { verifySavedTechnicians } from "./saved-technicians.acceptance.mjs";
+import { verifyCareWaits } from "./care-waits.acceptance.mjs";
 import { verifyInvoices } from "./invoices.acceptance.mjs";
 import { verifyTechnicianApplications } from "./technician-applications.acceptance.mjs";
 import { verifyBusinessAccounts } from "./business-accounts.acceptance.mjs";
@@ -213,6 +214,7 @@ before(() => {
     '20270117090000_care_list_payment_due.sql',
     '20270118090000_care_referral_amounts.sql',
     '20270119090000_car_pictures.sql',
+    '20270125090000_care_waits.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -551,4 +553,8 @@ test('Finished jobs get one numbered invoice and refunds get one adjustment note
 
 test('An unanswered job finishes by itself after its day, and never while something is open (20270113090000, D-020)', async () => {
   await verifyFinishOnTheDay({ sql, quote, result });
+});
+
+test('A waiting customer gets a time, technicians a reminder, and a late answer reaches staff (20270125090000, D-029)', () => {
+  verifyCareWaits({ sql, quote });
 });

@@ -523,3 +523,15 @@ Status: Marcel's decision ("the customer price will be decided based on the dama
   price comes from the panel and damage type the customer selected, as before.
 - The estimate waits up to 20 seconds for photo checks that are still running, then goes ahead without them.
 - A technician still confirms the price (D-021 is unchanged).
+
+## D-029 — How long a customer waits, and what they see
+Date: 2026-12-26
+Status: Marcel's decision that **a customer must never wait without knowing what is happening**, that the screen starts with
+connecting to available technicians, and that **they get a message that they can close the app** and another when a technician
+answers. The times are defaults Marcel can change.
+
+- We aim for a first quote within 1 hour and a confirmation within 1 hour, counted from 8 am to 6 pm, Adelaide time.
+- A saved technician has 2 of those hours alone with the job. It was 24 hours.
+- Technicians get one reminder halfway. When the time has passed, staff are told, and then the customer.
+- The screen shows only what is true: real numbers, no made-up activity, and no promise of an email while email is off.
+- Staff still confirm each booking by hand. See `docs/WAITING.md`.

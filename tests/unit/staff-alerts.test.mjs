@@ -7,7 +7,7 @@ const REQUEST = '3f2504e0-4f89-41d3-9a0c-0305e82c3301', BASE = 'https://skycar.e
 const alert = { kind: 'new_request', requestId: REQUEST, key: 'key-1', to: 'staff@example.com', baseUrl: BASE, wait: async () => {} };
 
 test('every alert links to the staff queue and names the request only by its reference', () => {
-  assert.deepEqual(STAFF_ALERT_KINDS, ['new_request', 'booking_requested', 'cancellation_requested', 'completion_issue', 'extra_payment_to_refund']);
+  assert.deepEqual(STAFF_ALERT_KINDS, ['new_request', 'booking_requested', 'cancellation_requested', 'quote_late', 'booking_late', 'completion_issue', 'extra_payment_to_refund']);
   for (const kind of STAFF_ALERT_KINDS) {
     const email = renderStaffAlert(kind, REQUEST, BASE);
     assert.match(email.subject, /^Skycar: .+ \(3f2504e0\)$/);
