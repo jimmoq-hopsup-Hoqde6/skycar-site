@@ -533,4 +533,5 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
   and bank details. The message isn't sent, and the sender is told why.
 - It opens when the booking is confirmed and closes when the 7-day guarantee is over.
 - Skycar staff can read it, and both sides are told so. Photos can't be sent in it.
+- While the chat is on, technicians don't see the customer's phone number. With it off, they do, so they can always reach them.
 - See `docs/MESSAGES.md`.

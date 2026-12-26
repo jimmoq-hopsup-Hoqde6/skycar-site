@@ -36,7 +36,7 @@ try {
     const path = new URL(route.request().url()).pathname, headers = { 'X-Skycar-Account': account };
     if (path.endsWith('/messages')) return chat(route, 'technician', headers);
     if (path.endsWith('/jobs')) return route.fulfill({ json: { data: { profile, has_more: false, jobs: [job], new_messages: view('technician').unread ? [id] : [] } }, headers });
-    if (path.endsWith(id)) return route.fulfill({ json: { data: { profile, own_quotes: [], completion_photos: [], job: { ...job, photos: [], contact: { name: 'Sam Example', phone: '0400 000 000', address: '14 Example Street', suburb: 'Norwood', postcode: '5067' } } } }, headers });
+    if (path.endsWith(id)) return route.fulfill({ json: { data: { profile, own_quotes: [], completion_photos: [], job: { ...job, photos: [], contact: { name: 'Sam Example', address: '14 Example Street', suburb: 'Norwood', postcode: '5067' } } } }, headers });
     return route.fulfill({ status: 503, json: { error: { message: 'Not part of this test', retryable: false } } });
   });
   await customer.route(/\/api\/v1\/care\/journey\//, route => {
@@ -76,6 +76,8 @@ try {
   await tech.goto(`${origin}/technician/jobs/${id}`);
   await panel(tech).getByText('You have 1 new message.').waitFor();
   assert.equal(readTo.technician, 0);
+  assert.equal(await tech.locator('a[href^="tel:"]').count(), 0);
+  await tech.getByRole('link', { name: 'Send them a message' }).waitFor();
   await panel(tech).getByRole('button', { name: 'Read 1 new message' }).click();
   await panel(tech).getByText('can you use my driveway', { exact: false }).waitFor();
   await assertSoon(() => readTo.technician === 1);

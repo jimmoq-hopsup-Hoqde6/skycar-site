@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { personalDetails, personalDetailsAcross } from '../../src/domain/care/personal-details.mjs';
-import { readMessageCommand, readMessagesView } from '../../src/domain/care/messages.mjs';
+import { readMessageCommand, readMessagesView, technicianContact } from '../../src/domain/care/messages.mjs';
 import { readTechnicianInbox } from '../../src/domain/technician/inbox.mjs';
 import { renderJourneyEmail } from '../../src/server/notifications/templates.mjs';
 import { sendMessageEmails } from '../../src/server/notifications/message-emails.mjs';
@@ -46,6 +46,13 @@ test('chat commands and answers are checked', () => {
   const profile = { expert_id: id, business_name: 'Studio', description: 'Repairs', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' };
   assert.ok(readTechnicianInbox({ profile, jobs: [], has_more: false, new_messages: [id] }));
   assert.throws(() => readTechnicianInbox({ profile, jobs: [], has_more: false, new_messages: ['x'] }));
+});
+
+test('the technician sees the phone number only while the chat is off', () => {
+  const contact = { name: 'Sam Example', phone: '0400 000 000', address: '14 Example Street', suburb: 'Norwood', postcode: '5067' };
+  assert.equal(technicianContact(contact, false), contact);
+  assert.deepEqual(technicianContact(contact, true), { name: 'Sam Example', address: '14 Example Street', suburb: 'Norwood', postcode: '5067' });
+  assert.equal(technicianContact(null, true), null);
 });
 
 test('the email says a message is waiting, opens the chat, and is finished with its outcome', async () => {

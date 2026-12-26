@@ -20,7 +20,9 @@ It also catches spelled-out digits, look-alike characters, "at gmail dot com" an
 
 No filter catches everything. Someone determined can still find a way, which is why staff can read the chat.
 
-It only covers the chat. The technician's job page still shows the customer's name, phone number and address once the booking is confirmed.
+While the chat is on, the technician's job page leaves out the customer's phone number too. It keeps the name and address, which
+they need to find the car. With the chat off, the number shows as before. `technicianContact` in `src/domain/care/messages.mjs`
+decides this.
 
 ## Emails
 

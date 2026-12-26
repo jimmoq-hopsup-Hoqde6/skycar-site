@@ -4,6 +4,16 @@ const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-
 const whole = value => Number.isSafeInteger(value) && value >= 0;
 export const MAX_MESSAGE = 1000;
 
+/**
+ * What the technician sees of the customer's contact details. With the chat on they write there, so the phone number is
+ * left out. To show it again, return `contact` as it is.
+ * @param {Record<string, string> | null} contact @param {boolean} chatOn
+ */
+export function technicianContact(contact, chatOn) {
+  if (!contact || !chatOn) return contact;
+  return Object.fromEntries(Object.entries(contact).filter(([key]) => key !== 'phone'));
+}
+
 /** @returns {{ action: 'send', id: string, body: string } | { action: 'read', up_to: number }} */
 export function readMessageCommand(value) {
   const keys = record(value) ? Object.keys(value).sort().join() : '';
