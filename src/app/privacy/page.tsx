@@ -26,6 +26,7 @@ export default async function PrivacyPage() {
       {carLookup && <li>If you scan the front of your car or type its number plate for a quote or a clean, we use the photo and plate to find the make and model. We don’t keep the photo or the plate itself.{keepDays && ` We keep a scrambled form of the plate with the make, model and style for ${keepDays} days, then delete it, so the same car isn’t looked up twice.`} If you add the car to your Garage, its plate, style and colour are saved there.</li>}
       <li>What you tell us about the damage or the clean, and any photos you add. Photos can show a number plate or your surroundings, so check them before you send them.</li>
       <li>Your quotes, bookings, messages about a job, payments, invoices, refunds, reviews and the technicians you keep for next time.</li>
+      {featureEnabled("CHAT") && <li>The messages you and your technician send each other about a booking. Personal details such as phone numbers, emails and addresses are blocked there. If we email you about a new message, the email doesn’t include what it says.</li>}
       {vouchersOnSale() && <li>If you buy a gift voucher: your name and email, the name of the person it’s for, your message, and their email if you ask us to send it. We only use their email to send the voucher.</li>}
       {referralsOn() && <li>If you use a friend’s code, whose code it was. We compare your account, email and phone number with earlier bookings to check that you’re new. Your friend sees that someone used their code, not who.</li>}
       <li>For technicians: business details, service area, insurance expiry, working hours, blocked times, payout status, and when they set off, pause and arrive for a booking. We don’t track their location.</li>
@@ -39,7 +40,7 @@ export default async function PrivacyPage() {
     <h2>Who sees it</h2>
     <ul>
       <li><strong>Technicians</strong> see the details and photos they need to quote on and complete a job they are invited to or assigned.</li>
-      <li><strong>Skycar staff</strong> see requests, bookings and payments so they can run and support them.</li>
+      <li><strong>Skycar staff</strong> see requests, bookings{featureEnabled("CHAT") && ", messages between customers and technicians"} and payments so they can run and support them.</li>
       <li><strong>Companies that run parts of Skycar for us:</strong> Supabase (database and photo storage, in Sydney), Vercel (website hosting), Stripe (payments and technician payouts) and Resend (emails).</li>
       <li><strong>Google Maps:</strong> gets the service address when your technician opens directions to it.</li>
       {photoScanEnabled() && <li><strong>Anthropic, our AI photo check:</strong> when you add a photo on the quote screen, it is sent there to find the damage. We remove hidden details such as where it was taken, and don’t send your name or contact details. Anthropic may keep it for up to 30 days.</li>}

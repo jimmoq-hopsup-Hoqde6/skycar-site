@@ -514,3 +514,14 @@ Status: Marcel's decision. The details are defaults Marcel can change. Builds on
 - Nobody can be made to press a button, so D-020 still applies: an unanswered job finishes by itself, and the invoice follows.
 - A job that is never signed off, for example while a problem is open, gets its invoice 7 days after the work was done.
   Customers are entitled to proof of what they paid, so it can't be withheld for good.
+
+## D-024 — Chat between the customer and the technician
+Date: 2026-12-26
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until `FEATURE_CHAT=true`.
+
+- **The customer and the technician can message each other in Skycar.**
+- **The chat blocks personal details**, so jobs stay in Skycar: phone numbers, email and street addresses, links, social media
+  and bank details. The message isn't sent, and the sender is told why.
+- It opens when the booking is confirmed and closes when the 7-day guarantee is over.
+- Skycar staff can read it, and both sides are told so. Photos can't be sent in it.
+- See `docs/MESSAGES.md`.

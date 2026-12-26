@@ -11,6 +11,7 @@ import {PaymentProtection} from './payment-protection';
 import {ExtraWork} from './extra-work';
 import {FinishJob} from './finish-job';
 import {WorkProblem} from './work-problem';
+import {Messages} from './messages';
 import {TechnicianTrip} from './technician-trip';
 import {Aftercare,AftercareNote} from './aftercare';
 import {RateTechnician} from './technician-review';
@@ -165,6 +166,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,terms={},sup
    <section className="journey-status"><p className="eyebrow">{data.request.service==='repair'?'REPAIR':'CLEANING'} · {data.kind==='guest'?'GUEST REQUEST':'GARAGE REQUEST'}</p><h2>{state.title}</h2><p>{deciding&&!reported?'Check the photos and your car, then sign off the work.':state.detail}</p>{data.appointment&&!refunded&&data.state!=='cancelled'&&<div className="journey-appointment"><strong>{date(data.appointment.starts_at)}</strong><span>Until {date(data.appointment.ends_at)} · Adelaide time</span><span>{['scheduled','in_progress','completed'].includes(data.state)?'Confirmed appointment':'Proposed appointment — confirmation required'}</span></div>}</section>
    {payNow&&payment}
    {data.state==='scheduled'&&!refunded&&data.appointment&&selected&&account&&<TechnicianTrip key={`${account}:trip`} id={id} account={account} name={selected.expert_name} appointment={data.appointment} onStarted={load}/>}
+   {selected&&account&&!data.staff_view&&['scheduled','in_progress','completed','cancellation_requested','cancelled'].includes(data.state)&&<Messages key={`${account}:messages`} role="customer" id={id} account={account} name={selected.expert_name} revision={photoRevision}/>}
    {deciding&&<FinishJob journey={data} paidBefore={everConfirmed} reportedBefore={reportedBefore} details={issueDetails} disabled={busy||uncertain} onDetails={setIssueDetails} onFinish={()=>void send('confirm_completion',{})} onReport={()=>void send('report_completion_issue',{details:issueDetails})}/>}
    {deciding&&jobPhotos}
    {!!data.invoices?.length&&account&&<BookingInvoices id={id} account={account} invoices={data.invoices} guest={data.kind==='guest'} focus={justConfirmed} onSaved={load}/>}

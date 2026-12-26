@@ -6,6 +6,7 @@ import {featureEnabled} from '@/server/env';
 import {technicianFault,requireTechnicianAccount} from './http.mjs';
 import {customerAnswer} from '@/domain/care/finish-job.mjs';
 import {finishDeadline} from '@/server/care/finish-job';
+import {unreadMessages} from '@/server/care/messages';
 import {storeCarePhotos} from '@/server/care/guest-photos.mjs';
 import {verifyCompletionEvidence} from '@/server/care/completion-evidence.mjs';
 import {photoManifest,journeyPhoto,recordArrivalPhotos,type PhotoSet} from '@/server/care/journey/repository';
@@ -49,7 +50,7 @@ async function rainJobs(jobs:ListedJob[]) {
   return booked.filter(job=>{const forecast=bookingForecast(forecasts.get(job.postcode),job.appointment!.starts_at,job.appointment!.ends_at);return forecast?.status==='ready'&&forecast.rain==='likely';}).map(job=>job.id);
 }
 export async function readTechnician(id?:string) {
-  if(!id){const result=await access();return {account:result.actor,data:{...result.data,rain_jobs:await rainJobs(result.data.jobs)}};}
+  if(!id){const result=await access();const [rain_jobs,new_messages]=await Promise.all([rainJobs(result.data.jobs),unreadMessages(result.db,'technician',(result.data.jobs as ListedJob[]).map(job=>job.id))]);return {account:result.actor,data:{...result.data,rain_jobs,new_messages}};}
   const result=await detailAccess(id);let photos;
   try{photos=await photoManifest(result.media);}catch{throw technicianFault('UNAVAILABLE');}
   const quotes=await result.db.from('care_reviewed_quotes').select('id,scope_summary,technician_price_cents,total_price_cents,currency,status,expires_at,starts_at,ends_at').eq('journey_id',id).eq('expert_id',result.data.profile.expert_id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(20);
