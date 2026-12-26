@@ -7,7 +7,7 @@ import { vouchersOnSale } from "@/server/vouchers/vouchers";
 
 export const metadata: Metadata = { title: "Terms of service | Skycar", description: "How quotes, bookings, payments and refunds work with Skycar." };
 
-// The commercial rules here follow docs/DECISIONS.md D-011 to D-021, and docs/GIFT_VOUCHERS.md. Change both together.
+// The commercial rules here follow docs/DECISIONS.md D-011 to D-022, and docs/GIFT_VOUCHERS.md. Change both together.
 export default async function TermsPage() {
   await connection();
   return <LegalPage title="Terms of service" other={{ href: "/privacy", label: "Privacy" }}>
@@ -44,7 +44,8 @@ export default async function TermsPage() {
     <h2>What we need from you</h2>
     <ul>
       <li>Accurate details and photos of a car you own or are allowed to have repaired.</li>
-      <li>Safe access to the car at the agreed time and place.</li>
+      <li>Safe access to the car at the agreed time and place, parked off the street, such as in a driveway or garage.</li>
+      <li>A power point within 20 metres of the car. For cleaning and detailing, also a water tap we can use.</li>
       <li>Honest reviews, with no private details about anyone.</li>
     </ul>
     <h2>Your account</h2>
