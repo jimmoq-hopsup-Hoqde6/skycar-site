@@ -33,11 +33,11 @@ function readPayment(value:unknown):JourneyPayment{if(value===undefined)return {
  if(p&&typeof p==='object'&&p.status==='refunded'&&Number.isInteger(p.amount_cents)&&(p.refunded_at===null||typeof p.refunded_at==='string'))return {status:'refunded',amount_cents:p.amount_cents as number,refunded_at:p.refunded_at as string|null};
  return {status:'unavailable'};}
 // D-013: technician payout, present only in Skycar operations snapshots.
-export type JourneyPayout={status:'none'}|{status:'unavailable'}|{status:'pending'|'sending'|'transferred';amount_cents:number;gst_cents:number;attempts:number;transferred_at:string|null};
+export type JourneyPayout={status:'none'}|{status:'unavailable'}|{status:'pending'|'sending'|'transferred';amount_cents:number;gst_cents:number;attempts:number;transferred_at:string|null;reserve_cents:number};
 function readPayout(value:unknown):JourneyPayout|undefined{if(value===undefined)return undefined;const p=value as Record<string,unknown>|null;
  if(p&&typeof p==='object'&&(p.status==='none'||p.status==='unavailable'))return {status:p.status};
  if(p&&typeof p==='object'&&(p.status==='pending'||p.status==='sending'||p.status==='transferred')&&Number.isInteger(p.amount_cents)&&Number.isInteger(p.gst_cents)&&Number.isInteger(p.attempts)&&(p.transferred_at===null||typeof p.transferred_at==='string'))
-  return {status:p.status,amount_cents:p.amount_cents as number,gst_cents:p.gst_cents as number,attempts:p.attempts as number,transferred_at:p.transferred_at as string|null};
+  return {status:p.status,amount_cents:p.amount_cents as number,gst_cents:p.gst_cents as number,attempts:p.attempts as number,transferred_at:p.transferred_at as string|null,reserve_cents:Number.isInteger(p.reserve_cents)?p.reserve_cents as number:0};
  return {status:'unavailable'};}
 export function readJourney(value:unknown,id:string):Journey {
  const d=value as Journey;const date=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v));
