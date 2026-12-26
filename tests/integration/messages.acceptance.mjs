@@ -80,7 +80,7 @@ export function verifyMessages({ sql, quote }) {
 
   // Too many at once.
   const busy = job();
-  sql(`insert into public.care_messages(journey_id,expert_id,sender,message_key,body) select ${quote(busy.id)},${quote(expert)},'customer',gen_random_uuid(),'Hi' from generate_series(1,30)`);
+  sql(`insert into public.care_messages(id,journey_id,expert_id,sender,message_key,body) select n,${quote(busy.id)},${quote(expert)},'customer',gen_random_uuid(),'Hi' from generate_series(1,30) n`);
   reject(() => send('customer', busy, 'Hello'), 'MESSAGE_LIMIT');
   send('technician', busy, 'Hello');
 

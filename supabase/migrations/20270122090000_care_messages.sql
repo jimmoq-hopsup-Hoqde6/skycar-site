@@ -4,7 +4,8 @@ begin;
 -- the job when it was sent, so a later technician never sees it. Personal details are refused by the
 -- server before anything is saved (src/domain/care/personal-details.mjs).
 create table public.care_messages (
-  id bigint generated always as identity primary key,
+  -- Counts up within the booking (care_message_send), so no new sequence (and no sequence grants) is added.
+  id bigint not null check (id > 0),
   journey_id uuid not null references public.care_journeys(id) on delete cascade,
   expert_id uuid not null references public.care_experts(id) on delete cascade,
   sender text not null check (sender in ('customer', 'technician')),
@@ -12,6 +13,7 @@ create table public.care_messages (
   message_key uuid not null,
   body text not null check (length(body) between 1 and 1000 and body = btrim(body)),
   created_at timestamptz not null default clock_timestamp(),
+  primary key (journey_id, id),
   unique (journey_id, message_key)
 );
 create index care_messages_booking_idx on public.care_messages(journey_id, expert_id, id);
@@ -33,8 +35,6 @@ alter table public.care_messages enable row level security;
 alter table public.care_message_readers enable row level security;
 revoke all on public.care_messages, public.care_message_readers from public, anon, authenticated, service_role;
 grant select on public.care_messages, public.care_message_readers to service_role;
-revoke all on sequence public.care_messages_id_seq from public, anon, authenticated;
-grant usage, select on sequence public.care_messages_id_seq to service_role;
 
 -- New messages: from the confirmed booking until the job is signed off and its 7-day guarantee is over, and while a
 -- problem is open. Not once the payment is being refunded.
@@ -96,8 +96,9 @@ begin
       and created_at > clock_timestamp() - interval '10 minutes') >= 30
     or (select count(*) from public.care_messages where journey_id = p_journey) >= 1000 then
     raise exception using errcode = 'P0001', message = 'MESSAGE_LIMIT'; end if;
-  insert into public.care_messages(journey_id, expert_id, sender, message_key, body)
-    values (p_journey, expert, p_role, p_key, p_body) returning id into new_id;
+  insert into public.care_messages(id, journey_id, expert_id, sender, message_key, body)
+    values ((select coalesce(max(id), 0) + 1 from public.care_messages where journey_id = p_journey), p_journey, expert, p_role, p_key, p_body)
+    returning id into new_id;
   -- Someone writing is looking at the booking, so an answer isn't emailed straight away.
   insert into public.care_message_readers as r (journey_id, expert_id, reader, active_at) values (p_journey, expert, p_role, clock_timestamp())
     on conflict (journey_id, expert_id, reader) do update set active_at = excluded.active_at;
