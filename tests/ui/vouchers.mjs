@@ -4,12 +4,12 @@ import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const PORT = 3231, origin = `http://127.0.0.1:${PORT}`, closed = `http://127.0.0.1:${PORT + 1}`, shots = '.garage-qa';
+const PORT = 3231, origin = `http://127.0.0.1:${PORT}`, closed = `http://127.0.0.1:${PORT + 1}`, useOnly = `http://127.0.0.1:${PORT + 2}`, shots = '.garage-qa';
 const start = (port, env) => spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '-p', String(port)], { stdio: 'ignore', env: { ...process.env, SKYCAR_ENV: 'demo', FEATURE_CARE: 'true', ...env } });
-const servers = [start(PORT, { FEATURE_VOUCHERS: 'true' }), start(PORT + 1, { FEATURE_VOUCHERS: 'false' })];
+const servers = [start(PORT, { FEATURE_VOUCHERS: 'true', VOUCHER_SALES: 'on' }), start(PORT + 1, { FEATURE_VOUCHERS: 'false', VOUCHER_SALES: 'on' }), start(PORT + 2, { FEATURE_VOUCHERS: 'true', VOUCHER_SALES: '' })];
 let browser;
 try {
-  for (const base of [origin, closed]) {
+  for (const base of [origin, closed, useOnly]) {
     let ready = false;
     for (let i = 0; i < 150 && !ready; i++) { try { ready = (await fetch(base)).ok; } catch { /* starting */ } if (!ready) await new Promise(done => setTimeout(done, 100)); }
     assert.ok(ready);
@@ -23,6 +23,10 @@ try {
 
   // ---- Closed unless switched on. ----
   assert.equal((await fetch(`${closed}/vouchers`)).status, 404);
+  // Vouchers can be used while none are sold: the terms cover them, but there is no shop.
+  assert.equal((await fetch(`${useOnly}/vouchers`)).status, 404);
+  assert.match(await (await fetch(`${useOnly}/terms`)).text(), /Enter its code before you pay/);
+  assert.doesNotMatch(await (await fetch(useOnly)).text(), /gift voucher/i);
   for (const path of ['/', '/terms', '/privacy']) {
     assert.ok(!/gift voucher/i.test(await (await fetch(closed + path)).text()), path);
     assert.match(await (await fetch(origin + path)).text(), /gift voucher/i, path);

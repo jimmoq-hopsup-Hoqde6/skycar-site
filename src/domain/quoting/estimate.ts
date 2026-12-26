@@ -10,7 +10,7 @@ import { careJobPrice } from "../care/pricing.mjs";
 
 export const DAMAGE_TYPES = ["scratch", "dent", "unsure"] as const;
 export type Damage = (typeof DAMAGE_TYPES)[number];
-export type QuoteArea = Readonly<{ panel: string; parts: readonly string[]; damage: Damage; photos: number }>;
+export type QuoteArea = Readonly<{ panel: string; parts: readonly string[]; damage: Damage; photos: number; /** What the AI saw in the photos, sealed by the server (photo-checks.ts). */ checks?: readonly string[] }>;
 export type EstimateRequest = Readonly<{ areas: readonly QuoteArea[] }>;
 
 export type EstimateLine = Readonly<{ panel: string; label: string; low_cents: number | null; high_cents: number | null; note: string | null }>;
@@ -37,6 +37,7 @@ export const QUOTE_HANDOFF_KEY = "skycar-quote.handoff.v1";
 
 export const MAX_AREAS = 12;
 export const MAX_PHOTOS_PER_AREA = 3;
+const MAX_CHECK = 1_200;
 const MAX_CENTS = 10_000_000;
 
 export class EstimateInputError extends Error {
@@ -45,7 +46,7 @@ export class EstimateInputError extends Error {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Validates what the quote screen sends. Only panel keys, damage type and photo counts: no photos or personal details. */
+/** Validates what the quote screen sends. Panel keys, damage type, photo counts and sealed photo checks: no photos or personal details. */
 export function readEstimateRequest(body: unknown): EstimateRequest {
   if (!isRecord(body) || !Array.isArray(body.areas) || body.areas.length < 1 || body.areas.length > MAX_AREAS) throw new EstimateInputError();
   const areas = body.areas.map(area => {
@@ -56,7 +57,9 @@ export function readEstimateRequest(body: unknown): EstimateRequest {
     if (parts.length !== area.parts.length || !parts.every(part => typeof part === "string" && allowed.includes(part))) throw new EstimateInputError();
     if (!DAMAGE_TYPES.includes(area.damage as Damage)) throw new EstimateInputError();
     if (!Number.isSafeInteger(area.photos) || (area.photos as number) < 1 || (area.photos as number) > MAX_PHOTOS_PER_AREA) throw new EstimateInputError();
-    return { panel: area.panel, parts: parts as string[], damage: area.damage as Damage, photos: area.photos as number };
+    const checks = area.checks ?? [];
+    if (!Array.isArray(checks) || checks.length > MAX_PHOTOS_PER_AREA || !checks.every(check => typeof check === "string" && check.length <= MAX_CHECK)) throw new EstimateInputError();
+    return { panel: area.panel, parts: parts as string[], damage: area.damage as Damage, photos: area.photos as number, ...(checks.length ? { checks } : {}) };
   });
   return { areas };
 }

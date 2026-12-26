@@ -82,3 +82,12 @@ test("recorded journey states outrank stale request projections", () => {
   assert.throws(() => readCareJobsPage({ items: [{ ...base, journey_state: "booked" }], next_cursor: null, evaluated_at: "2026-09-20T13:30:00Z" }));
   assert.throws(() => readCareJobsPage({ items: [{ ...base, journey_state: "scheduled", completion_review_state: "confirmed" }], next_cursor: null, evaluated_at: "2026-09-20T13:30:00Z" }));
 });
+
+test("an unpaid confirmed booking asks for payment", () => {
+  const unpaid = { ...base, quote_state: "accepted", assignment_state: "accepted", fulfilment_state: "scheduled", journey_state: "scheduled", completion_review_state: null, payment_due: true };
+  assert.equal(careJobSummary(unpaid).status, "Payment needed");
+  assert.equal(careJobAction(unpaid), "Pay for your booking");
+  assert.equal(careJobLink(unpaid), "Pay for your booking");
+  assert.equal(careJobSummary({ ...unpaid, payment_due: false }).status, "Appointment confirmed");
+  assert.throws(() => readCareJobsPage({ items: [{ ...unpaid, payment_due: "yes" }], next_cursor: null, evaluated_at: "2026-09-20T13:30:00Z" }));
+});

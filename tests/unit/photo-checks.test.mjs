@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { customerScan, markDetails, readJobPhotoChecks, readServiceScan } from "../../src/domain/quoting/photo-scan.ts";
-import { readSavedPhotoChecks, savePhotoChecks, sealPhotoCheck } from "../../src/server/quoting/photo-checks.ts";
+import { areaForPricing, readSavedPhotoChecks, savePhotoChecks, sealDamage, sealPhotoCheck } from "../../src/server/quoting/photo-checks.ts";
 import { photoScanHandlers } from "../../src/server/quoting/photo-scan-http.ts";
 import { readTechnicianDetail } from "../../src/domain/technician/inbox.mjs";
 import { guestHandler } from "../../src/server/care/guest-http.mjs";
@@ -52,12 +52,12 @@ test("the customer gets the ring and an unreadable seal, never past prices", asy
     const response = await create(new Request("http://127.0.0.1:3000/api/v1/quoting/photo-scans?panel=left-guard", { method: "POST", body: jpeg, headers: { origin: "http://127.0.0.1:3000", "content-type": "image/jpeg" } }));
     return (await response.json()).data;
   };
-  const { seal: value, ...rest } = await send(secret);
+  const { seal: value, damage, ...rest } = await send(secret);
   assert.deepEqual(rest, customerScan(scan));
-  assert.doesNotMatch(JSON.stringify(rest) + Buffer.from(value, "base64url").toString("latin1"), /38000|cents/);
+  assert.doesNotMatch(JSON.stringify(rest) + Buffer.from(damage, "base64url").toString("latin1") + Buffer.from(value, "base64url").toString("latin1"), /38000|cents/);
   const [saved] = await save([{ hash: createHash("sha256").update(jpeg).digest("hex") }], [value]);
   assert.equal(saved.rows[0].slot, 1);
-  assert.equal("seal" in await send(undefined), false);
+  const unsealed = await send(undefined); assert.ok(!("seal" in unsealed) && !("damage" in unsealed));
 });
 
 test("the seals travel beside the request and never enter the saved request details", async () => {
@@ -96,4 +96,17 @@ test("a job's checks are refused when they don't match its photos", () => {
 test("a mark is described in a repairer's words", () => {
   assert.equal(markDetails(mark()), "Dent, 5 to 15 cm, through the paint, on an edge or crease");
   assert.match(markDetails(mark({ sure: false, place: "flat" })), /^Possible .*dent, 5 to 15 cm, through the paint$/);
+});
+
+test("only sure marks of the same panel reach the price, and only when Skycar sealed them", () => {
+  const found = { panel: "left-guard", scan: { ...scan, marks: [mark(), mark({ kind: "scratch", sure: false })] } };
+  const area = { panel: "left-guard", parts: ["left-guard"], damage: "unsure", photos: 1 }, damage = sealDamage(found, secret);
+  assert.deepEqual(areaForPricing({ ...area, checks: [damage] }, secret), { ...area, seen: [{ kind: "dent", size: "5_to_15cm", paint: "through_paint" }] });
+  assert.ok(damage.length < 1_200, "five marks must still fit the limit on the way back");
+  assert.ok(sealDamage({ ...found, scan: { ...scan, marks: Array(5).fill(mark({ kind: "scratch_and_dent" })) } }, secret).length < 1_200);
+  assert.equal(sealDamage({ ...found, scan: { ...scan, marks: [mark({ sure: false })] } }, secret), null);
+  // Another panel, a changed seal, a photo check's own seal, another key or no key: the area is priced as selected.
+  assert.deepEqual(areaForPricing({ ...area, panel: "right-guard", checks: [damage] }, secret), { ...area, panel: "right-guard" });
+  for (const [checks, key] of [[[`${damage.slice(0, -4)}AAAA`, "", "x"], secret], [[seal(photo("guard"))], secret], [[damage], "another-secret"], [[damage], undefined], [[], secret]])
+    assert.deepEqual(areaForPricing({ ...area, checks }, key), area);
 });

@@ -1,7 +1,11 @@
 # Gift vouchers
 
-Someone buys a voucher, gives it to a person, and that person uses its code to pay for a Skycar booking. Off until
-`FEATURE_VOUCHERS=true`. On the live site emails must be on too, or the shop stays closed.
+Someone buys a voucher, gives it to a person, and that person uses its code to pay for a Skycar booking. Off by default.
+
+- `FEATURE_VOUCHERS=true` lets customers pay with a voucher, and shows the voucher terms.
+- `VOUCHER_SALES=on` as well opens the shop. On the live site emails must be on too, or the shop stays closed.
+
+Marcel, 26 December 2026: customers may use vouchers, but Skycar doesn't sell or give any out yet.
 
 ## Rules
 
@@ -40,7 +44,7 @@ These are Claude's defaults. Marcel can change any of them.
 
 Any refund of a voucher in the Stripe dashboard, even part of it, stops the voucher.
 
-## Before switching it on
+## Before selling them
 
 - [ ] Marcel approves selling vouchers.
 - [ ] Emails are on ([NOTIFICATIONS.md](NOTIFICATIONS.md)).
