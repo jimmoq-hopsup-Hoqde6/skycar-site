@@ -7,6 +7,7 @@ import { TechnicianProfileFacts } from '@/features/care/journey/technician-profi
 import '@/features/care/request-form.css';
 import '@/features/care/journey/journey.css';
 import '@/features/care/journey/technician-review.css';
+import { SkycarHome } from '@/components/skycar-logo';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Technician profile | Skycar' };
@@ -28,7 +29,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <main className="journey-shell technician-review-page">
       <nav className="journey-nav">
-        <Link className="care-entry-wordmark" href="/">skycar<span>●</span></Link>
+        <SkycarHome/>
         <Link href="/care/request">Request a quote</Link>
       </nav>
       <header className="journey-header">

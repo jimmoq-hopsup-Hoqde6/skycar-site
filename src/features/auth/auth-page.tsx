@@ -1,9 +1,10 @@
 import Link from "next/link";
 import "./auth-entry.css";
+import { SkycarHome } from "@/components/skycar-logo";
 
 export function AuthPage({ eyebrow, title, intro, children }: { eyebrow: string; title: string; intro: string; children?: React.ReactNode }) {
   return <main className="auth-shell">
-    <nav className="auth-nav" aria-label="Main navigation"><Link className="auth-wordmark" href="/">skycar<span>●</span></Link><Link href="/auth/sign-in">Sign in</Link></nav>
+    <nav className="auth-nav" aria-label="Main navigation"><SkycarHome/><Link href="/auth/sign-in">Sign in</Link></nav>
     <section className="auth-card">
       <p className="eyebrow">{eyebrow}</p>
       <h1>{title}</h1>
