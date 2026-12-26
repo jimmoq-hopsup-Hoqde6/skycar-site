@@ -89,7 +89,7 @@ try {
   await card.screenshot({ path: '.garage-qa/chat-quote-customer.png' });
   // The booking page refreshes by itself too (D-030). When it shows a change before the chat does, the customer is still told.
   await customer.reload();
-  await panel.getByRole('button', { name: 'Open messages' }).click();
+  await panel.getByRole('button', { name: /^(Open messages|Read \d+ new)/ }).click();
   await panel.getByRole('log').getByText('I’ll change the quote', { exact: false }).waitFor();
   assert.equal(await panel.getByText('changed their quote', { exact: false }).count(), 0);
   heldQuote = quotes[0].id; quotes[0] = { ...quotes[0], id: uuid('4'), total_price_cents: 79900 };
