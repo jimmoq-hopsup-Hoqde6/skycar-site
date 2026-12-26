@@ -15,6 +15,7 @@ Periods are the last 7 days, this month, last month and all time, in Adelaide ti
 | Skycar keeps | For the work in "Paid to technicians": what the customer paid by card and voucher, less refunds, less the payout. A referral discount lowers it, because Skycar covers that. It includes GST Skycar owes. |
 | GST to set aside | One eleventh of what those customers paid after refunds, less the GST that registered technicians charged. An estimate for the accountant to check. |
 | Held right now | Paid by customers, technician not paid yet. It includes refunds in progress and doesn't depend on the period. |
+| Technicians' warranty reserves | What is kept from technicians' payouts now (D-024). It is still owed to them, so "Paid to technicians" includes it and "Skycar keeps" doesn't. It doesn't depend on the period. |
 | Gift vouchers not used yet | What is left on vouchers that still work. Skycar owes that work, so it isn't Skycar's yet. It doesn't depend on the period. |
 
 "Skycar keeps" is dated by the payout, so it doesn't equal "Customers paid" less the other figures. It can go below zero.
@@ -31,8 +32,8 @@ Stripe's card fees aren't recorded in the app, so nothing here takes them off.
 
 ## Running it
 
-Needs `20270111090000_care_owner_dashboard.sql` and `20270112090000_care_dashboard_vouchers_extras.sql`, which replaces the first
-one's only function, and `FEATURE_CARE=true`. Run the second script before its release goes live: without it, the page says
-it can't be loaded and everything else works as before.
+Needs `20270111090000_care_owner_dashboard.sql`, `20270112090000_care_dashboard_vouchers_extras.sql`, which replaces the first
+one's only function, `20270120090000_care_technician_reserve.sql`, and `FEATURE_CARE=true`. Run each script before its release
+goes live: without the last two, the page says it can't be loaded.
 
 A new kind of payment, such as a membership fee, has to be added to that function, or the money figures will miss it.
