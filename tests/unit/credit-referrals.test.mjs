@@ -5,15 +5,15 @@ import { cleanCode, readCredit, readReferrals, REFERRAL_CODE, REFERRAL_OFFER, sh
 import { createReferralHandlers, referralFault } from '../../src/server/referrals/http.mjs';
 import { referralsOn } from '../../src/server/referrals/settings.mjs';
 
-const mine = { code: 'ABCD2345', reward_cents: 2000, min_total_cents: 20000, reward_months: 12, rewards_per_year: 10, friends_waiting: 1,
-  rewards: [{ state: 'ready', amount_cents: 2000, expires_at: '2027-12-01T00:00:00Z' }] };
+const mine = { code: 'ABCD2345', friend_cents: 2000, min_total_cents: 20000, reward_cents: 2500, reward_min_total_cents: 25000, reward_months: 12, rewards_per_year: 10, friends_waiting: 1,
+  rewards: [{ state: 'ready', amount_cents: 2500, expires_at: '2027-12-01T00:00:00Z' }] };
 const quiet = { logger: { info() {}, error() {} } };
 
 test('the amounts pages show are the ones the database uses', () => {
-  const sql = readFileSync('supabase/migrations/20270105090000_care_referrals.sql', 'utf8');
-  assert.ok(sql.includes(`$$ select ${REFERRAL_OFFER.reward_cents}, ${REFERRAL_OFFER.min_total_cents}, 12, 10 $$`));
+  const sql = readFileSync('supabase/migrations/20270118090000_care_referral_amounts.sql', 'utf8');
+  assert.ok(sql.includes(`$$ select ${REFERRAL_OFFER.friend_cents}, ${REFERRAL_OFFER.friend_min_total_cents}, ${REFERRAL_OFFER.reward_cents}, ${REFERRAL_OFFER.reward_min_total_cents}, 12, 10 $$`));
   const message = readFileSync('src/server/care/journey/http.ts', 'utf8').split('\n').find(line => line.includes('REFERRAL_TOO_SMALL:'));
-  assert.ok(message.includes(`$${REFERRAL_OFFER.min_total_cents / 100} or more`));
+  assert.ok(message.includes(`$${REFERRAL_OFFER.friend_min_total_cents / 100} or more`));
 });
 
 test('codes can be typed any way, and are shown in two halves', () => {

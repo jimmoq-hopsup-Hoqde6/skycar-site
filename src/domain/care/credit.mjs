@@ -1,8 +1,8 @@
 // Credit off a card payment and referral rewards (docs/CREDITS.md, docs/REFERRALS.md). The database owns the rules;
-// this checks what is shown, and holds the two amounts that pages show before anyone has signed in.
+// this checks what is shown, and holds the amounts that pages show before anyone has signed in.
 
 /** Must match care_referral_rules() in the database. A unit test checks it. */
-export const REFERRAL_OFFER = Object.freeze({ reward_cents: 2000, min_total_cents: 20000 });
+export const REFERRAL_OFFER = Object.freeze({ friend_cents: 2000, friend_min_total_cents: 20000, reward_cents: 2500, reward_min_total_cents: 25000 });
 
 const LABELS = Object.freeze({ referral_friend: 'Friend discount', referral_reward: 'Your referral reward', voucher: 'Gift voucher' });
 export const REFERRAL_CODE = /^[A-HJKMNP-Z2-9]{8}$/;
@@ -34,13 +34,14 @@ export function readCredit(value) {
 /** @param {any} value */
 export function readReferrals(value) {
   if (!object(value) || !(value.code === null || REFERRAL_CODE.test(value.code)) || !Array.isArray(value.rewards)
-    || ![value.reward_cents, value.min_total_cents, value.reward_months, value.rewards_per_year, value.friends_waiting].every(count)
+    || ![value.friend_cents, value.min_total_cents, value.reward_cents, value.reward_min_total_cents, value.reward_months, value.rewards_per_year, value.friends_waiting].every(count)
     || !value.rewards.every(item => object(item) && ['ready', 'used', 'expired', 'cancelled'].includes(item.state) && count(item.amount_cents) && Number.isFinite(Date.parse(item.expires_at)))) {
     throw new Error('Unsupported referrals');
   }
   return {
     code: /** @type {string | null} */ (value.code),
-    reward_cents: /** @type {number} */ (value.reward_cents), min_total_cents: /** @type {number} */ (value.min_total_cents),
+    friend_cents: /** @type {number} */ (value.friend_cents), min_total_cents: /** @type {number} */ (value.min_total_cents),
+    reward_cents: /** @type {number} */ (value.reward_cents), reward_min_total_cents: /** @type {number} */ (value.reward_min_total_cents),
     reward_months: /** @type {number} */ (value.reward_months), rewards_per_year: /** @type {number} */ (value.rewards_per_year),
     friends_waiting: /** @type {number} */ (value.friends_waiting),
     rewards: /** @type {Reward[]} */ (value.rewards.map(item => ({ state: item.state, amount_cents: item.amount_cents, expires_at: item.expires_at }))),
