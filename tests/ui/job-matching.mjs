@@ -21,7 +21,9 @@ try {
   // ---- Technician ----
   const account = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', headers = { 'X-Skycar-Account': account };
   const tech = await open();
-  let types = null, failNext = false, travel = { base_postcode: null, travel_km: null, postcodes: 60, in_reach: 60 };
+  let types = null, failNext = false, locationSaves = [];
+  // One postcode every 2 km.
+  let travel = { base_postcode: null, travel_km: null, postcodes: 60, in_reach: 60, distances: Array.from({ length: 60 }, (_, n) => n * 2), sharing: false, located_at: null };
   const saves = [];
   await tech.route('**/api/v1/technician/jobs', route => route.fulfill({ headers, json: { data: { has_more: false, distances: { 'dddddddd-dddd-4ddd-8ddd-dddddddddddd': 11.6 },
     jobs: [{ id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', kind: 'guest', vehicle: 'Synthetic Mazda 3', service: 'repair', description: 'Scratch on the rear bumper', postcode: '5159', state: 'review', access: 'invited', created_at: '2026-12-26T00:00:00Z', appointment: null, contact: null }],
@@ -38,11 +40,15 @@ try {
     if (route.request().method() === 'PUT') {
       const body = route.request().postDataJSON();
       if (body.base_postcode === '9999') return route.fulfill({ status: 400, headers, json: { error: { message: 'Enter a postcode in Adelaide.', retryable: false } } });
-      travel = { ...body, postcodes: 60, in_reach: body.travel_km < 20 ? 0 : 41 };
+      if ('location' in body) { locationSaves.push(body.location); travel = { ...travel, sharing: !!body.location, located_at: body.location && new Date().toISOString() }; }
+      else travel = { ...travel, ...body, in_reach: travel.distances.filter(km => km <= body.travel_km).length };
     }
     return route.fulfill({ headers, json: { data: travel } });
   });
   await tech.goto(`${origin}/technician/jobs`);
+  await tech.getByRole('heading', { name: 'Set your job filters' }).waitFor();
+  await tech.getByText('Service postcode 5159 · About 12 km away').waitFor();
+  await tech.getByRole('link', { name: 'Set my filters' }).click();
   await tech.getByRole('heading', { name: 'Confirm the jobs you can do' }).waitFor();
   const pdr = tech.getByRole('checkbox', { name: /Paintless dent repair/ });
   assert.ok(await pdr.isChecked(), 'everything starts ticked');
@@ -66,26 +72,50 @@ try {
   assert.equal(saves.length, 1);
 
   // How far they travel.
-  const panel = tech.locator('section', { has: tech.locator('#travel-title') });
-  await tech.getByText('Service postcode 5159 · About 12 km away').waitFor();
-  await panel.getByRole('heading', { name: 'Choose how far you travel' }).waitFor();
-  assert.equal(await panel.getByLabel('Furthest you’ll go').inputValue(), '25', 'a sensible suggestion');
-  await panel.getByLabel('Postcode you start from').fill('9999');
-  await panel.getByRole('button', { name: 'Save my distance' }).click();
-  await panel.getByText('Enter a postcode in Adelaide.').waitFor();
-  assert.equal(await panel.getByLabel('Postcode you start from').inputValue(), '9999', 'kept after a refused save');
-  await panel.getByLabel('Postcode you start from').fill('5000');
-  await panel.screenshot({ path: `${shots}/technician-distance.png` });
-  await panel.getByRole('button', { name: 'Save my distance' }).click();
-  await panel.getByText('Up to 25 km from 5000').waitFor();
-  await panel.getByText('That covers 41 of your 60 service postcodes.').waitFor();
-  await panel.screenshot({ path: `${shots}/technician-distance-saved.png` });
-  await tech.locator('.technician-jobs').screenshot({ path: `${shots}/technician-job-distance.png` });
-  await panel.getByText('Change', { exact: true }).click();
-  await panel.getByLabel('Furthest you’ll go').selectOption('10');
-  await panel.getByRole('button', { name: 'Save changes' }).click();
-  await panel.getByText(/None of your service postcodes are this close/).waitFor();
+  const panel = tech.locator('section', { has: tech.locator('#radius-title') });
+  const slider = tech.getByRole('slider', { name: /Furthest you’ll go/ });
+  assert.equal(await slider.inputValue(), '25', 'a sensible suggestion');
+  await panel.getByText('Covers 13 of your 60 service postcodes.').waitFor();
+  await slider.fill('40');
+  await panel.getByText('Covers 21 of your 60 service postcodes.').waitFor();
+  await panel.getByLabel('Your usual postcode').fill('9999');
+  await panel.getByRole('button', { name: 'Save distance' }).click();
+  await tech.getByText('Enter a postcode in Adelaide.').waitFor();
+  assert.deepEqual([await slider.inputValue(), await panel.getByLabel('Your usual postcode').inputValue()], ['40', '9999'], 'kept after a refused save');
+  await panel.getByLabel('Your usual postcode').fill('5000');
+  await panel.getByRole('button', { name: 'Save distance' }).click();
+  await tech.getByText('Saved. New jobs follow your filters from now on.').waitFor();
+  assert.deepEqual([travel.base_postcode, travel.travel_km], ['5000', 40]);
+
+  // Their location: refused first, then allowed, renewed when it is old, and switched off.
+  await panel.getByRole('button', { name: 'Use my location' }).click();
+  await tech.getByText(/Skycar isn’t allowed to use your location/).waitFor();
+  assert.deepEqual(locationSaves, []);
+  await context.grantPermissions(['geolocation'], { origin });
+  await context.setGeolocation({ latitude: -34.9285, longitude: 138.6007 });
+  await slider.fill('30');
+  await panel.getByRole('button', { name: 'Use my location' }).click();
+  await panel.getByText('Measured from your location').waitFor();
+  assert.deepEqual(locationSaves, [{ lat: -34.9285, lng: 138.6007 }]);
+  assert.equal(await slider.inputValue(), '30', 'an unsaved radius is kept');
+  await panel.getByRole('button', { name: 'Save distance' }).click();
+  await tech.getByText('Saved. New jobs follow your filters from now on.').waitFor();
   await fits(tech);
+  await tech.locator('.technician-shell').screenshot({ path: `${shots}/technician-filters.png` });
+  await tech.goto(`${origin}/technician/jobs`);
+  await tech.getByText('Up to 30 km from your location').waitFor();
+  assert.equal(locationSaves.length, 1, 'still fresh');
+  travel = { ...travel, located_at: null };
+  await tech.reload();
+  await tech.getByText('Up to 30 km from your location').waitFor();
+  assert.equal(locationSaves.length, 2, 'renewed on the next visit');
+  await tech.locator('section', { has: tech.locator('#filters-title') }).screenshot({ path: `${shots}/technician-filter-summary.png` });
+  await fits(tech);
+  await tech.getByRole('link', { name: 'Change filters' }).click();
+  await panel.getByRole('button', { name: 'Stop using my location' }).click();
+  await tech.getByText('Location is off and deleted.').waitFor();
+  assert.equal(locationSaves.at(-1), null);
+  await panel.getByText('Measured from your postcode').waitFor();
 
   // ---- Customer ----
   const id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';

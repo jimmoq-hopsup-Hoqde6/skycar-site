@@ -17,7 +17,7 @@ import {readSavedEstimate,saveEstimateDecision,saveOnsitePrice} from '@/server/q
 import {readSavedPhotoChecks} from '@/server/quoting/photo-checks';
 import {bookingForecast,rainOutlook} from '@/domain/weather/forecast';
 import {pageForecast,savedForecasts} from '@/server/weather/run';
-import {technicianDistances} from './travel-repository';
+import {ownDistances} from './travel-repository';
 import {readTechnicianJob,readTechnicianProfile} from '@/domain/technician/inbox.mjs';
 
 export async function sessionAccess() {
@@ -54,8 +54,8 @@ async function rainJobs(jobs:ListedJob[]) {
 }
 export async function readTechnician(id?:string) {
   if(!id){const result=await access();const jobs:ListedJob[]=result.data.jobs,expert=result.data.profile.expert_id;
-   const [rain_jobs,new_messages,distance]=await Promise.all([rainJobs(jobs),unreadMessages(result.db,'technician',jobs.map(job=>job.id)),technicianDistances(result.db,[expert],jobs.map(job=>job.postcode))]);
-   const distances=Object.fromEntries(jobs.flatMap(job=>{const km=distance(expert,job.postcode);return km===undefined?[]:[[job.id,km]];}));
+   const [rain_jobs,new_messages,distance]=await Promise.all([rainJobs(jobs),unreadMessages(result.db,'technician',jobs.map(job=>job.id)),ownDistances(result.db,expert,jobs.map(job=>job.postcode))]);
+   const distances=Object.fromEntries(jobs.flatMap(job=>{const km=distance(job.postcode);return km===undefined?[]:[[job.id,km]];}));
    return {account:result.actor,data:{...result.data,rain_jobs,new_messages,distances}};}
   const result=await detailAccess(id);let photos;
   try{photos=await photoManifest(result.media);}catch{throw technicianFault('UNAVAILABLE');}
@@ -76,7 +76,7 @@ export async function readTechnician(id?:string) {
   // An extra: the job opens without the customer's answer.
   const review=job.access==='selected'&&job.state==='completed'?await result.db.from('care_journeys').select('completion_review_state').eq('id',id).maybeSingle():null;
   const customer_answer=customerAnswer(review?.data?.completion_review_state,review?.data?.completion_review_state==='awaiting_review'?await finishDeadline(result.db,id):null);
-  const distance=(await technicianDistances(result.db,[result.data.profile.expert_id],[job.postcode]))(result.data.profile.expert_id,job.postcode);
+  const distance=(await ownDistances(result.db,result.data.profile.expert_id,[job.postcode]))(job.postcode);
   const cancel_together=job.access==='selected'&&['scheduled','in_progress'].includes(job.state)?await readCancelTogether(result.db,id,job.state,await workStartPaymentHeld(result.db,id)==='held'):null;
   return {account:result.actor,data:{...result.data,arrival_photos:arrival.map(p=>p.slot),...weather,completion_photos:completion.map(p=>p.slot),job:{...result.data.job,contact:technicianContact(result.data.job.contact,featureEnabled('CHAT')),photos:photos.map(p=>p.slot)},own_quotes:quotes.data,estimate,photo_checks,asked_first_until:first?.data?.asked_first_until??null,customer_answer,cancel_together,distance_km:distance??null}};
 }

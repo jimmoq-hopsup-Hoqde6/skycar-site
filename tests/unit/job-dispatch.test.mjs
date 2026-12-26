@@ -5,7 +5,7 @@ import { groupQuotes } from '../../src/domain/care/quote-groups.mjs';
 import { jobNeeds } from '../../src/domain/care/job-types.mjs';
 import { createJobTypesHandlers } from '../../src/server/technician/job-types-http.mjs';
 import { createTravelHandlers } from '../../src/server/technician/travel-http.mjs';
-import { aboutKm, readKm, readTravel } from '../../src/domain/technician/travel.mjs';
+import { aboutKm, locationDue, reachOf, readKm, readTravel } from '../../src/domain/technician/travel.mjs';
 import { readFileSync } from 'node:fs';
 import { pickRequestPhotos } from '../../src/features/quoting/photo-handoff.ts';
 
@@ -75,9 +75,10 @@ test('a technician saves only known job types, from Skycar', async () => {
 
 test('a technician saves a starting postcode and a distance, from Skycar', async () => {
   const saved = [], account = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const extra = { distances: [2.1, 30, null], sharing: false, located_at: null };
   const handlers = createTravelHandlers({
-    read: async () => ({ account, data: { base_postcode: null, travel_km: null, postcodes: 3, in_reach: 3 } }),
-    save: async (travel, who) => { saved.push([travel, who]); return { account, data: { ...travel, postcodes: 3, in_reach: 1 } }; },
+    read: async () => ({ account, data: { base_postcode: null, travel_km: null, postcodes: 3, in_reach: 3, ...extra } }),
+    save: async (travel, who) => { saved.push([travel, who]); return { account, data: { base_postcode: '5000', travel_km: 25, postcodes: 3, in_reach: 1, ...extra } }; },
   }, { logger: { info() {}, error() {} }, origin: { appOrigin: 'https://skycar.test', environment: 'staging' } });
   const put = (body, headers = {}) => handlers.save(new Request('https://skycar.test/api/v1/technician/travel', { method: 'PUT', body: JSON.stringify(body),
     headers: { origin: 'https://skycar.test', 'content-type': 'application/json', 'x-skycar-account': account, ...headers } }));
@@ -85,9 +86,21 @@ test('a technician saves a starting postcode and a distance, from Skycar', async
   assert.equal((await put(good)).status, 200);
   assert.equal((await put(good, { origin: 'https://elsewhere.test' })).status, 403);
   for (const bad of [{ ...good, travel_km: 4 }, { ...good, travel_km: 101 }, { ...good, travel_km: 12.5 }, { ...good, base_postcode: '500' }, { base_postcode: '5000' }, { ...good, extra: 1 }, null]) assert.equal((await put(bad)).status, 400);
-  assert.deepEqual(saved, [[good, account]]);
+  for (const location of [{ lat: -34.9, lng: 138.6 }, null]) assert.equal((await put({ location })).status, 200);
+  for (const location of [{ lat: 91, lng: 0 }, { lat: '-34.9', lng: 138.6 }, { lat: -34.9 }, { lat: -34.9, lng: 138.6, name: 'x' }, undefined]) assert.equal((await put({ location })).status, 400);
+  assert.deepEqual(saved, [good, { location: { lat: -34.9, lng: 138.6 } }, { location: null }].map(change => [change, account]));
   assert.equal((await (await handlers.read(new Request('https://skycar.test/api/v1/technician/travel'))).json()).data.base_postcode, null);
-  for (const bad of [{ base_postcode: '5000', travel_km: null, postcodes: 1, in_reach: 1 }, { ...good, postcodes: 1, in_reach: 2 }]) assert.throws(() => readTravel(bad));
+  for (const bad of [{ base_postcode: '5000', travel_km: null, postcodes: 3, in_reach: 1, ...extra }, { ...good, postcodes: 3, in_reach: 4, ...extra }, { ...good, postcodes: 3, in_reach: 1, ...extra, distances: [1] }, { ...good, postcodes: 3, in_reach: 1, ...extra, located_at: '2026-12-26T00:00:00Z' }]) assert.throws(() => readTravel(bad));
+});
+
+test('the slider shows its reach, and a shared location is renewed after ten minutes', () => {
+  const saved = { distances: [2.1, 30, null] };
+  assert.deepEqual([5, 25, 30].map(km => reachOf(saved, km)), [2, 2, 3]);
+  const now = Date.parse('2026-12-26T01:00:00Z');
+  assert.equal(locationDue({ sharing: true, located_at: '2026-12-26T00:55:00Z' }, now), false);
+  assert.equal(locationDue({ sharing: true, located_at: '2026-12-26T00:45:00Z' }, now), true);
+  assert.equal(locationDue({ sharing: true, located_at: null }, now), true);
+  assert.equal(locationDue({ sharing: false, located_at: null }, now), false);
 });
 
 test('distances are worded roughly, and anything odd is left out', () => {

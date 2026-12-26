@@ -588,3 +588,13 @@ Status: Marcel's decision ("I would just try to narrow down location with techni
 - Each technician chooses where they start from and how far they go; 25 km is suggested. See [JOB_DISPATCH.md](JOB_DISPATCH.md).
 - The job still goes to every technician who matches, not only the nearest.
 - Technicians and customers both see roughly how far apart they are.
+
+## D-030 — Job filters, with a radius from where the technician is
+Date: 2026-12-26
+Status: Marcel's decision (a filter page "like a dating app", with a radius from the technician's exact location). The details
+are defaults Marcel can change. Builds on D-029.
+
+- Technicians have one Job filters page: a radius slider, their location or usual postcode, and the kinds of job they do.
+- Sharing a location is optional. It counts for 12 hours, then the usual postcode does, so nobody misses work with the app closed.
+- Only the latest location is kept, to about 100 metres, and then deleted. Customers and staff never see it, and the distance
+  customers see is always from the usual postcode.

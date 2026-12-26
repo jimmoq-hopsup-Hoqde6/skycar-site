@@ -10,8 +10,7 @@ import {MAX_REASON,MIN_FAR_ABOVE_REASON,MIN_REASON,PRICE_REASONS,estimateDecisio
 import {markDetails,type JobPhotoCheck} from '@/domain/quoting/photo-scan';
 import {Rings} from '@/features/quoting/rings';
 import {CleaningPricesPanel} from './cleaning-prices';
-import {TechnicianJobTypes} from './job-types';
-import {TechnicianTravel} from './travel';
+import {TechnicianFilterSummary} from './filters';
 import {aboutKm} from '@/domain/technician/travel.mjs';
 import {MembershipNotice} from './membership';
 import {TechnicianNav} from './nav';
@@ -170,8 +169,7 @@ export function TechnicianInbox({id}:{id?:string}){
     {notice&&<section className="technician-panel" role="status"><p>{notice}</p>{!detail&&<Link href="/technician/jobs">Return to your inbox</Link>}</section>}
     {uncertain&&<section className="technician-panel" role="status"><p>The previous action has not been confirmed. Its original details are kept for a safe retry.</p><button disabled={busy||loading||!account} onClick={()=>void send()}>Retry same action</button></section>}
     {profile&&<section className="technician-profile"><h2>{profile.business_name}</h2><p>{profile.description}</p><p>{profile.services.map(service=>service==='repair'?'Repair':'Cleaning').join(' · ')} · Service postcodes: {profile.postcodes.join(', ')}</p></section>}
-    {inbox&&account&&<><TechnicianJobTypes key={account} account={account}/><CleaningPricesPanel key={`${account}:prices`} account={account}/></>}
-    {inbox&&account&&<TechnicianTravel key={`travel:${account}`} account={account}/>}
+    {inbox&&account&&<><TechnicianFilterSummary key={account} account={account}/><CleaningPricesPanel key={`${account}:prices`} account={account}/></>}
     {inbox&&account&&<MembershipNotice key={`membership:${account}`} account={account}/>}
     {inbox&&<TechnicianSchedule jobs={inbox.jobs}/>}
     {inbox&&<section aria-label="Your technician jobs">{inbox.jobs.length===0?<div className="technician-panel"><h2>No jobs shared yet</h2><p>Skycar sends you jobs that match the work you can do, the distance you travel and your open hours. Keep your availability up to date so you’re asked.</p></div>:<ul className="technician-jobs">{inbox.jobs.map(item=><li key={item.id}><Link href={`/technician/jobs/${item.id}`}><span className="technician-eyebrow">{item.service==='repair'?'REPAIR':'CLEANING'} · {item.access==='invited'?'INVITED TO REVIEW':'SELECTED EXPERT'}</span><h2>{item.vehicle}</h2><p>{item.description}</p><strong>{states[item.state].title}</strong><span>Service postcode {item.postcode}{inbox.distances?.[item.id]!==undefined&&` · ${aboutKm(inbox.distances[item.id])} away`}</span>{inbox.rain_jobs?.includes(item.id)&&<span className="rain-label">Rain likely at this booking</span>}{inbox.new_messages?.includes(item.id)&&<span className="message-label">New message</span>}<span className="technician-open">Review job →</span></Link></li>)}</ul>}{inbox.has_more&&<p>Showing your latest 50 jobs. Ask operations about older work.</p>}</section>}

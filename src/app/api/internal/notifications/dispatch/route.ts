@@ -1,4 +1,4 @@
-// Technicians' connected Google Calendars, then a retry sweep for jobs still waiting for technicians, then cleaning times nobody paid for, jobs whose customer didn't answer on the day, refunds for jobs both sides cancelled, old plate lookups, rain alerts, and invoices and journey and voucher emails. Sample car pictures are collected after the answer is sent.
+// Technicians' connected Google Calendars, then a retry sweep for jobs still waiting for technicians, then cleaning times nobody paid for, jobs whose customer didn't answer on the day, refunds for jobs both sides cancelled, old plate lookups and technician locations, rain alerts, and invoices and journey and voucher emails. Sample car pictures are collected after the answer is sent.
 // Call on a schedule with `Authorization: Bearer $CRON_SECRET`.
 import { timingSafeEqual } from 'node:crypto';
 import { after } from 'next/server';
@@ -11,6 +11,7 @@ import { checkGoogleCalendars } from '@/server/google/calendar';
 import { emailNotificationsEnabled, runInvoices, runMessageEmails, runJourneyNotifications } from '@/server/notifications/run';
 import { runVoucherEmails } from '@/server/vouchers/vouchers';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
+import { forgetOldLocations } from '@/server/technician/travel-repository';
 import { forgetOldLookups } from '@/server/vehicle/lookup-results';
 import { runRainAlerts } from '@/server/weather/run';
 export const runtime = 'nodejs';
@@ -36,6 +37,7 @@ export async function GET(request: Request) {
     const finished = await finishUnansweredJobs(db);
     const refunds = await refundAgreedJobs(db);
     await forgetOldLookups(db);
+    await forgetOldLocations(db);
     const rain = await runRainAlerts();
     // A problem with invoices must not stop the other emails.
     const invoices = await runInvoices(25).catch(() => { console.error(JSON.stringify({ event: 'invoice_run_failed' })); return { failed: true }; });

@@ -19,7 +19,7 @@ A customer who has saved a technician can ask them first, for up to 24 hours: se
 
 ### Kinds of job
 
-Technicians tick these on their job inbox, and can change them at any time. Until they confirm, nothing is sent
+Technicians tick these on Job filters, and can change them at any time. Until they confirm, nothing is sent
 to them automatically.
 
 | Kind | Asked for |
@@ -35,13 +35,19 @@ still invite anyone by hand.
 
 ### How far they travel
 
-On their job inbox, technicians enter the postcode they start from and how far they go (25 km is suggested, 5 to 100 km
-is allowed). They can change it at any time; jobs they already have stay with them. Until they choose, every postcode staff
-approved counts. The distance only narrows those postcodes, so a new area still needs staff.
+On **Job filters** (`/technician/filters`), technicians set a radius with a slider (5 to 100 km, 25 suggested) and their usual
+postcode, next to the kinds of job they do. They can change it at any time; jobs they already have stay with them. Until they
+choose, every postcode staff approved counts. The radius only narrows those postcodes, so a new area still needs staff.
+
+With **Use my location**, the radius starts from where they are instead. A website can only read a location while it is open, so
+it is renewed when they open their jobs or Job filters (at most every ten minutes), and the last one counts for 12 hours. After
+that the usual postcode counts again. Only the latest location is stored, rounded to about 100 metres; the scheduled run deletes it
+after those 12 hours, and turning it off deletes it at once.
 
 - There is **no travel fee**. Distance only decides who is asked.
 - Distances are straight lines between the middles of two postcodes, each placed to about 1 km. The drive is longer.
-- Technicians see the distance on each job. Customers see it on each quote ("About 12 km away"), never the postcode.
+- Technicians see the distance on each job, from where they start now. Customers see it on each quote ("About 12 km away"), always
+  from the usual postcode and never the location, because a changing distance could give away where a technician is.
 - Staff can still invite a technician who is further away.
 
 The postcode locations are the same as the [weather's](WEATHER.md). When the service area grows, add the new postcodes to
@@ -70,8 +76,8 @@ sent a job.
 
 ## Running it
 
-Applied by `20261224100000_care_job_dispatch.sql`; distance by `20270124090000_care_technician_distance.sql`, which must run
-before the website that uses it. Requests made before it are never sent out. Existing
+Applied by `20261224100000_care_job_dispatch.sql`; distance by `20270124090000_care_technician_distance.sql` and
+the location by `20270126090000_care_technician_job_filters.sql`. Run each before the website that uses it. Requests made before it are never sent out. Existing
 technicians must confirm their kinds of job once before they are sent anything.
 
 Waiting jobs are tried again whenever another job is sent, declined or updated, and every ten minutes by the

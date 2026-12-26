@@ -223,6 +223,7 @@ before(() => {
     '20270122090000_care_messages.sql',
     '20270123090000_care_cancel_together.sql',
     '20270124090000_care_technician_distance.sql',
+    '20270126090000_care_technician_job_filters.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -514,7 +515,7 @@ test('New requests go to every matching technician (20261224100000)', async () =
   await verifyJobDispatch({ sql, quote, result });
 });
 
-test('A job only goes to technicians who travel that far (20270124090000)', () => {
+test('A job only goes to technicians who travel that far, from their postcode or their location (20270124090000, 20270126090000)', () => {
   verifyTechnicianDistance({ sql, quote });
 });
 
