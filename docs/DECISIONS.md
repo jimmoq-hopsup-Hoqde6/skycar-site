@@ -523,3 +523,12 @@ Status: Marcel's decision ("the customer price will be decided based on the dama
   price comes from the panel and damage type the customer selected, as before.
 - The estimate waits up to 20 seconds for photo checks that are still running, then goes ahead without them.
 - A technician still confirms the price (D-021 is unchanged).
+
+## D-027 — Technicians nearby, and no travel fee
+Date: 2026-12-26
+Status: Marcel's decision ("I would just try to narrow down location with technician"). The details are defaults Marcel can change.
+
+- **Customers never pay extra for distance.** Skycar sends each job to technicians who are close enough instead.
+- Each technician chooses where they start from and how far they go; 25 km is suggested. See [JOB_DISPATCH.md](JOB_DISPATCH.md).
+- The job still goes to every technician who matches, not only the nearest.
+- Technicians and customers both see roughly how far apart they are.
