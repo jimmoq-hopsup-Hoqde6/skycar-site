@@ -515,7 +515,7 @@ Status: Marcel's decision. The details are defaults Marcel can change. Builds on
 - A job that is never signed off, for example while a problem is open, gets its invoice 7 days after the work was done.
   Customers are entitled to proof of what they paid, so it can't be withheld for good.
 
-## D-024 — Chat between the customer and the technician
+## D-025 — Chat between the customer and the technician
 Date: 2026-12-26
 Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until `FEATURE_CHAT=true`.
 
