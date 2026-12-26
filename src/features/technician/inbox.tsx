@@ -6,12 +6,14 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {readTechnicianInbox,readTechnicianDetail} from '@/domain/technician/inbox.mjs';
 import {quotePriceCents,quoteInstant,readTechnicianCommand,readTechnicianCommandResult} from '@/domain/technician/commands.mjs';
 import {api,states,date,money,JourneyApiError} from '@/features/care/journey/types';
-import {MAX_REASON,MIN_REASON,PRICE_REASONS,estimateDecision,suggestedPriceCents} from '@/domain/quoting/job-estimate.mjs';
+import {MAX_REASON,MIN_FAR_ABOVE_REASON,MIN_REASON,PRICE_REASONS,estimateDecision,isFarAbove,suggestedPriceCents} from '@/domain/quoting/job-estimate.mjs';
 import {markDetails,type JobPhotoCheck} from '@/domain/quoting/photo-scan';
 import {Rings} from '@/features/quoting/rings';
 import {TechnicianJobTypes} from './job-types';
 import {MembershipNotice} from './membership';
 import {TechnicianNav} from './nav';
+import type {readCustomerAnswer} from '@/domain/care/finish-job.mjs';
+import {CustomerAnswer} from './customer-answer';
 import {QuoteTimeField} from './quote-time-field';
 import {ContactAddress,TechnicianSchedule,TechnicianTripPanel} from './trip';
 import {WorkProblem} from '@/features/care/journey/work-problem';
@@ -25,7 +27,7 @@ type Job={id:string;kind:'account'|'guest';vehicle:string;service:'repair'|'clea
 type Inbox={profile:Profile;jobs:Job[];has_more:boolean;rain_jobs?:string[]};
 type OwnQuote={id:string;scope_summary:string;technician_price_cents?:number|null;total_price_cents:number;currency:string;status:string;expires_at:string;starts_at:string;ends_at:string};
 type JobEstimate={status:'estimated'|'needs_review';source:'service'|'preview';low_cents:number|null;high_cents:number|null;lines:{label:string;low_cents:number|null;high_cents:number|null;note:string|null}[]};
-type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];arrival_photos?:number[];completion_photos?:number[];estimate?:JobEstimate|null;photo_checks?:JobPhotoCheck[];asked_first_until?:string|null;weather?:unknown;rain_outlook?:unknown};
+type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];arrival_photos?:number[];completion_photos?:number[];estimate?:JobEstimate|null;photo_checks?:JobPhotoCheck[];asked_first_until?:string|null;customer_answer?:ReturnType<typeof readCustomerAnswer>|null;weather?:unknown;rain_outlook?:unknown};
 type Attempt={key:string;account:string;id:string;action:'quote'|'decline'|'start'|'complete'|'upload';body?:string;files?:File[];photos?:'arrival'|'completion'};
 // Matches the database rule: before photos can be saved from one hour before the appointment.
 const BEFORE_PHOTOS_OPEN_MS=3_600_000;
@@ -44,19 +46,19 @@ function JobEstimatePanel({estimate}:{estimate:JobEstimate}){
 function PriceFields({estimate}:{estimate:JobEstimate|null}){
   const suggested=suggestedPriceCents(estimate);
   const [price,setPrice]=useState(suggested===null?'':(suggested/100).toFixed(2));
-  let decision:'confirmed'|'changed'|null=null;
-  try{decision=estimateDecision(estimate,quotePriceCents(price));}catch{/* the price is still being typed */}
+  let decision:'confirmed'|'changed'|null=null,farAbove=false;
+  try{const cents=quotePriceCents(price);decision=estimateDecision(estimate,cents);farAbove=isFarAbove(estimate,cents);}catch{/* the price is still being typed */}
   return <>
     <label>Your price before GST (AUD)<input name="total_price" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" placeholder="200.00" value={price} onChange={event=>setPrice(event.currentTarget.value)}/></label>
-    {suggested!==null&&<p className="care-help" role="status">{decision==='changed'?'Your price is outside the AI estimate, so please say why. The customer sees what you write.':decision==='confirmed'?'Your price is within the AI estimate. Sending it confirms the estimate.':'Enter your price.'}</p>}
-    {decision==='changed'&&<PriceReason name="estimate_reason"/>}
+    {suggested!==null&&<p className={farAbove?'technician-price-check':'care-help'} role="status">{farAbove?`Please check this price. It is far above the AI estimate of ${estimateRange(estimate!.low_cents,estimate!.high_cents)}. You can still send it, but the customer will see “Well above the AI estimate” on your quote, with your reason.`:decision==='changed'?'Your price is outside the AI estimate, so please say why. The customer sees what you write.':decision==='confirmed'?'Your price is within the AI estimate. Sending it confirms the estimate.':'Enter your price.'}</p>}
+    {decision==='changed'&&<PriceReason name="estimate_reason" minLength={farAbove?MIN_FAR_ABOVE_REASON:MIN_REASON}/>}
   </>;
 }
 
-function PriceReason({name}:{name:string}){
+function PriceReason({name,minLength=MIN_REASON}:{name:string;minLength?:number}){
   return <>
     <label>Main reason for a different price<select name={`${name}_code`} required defaultValue=""><option value="" disabled>Choose a reason</option>{Object.entries(PRICE_REASONS).map(([code,label])=><option key={code} value={code}>{label}</option>)}</select></label>
-    <label>In your own words<textarea name={name} required minLength={MIN_REASON} maxLength={MAX_REASON} placeholder="For example: the dent is deeper than it looks"/></label>
+    <label>In your own words<textarea name={name} required minLength={minLength} maxLength={MAX_REASON} placeholder="For example: the dent is deeper than it looks"/></label>
   </>;
 }
 
@@ -136,7 +138,7 @@ export function TechnicianInbox({id}:{id?:string}){
       if(result.account!==original.account)throw new JourneyApiError('Your technician account changed. Refresh before continuing.',403,false);
       if(original.files){if(!result.data||Object.keys(result.data).length!==1||result.data.stored!==original.files.length)throw new Error('The photo upload could not be verified.');}else readTechnicianCommandResult(result.data,original.id,original.action);attempt.current=null;setFiles([]);setUncertain(false);
       if(original.action==='decline'){epoch.current++;read.current?.abort();setLoading(false);canAct.current=false;setVerified(true);setDetail(null);setInbox(null);setNotice('You declined this request. It has been removed from your review inbox.');}
-      else{setNotice(original.photos==='arrival'?'Before photos are saved. The customer sees them once work starts.':original.action==='upload'?'Completion photos are saved privately. Confirm completion when ready.':original.action==='complete'?'Work completion is recorded. The customer can view your before and after photos.':original.action==='start'?'Work has started. The customer can see this saved progress.':'Your proposal is saved for the customer to review. The appointment is not confirmed.');await load();}
+      else{setNotice(original.photos==='arrival'?'Before photos are saved. The customer sees them once work starts.':original.action==='upload'?'Completion photos are saved privately. Confirm completion when ready.':original.action==='complete'?'Work completion is recorded. The customer sees your before and after photos, and can finish the job now.':original.action==='start'?'Work has started. The customer can see this saved progress.':'Your proposal is saved for the customer to review. The appointment is not confirmed.');await load();}
     }catch(caught){
       if(version!==authority.current)return;
       if(caught instanceof JourneyApiError&&[401,403,404].includes(caught.status)){clearPrivate(true);setStatus(caught.status);}
@@ -184,9 +186,10 @@ export function TechnicianInbox({id}:{id?:string}){
           <button disabled={!files.length||busy||uncertain||loading||preparing} onClick={()=>void send('upload',{photos:'arrival'})}>Save before photos</button>
         </>:<p>Every job needs photos of the car when you arrive. You can add them from one hour before the appointment.</p>}
       </section>}
-      {job.access==='selected'&&job.state==='scheduled'&&<section className="technician-panel"><h2>Start your confirmed work</h2><p>Start when you are ready to work at the confirmed appointment and the customer has paid. Skycar holds their payment until the job is done and you both confirm. The customer will see the saved progress.</p>{job.appointment&&Date.parse(job.appointment.starts_at)<=checkedAt?<form key={`${account}:${id}:start`} onSubmit={event=>{event.preventDefault();void send('start',{});}}>{!detail?.arrival_photos?.length&&<p>Save your before photos first.</p>}<fieldset disabled={!detail?.arrival_photos?.length||busy||uncertain||loading||preparing}><label className="technician-check"><input type="checkbox" required/> I am ready to start this confirmed job.</label><button type="submit">Start work</button></fieldset></form>:<p>Work can start at the appointment time. Refresh jobs when it is due.</p>}</section>}
+      {job.access==='selected'&&job.state==='scheduled'&&<section className="technician-panel"><h2>Start your confirmed work</h2><p>Start when you are ready to work at the confirmed appointment and the customer has paid. Skycar holds their payment until the job is finished. The customer will see the saved progress.</p>{job.appointment&&Date.parse(job.appointment.starts_at)<=checkedAt?<form key={`${account}:${id}:start`} onSubmit={event=>{event.preventDefault();void send('start',{});}}>{!detail?.arrival_photos?.length&&<p>Save your before photos first.</p>}<fieldset disabled={!detail?.arrival_photos?.length||busy||uncertain||loading||preparing}><label className="technician-check"><input type="checkbox" required/> I am ready to start this confirmed job.</label><button type="submit">Start work</button></fieldset></form>:<p>Work can start at the appointment time. Refresh jobs when it is due.</p>}</section>}
       {job.access==='selected'&&['in_progress','completed'].includes(job.state)&&!!detail?.arrival_photos?.length&&<section className="technician-panel"><h2>Before photos</h2><div className="technician-photos">{detail.arrival_photos.map(slot=><PrivatePhoto key={`${account}:${id}:arrival:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot} set="arrival"/>)}</div></section>}
       {job.access==='selected'&&['scheduled','in_progress','completed'].includes(job.state)&&<ExtraWork key={`${account}:${id}:extra`} role="technician" id={job.id} account={account} revision={photoRevision} live={job.state==='in_progress'||(job.state==='scheduled'&&!!job.appointment&&Date.parse(job.appointment.starts_at)-3600000<=checkedAt)} onChanged={load}/>}
+      {detail?.customer_answer&&<CustomerAnswer id={job.id} account={account} answer={detail.customer_answer} onChanged={load}/>}
       {job.access==='selected'&&['in_progress','completed'].includes(job.state)&&<section className="technician-panel">
         <h2>Completion evidence</h2>
         {!!detail?.completion_photos?.length&&<div className="technician-photos">{detail.completion_photos.map(slot=><PrivatePhoto key={`${account}:${id}:completion:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot} set="completion"/>)}</div>}
@@ -208,7 +211,7 @@ export function TechnicianInbox({id}:{id?:string}){
       {job.access==='selected'&&job.state==='completed'&&<WorkProblem key={`${account}:${id}:problem`} role="technician" id={job.id} account={account} revision={photoRevision} onChanged={load}/>}
       <section className="technician-panel"><h2>Private request photos</h2>{!!detail?.photo_checks?.length&&<p>The AI ringed the damage it could see. It can miss marks or get them wrong, so check each photo yourself.</p>}{job.photos?.length?<div className="technician-photos">{job.photos.map(slot=><PrivatePhoto key={`${account}:${id}:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot} check={detail?.photo_checks?.find(item=>item.slot===slot)}/>)}</div>:<p>No request photos are saved.</p>}</section>
       <section className="technician-panel"><h2>Service contact</h2>{job.contact?<ContactAddress contact={job.contact}/>:<p>Contact and street address are shared with the selected technician after appointment confirmation.</p>}</section>
-      <section className="technician-panel"><h2>Expected payout</h2><p>Skycar pays you your quoted price, plus GST if you’re registered, once you’ve completed the job and the customer has confirmed the work.</p><p>Every job has a 7-day satisfaction guarantee. If the customer isn’t happy, you come back and put it right at no extra cost.</p></section>
+      <section className="technician-panel"><h2>Expected payout</h2><p>Skycar pays you your quoted price, plus GST if you’re registered, once the job is finished: you’ve recorded the work and the customer has pressed “Finish job”.</p><p>Every job has a 7-day satisfaction guarantee. If the customer isn’t happy, you come back and put it right at no extra cost.</p></section>
       <p className="technician-note">An invitation and proposal do not reserve an appointment. Work updates and completion photos stay with this job.</p>
     </>}
     </div>

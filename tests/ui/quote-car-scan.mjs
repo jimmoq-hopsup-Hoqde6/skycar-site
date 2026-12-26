@@ -71,6 +71,16 @@ try {
   const vehicle = page.getByLabel('Your car', { exact: true }); await vehicle.waitFor();
   assert.equal(await vehicle.inputValue(), '2015–2019 Mercedes-Benz GLC, white (SUV)');
   assert.equal(await page.locator('input[name="postcode"]').inputValue(), '5000', 'the area is not asked twice');
+  // Only what is still missing is asked: no second choice of service or car, and straight on to the contact details.
+  await page.getByRole('heading', { level: 2, name: 'Check your job' }).waitFor(); await page.getByText('STEP 1 OF 2').waitFor();
+  assert.equal(await page.getByText('Choose from Garage').count() + await page.getByRole('radio').count(), 0, 'service and car are not asked again');
+  await shot(page, '4c-check-job');
+  await page.getByRole('button', { name: 'Change area' }).click(); await page.getByLabel('Postcode', { exact: true }).fill('5700');
+  await page.getByRole('button', { name: 'Back', exact: true }).click(); await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('heading', { level: 2, name: 'Where is your car?' }).waitFor(); await page.getByText('We don’t cover 5700 yet').waitFor();
+  await page.getByLabel('Postcode', { exact: true }).fill('5000'); await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('heading', { level: 2, name: 'How can we reach you?' }).waitFor(); await page.getByText('STEP 2 OF 2').waitFor(); await page.getByText('Repair · Adelaide 5000 · 1 photo').waitFor(); await shot(page, '4d-contact');
+  await page.getByRole('button', { name: 'Back', exact: true }).click(); await page.getByText('Your area: Adelaide 5000').waitFor();
   // The ring travels on the photo itself: look for its amber at the ring's left edge.
   const sent = page.locator('.damage-photo-card img').first(); await sent.waitFor();
   const amber = await sent.evaluate(async image => {

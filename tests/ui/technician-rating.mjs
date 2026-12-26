@@ -22,7 +22,7 @@ export async function verifyTechnicianRating(page, origin, id) {
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(origin + '/care/journey/' + id + '/review');
-  await page.getByText('Reviews open once you and the technician have confirmed the work.').waitFor();
+  await page.getByText('Reviews open once the job is finished.').waitFor();
   assert.equal(await page.getByRole('button', { name: 'Publish review' }).count(), 0);
   eligible = true;
   await page.reload();

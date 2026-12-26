@@ -21,6 +21,9 @@ The area is checked after the photos and before any price.
 2. PlateAPI turns the plate into a make, model and year range. When the photo doesn't show the state, SA is assumed.
 3. The customer confirms, because a plate can be misread and one plate can match several cars.
 
+There are five styles: sedan, hatchback, SUV, ute and van (cargo vans, minibuses and campervans). A Garage car can be a van once
+migration `20270114090000` has run.
+
 If the plate can't be read or looked up, the style and colour are still used. The photo and the readable plate are never
 saved or logged by the lookup. Each lookup logs `vehicle_lookup` with its real waiting times (`photo_ms`, `lookup_ms`) and whether
 the answer was a saved one.

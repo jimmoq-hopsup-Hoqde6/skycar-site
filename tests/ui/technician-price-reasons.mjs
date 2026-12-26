@@ -39,7 +39,11 @@ try{
   for(const [name,hours] of [['expires_at',24],['starts_at',48],['ends_at',50]])await page.locator(`input[name=${name}]`).fill(local(hours));
   const send=page.locator('form').filter({has:price}).getByRole('button');
   await words.fill('The dent is deeper than it looks');await send.click();assert.equal(sent.length,0,'a reason type is required');
-  await reason.selectOption('more_damage');await fits();
+  await reason.selectOption('more_damage');
+  assert.equal(await page.getByText('Please check this price.').count(),1,'$800 is more than 25% over $636');
+  await words.fill('Deeper dent');await send.click();assert.equal(sent.length,0,'a price far above the estimate needs a fuller reason');
+  await words.fill('The dent is deeper than it looks');await fits();
+  await price.fill('700');assert.equal(await page.getByText('Please check this price.').count(),0);await price.fill('800');
   await page.locator('section').filter({has:price}).screenshot({path:'.garage-qa/technician-price-reason.png'});
   await send.click();await page.getByText('Your proposal is saved for the customer to review.').waitFor();
   assert.equal(sent[0].body.payload.estimate_reason_code,'more_damage');assert.equal(sent[0].body.payload.estimate_reason,'The dent is deeper than it looks');

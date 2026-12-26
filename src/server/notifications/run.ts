@@ -2,6 +2,7 @@
 // set, so merging this changes nothing until the owner switches it on in the hosting settings.
 import { after } from 'next/server';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
+import { autoFinishOn } from '@/domain/care/finish-job.mjs';
 import { createResendSender } from './email-sender.mjs';
 import { dispatchJourneyNotifications, supabaseNotificationStore } from './dispatcher.mjs';
 import { invoicesOn, issueInvoices, sendInvoiceEmails } from '@/server/care/invoices';
@@ -25,7 +26,7 @@ export async function runJourneyNotifications(limit = 10) {
   const send = emailSender();
   const store = supabaseNotificationStore(createSupabaseTrustedServerClient());
   return dispatchJourneyNotifications({
-    ...store, send, limit, baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '',
+    ...store, send, limit, autoFinish: autoFinishOn(process.env), baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '',
     log: (event: string, fields?: Record<string, unknown>) => console.warn(JSON.stringify({ event, ...fields })),
   });
 }

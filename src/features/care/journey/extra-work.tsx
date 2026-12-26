@@ -107,7 +107,7 @@ export function ExtraWork({ role, id, account, revision, live, confirmed = false
         item.payment_status === 'refunded' ? `Skycar refunded ${money(item.total_price_cents)}. Banks usually show it within 5–10 business days.`
           : item.payment_status === 'refunding' ? `Skycar is refunding ${money(item.total_price_cents)}. We’ll show it here once it’s confirmed.`
             : late(item) ? `We received ${money(item.total_price_cents)} after this request had ended. Skycar will contact you about a refund. Please don’t pay again.`
-              : item.status === 'approved' ? `You approved this and paid ${money(item.total_price_cents)}. Skycar holds it with the rest of your payment until you confirm the work.`
+              : item.status === 'approved' ? `You approved this and paid ${money(item.total_price_cents)}. Skycar holds it with the rest of your payment until the job is finished.`
                 : 'You said no. Your original job stays at the same price.'}</p></article>)}
     </>);
   }

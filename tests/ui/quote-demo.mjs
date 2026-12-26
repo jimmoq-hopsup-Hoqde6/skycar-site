@@ -33,7 +33,7 @@ try {
     await heading("Where’s the damage?"); await shot("start");
 
     // Every vehicle type can be tapped on the picture itself.
-    for (const vehicle of ["Sedan", "Hatchback", "SUV", "Ute"]) {
+    for (const vehicle of ["Sedan", "Hatchback", "SUV", "Ute", "Van"]) {
       await page.getByRole("button", { name: vehicle, exact: true }).click();
       await page.getByRole("button", { name: "Left side", exact: true }).click();
       await page.waitForTimeout(350);

@@ -32,7 +32,8 @@ export function readDashboard(value) {
     // True unless the site takes real card payments.
     practice: value.practice !== false,
     money: {
-      ...numbers(value.money, ['customers_paid_cents', 'payments', 'refunded_cents', 'refunds', 'technicians_paid_cents', 'jobs_paid_out', 'held_now_cents']),
+      ...numbers(value.money, ['customers_paid_cents', 'payments', 'refunded_cents', 'refunds', 'technicians_paid_cents', 'jobs_paid_out', 'held_now_cents',
+        'vouchers_sold_cents', 'extras_paid_cents', 'vouchers_unused_cents']),
       // Below zero when a refund came after the technician was paid.
       ...numbers(value.money, ['kept_cents', 'gst_cents'], whole),
     },
@@ -42,7 +43,7 @@ export function readDashboard(value) {
     }),
     bookings: numbers(value.bookings, ['requests', 'confirmed', 'finished', 'cancelled']),
     now: numbers(value.now, ['waiting_for_quotes', 'customer_choosing', 'to_confirm', 'booked', 'under_way', 'cancellations']),
-    waiting: numbers(value.waiting, ['payouts', 'refunds', 'applications', 'memberships']),
+    waiting: numbers(value.waiting, ['payouts', 'refunds', 'voucher_refunds', 'extras_to_refund', 'applications', 'memberships']),
     technicians: /** @type {any[]} */ (value.technicians).map(item => {
       check(object(item) && typeof item.name === 'string' && stars(item.rating));
       return { name: /** @type {string} */ (item.name), rating: /** @type {number | null} */ (item.rating), ...numbers(item, ['jobs', 'value_cents', 'ratings', 'problems']) };
