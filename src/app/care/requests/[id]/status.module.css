@@ -75,8 +75,8 @@
   outline-offset: 4px;
 }
 .summary {
-  background: linear-gradient(120deg, #103747, #0b2031);
-  border: 1px solid #225267;
+  background: linear-gradient(120deg, #222324, #0f1011);
+  border: 1px solid #15181b;
   border-radius: 20px;
   padding: 28px;
 }
@@ -90,13 +90,13 @@
 }
 .summary > p:not(.eyebrow) {
   max-width: 670px;
-  color: #c4d6e2;
+  color: #d2d3d4;
 }
 .facts {
   display: flex;
   gap: 40px;
   flex-wrap: wrap;
-  border-top: 1px solid #225267;
+  border-top: 1px solid #15181b;
   padding-top: 20px;
 }
 .shell dt {

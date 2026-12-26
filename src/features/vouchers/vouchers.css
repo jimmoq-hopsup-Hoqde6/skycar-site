@@ -3,12 +3,12 @@
 .voucher-shell h1{font-size:clamp(34px,8vw,52px);font-weight:500;letter-spacing:-.04em;margin:44px 0 8px}
 .voucher-lede{color:var(--muted);margin:0 0 28px;max-width:52ch}
 .voucher-columns{display:grid;gap:28px;align-items:start}
-.voucher-card{display:flex;flex-direction:column;gap:18px;padding:24px;border:1px solid #3a5b6e;border-radius:20px;background:linear-gradient(145deg,#1f4252,#101e2c);max-width:460px}
+.voucher-card{display:flex;flex-direction:column;gap:18px;padding:24px;border:1px solid #525354;border-radius:20px;background:linear-gradient(145deg,#303132,#0f1011);max-width:460px}
 .voucher-card header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;color:var(--muted);font-size:14px}
 .voucher-card p{margin:0;overflow-wrap:anywhere}
 .voucher-card-value{font-size:56px;font-weight:600;letter-spacing:-.04em;line-height:1}
 .voucher-card-message{white-space:pre-line;padding-left:14px;border-left:2px solid var(--accent)}
-.voucher-card footer{display:flex;flex-wrap:wrap;gap:14px 28px;padding-top:16px;border-top:1px solid #3a5b6e}
+.voucher-card footer{display:flex;flex-wrap:wrap;gap:14px 28px;padding-top:16px;border-top:1px solid #525354}
 .voucher-card footer span{display:block;font-size:13px;color:var(--muted)}
 .voucher-card footer strong{font-size:17px;font-variant-numeric:tabular-nums}
 .voucher-form fieldset{display:grid;gap:18px;border:0;margin:0;padding:0;min-width:0}
@@ -16,18 +16,18 @@
 .voucher-amounts{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:10px}
 .voucher-amounts label{position:relative}
 .voucher-amounts input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.voucher-amounts span{display:grid;place-items:center;min-height:52px;border:1px solid #36536b;border-radius:12px;font-weight:600}
-.voucher-amounts input:checked+span{border-color:var(--accent);background:#1e3948}
+.voucher-amounts span{display:grid;place-items:center;min-height:52px;border:1px solid #48494a;border-radius:12px;font-weight:600}
+.voucher-amounts input:checked+span{border-color:var(--accent);background:#272829}
 .voucher-amounts input:focus-visible+span{outline:3px solid var(--accent);outline-offset:3px}
 .voucher-field{display:grid;gap:8px;font-size:14px;font-weight:700}
-.voucher-field input,.voucher-field textarea{width:100%;min-height:50px;border:1px solid #36536b;border-radius:10px;background:var(--bg);color:var(--text);padding:12px 14px;font-weight:400}
+.voucher-field input,.voucher-field textarea{width:100%;min-height:50px;border:1px solid #48494a;border-radius:10px;background:var(--bg);color:var(--text);padding:12px 14px;font-weight:400}
 .voucher-field [aria-invalid=true]{border-color:#ff9d8a}
 .voucher-help{font-size:14px;font-weight:400;color:var(--muted);margin:0}
 .voucher-field-error{font-weight:400;color:#ffb3a5}
 .voucher-error{margin:0;padding:12px 14px;border:1px solid #8a4b43;border-radius:10px}
 .voucher-primary,.voucher-secondary{display:inline-grid;place-items:center;min-height:50px;padding:10px 22px;border-radius:12px;font-weight:700;cursor:pointer;text-decoration:none}
 .voucher-primary{border:1px solid var(--accent);background:var(--accent);color:var(--bg)}
-.voucher-secondary{border:1px solid #466072;background:transparent;color:var(--text)}
+.voucher-secondary{border:1px solid #5b5c5d;background:transparent;color:var(--text)}
 .voucher-primary:disabled,.voucher-secondary:disabled,.voucher-form fieldset:disabled .voucher-primary{opacity:.6;cursor:default}
 .voucher-checkout:not(:empty){min-height:360px;border-radius:12px;overflow:hidden;background:#fff;margin-bottom:14px}
 .voucher-balance{font-size:18px;margin:20px 0}

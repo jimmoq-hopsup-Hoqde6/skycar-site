@@ -2,7 +2,7 @@
 .start-shell h1{font-size:clamp(36px,10vw,52px);font-weight:500;letter-spacing:-.04em;line-height:1.06;margin:44px 0 8px}
 .start-shell p{color:var(--muted);margin:0 0 26px}
 .start-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.start-tile{display:flex;flex-direction:column;min-height:178px;padding:20px 18px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(145deg,#1d3544,#101e2c);color:var(--text);text-decoration:none;transition:border-color .15s,transform .15s}
+.start-tile{display:flex;flex-direction:column;min-height:178px;padding:20px 18px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(145deg,#232425,#0f1011);color:var(--text);text-decoration:none;transition:border-color .15s,transform .15s}
 .start-tile:hover,.start-tile:focus-visible{border-color:var(--accent);transform:translateY(-2px)}
 .start-tile svg{width:28px;height:28px;color:var(--accent);margin-bottom:auto}
 .start-tile strong{font-size:18px;font-weight:600;margin-top:26px}

@@ -21,3 +21,7 @@ There is one Skycar logo. Its outlines are in `src/domain/brand/logo.mjs`.
 - It is polished steel on dark pages. Light pages set `--logo-top` and `--logo-bottom` to make it black.
 - Emails show `public/images/brand/skycar-email.png`, made by `scripts/brand/make-email-logo.mjs`. Run that again if the logo changes.
 - Invoices draw the outlines straight into the PDF.
+
+## Colours
+
+The whole app is black, silver and white. Use the variables in `src/app/globals.css` (`--bg`, `--panel`, `--line`, `--text`, `--muted`, `--accent`) instead of fixed colours. White pages use `#15181b` for buttons and links. Colour is kept for meaning: green for good, amber for careful, red for a problem, yellow rings and the blue marker for damage.
