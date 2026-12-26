@@ -1,9 +1,10 @@
-// Technicians' connected Google Calendars, then a retry sweep for jobs still waiting for technicians, then cleaning times nobody paid for, jobs whose customer didn't answer on the day, old plate lookups, rain alerts, and invoices and journey and voucher emails. Sample car pictures are collected after the answer is sent.
+// Technicians' connected Google Calendars, then a retry sweep for jobs still waiting for technicians, then cleaning times nobody paid for, jobs whose customer didn't answer on the day, refunds for jobs both sides cancelled, old plate lookups, rain alerts, and invoices and journey and voucher emails. Sample car pictures are collected after the answer is sent.
 // Call on a schedule with `Authorization: Bearer $CRON_SECRET`.
 import { timingSafeEqual } from 'node:crypto';
 import { after } from 'next/server';
 import { dispatchJobs } from '@/server/care/job-dispatch.mjs';
 import { cleaningPricesOn, releaseUnpaidCleaning } from '@/server/care/cleaning';
+import { refundAgreedJobs } from '@/server/care/cancel-together';
 import { finishUnansweredJobs } from '@/server/care/finish-job';
 import { collectSamplePictures } from '@/server/garage/handler';
 import { checkGoogleCalendars } from '@/server/google/calendar';
@@ -33,13 +34,14 @@ export async function GET(request: Request) {
     const jobs = await dispatchJobs({ db, limit: 25, listPrices: cleaningPricesOn() });
     const released = await releaseUnpaidCleaning(db);
     const finished = await finishUnansweredJobs(db);
+    const refunds = await refundAgreedJobs(db);
     await forgetOldLookups(db);
     const rain = await runRainAlerts();
     // A problem with invoices must not stop the other emails.
     const invoices = await runInvoices(25).catch(() => { console.error(JSON.stringify({ event: 'invoice_run_failed' })); return { failed: true }; });
     const messages = await runMessageEmails(25).catch(() => { console.error(JSON.stringify({ event: 'message_email_run_failed' })); return { failed: true }; });
-    if (!emailNotificationsEnabled()) return Response.json({ data: { disabled: true, jobs, released, finished, rain, calendars, invoices } }, { headers });
-    return Response.json({ data: { ...await runJourneyNotifications(25), vouchers: await runVoucherEmails(25), jobs, released, finished, rain, calendars, invoices, messages } }, { headers });
+    if (!emailNotificationsEnabled()) return Response.json({ data: { disabled: true, jobs, released, finished, refunds, rain, calendars, invoices } }, { headers });
+    return Response.json({ data: { ...await runJourneyNotifications(25), vouchers: await runVoucherEmails(25), jobs, released, finished, refunds, rain, calendars, invoices, messages } }, { headers });
   } catch {
     return Response.json({ error: { code: 'UNAVAILABLE' } }, { status: 503, headers });
   }

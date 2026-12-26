@@ -41,6 +41,7 @@ import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
 import { verifyQuotingLessons } from "./quoting-lessons.acceptance.mjs";
 import { verifyRainAlerts } from "./rain-alerts.acceptance.mjs";
 import { verifyOwnerDashboard } from "./owner-dashboard.acceptance.mjs";
+import { verifyCancelTogether } from './cancel-together.acceptance.mjs';
 import { verifyFinishOnTheDay } from './finish-on-the-day.acceptance.mjs';
 import { verifyExtraWork } from "./extra-work.acceptance.mjs";
 import { verifyTechnicianReserve } from './technician-reserve.acceptance.mjs';
@@ -219,6 +220,7 @@ before(() => {
     '20270120090000_care_technician_reserve.sql',
     '20270121090000_care_cleaning_prices.sql',
     '20270122090000_care_messages.sql',
+    '20270123090000_care_cancel_together.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -569,4 +571,8 @@ test('Part of each payout is kept for the warranty reserve, up to its cap, only 
 
 test('Cleaning prices are booked at once, paid within the hour or let go, and never double-booked (20270121090000, D-027)', async () => {
   await verifyCleaningPrices({ sql, quote, result });
+});
+
+test('A paid job ends early with a full refund only when both sides agree (20270123090000, D-028)', async () => {
+  await verifyCancelTogether({ sql, quote, result });
 });

@@ -72,6 +72,7 @@ jobs:
           node tests/ui/technician-trip.mjs
           node tests/ui/messages.mjs
           node tests/ui/extra-work.mjs
+          node tests/ui/cancel-together.mjs
           node tests/ui/customer-completion-review.mjs
           node tests/ui/photo-picker-refresh.mjs
           node tests/ui/technician-availability-refresh.mjs
