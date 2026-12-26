@@ -14,11 +14,18 @@ const answers = {
   'front-right-bumper': { status: 'found', retake_reason: null, marks: [mark({ cx: 0.18, cy: 0.16, rx: 0.14, ry: 0.1 }, { similar: { jobs: 4, low_cents: 38000, high_cents: 50000 } })] },
   'left-front-door': { status: 'retake', retake_reason: 'too_dark', marks: [] },
 };
-const scans = [];
+let slow; // set to hold a photo check back
+const scans = [], prices = [];
 const service = createServer(async (request, response) => {
   const chunks = []; for await (const chunk of request) chunks.push(chunk);
   const body = JSON.parse(Buffer.concat(chunks).toString());
+  if (request.url === '/v1/estimates') {
+    prices.push(body.areas);
+    const line = { panel: 'front-right-bumper', label: 'Front right bumper corner', low_cents: 38200, high_cents: 43200, note: 'Priced from the damage in the photo.' };
+    return response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ status: 'estimated', currency: 'AUD', low_cents: 38200, high_cents: 43200, pricing_version: 'test', lines: [line] }));
+  }
   if (request.url !== '/v1/photos/scan') return response.writeHead(503).end();
+  await slow;
   scans.push({ ...body, key: request.headers.authorization });
   const answer = answers[body.panel];
   if (!answer) return response.writeHead(503).end();
@@ -74,6 +81,9 @@ try {
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('heading', { name: 'Damage we found in your photos' }).waitFor();
   assert.equal(await page.locator('.ringed').count(), 1, 'only photos with damage found are shown again');
+  await page.getByText('Priced from the damage in the photo.').waitFor();
+  assert.deepEqual(prices[0].map(area => [area.panel, area.seen]), [['front-right-bumper', [{ kind: 'scratch', size: '5_to_15cm', paint: 'surface_only' }]], ['left-front-door', undefined], ['bonnet', undefined]]);
+  assert.ok(!JSON.stringify(prices).includes('checks'), 'the sealed value stays inside Skycar');
   if (process.env.EVIDENCE) await page.screenshot({ path: `${process.env.EVIDENCE}-estimate.png`, fullPage: true });
 
   // The check goes with the request, tied to the exact photo that was checked.
@@ -107,6 +117,16 @@ try {
   assert.equal(saved.length > 0 && saved[0].slot, 1); assert.equal(saved[0].panel, 'front-right-bumper'); assert.equal(saved[0].marks[0].similar.high_cents, 50000);
   assert.deepEqual(errors, []);
   assert.match(await (await fetch(`${on.origin}/privacy`)).text(), /Anthropic/);
+
+  // A photo check that is still running when the customer continues is waited for, and its damage reaches the price.
+  const early = await open(on.origin);
+  let release; slow = new Promise(resolve => { release = resolve; });
+  await add(early, 'front-right-bumper');
+  await early.getByText('Looking for the damage…').waitFor();
+  await early.getByRole('button', { name: 'Continue', exact: true }).click();
+  await early.waitForTimeout(3200); assert.equal(prices.length, 1, 'the price waits for the photo check');
+  release(); await early.getByText('Priced from the damage in the photo.').waitFor();
+  assert.equal(prices[1][0].seen.length, 1);
 
   // Switched off: nothing is sent and the screen and privacy page make no mention of it.
   const quiet = await open(off.origin);

@@ -2,8 +2,8 @@ import { scanSummary, type PhotoScan } from "@/domain/quoting/photo-scan";
 import { preparePhoto } from "@/features/care/prepare-photo";
 import { Rings } from "./rings";
 
-/** The seal lets the server attach this check to the customer's request. It means nothing to the browser. */
-export type PhotoCheckState = "checking" | "failed" | (PhotoScan & { seal?: string });
+/** The seals let the server attach this check to the customer's request and price the damage in it. They mean nothing to the browser. */
+export type PhotoCheckState = "checking" | "failed" | (PhotoScan & { seal?: string; damage?: string | null });
 
 /** Sends a small copy of the photo to be checked. A failure never gets in the customer's way. */
 export async function checkPhoto(file: File, panel: string): Promise<PhotoCheckState> {
@@ -14,7 +14,7 @@ export async function checkPhoto(file: File, panel: string): Promise<PhotoCheckS
       signal: AbortSignal.timeout(58_000),
     });
     const envelope = await response.json();
-    return response.ok && envelope?.data ? envelope.data as PhotoScan & { seal?: string } : "failed";
+    return response.ok && envelope?.data ? envelope.data as Exclude<PhotoCheckState, string> : "failed";
   } catch { return "failed"; }
 }
 

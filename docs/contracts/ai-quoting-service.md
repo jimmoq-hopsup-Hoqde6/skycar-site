@@ -35,6 +35,7 @@ without changing the app, as long as this contract stays the same.
 | `parts` | Parts selected under that panel, e.g. a door with its mirror cap or handle. Always includes at least one. |
 | `damage` | `scratch`, `dent` or `unsure`. |
 | `photos` | How many photos the customer took of this area (1–3). |
+| `seen` | Optional. The marks the photo check was sure of on this panel: up to 15 of `{ "kind", "size", "paint" }`, with the values listed under "Photo check". The service prices the area from them. Left out when there are none. |
 
 1–12 areas. The same panel can appear twice when the customer marks two separate marks on it.
 
@@ -89,7 +90,12 @@ with a reason, and a technician always confirms the final price.
 ## Photo check: ringing the damage
 
 Off unless the app has `QUOTING_PHOTO_SCAN=on`. When it is on, each photo a customer adds on the quote screen is checked
-straight away and the damage is ringed on it. The customer can carry on without waiting, and nothing depends on the answer.
+straight away straight away and the damage is ringed on it. The customer can carry on. The estimate waits up to 20 seconds for checks still running.
+
+**The damage in the photo sets the estimate.** The check comes back with a second sealed value (`damage`) that holds the panel and
+the sure marks' kind, size and paint. The browser sends it back as `checks` with that area, for the estimate and again with the
+request, so the technician's range matches the customer's. Only the app's server can open it, and it then passes the marks on as
+`seen`. A value that was changed or belongs to another panel is ignored, and the area is priced from what the customer selected.
 
 ```
 Customer's phone ──► Skycar app  POST /api/v1/quoting/photo-scans?panel=…  ──► service  POST {QUOTING_SERVICE_URL}/v1/photos/scan
@@ -133,7 +139,7 @@ A failure, a timeout (50 s) or an answer that breaks these rules shows a short n
 `care_request_photo_checks`. The customer's browser carries the check until then as a sealed value (`seal`), encrypted with a
 key made from `QUOTING_SERVICE_KEY`. It holds the photo's fingerprint, so it can only be attached to that exact photo, and it
 saves paying for a second check. If the customer swaps a photo, its ring is dropped. Technicians see each mark's kind, size
-and depth, and a note that the AI can be wrong. It never fills in or changes a price.
+and depth, and a note that the AI can be wrong.
 
 ## After the customer sends the job (#203)
 
