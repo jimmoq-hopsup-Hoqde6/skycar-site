@@ -18,29 +18,29 @@ export function connectedCareStage(receipt: CareProgress): ConnectedCareStage | 
 export const eventLabels: Record<CareEvent["type"], string> = {
   request_received: "Request received",
   response_overdue: "Response delayed",
-  no_match: "No match recorded",
+  no_match: "No match found",
   request_reopened: "Request reopened",
 };
 
 export function statusSummary(receipt: CareReceipt, now: number) {
   const connected = connectedCareStage(receipt);
-  if (connected === "completed") return { title: "Your service is complete", detail: "The completion record and evidence are saved in your connected service journey and Garage history.", overdue: false, connected };
-  if (connected === "in_progress") return { title: "Your service is in progress", detail: "The expert has started the recorded work. Open the service journey for the latest evidence and status.", overdue: false, connected };
-  if (connected === "appointment_confirmed") return { title: "Your appointment is confirmed", detail: "Skycar has recorded the expert and confirmed appointment. Open the service journey for the agreed details.", overdue: false, connected };
-  if (connected === "appointment_requested") return { title: "Your appointment is requested", detail: "You accepted a quote and proposed a time. The appointment is not confirmed until Skycar verifies expert availability.", overdue: false, connected };
-  if (connected === "quote_ready") return { title: "Your quote is ready", detail: "A human-reviewed quote is ready to compare in your connected service journey.", overdue: false, connected };
-  if (connected === "cancelled") return { title: "Your request is cancelled", detail: "This connected service journey is closed. No appointment is confirmed.", overdue: false, connected };
+  if (connected === "completed") return { title: "Your service is complete", detail: "The photos and details are in your booking and your Garage history.", overdue: false, connected };
+  if (connected === "in_progress") return { title: "Your service is in progress", detail: "Your technician has started. Open your booking for the latest.", overdue: false, connected };
+  if (connected === "appointment_confirmed") return { title: "Your appointment is confirmed", detail: "Your technician and time are confirmed. Open your booking for the details.", overdue: false, connected };
+  if (connected === "appointment_requested") return { title: "Your appointment is requested", detail: "You chose a quote and a time. Skycar is checking the time with your technician. It’s not confirmed yet.", overdue: false, connected };
+  if (connected === "quote_ready") return { title: "Your quote is ready", detail: "You have a quote to look at in your booking.", overdue: false, connected };
+  if (connected === "cancelled") return { title: "Your request is cancelled", detail: "This job won’t go ahead.", overdue: false, connected };
   const overdue = receipt.next_update_at !== null && Date.parse(receipt.next_update_at) <= now;
   if (receipt.customer_stage === "no_match") return {
-    title: "No match yet", detail: "You can ask Skycar to review this request again. Reopening does not confirm a technician or appointment.", overdue: false, connected: null,
+    title: "No match yet", detail: "You can ask Skycar to review this request again. Asking does not confirm a technician or time.", overdue: false, connected: null,
   };
   if (overdue) return {
-    title: "Your update is overdue", detail: "The promised update time has passed. There is no newer confirmed outcome to show. Skycar operations is responsible for reviewing your request.", overdue: true, connected: null,
+    title: "Your update is overdue", detail: "This update is late, and Skycar needs to follow up. Sorry about the wait.", overdue: true, connected: null,
   };
   if (receipt.customer_stage === "delayed") return {
-    title: "Your response is delayed", detail: "Skycar operations needs more time to review your request. The next update time is shown below.", overdue: false, connected: null,
+    title: "Your response is delayed", detail: "Skycar needs more time to look at your request. The next update time is below.", overdue: false, connected: null,
   };
-  return { title: "We have your request", detail: "Your request is recorded for review by Skycar operations. A technician and appointment have not been confirmed.", overdue: false, connected: null };
+  return { title: "We have your request", detail: "We’re looking at it. No technician or time is booked yet.", overdue: false, connected: null };
 }
 
 // Fail closed when a newer or malformed server response cannot be displayed honestly.

@@ -129,7 +129,7 @@ for (const role of ['customer', 'technician']) {
       else f.current.postStatus = denial;
       await releasePost();
       assert.ok(!privateArea(), 'definitive write denial removes the private view even during refresh');
-      assert.equal(button(role === 'customer' ? 'Check same action' : 'Retry same action'), undefined, 'denied writes cannot leave retryable attempts');
+      assert.equal(button(role === 'customer' ? 'Check again' : 'Retry same action'), undefined, 'denied writes cannot leave retryable attempts');
       assert.equal(oldRead.aborted, true, 'denial cancels the pending read');
       await oldRead.release();
       assert.ok(!privateArea(), 'a late successful GET cannot restore access after denied POST');
@@ -151,7 +151,7 @@ for (const role of ['customer', 'technician']) {
     await releasePost();
     assert.ok(f.current.readCalls > reads, 'confirmed save requests a new authoritative snapshot');
     assert.equal(privateArea().textContent, 'Latest saved request');
-    assert.equal(button(role === 'customer' ? 'Check same action' : 'Retry same action'), undefined);
+    assert.equal(button(role === 'customer' ? 'Check again' : 'Retry same action'), undefined);
     assert.equal(document.querySelectorAll('button[aria-label="Remove photo 1"]').length, 0);
     assert.equal(oldRead.aborted, true);
     await oldRead.release();
@@ -176,7 +176,7 @@ for (const role of ['customer', 'technician']) {
         assert.equal(privateArea()?.textContent, 'Replacement scope request');
         assert.equal(concealed(privateArea()), false);
         assert.equal(document.querySelector('[role=alert]'), null, 'stale save must not expose an error on the replacement scope');
-        assert.equal(button(role === 'customer' ? 'Check same action' : 'Retry same action'), undefined);
+        assert.equal(button(role === 'customer' ? 'Check again' : 'Retry same action'), undefined);
         assert.equal(f.current.readCalls, reads, 'old write cannot trigger a read for its former request');
       });
     }
@@ -193,7 +193,7 @@ for (const role of ['customer', 'technician']) {
     await releasePost();
     assert.ok(!privateArea(), 'an old successful write cannot restore a revoked scope');
     assert.equal(f.current.readCalls, reads);
-    assert.equal(button(role === 'customer' ? 'Check same action' : 'Retry same action'), undefined);
+    assert.equal(button(role === 'customer' ? 'Check again' : 'Retry same action'), undefined);
   });
 
   test(`${role}: a lost POST response after focus retains the original upload for exact retry`, async () => {
@@ -203,7 +203,7 @@ for (const role of ['customer', 'technician']) {
     await act(async () => f.save().click()); await flush();
     await f.refresh();
     f.current.postStatus = 0; await releasePost();
-    const retry = button(role === 'customer' ? 'Check same action' : 'Retry same action');
+    const retry = button(role === 'customer' ? 'Check again' : 'Retry same action');
     assert.ok(retry && !retry.disabled);
     f.current.postStatus = 200;
     await act(async () => retry.click()); await flush();
@@ -216,7 +216,7 @@ for (const role of ['customer', 'technician']) {
     assert.deepEqual(await Promise.all(photos(first).map(file => file.arrayBuffer())), await Promise.all(photos(second).map(file => file.arrayBuffer())));
     if (role === 'customer') assert.ok(first.headers['Idempotency-Key']);
     else assert.equal(first.headers['Idempotency-Key'], undefined);
-    assert.equal(button(role === 'customer' ? 'Check same action' : 'Retry same action'), undefined);
+    assert.equal(button(role === 'customer' ? 'Check again' : 'Retry same action'), undefined);
   });
 
   test(`${role}: refreshing retries failed saved request and completion image reads`, async () => {
@@ -346,7 +346,7 @@ for (const receipt of [null, {}, {ok:true}, {stored:0}, {stored:1}, {stored:'2'}
     await f.choose(); await f.choose();
     f.current.postData = receipt;
     await act(async () => f.save().click()); await flush();
-    const retry = () => button('Check same action');
+    const retry = () => button('Check again');
     assert.ok(retry(), 'an unsupported success body must not discard the only prepared copy');
     assert.equal(document.querySelectorAll('button[aria-label^="Remove photo"]').length, 2);
     f.current.requestPhotos = [1, 2]; f.current.photoStatus = 503;
@@ -466,7 +466,7 @@ test('customer: a closed-state photo rejection does not trigger or offer an unce
   f.current.postStatus = 409;
   await act(async () => f.save().click()); await flush();
   assert.ok(document.querySelector('[role=alert]'));
-  assert.equal(button('Check same action'), undefined);
+  assert.equal(button('Check again'), undefined);
   assert.equal(f.current.posts.length, 1);
   f.current.state = 'scheduled'; await f.refresh();
   assert.equal(button('Retry an interrupted photo upload'), undefined);

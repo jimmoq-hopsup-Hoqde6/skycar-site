@@ -44,7 +44,7 @@ const errors: Record<string,[number,string]> = {
  // docs/MESSAGES.md
  PERSONAL_DETAILS:[422,PERSONAL_DETAILS_MESSAGE],
  MESSAGE_LIMIT:[409,'You’ve sent a lot of messages. Wait a few minutes, then try again.'],
- UNAVAILABLE:[503,'We could not confirm the result. Retry the same action safely.'],
+ UNAVAILABLE:[503,'We’re not sure that went through. Please try again.'],
 };
 // Same as submit (src/server/care/http.ts): an unavailable coverage list is a fail-closed answer, not an
 // uncertain write, so the client must not keep the key for a blind retry.

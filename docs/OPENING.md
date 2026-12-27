@@ -25,3 +25,9 @@ There is one Skycar logo. Its outlines are in `src/domain/brand/logo.mjs`.
 ## Colours
 
 The whole app is black, silver and white. Use the variables in `src/app/globals.css` (`--bg`, `--panel`, `--line`, `--text`, `--muted`, `--accent`) instead of fixed colours. White pages use `#15181b` for buttons and links. Colour is kept for meaning: green for good, amber for careful, red for a problem, yellow rings and the blue marker for damage.
+
+## The shared finish
+
+`src/app/finish.css` gives every page the same details: light headings on dark pages, pill buttons with one solid main action, and room to tap. New pages get it by using the existing class names. Writing is never smaller than 12px.
+
+Times are written by `src/domain/care/when.mjs`: "Mon 28 Dec, 9:39 pm", always in Adelaide. Don't format dates in a page.

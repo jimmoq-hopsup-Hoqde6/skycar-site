@@ -1,0 +1,40 @@
+/* The shared finish: one button shape, one heading style and one set of small details on every page.
+   "html body" makes these win over the older styles of single pages, so a new page gets them without doing anything. */
+
+/* Headings are light, like the opening screen and the first page. White pages (Garage, technician, staff) keep their bold ones. */
+html body :is(.jobs-shell, .care-entry-shell, .journey-shell, .start-shell, .business-shell, .voucher-shell, .invite-shell, .auth-card)[class] h1 { font-weight: 400; letter-spacing: -.045em; line-height: 1.06; text-wrap: balance; }
+html body :is(.jobs-shell, .care-entry-shell, .journey-shell)[class] h2 { font-weight: 400; letter-spacing: -.03em; line-height: 1.2; text-wrap: balance; }
+html body p { text-wrap: pretty; }
+
+/* Buttons are pills everywhere. The main action is solid; anything else is an outline. */
+html body :is(.care-entry-button, .journey-text-button, .journey-toolbar button, .journey-booking-button, .jobs-shell button, .jobs-link-button, .care-entry-state button, .care-entry-warning button, .rating-form .journey-keep-button) { border-radius: 28px; font-weight: 500; font-size: 15px; }
+html body :is(.garage-app :is(.primary-button, .secondary-button), .car-page button.car-add) { border-radius: 28px; }
+html body .technician-shell button { border-radius: 28px; font-weight: 600; padding: 10px 20px; }
+html body .technician-shell form button[type=submit]:not([class]) { background: #15181b; border-color: #15181b; color: #fff; }
+html body :is(.journey-toolbar button, .jobs-controls button) { min-height: 44px; padding: 8px 18px; background: transparent; border: 1px solid #ffffff33; color: var(--text); }
+
+/* Technician and staff menus: buttons in rows, with the page you are on filled in. */
+html body .technician-menu { gap: 8px; }
+html body .technician-menu a:not(.skycar-home) { padding: 0 14px; border: 1px solid #dedfe0; border-radius: 28px; background: #fff; font-size: 15px; text-decoration: none; }
+html body .technician-menu a[aria-current=page] { background: #15181b; border-color: #15181b; color: #fff; }
+.technician-shell blockquote { margin: 12px 0; padding: 4px 0 4px 16px; border-left: 3px solid #15181b; }
+
+/* The numbered request form: the step title sits inside its card, and a step with nothing to ask isn't shown. */
+html body .care-entry-form legend:not(.sr-only) { float: left; width: 100%; padding: 0; margin: 0 0 18px; font-size: 18px; font-weight: 500; }
+html body .care-entry-form legend:not(.sr-only) + * { clear: both; }
+html body .care-saved-technician:empty { display: none; }
+
+.journey-every-quote { display: grid; gap: 14px; margin-top: 22px; padding: 22px; border: 1px solid var(--line); border-radius: 18px; }
+.journey-every-quote h3 { margin: 0 0 6px; font-size: 16px; font-weight: 500; }
+.journey-every-quote p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.6; }
+.journey-every-quote .aftercare-note { padding: 0 0 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+
+/* Room to tap. */
+html body :is(.home-legal a, .legal-shell nav a, .auth-shell .auth-nav a, .auth-form > a) { display: inline-flex; align-items: center; min-height: 40px; }
+html body .quote-screen :is(.primary, .secondary, .cam-file) { border-radius: 28px; }
+html body .garage-app .garage-tabs button { white-space: nowrap; }
+html body .damage-photo-card > div > span { overflow-wrap: normal; }
+html body .journey-header { padding-bottom: 8px; }
+html body :is(.voucher-primary, .voucher-secondary, .invite-primary) { border-radius: 28px; }
+html body .garage-app .vehicle-actions .text-button { font-size: 14px; }
+html body .mobile-service p { margin: 6px 0 14px; }
