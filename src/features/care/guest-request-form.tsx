@@ -85,6 +85,7 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
   const [service, setService] = useState(initialService);
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
+  const [slow, setSlow] = useState(false);
   const [message, setMessage] = useState('');
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [checking, setChecking] = useState(false);
@@ -188,14 +189,31 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
       upload.set('details',attempt.current.body);
       attempt.current.photos.forEach(photo => upload.append('photos',photo));
       const withPhotos = attempt.current.photos.length > 0;
-      const response = await fetch('/api/v1/care/guest-requests', {
-        method: 'POST', headers: { ...(!withPhotos ? {'Content-Type':'application/json'} : {}), 'Idempotency-Key': attempt.current.key },
-        body: withPhotos ? upload : attempt.current.body, cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(30000),
-      });
-      const result = await response.json();
+      const { key, body } = attempt.current;
+      const send = async () => {
+        const response = await fetch('/api/v1/care/guest-requests', {
+          method: 'POST', headers: { ...(!withPhotos ? {'Content-Type':'application/json'} : {}), 'Idempotency-Key': key },
+          body: withPhotos ? upload : body, cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(withPhotos ? 60_000 : 30_000),
+        });
+        return { response, result: await response.json() };
+      };
+      // On a weak signal the request often arrives but the answer doesn't. The key stays the same, so sending again only finds the saved request.
+      let answer: Awaited<ReturnType<typeof send>> | null = null;
+      let lost = uncertain;
+      for (const wait of [2_000, 4_000, null]) {
+        try { answer = await send(); break; }
+        catch (error) {
+          lost = true;
+          if (wait === null) throw error;
+          setSlow(true);
+          await new Promise(resolve => setTimeout(resolve, wait));
+        }
+      }
+      if (!answer) return;
+      const { response, result } = answer;
       if (!response.ok) {
         const retryable = typeof result.error?.retryable === 'boolean' ? result.error.retryable : response.status >= 500;
-        const unresolved = uncertain || retryable;
+        const unresolved = lost || retryable;
         setUncertain(unresolved);
         if (!unresolved) attempt.current = null;
         setMessage(unresolved && !retryable
@@ -205,8 +223,8 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
       }
       setReceipt(guestReceipt(result.data)); holdPhotos([]); attempt.current = null; setUncertain(false);
     } catch {
-      setUncertain(true); setMessage('We could not confirm whether your request was saved. Retry the same request to check it safely.');
-    } finally { sending.current = false; setBusy(false); }
+      setUncertain(true); setMessage('Your signal is weak, so we couldn’t confirm your request. It may already be saved. Keep this page open, find better signal and tap “Check same request”. It won’t be sent twice.');
+    } finally { sending.current = false; setBusy(false); setSlow(false); }
   }
 
   return <main className="care-entry-shell guest-flow" aria-busy={busy}>
@@ -225,7 +243,8 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
       </fieldset>
       <fieldset data-step="1" hidden={step !== 1} disabled={busy || uncertain || checking}><legend className="sr-only">Service area</legend><label className="care-field">Suburb<input name="suburb" required minLength={2} maxLength={100} placeholder="Your service suburb" autoComplete="address-level2"/></label><label className="care-field">Postcode<input ref={postcodeInput} name="postcode" required pattern="[0-9]{4}" maxLength={4} inputMode="numeric" placeholder="4-digit postcode" autoComplete="postal-code" onChange={clearArea} aria-invalid={postcodeError} aria-describedby={postcodeError ? 'guest-postcode-error' : undefined}/></label>{postcodeError && <CoveragePostcodeError id="guest-postcode-error"/>}{coverage && step === 1 && <CoverageNotice outcome={coverage} contact={supportContact} busy={checking} onRetry={() => void gateArea()} onChangePostcode={() => postcodeInput.current?.focus()}/>}<MobileService service={service}/><div className="guest-trust-note"><AppIcon name="shield"/><p>We’ll confirm coverage before arranging your service.</p></div></fieldset>
       <fieldset data-step="2" hidden={step !== 2} disabled={busy || uncertain}><legend className="sr-only">Contact details</legend><section className="booking-summary" aria-label="Request summary"><p className="eyebrow">YOUR REQUEST AT A GLANCE</p><strong>{summary.vehicle}</strong><p>{service === "repair" ? "Repair" : "Cleaning"} · {summary.suburb} {summary.postcode} · {photos.length} photo{photos.length !== 1 ? "s" : ""}</p><p>{summary.description}</p><p hidden={priced}>{windowLabels[summary.preferred_window] ?? 'Preferred timing recorded'} · Australia/Adelaide</p><p className="care-help" hidden={priced}>This preference is not a confirmed appointment.</p>{areaStatus && <CoverageConfirmed postcode={areaStatus.postcode}/>}<button type="button" onClick={() => moveTo(0)}>Edit car and details</button></section>{step === 2 && <SavedTechnicianChoice service={service} postcode={areaStatus?.postcode ?? ""} value={savedTechnician} onChange={setSavedTechnician}/>}<label className="care-field">Name<input name="name" required minLength={2} maxLength={100} autoComplete="name" placeholder="Your name"/></label><label className="care-field">Email<input type="email" name="email" required maxLength={254} autoComplete="email" placeholder="you@example.com"/></label><label className="care-field">Phone<input type="tel" name="phone" required minLength={8} maxLength={24} autoComplete="tel" placeholder="Your contact number"/></label><label className="guest-consent"><input type="checkbox" name="consent" required/> I agree that Skycar may contact me about this service request.</label><div className="guest-trust-note"><AppIcon name="shield"/><p>Saved privately with your request. Submitting does not create an account. Our <a href="/terms" target="_blank">terms</a> and <a href="/privacy" target="_blank">privacy page</a> apply.</p></div></fieldset>
-      {message && <div className="care-entry-warning" role="alert"><p>{message}</p>{uncertain && <p>Your original details are kept for this retry.</p>}</div>}
+      {message && <div className="care-entry-warning" role="alert"><p>{message}</p>{uncertain && <p>Your details and photos are kept.</p>}</div>}
+      {slow && <p className="care-help" role="status">Your signal is slow, so we’re checking that your request arrived. Please keep this page open.</p>}
       <div className="guest-flow-actions">{step > 0 && <button className="guest-back" type="button" disabled={busy || uncertain} onClick={() => moveTo(step === 2 && known?.place ? 0 : step - 1)}>Back</button>}<button className="care-entry-button" type="submit" disabled={busy || preparing || checking}>{busy ? 'Submitting…' : checking ? 'Checking your area…' : uncertain ? 'Check same request' : step < 2 ? 'Continue' : priced ? 'See my times' : 'Send my request'}<AppIcon name="arrow"/></button></div>
       <details className="booking-explainer" hidden={priced}><summary>How does a request become a booking?</summary><p>First, your details and photos are reviewed. A quote needs to explain the proposed work, price and any inspection required. Expert availability and an appointment are then confirmed before work goes ahead.</p><p>You can review the proposed work before deciding to proceed. No payment is taken here.</p></details><p className="care-entry-boundary">{priced ? 'You see your technicians and times next. No payment is taken here.' : step === 2 ? 'Your request will be reviewed. Pricing, coverage and appointment availability need confirmation.' : 'No account needed. No payment taken here.'}</p>
     </form>}

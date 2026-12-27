@@ -47,9 +47,8 @@ try {
   await page.getByLabel('Phone',{exact:true}).fill('0400000000');
   await page.getByRole('checkbox').check();
   await page.getByRole('button',{name:'Send my request',exact:true}).click();
-  await page.getByRole('button',{name:'Check same request'}).waitFor();
-  await page.getByRole('button',{name:'Check same request'}).click();
   await page.getByRole('heading',{name:'Request received.',exact:true}).waitFor();
+  assert.equal(calls.length,2,'a lost answer is checked again without a tap');
   assert.deepEqual(calls[0],calls[1]);
   for(const width of [320,390,1440]) {
     await page.setViewportSize({width,height:900});await page.goto(`${origin}/care/request`);

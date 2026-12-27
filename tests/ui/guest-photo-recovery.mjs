@@ -54,7 +54,9 @@ try {
   await page.getByLabel('Name', { exact: true }).fill('Updated Tester');
   guestMode = 'lost';
   await page.getByRole('button', { name: 'Send my request', exact: true }).click();
+  await page.getByRole('status').filter({ hasText: 'checking that your request arrived' }).waitFor();
   await page.getByRole('button', { name: 'Check same request' }).waitFor();
+  assert.equal(guestCalls.length, 4, 'a lost answer is checked twice more before asking the customer');
   assert.equal(await page.getByLabel('Name', { exact: true }).isEnabled(), false);
   guestMode = 'rejected';
   await page.getByRole('button', { name: 'Check same request' }).click();
@@ -64,7 +66,7 @@ try {
   await page.getByRole('button', { name: 'Check same request' }).click();
   await page.getByRole('heading', { name: 'Request received.', exact: true }).waitFor();
   assert.notEqual(guestCalls[0].key, guestCalls[1].key, 'editing after a definite failure starts a new request');
-  assert.deepEqual(guestCalls.slice(1), [guestCalls[1], guestCalls[1], guestCalls[1]], 'uncertain retries retain key and payload');
+  assert.deepEqual(guestCalls.slice(1), Array(5).fill(guestCalls[1]), 'uncertain retries retain key and payload');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   console.log('PASS: guest entry, editable first rejection, lost-response retries and confirmed receipt on mobile');
 
