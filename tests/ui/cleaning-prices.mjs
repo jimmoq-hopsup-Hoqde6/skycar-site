@@ -64,6 +64,39 @@ try {
   await work.goto(`${origin}/technician/jobs`);
   await work.getByRole('heading', { name: 'Your cleaning prices' }).waitFor();
 
+  // "Car cleaning" isn't ticked: the page says the prices are hidden, and one tap adds it to the other jobs.
+  const unticked = await open();
+  let jobs = { services: ['repair', 'cleaning'], job_types: ['paint'] }, refuse = true;
+  const hiddenTitle = unticked.getByRole('heading', { name: 'Customers can’t see your prices yet' });
+  await unticked.route('**/api/v1/technician/cleaning-prices', route => route.fulfill({ headers, json: { data: { open: true, offers_cleaning: true, prices } } }));
+  await unticked.route('**/api/v1/technician/job-types', route => {
+    if (route.request().method() === 'PUT') {
+      if (refuse) { refuse = false; return route.fulfill({ status: 503, headers, json: { error: { message: 'Please retry.', retryable: true } } }); }
+      assert.equal(route.request().headers()['x-skycar-account'], tech);
+      jobs = { ...jobs, job_types: route.request().postDataJSON().job_types };
+    }
+    return route.fulfill({ headers, json: { data: jobs } });
+  });
+  await unticked.goto(`${origin}/technician/prices`);
+  await hiddenTitle.waitFor();
+  await look(unticked, 'technician-prices-hidden');
+  await unticked.getByRole('button', { name: 'Save my prices' }).click();
+  await unticked.getByText('until car cleaning is on').waitFor();
+  jobs = { ...jobs, job_types: ['paint', 'wheels'] }; // changed in another tab since: must be kept
+  await unticked.getByRole('button', { name: 'Turn on car cleaning' }).click();
+  await unticked.getByText('Please retry.').waitFor();
+  await unticked.getByRole('button', { name: 'Turn on car cleaning' }).click();
+  await unticked.getByText('Customers can see your saved prices').waitFor();
+  assert.deepEqual(jobs.job_types, ['paint', 'wheels', 'cleaning']);
+  assert.equal(await hiddenTitle.count(), 0);
+  // Never confirmed any jobs, and also does repairs: they choose them all in their filters.
+  jobs = { ...jobs, job_types: null };
+  await unticked.reload();
+  await hiddenTitle.waitFor();
+  assert.equal(await unticked.getByRole('link', { name: 'Choose the jobs I do' }).getAttribute('href'), '/technician/filters');
+  assert.equal(await unticked.getByRole('button', { name: 'Turn on car cleaning' }).count(), 0);
+  await unticked.close();
+
   // ---- Customer: prices before any contact details ----
   const page = await open();
   const coverage = coverageRoute(); await page.route(coverage.pattern, coverage.handler);

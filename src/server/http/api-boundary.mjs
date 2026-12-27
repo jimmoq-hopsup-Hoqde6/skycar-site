@@ -28,6 +28,8 @@ export const API_ROUTE_TEMPLATES = Object.freeze({
   technicianCalendar: '/api/v1/technician/calendar',
   technicianGoogleCalendar: '/api/v1/technician/google-calendar',
   technicianJobTypes: '/api/v1/technician/job-types',
+  technicianPhoto: '/api/v1/technician/photo',
+  operationsTechnicianPhotos: '/api/v1/operations/technician-photos',
   technicianTravel: '/api/v1/technician/travel',
   technicianJobs: '/api/v1/technician/jobs',
   technicianJob: '/api/v1/technician/jobs/[jobId]',

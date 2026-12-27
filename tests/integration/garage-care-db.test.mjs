@@ -37,6 +37,7 @@ import { verifyCarePayments } from "./care-payments.acceptance.mjs";
 import { verifyTechnicianReviews } from "./technician-reviews.acceptance.mjs";
 import { verifyJobDispatch } from "./job-dispatch.acceptance.mjs";
 import { verifyTechnicianDistance } from "./technician-distance.acceptance.mjs";
+import { verifyTechnicianPhotos } from "./technician-photos.acceptance.mjs";
 import { seedMembershipBackfill, verifyMemberships } from "./memberships.acceptance.mjs";
 import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
 import { verifyQuotingLessons } from "./quoting-lessons.acceptance.mjs";
@@ -55,6 +56,7 @@ import { verifyRequestPhotoChecks } from "./request-photo-checks.acceptance.mjs"
 import { verifySavedCars } from "./saved-cars.acceptance.mjs";
 import { verifyGarageCarPage } from "./garage-car-page.acceptance.mjs";
 import { verifySharedLimits } from "./photo-check-limits.acceptance.mjs";
+import { verifyAccountEmailLimits } from "./account-email-limits.acceptance.mjs";
 import { verifyTechnicianProfiles } from "./technician-profiles.acceptance.mjs";
 import { verifyCarePayouts } from "./care-payouts.acceptance.mjs";
 import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
@@ -225,7 +227,11 @@ before(() => {
     '20270123090000_care_cancel_together.sql',
     '20270124090000_care_technician_distance.sql',
     '20270125090000_care_messages_from_quote.sql',
+    '20270126090000_care_technician_job_filters.sql',
+    '20270127090000_care_technician_photos.sql',
     '20270128090000_care_waits.sql',
+    '20270129090000_care_contractor_applications.sql',
+    '20270130090000_account_email_limits.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -242,6 +248,9 @@ before(() => {
   for (const migration of migrations.filter(name => name > sunset && name < memberships)) file(`supabase/migrations/${migration}`);
   seedMembershipBackfill({ sql, quote });
   for (const migration of migrations.filter(name => name >= memberships)) file(`supabase/migrations/${migration}`);
+  // The other tests' technicians are let off the photo rule. verifyTechnicianPhotos turns it on for its own.
+  assert.match(sql("select column_default from information_schema.columns where table_name='care_experts' and column_name='photo_required'"), /true/, 'new technicians need a photo');
+  sql('alter table public.care_experts alter column photo_required set default false');
 });
 
 test('combined Garage and Care migrations preserve ownership, history, retries, races and atomic writes', async () => {
@@ -485,6 +494,7 @@ test('Only the booking customer can rate a confirmed repair, independently of pa
   verifyRequestPhotoChecks({ sql, quote });
   await verifySharedLimits({ sql, run, table: 'public.photo_check_uses', name: 'public.photo_check_take' });
   await verifySharedLimits({ sql, run, table: 'public.vehicle_lookup_uses', name: 'public.vehicle_lookup_take' });
+  await verifyAccountEmailLimits({ sql, run });
   verifySavedCars({ sql, quote, auth });
   verifyGarageCarPage({ sql, quote, auth });
 });
@@ -517,8 +527,12 @@ test('New requests go to every matching technician (20261224100000)', async () =
   await verifyJobDispatch({ sql, quote, result });
 });
 
-test('A job only goes to technicians who travel that far (20270124090000)', () => {
+test('A job only goes to technicians who travel that far, from their postcode or their location (20270124090000, 20270126090000)', () => {
   verifyTechnicianDistance({ sql, quote });
+});
+
+test('Technicians need a checked photo before new jobs, and customers see the ID card only once booked and paid (20270127090000)', () => {
+  verifyTechnicianPhotos({ sql, quote });
 });
 
 test('Preferred technicians ask to join, staff approve, and membership ends after six free months unless they agree to pay (20261225100000)', async () => {

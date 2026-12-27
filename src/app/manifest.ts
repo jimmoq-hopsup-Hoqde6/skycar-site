@@ -20,7 +20,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/icon/maskable', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
     shortcuts: [
-      { name: 'Book a service', short_name: 'Book', url: '/care/request' },
+      { name: 'Book a service', short_name: 'Book', url: '/care/start' },
       { name: 'My Garage', short_name: 'Garage', url: '/garage' },
     ],
   };

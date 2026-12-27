@@ -15,6 +15,7 @@ const errors: Record<string,[number,string]> = {
  QUOTE_EXPIRED:[409,'That quote has expired. Refresh to see current options.'],
  SLOT_UNAVAILABLE:[409,'This expert already has work in that time window. Choose another appointment.'],
  EXPERT_UNAVAILABLE:[409,'The expert’s service area, insurance or availability needs review.'],
+ PHOTO_REQUIRED:[409,'This technician has no approved profile photo yet, so they can’t be sent jobs.'],
  EXPERT_ACCOUNT_REQUIRED:[409,'This expert has no technician login yet. Link a technician account before booking with them.'],
  AVAILABILITY_REQUIRED:[409,'This expert has not published availability yet. Choose another quote or ask operations.'],
  AVAILABILITY_SLOT_UNAVAILABLE:[409,'That appointment is outside the expert’s published availability. Choose another time.'],

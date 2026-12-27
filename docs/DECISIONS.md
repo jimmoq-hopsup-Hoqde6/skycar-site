@@ -602,3 +602,37 @@ answers. The times are defaults Marcel can change.
 - Technicians get one reminder halfway. When the time has passed, staff are told, and then the customer.
 - The screen shows only what is true: real numbers, no made-up activity, and no promise of an email while email is off.
 - Staff still confirm each booking by hand. See `docs/WAITING.md`.
+
+## D-031 — Job filters, with a radius from where the technician is
+Date: 2026-12-26
+Status: Marcel's decision (a filter page "like a dating app", with a radius from the technician's exact location). The details
+are defaults Marcel can change. Builds on D-029.
+
+- Technicians have one Job filters page: a radius slider, their location or usual postcode, and the kinds of job they do.
+- Sharing a location is optional. It counts for 12 hours, then the usual postcode does, so nobody misses work with the app closed.
+- Only the latest location is kept, to about 100 metres, and then deleted. Customers and staff never see it, and the distance
+  customers see is always from the usual postcode.
+
+## D-032 — Technician photos and the Verified Skycar ID card
+Date: 2026-12-26
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **Every technician must have a proper photo of themselves, checked against their ID at sign-up.** Staff look at the ID and don't keep a copy.
+- **Customers don't see the photo while they compare quotes.** It appears once they have booked. Skycar reads that as confirmed and
+  paid, so nobody can book, look and cancel.
+- **After booking the customer can open a Verified Skycar ID card**, with photo, name, registration, ABN and insurance.
+- "Registration" is a Skycar number, because the ABN is already the business registration.
+- "Verified technician" shows only while the photo, ABN and insurance were checked by staff and the insurance is current.
+- See `docs/TECHNICIAN_PHOTOS.md`.
+
+## D-033 — Technicians without a business name
+Date: 2026-12-26
+Status: Marcel's decision ("Become a premium Skycar contractor"). The details are defaults Marcel can change. Off until
+`FEATURE_CONTRACTORS=true`, which waits for a lawyer.
+
+- **A sole trader with their own ABN can apply without a business name.** They are contractors, not employees. ABN, insurance and
+  staff approval stay the same, and staff also check that the ABN is in the person's own name.
+- Customers see a short name, such as "Sam E.", wherever a business name would be.
+- "Premium" is only the name of this way to apply. Customers never see it, and it has nothing to do with the paid preferred
+  technician membership: no fee, and no quotes shown first.
+- The page never promises work or income. How it works: [CONTRACTORS.md](CONTRACTORS.md).

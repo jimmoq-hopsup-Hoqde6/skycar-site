@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { SkycarHome } from '@/components/skycar-logo';
 
 const pages = [
-  ['/technician/jobs', 'My work'], ['/technician/availability', 'Availability'],
+  ['/technician/jobs', 'My work'], ['/technician/filters', 'Job filters'], ['/technician/availability', 'Availability'],
   ['/technician/payouts', 'Payouts'], ['/technician/membership', 'Membership'],
 ] as const;
 

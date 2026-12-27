@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { CAR_SIZES, CLEANING_PACKAGES, PRICE_LIMITS, TIME_CHOICES, durationText, readCleaningPrices } from '@/domain/care/cleaning.mjs';
+import { readJobTypes } from '@/domain/care/job-types.mjs';
 import { careJobPrice } from '@/domain/care/pricing.mjs';
 import { api, money } from '@/features/care/journey/types';
 import { TechnicianNav } from './nav';
@@ -10,6 +11,7 @@ import './inbox.css';
 import './cleaning-prices.css';
 
 type List = ReturnType<typeof readCleaningPrices>;
+type Jobs = ReturnType<typeof readJobTypes>;
 type Entry = { price: string; minutes: number };
 const cell = (pack: string, size: string) => `${pack}:${size}`;
 const cents = (text: string) => /^\d{1,5}([.]\d{1,2})?$/.test(text.trim()) ? Math.round(Number(text) * 100) : null;
@@ -23,10 +25,22 @@ function entriesFrom(list: List): Record<string, Entry> {
   })));
 }
 
+const JOBS = '/api/v1/technician/job-types';
+
+/** The jobs this technician ticked in their filters. Customers only see prices from technicians who ticked "Car cleaning". */
+async function tickedJobs(account: string, signal?: AbortSignal): Promise<Jobs> {
+  const result = await api(JOBS, { signal });
+  if (result.account !== account) throw new Error('Your technician account changed. Refresh before continuing.');
+  return readJobTypes(result.data);
+}
+
 export function TechnicianCleaningPrices() {
   const [list, setList] = useState<List | null>(null);
   const [account, setAccount] = useState('');
   const [entries, setEntries] = useState<Record<string, Entry>>({});
+  const [jobs, setJobs] = useState<Jobs | null>(null);
+  const [turningOn, setTurningOn] = useState(false);
+  const [jobsError, setJobsError] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -39,6 +53,8 @@ export function TechnicianCleaningPrices() {
       if (!result.account) throw new Error('Your technician account could not be verified.');
       const next = readCleaningPrices(result.data);
       setAccount(result.account); setList(next); setEntries(entriesFrom(next));
+      // Without this answer the prices still work; only the hint about hidden prices is missing.
+      if (next.open && next.offers_cleaning) tickedJobs(result.account, signal).then(setJobs, () => {});
     } catch (caught) { if (!signal?.aborted) setError(caught instanceof Error ? caught.message : 'Your prices could not be loaded.'); }
   }, []);
   useEffect(() => {
@@ -46,6 +62,22 @@ export function TechnicianCleaningPrices() {
     queueMicrotask(() => void load(controller.signal));
     return () => controller.abort();
   }, [load]);
+
+  const hidden = jobs !== null && !jobs.job_types?.includes('cleaning');
+  // Someone who also does repairs and never confirmed their jobs has to choose those too, so they go to the filters.
+  const mustChoose = jobs !== null && jobs.job_types === null && jobs.services.includes('repair');
+
+  async function turnOnCleaning() {
+    if (turningOn) return;
+    setTurningOn(true); setJobsError('');
+    try {
+      const now = await tickedJobs(account);
+      const result = await api(JOBS, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Skycar-Account': account }, body: JSON.stringify({ job_types: [...new Set([...now.job_types ?? [], 'cleaning'])] }) });
+      if (result.account !== account) throw new Error('Your technician account changed. Refresh before continuing.');
+      setJobs(readJobTypes(result.data)); setNotice(list?.prices.length ? 'Car cleaning is on. Customers can see your saved prices.' : 'Car cleaning is on. Save your prices to show them to customers.');
+    } catch (caught) { setJobsError(caught instanceof Error ? caught.message : 'Car cleaning could not be turned on.'); }
+    finally { setTurningOn(false); }
+  }
 
   const change = (key: string, patch: Partial<Entry>) => { setNotice(''); setEntries(current => ({ ...current, [key]: { ...current[key], ...patch } })); };
   const wrong = (key: string) => entries[key].price.trim() !== '' && !allowed(cents(entries[key].price));
@@ -69,7 +101,7 @@ export function TechnicianCleaningPrices() {
       if (result.account !== account) throw new Error('Your technician account changed. Refresh before continuing.');
       const next = readCleaningPrices(result.data);
       setList(next); setEntries(entriesFrom(next));
-      setNotice(next.prices.length ? 'Saved. Customers can now see and book these prices.' : 'Saved. You have no prices, so customers will ask you for a quote instead.');
+      setNotice(next.prices.length ? hidden ? 'Saved. Customers can’t see these prices until car cleaning is on.' : 'Saved. Customers can now see and book these prices.' : 'Saved. You have no prices, so customers will ask you for a quote instead.');
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Your prices could not be saved.'); }
     finally { setBusy(false); }
   }
@@ -82,6 +114,13 @@ export function TechnicianCleaningPrices() {
       : !list.offers_cleaning ? <div className="technician-panel"><p>Your account is set up for repairs only, and repairs are quoted job by job. Contact Skycar if you’d like to offer cleaning too.</p></div>
       : <>
         <p>Set your price for each service and car size. Leave a box empty if you don’t offer it.</p>
+        {hidden && <section className="technician-panel price-hidden" aria-labelledby="price-hidden-title">
+          <h2 id="price-hidden-title">Customers can’t see your prices yet</h2>
+          <p>“Car cleaning” isn’t ticked in the jobs you do, so your prices stay hidden and you aren’t sent cleaning jobs.</p>
+          {jobsError && <p role="alert">{jobsError}</p>}
+          {mustChoose ? <Link className="price-link" href="/technician/filters">Choose the jobs I do</Link>
+            : <button type="button" disabled={turningOn} onClick={() => void turnOnCleaning()}>{turningOn ? 'One moment…' : 'Turn on car cleaning'}</button>}
+        </section>}
         <div className="technician-panel price-rules"><h2>How it works</h2><ul>
           <li><strong>Customers book you straight away</strong> at these prices, at any free time in your <Link href="/technician/availability">availability</Link>. You don’t confirm each job, so keep your hours up to date.</li>
           <li>Type what you want to earn, before GST. Skycar adds its 15% fee and GST, and shows the customer one total.</li>

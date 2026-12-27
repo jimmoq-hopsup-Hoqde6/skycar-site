@@ -18,6 +18,7 @@ import {careJobPrice} from '@/domain/care/pricing.mjs';
 import {farAboveLimitCents} from '@/domain/quoting/job-estimate.mjs';
 import {readSavedEstimate} from '@/server/quoting/job-estimates.mjs';
 import {verifyCompletionEvidence} from '@/server/care/completion-evidence.mjs';
+import {technicianPhotoFile} from '@/server/technician/photo-files.mjs';
 import { PhotoError,reservePhotoSlot,releasePhotoSlot,recordedPhotoSet,savePhotoSet,healPhotoMarker } from './photo-service.mjs';
 
 type Photo = {bytes:Buffer;mimeType:string;hash:string};
@@ -113,6 +114,17 @@ async function aftercareDates(db:JourneyAccess['db'],id:string){
  const dates=error?null:readAftercare(data);
  return dates&&!warrantyOffered(process.env)?{...dates,warranty_until:null}:dates;
 }
+const BOOKED=['scheduled','in_progress','completed'];
+type TechnicianCard={user_id:string;photo:string|null;expert_id:string;business_name:string;name:string|null;contractor:boolean;abn:string|null;insurer:string|null;insured_until:string;insured:boolean;verified:boolean};
+async function bookedTechnicianCard(db:JourneyAccess['db'],id:string):Promise<TechnicianCard|null>{
+ const {data,error}=await db.rpc('care_booked_technician_card',{p_journey:id});return error?null:data;
+}
+/** The technician's photo for their ID card on this booking. */
+export async function bookedTechnicianPhoto(access:JourneyAccess){
+ const card=await bookedTechnicianCard(access.db,access.id);if(!card?.photo)throw new JourneyError('NOT_FOUND');
+ const file=await technicianPhotoFile(access.db,card.user_id,card.photo);if(!file)throw new JourneyError('UNAVAILABLE');
+ return file;
+}
 // When to expect the next step, and how many technicians have the job (D-030). An extra: without it the page shows no time.
 async function journeyWait(db:JourneyAccess['db'],id:string,kind:'quote'|'booking'){
  const [wait,asked]=await Promise.all([
@@ -157,6 +169,9 @@ export async function journeySnapshot(access:JourneyAccess) {
   const result=await access.db.rpc('care_technician_profiles',{p_experts:[...new Set(visibleQuotes.map(q=>q.expert_id))]});
   if(!result.error&&result.data&&typeof result.data==='object')profiles=result.data;
  }
+ // Who is coming (D-032). The database only answers for a confirmed and paid booking: never while quotes are compared.
+ const card=j&&BOOKED.includes(j.state)?await bookedTechnicianCard(access.db,access.id):null;
+ const idCard=card&&{id:card.expert_id,photo:card.photo,business_name:card.business_name,name:card.name,contractor:card.contractor,abn:card.abn,insurer:card.insurer,insured_until:card.insured_until,insured:card.insured,verified:card.verified,profile:(await access.db.rpc('care_technician_profiles',{p_experts:[card.expert_id]})).data?.[card.expert_id]};
  // Roughly how far away each technician is. An extra: left out if unknown, and their postcode is never sent.
  const place=(j?.customer_details||access.initialDetails).postcode;
  const distance=j?.state==='quotes_ready'&&place?await technicianDistances(access.db,visibleQuotes.map(q=>q.expert_id),[place]):null;
@@ -200,7 +215,7 @@ export async function journeySnapshot(access:JourneyAccess) {
   ...(weather!==undefined&&j?.starts_at?{weather:bookingForecast(weather,j.starts_at,j.ends_at)}:{}),
   events:results[2].data||[],photos:photos.map(v=>v.slot),arrival_photos:arrival.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),
   completion_review:{state:j?.completion_review_state||null,...(j?.completion_review_state==='issue_reported'?{issue_details:j.completion_issue_details}: {})},
-  ...(aftercare?{aftercare}:{}),...(finishBy?{finish_by:finishBy}:{}),...(cancelTogether?{cancel_together:cancelTogether}:{}),
+  ...(aftercare?{aftercare}:{}),...(finishBy?{finish_by:finishBy}:{}),...(idCard?{technician_card:idCard}:{}),...(cancelTogether?{cancel_together:cancelTogether}:{}),
   assessment:{mode:'expert_review'},payment:results[3].error?{status:'unavailable' as const}:paymentSummary(results[3].data),
   // An extra: without it the booking shows the full price, and the card is still charged the right amount.
   ...(!results[5].error&&results[5].data?{credit:results[5].data}:{}),...(access.admin?{staff_view:true}:{}),friend_codes:referralsOn(),gift_vouchers:featureEnabled('VOUCHERS'),...(invoices.length?{invoices}:{}),
