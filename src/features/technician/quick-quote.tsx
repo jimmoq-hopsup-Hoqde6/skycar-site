@@ -11,7 +11,7 @@ import {api,date,money,JourneyApiError} from '@/features/care/journey/types';
 export type QuickEstimate={status:'estimated'|'needs_review';source:'service'|'preview';low_cents:number|null;high_cents:number|null;lines:{label:string;low_cents:number|null;high_cents:number|null;note:string|null}[]};
 export type QuickRequest={id:string;estimate:QuickEstimate|null;scope:string;quote:{price_cents:number|null;expires_at:string}|null};
 /** `gone`: the job left this technician's list. `denied` means the account can't act any more, so the page has to clear what it shows. */
-export type QuickOutcome={notice:string;gone?:boolean}|{denied:JourneyApiError};
+export type QuickOutcome={notice:string;id:string;gone?:boolean;price_cents?:number}|{denied:JourneyApiError};
 
 const dollars=(cents:number)=>money(cents).replace(/\.00$/,'');
 const STEP=5000;
@@ -68,10 +68,11 @@ export function QuickQuote({request,vehicle,account,locked,onBusy,onDone}:{reque
       const result=await api(`/api/v1/technician/jobs/${id}`,{method:'POST',headers:{'Content-Type':'application/json','X-Skycar-Account':account,'Idempotency-Key':current.key},body:JSON.stringify(current.command)});
       if(result.account!==account)throw new JourneyApiError('Your technician account changed. Refresh before continuing.',403,false);
       readTechnicianCommandResult(result.data,id,current.command.action);
-      attempt.current=null;setUnsure(false);setMode('choose');await onDone({notice:current.notice,gone:current.command.action==='decline'});
+      attempt.current=null;setUnsure(false);setMode('choose');
+      await onDone({notice:current.notice,id,...(current.command.action==='decline'?{gone:true}:{price_cents:Number(current.command.payload.total_price_cents)})});
     }catch(caught){
       if(caught instanceof JourneyApiError&&[401,403].includes(caught.status)){attempt.current=null;await onDone({denied:caught});}
-      else if(caught instanceof JourneyApiError&&caught.status===404){attempt.current=null;await onDone({notice:`The ${vehicle} request is no longer open.`,gone:true});}
+      else if(caught instanceof JourneyApiError&&caught.status===404){attempt.current=null;await onDone({notice:`The ${vehicle} request is no longer open.`,id,gone:true});}
       else if(caught instanceof JourneyApiError&&!caught.retryable){attempt.current=null;setUnsure(false);setError(caught.message);}
       else setUnsure(true);
     }finally{sendingNow.current=false;setSending(false);onBusy(false);}

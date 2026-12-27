@@ -13,7 +13,7 @@ function loadStripe() {
     const tag = document.createElement('script');
     tag.src = 'https://js.stripe.com/v3/'; tag.async = true;
     tag.onload = () => resolve();
-    tag.onerror = () => { script = null; reject(new Error('Stripe could not load')); };
+    tag.onerror = () => { script = null; reject(new Error('The payment form didn’t open. Your signal may be weak. Nothing has been charged. Please try again.')); };
     document.head.appendChild(tag);
   });
   return script;
