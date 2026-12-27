@@ -86,7 +86,7 @@ try {
   await page.getByRole('heading', { level: 2, name: 'How can we reach you?' }).waitFor(); await page.getByText('STEP 2 OF 2').waitFor(); await page.getByText('Repair · Adelaide 5000 · 2 photos').waitFor(); await shot(page, '4d-contact');
   await page.getByRole('button', { name: 'Back', exact: true }).click(); await page.getByText('Your area: Adelaide 5000').waitFor();
   // The ring travels on the photo itself: look for its amber at the ring's left edge.
-  const sent = page.locator('.damage-photo-card img').first(); await sent.waitFor();
+  const sent = page.locator('.repair-pair img').first(); await sent.waitFor();
   const amber = await sent.evaluate(async image => {
     await image.decode(); const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
     const context = canvas.getContext('2d'); context.drawImage(image, 0, 0);
