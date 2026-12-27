@@ -6,15 +6,13 @@ import type { CareReceipt } from "@/domain/care/request";
 import { eventLabels, readReceipt, statusSummary } from "@/domain/care/presentation";
 import { readCareSubmission } from "@/domain/care/submission";
 import { clearPendingCareRetry, readPendingCareRetry, savePendingCareRetry } from "@/domain/care/retry-recovery";
+import { date } from "@/domain/care/when.mjs";
 import styles from "./status.module.css";
 import { SkycarHome } from "@/components/skycar-logo";
 
 const windows = { one_to_two_business_days: "1–2 business days", seven_to_fourteen_days: "7–14 days", flexible: "Flexible" };
 class RequestError extends Error {
   constructor(public status: number) { super("Request failed"); }
-}
-function date(value: string) {
-  return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 async function load(id: string, retryKey?: string, signal?: AbortSignal): Promise<CareReceipt> {
   const response = await fetch(`/api/v1/care/requests/${encodeURIComponent(id)}${retryKey ? "/retry" : ""}`, {
@@ -140,23 +138,23 @@ function RequestStatusView({ id }: { id: string }) {
   // Only known connected actions override the original request's responsibility.
   // Later-stage ownership belongs to the authoritative service journey.
   const nextOwner = summary?.connected === "quote_ready" ? "You"
-    : summary?.connected === "appointment_requested" ? "Skycar availability team"
-    : summary?.connected ? null : receipt?.responsible_role === "customer" ? "You" : "Skycar operations";
+    : summary?.connected === "appointment_requested" ? "Skycar"
+    : summary?.connected ? null : receipt?.responsible_role === "customer" ? "You" : "Skycar";
   return <main className={styles.shell}>
     <nav className={styles.nav} aria-label="Page"><SkycarHome/><Link href="/garage/jobs">My Jobs</Link><span>Care / Your request</span></nav>
-    <header><p className={styles.eyebrow}>YOUR CARE REQUEST</p><h1>Every update,<br />in one place.</h1><p className={styles.intro}>What is recorded, what happens next, and when to expect an update.</p></header>
-    <div className={styles.toolbar}><span aria-live="polite">{busy ? "Checking your request…" : checked ? `Last verified ${date(checked)}` : "Status not verified"}</span><button disabled={busy} onClick={() => update()}>Refresh status</button></div>
+    <header><p className={styles.eyebrow}>YOUR CARE REQUEST</p><h1>Every update,<br />in one place.</h1><p className={styles.intro}>Where your request is up to, and what happens next.</p></header>
+    <div className={styles.toolbar}><span aria-live="polite">{busy ? "Checking your request…" : checked ? `Checked ${date(checked)}` : ""}</span><button disabled={busy} onClick={() => update()}>Refresh status</button></div>
     {error && <div className={styles.warning} role="alert"><strong>{error}</strong>{receipt && <p>The details below were last verified at {checked && date(checked)} and may have changed.</p>}</div>}
     {uncertain && <div className={styles.warning} role="status"><p>Reopening has not been confirmed. {recoverable ? "This tab saved the attempt and will reuse it after a reload." : "Keep this page open so the same attempt can be reused."}</p>{!receipt && <button disabled={busy} onClick={() => update(true)}>Check reopening</button>}</div>}
     {receipt && summary && <>
       <section className={styles.summary} aria-labelledby="current-status"><p className={styles.eyebrow}>CURRENT STATUS</p><h2 id="current-status">{summary.title}</h2><p>{summary.detail}</p>
-        <dl className={styles.facts}><div><dt>{summary.connected ? "Journey updated" : "Next update"}</dt><dd>{summary.connected ? date(receipt.updated_at) : receipt.next_update_at ? date(receipt.next_update_at) : "No time committed"}</dd></div>{nextOwner && <div><dt>Next action owner</dt><dd>{nextOwner}</dd></div>}</dl>
-        <Link className={styles.journeyLink} href={`/care/journey/${encodeURIComponent(id)}`}>{summary.connected === "completed" ? "View completion record" : summary.connected === "quote_ready" ? "Review quotes" : "Open service journey"}</Link>
+        <dl className={styles.facts}><div><dt>{summary.connected ? "Last update" : "Next update"}</dt><dd>{summary.connected ? date(receipt.updated_at) : receipt.next_update_at ? date(receipt.next_update_at) : "No time set yet"}</dd></div>{nextOwner && <div><dt>Who’s next</dt><dd>{nextOwner}</dd></div>}</dl>
+        <Link className={styles.journeyLink} href={`/care/journey/${encodeURIComponent(id)}`}>{summary.connected === "completed" ? "See the finished job" : summary.connected === "quote_ready" ? "Review quotes" : "Open booking"}</Link>
         {receipt.customer_stage === "no_match" && !summary.connected && <button disabled={busy || (!!error && !uncertain)} onClick={() => update(true)}>{uncertain ? "Check reopening" : "Ask for another review"}</button>}
       </section>
       <div className={styles.columns}>
-        <section className={styles.panel} aria-labelledby="timeline"><h2 id="timeline">{summary.connected ? "Original request updates" : "Recorded updates"}</h2><ol className={styles.timeline}>{[...receipt.events].sort((a, b) => a.sequence - b.sequence).map(event => <li key={event.id}><strong>{eventLabels[event.type]}</strong><time dateTime={event.occurred_at}>{date(event.occurred_at)}</time></li>)}</ol>{receipt.events.length === 0 && <p>No updates were returned.</p>}</section>
-        <section className={styles.panel} aria-labelledby="details"><h2 id="details">Your request</h2><dl><dt>Service</dt><dd>{receipt.service === "repair" ? "Repair" : "Cleaning"}</dd><dt>Preferred timing</dt><dd>{windows[receipt.preferred_window]} — preference only</dd><dt>What you told us</dt><dd className={styles.description}>{receipt.description}</dd><dt>Request reference</dt><dd className={styles.reference}>{receipt.id}</dd></dl><p className={styles.note}>{summary.connected ? "Your booking page has the latest on your quotes, appointment, payment and completed work." : "This receipt does not confirm a booking, technician, quote or payment."} Times are shown in your device’s local timezone.</p></section>
+        <section className={styles.panel} aria-labelledby="timeline"><h2 id="timeline">{summary.connected ? "Original request updates" : "Updates"}</h2><ol className={styles.timeline}>{[...receipt.events].sort((a, b) => a.sequence - b.sequence).map(event => <li key={event.id}><strong>{eventLabels[event.type]}</strong><time dateTime={event.occurred_at}>{date(event.occurred_at)}</time></li>)}</ol>{receipt.events.length === 0 && <p>No updates were returned.</p>}</section>
+        <section className={styles.panel} aria-labelledby="details"><h2 id="details">Your request</h2><dl><dt>Service</dt><dd>{receipt.service === "repair" ? "Repair" : "Cleaning"}</dd><dt>Preferred timing</dt><dd>{windows[receipt.preferred_window]}</dd><dt>What you told us</dt><dd className={styles.description}>{receipt.description}</dd><dt>Request reference</dt><dd className={styles.reference}>{receipt.id}</dd></dl><p className={styles.note}>{summary.connected ? "Your booking page has the latest on your quotes, appointment, payment and completed work." : "Nothing is booked or paid yet."} Times are Adelaide time.</p></section>
       </div>
     </>}
     <p className={styles.note}><Link href="/auth/sign-out">Sign out on this device</Link></p>

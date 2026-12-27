@@ -6,8 +6,10 @@ From a technician's first quote, the customer and that technician can write to e
 - **Who:** the customer, the technician, and Skycar staff, who can only read (`/operations/care`). Each technician has their own
   conversation and never sees another's.
 - **Before the customer chooses:** a chat for each quote, on the quote's card, while that quote can be booked. This is where they
-  discuss the repair and agree on a day and time. The customer always books what is on the quote, so a new time or price goes on
-  the quote: the technician's quote form starts from their last one, and the customer's open page reloads when it changes.
+  discuss the repair. The customer pays the price on the quote, so a new price goes there: the technician changes it below the
+  chat, and the customer's open page reloads when it changes.
+- **Once the customer has chosen:** the chat starts open, with the panel to agree on a day and time right above it
+  ([QUICK_QUOTES.md](QUICK_QUOTES.md)). A time that is only written in the chat isn't booked.
 - **After:** the chosen technician's conversation carries on, and the others end. It stays open until the 7-day guarantee is over, and while a reported problem is open. It closes when
   the booking is cancelled or refunded. The customer can still read a closed chat.
 - **New messages** show on the booking, in My Jobs and in the technician's job list. An open chat checks every 8 seconds.

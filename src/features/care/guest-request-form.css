@@ -71,7 +71,7 @@ body .guest-steps li > span {
   place-items: center;
   border-radius: 50%;
   border: 1px solid #5b5c5d;
-  font-size: 11px;
+  font-size: 12px;
 }
 body .guest-steps li[aria-current="step"] {
   color: var(--text);
@@ -93,7 +93,7 @@ body .guest-step-heading {
   padding: 26px 0 20px;
 }
 body .guest-step-heading .eyebrow {
-  font-size: 10px;
+  font-size: 12px;
   margin: 0 0 8px;
 }
 body .guest-step-heading h2 {
@@ -165,7 +165,7 @@ body .guest-service-choice strong {
 }
 body .guest-service-choice > span:not(.guest-choice-check) {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 body .guest-choice-check {
   display: none;
@@ -247,7 +247,7 @@ body .guest-flow-actions button:disabled {
 }
 body .guest-form > .care-entry-boundary {
   text-align: center;
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 16px;
   padding-bottom: 16px;
 }
@@ -283,7 +283,7 @@ body .guest-reference {
   margin: 24px 0;
 }
 body .guest-reference span {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 body .guest-reference strong {
@@ -302,7 +302,7 @@ body .guest-receipt .care-entry-button {
     font-size: 40px;
   }
   body .guest-steps li {
-    font-size: 11px;
+    font-size: 12px;
     gap: 7px;
   }
   body .guest-steps li > span {
@@ -343,14 +343,14 @@ body .booking-vehicle-choice > div {
 }
 body .booking-vehicle-choice .eyebrow {
   margin: 0;
-  font-size: 9px;
+  font-size: 12px;
 }
 body .booking-vehicle-choice strong {
   font-size: 13px;
 }
 body .booking-vehicle-choice span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 body .booking-vehicle-choice svg {
   width: 18px;
@@ -377,7 +377,7 @@ body .damage-photo-heading h3 {
   margin: 0;
 }
 body .damage-photo-heading > span {
-  font-size: 10px;
+  font-size: 12px;
   white-space: nowrap;
   color: var(--accent);
 }
@@ -411,7 +411,7 @@ body .damage-photo-card > div {
   justify-content: space-between;
   min-height: 36px;
   padding: 0 9px;
-  font-size: 10px;
+  font-size: 12px;
 }
 body .damage-photo-card button {
   color: var(--text);
@@ -452,7 +452,7 @@ body .damage-upload:has(input:disabled) {
 }
 body .damage-photos .care-help {
   margin: 10px 0 0;
-  font-size: 10px;
+  font-size: 12px;
 }
 body .booking-summary {
   border: 1px solid #616263;
@@ -462,7 +462,7 @@ body .booking-summary {
   margin-bottom: 24px;
 }
 body .booking-summary .eyebrow {
-  font-size: 9px;
+  font-size: 12px;
   margin: 0 0 10px;
 }
 body .booking-summary strong {
@@ -535,7 +535,7 @@ body .guest-secondary-link {
   }
   body .damage-photo-card > div {
     padding: 0 6px;
-    font-size: 9px;
+    font-size: 12px;
   }
   body .damage-photo-heading h3 {
     max-width: 190px;

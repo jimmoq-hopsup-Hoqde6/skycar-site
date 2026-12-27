@@ -256,7 +256,7 @@ try {
     assert.equal(await page.getByRole('button', { name: /Continue —/ }).count(), 0, 'unavailable has no bypass');
     mode = 'available';
     await page.getByRole('button', { name: 'Try again' }).click();
-    await page.getByRole('alert').filter({ hasText: 'Nothing was saved.' }).waitFor();
+    await page.getByText('Still sending your request').waitFor();
     assert.equal(creates.length, 1);
     assert.equal(coverage.calls.length, 3);
     assert.equal(JSON.parse(creates[0]).postcode, '5000', 'the checked postcode is sent with the create request so the database can enforce the area');
@@ -276,7 +276,7 @@ try {
     await page.getByLabel('Describe the damage or cleaning work').fill('Synthetic scratch repair test.');
     await page.getByLabel('Where will the work happen? Postcode').fill('5000');
     await page.getByRole('button', { name: 'Submit for review' }).click();
-    await page.getByRole('alert').filter({ hasText: 'Nothing was saved.' }).waitFor();
+    await page.getByText('Still sending your request').waitFor();
     assert.equal(creates.length, 1);
     assert.deepEqual(coverage.calls, [{ service: 'repair', postcode: '5000' }]);
     await page.close();

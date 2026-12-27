@@ -6,5 +6,5 @@
 .start-tile:hover,.start-tile:focus-visible{border-color:var(--accent);transform:translateY(-2px)}
 .start-tile svg{width:28px;height:28px;color:var(--accent);margin-bottom:auto}
 .start-tile strong{font-size:18px;font-weight:600;margin-top:26px}
-.start-tile span{font-size:13px;color:var(--muted);line-height:1.45;margin-top:4px}
+.start-tile span{font-size:13px;min-height:2.9em;color:var(--muted);line-height:1.45;margin-top:4px}
 @media(prefers-reduced-motion:reduce){.start-tile{transition:none}.start-tile:hover,.start-tile:focus-visible{transform:none}}

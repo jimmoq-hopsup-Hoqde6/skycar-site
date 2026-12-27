@@ -49,10 +49,10 @@ try {
  assert.equal(await hasPhoto().count(),0);deny=false;await refresh(account);assert.equal(await hasPhoto().count(),0);
  // Ambiguous commands retain exactly one payload/key for retries, then disappear on account change.
  postFails=true;await page.getByRole('button',{name:'Save service details',exact:true}).click();
- await page.getByRole('button',{name:'Check same action'}).click();
+ await page.getByRole('button',{name:'Check again'}).click();
  await page.waitForFunction(()=>document.querySelector('[role="status"] button')?.disabled===false);
  assert.equal(posts.length,2);assert.deepEqual(posts[0],posts[1]);
- account='account-d';await refresh(account);assert.equal(await page.getByRole('button',{name:'Check same action'}).count(),0);
+ account='account-d';await refresh(account);assert.equal(await page.getByRole('button',{name:'Check again'}).count(),0);
  assert.equal(await page.getByLabel('Contact name').inputValue(),'account-d');
  // A denied save is an access boundary even without a focus/GET refresh.
  // Include a prior uncertain action so it cannot survive the denial as a retry.
@@ -62,14 +62,14 @@ try {
   await choose();await hasPhoto().waitFor();
   await page.getByLabel('Contact name').fill('Private unsaved name');
   postFails=true;await page.getByRole('button',{name:'Save service details',exact:true}).click();
-  await page.getByRole('button',{name:'Check same action'}).waitFor();
+  await page.getByRole('button',{name:'Check again'}).waitFor();
   postFails=false;if(denial==='changed-account')responseAccount='different-account';else postDenial=denial;
-  const before=posts.length;await page.getByRole('button',{name:'Check same action'}).click();
+  const before=posts.length;await page.getByRole('button',{name:'Check again'}).click();
   await page.getByRole('alert').filter({hasText:denial==='changed-account'?'Your account changed':'Save access denied'}).waitFor();
   assert.equal(await page.getByRole('heading',{name:`Synthetic vehicle ${account}`}).count(),0,`${denial}: redact the private request immediately`);
   assert.equal(await page.getByLabel('Contact name').count(),0,`${denial}: clear private form`);
   assert.equal(await hasPhoto().count(),0,`${denial}: clear selected photos`);
-  assert.equal(await page.getByRole('button',{name:'Check same action'}).count(),0,`${denial}: discard the old pending command`);
+  assert.equal(await page.getByRole('button',{name:'Check again'}).count(),0,`${denial}: discard the old pending command`);
   assert.equal(posts.length,before+1,`${denial}: do not automatically retry a denied write`);
   postDenial=0;responseAccount=null;await refresh(account);
   assert.equal(await page.getByLabel('Contact name').inputValue(),account,'re-entry reads authoritative details');

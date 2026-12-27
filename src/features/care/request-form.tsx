@@ -14,6 +14,8 @@ import { MobileService } from "./mobile-service";
 import { CoverageConfirmed, CoverageNotice, CoveragePostcodeError } from "./coverage-notice";
 import { SavedTechnicianChoice } from "./saved-technicians";
 import "./request-form.css";
+import { useKeepChecking, useSlow } from "./keep-checking";
+import { SignalNote } from "./signal-note";
 import { SkycarHome } from "@/components/skycar-logo";
 
 type AccessState = "ready" | "session" | "access" | "vehicle" | "conflict" | "error";
@@ -51,7 +53,7 @@ async function submitCare(body: string, key: string) {
     response = await fetch("/api/v1/care/requests", {
       method: "POST", cache: "no-store", credentials: "same-origin",
       headers: { "Content-Type": "application/json", "Idempotency-Key": key }, body,
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(30000),
     });
   } catch {
     throw new SubmitError("NETWORK_ERROR", "We could not confirm whether your request reached Skycar.", 0, true);
@@ -299,34 +301,37 @@ export function CareRequestForm({ supportContact = null }: { supportContact?: Su
     }
   }
 
+  useKeepChecking(uncertain, startSubmit);
+  const slow = useSlow(saving);
   const disabled = saving || uncertain || checking;
   return <main className="care-entry-shell" aria-busy={loading || saving}>
     <nav className="care-entry-nav" aria-label="Main navigation"><SkycarHome/><div><Link href="/garage">Garage</Link><Link href="/garage/jobs">My Jobs</Link><span aria-current="page">Request care</span></div></nav>
-    <header className="care-entry-header"><p className="eyebrow">REPAIR &amp; CLEANING</p><h1>What does your car<br /><span>need today?</span></h1><p>Start with the outcome you need. Skycar records your request for review—this is not an instant quote or confirmed booking.</p></header>
+    <header className="care-entry-header"><p className="eyebrow">REPAIR &amp; CLEANING</p><h1>What does your car need?</h1><p>Tell us about the job. Technicians near you send their prices, and you choose.</p></header>
 
     {loading && <section className="care-entry-state" role="status"><div className="care-entry-icon" aria-hidden="true">…</div><h2>Loading your Garage</h2><p>Checking the active vehicles connected to your account.</p></section>}
     {!loading && access === "session" && <section className="care-entry-state" role="alert"><div className="care-entry-icon" aria-hidden="true">↗</div><h2>Sign in to request care</h2><p>Your vehicles and requests are private. Sign in to Skycar, then try again.</p><Link className="care-entry-button" href="/auth/sign-in?next=%2Fcare%2Frequest%2Fgarage">Sign in</Link></section>}
     {!loading && access === "access" && <section className="care-entry-state" role="alert"><div className="care-entry-icon" aria-hidden="true">!</div><h2>Your Garage is unavailable</h2><p>Check the signed-in account before choosing a vehicle.</p><button type="button" onClick={() => void loadVehicles()}>Try again</button></section>}
     {!loading && access === "vehicle" && <section className="care-entry-state" role="alert"><div className="care-entry-icon" aria-hidden="true">↻</div><h2>Choose an active vehicle again</h2><p>The selected vehicle is no longer available for a new request. Nothing was submitted.</p><button type="button" onClick={() => void loadVehicles()}>Reload active vehicles</button></section>}
-    {!loading && access === "conflict" && <section className="care-entry-state" role="alert"><div className="care-entry-icon" aria-hidden="true">!</div><h2>Check My Jobs before trying again</h2><p>The request key conflicts with an earlier command. Skycar will not silently submit a new request.</p><Link className="care-entry-button" href="/garage/jobs">Open My Jobs</Link></section>}
+    {!loading && access === "conflict" && <section className="care-entry-state" role="alert"><div className="care-entry-icon" aria-hidden="true">!</div><h2>Check My Jobs before trying again</h2><p>You may have already sent this request, so we haven’t sent it again.</p><Link className="care-entry-button" href="/garage/jobs">Open My Jobs</Link></section>}
     {!loading && access === "error" && <section className="care-entry-state" role="alert"><div className="care-entry-icon" aria-hidden="true">…</div><h2>We couldn’t load your vehicles</h2><p>Check your connection and try again. Nothing has been submitted.</p><button type="button" onClick={() => void loadVehicles()}>Try again</button></section>}
-    {!loading && access === "ready" && !vehicles.length && <section className="care-entry-state"><div className="care-entry-icon" aria-hidden="true">+</div><h2>Add a vehicle first</h2><p>Care uses the same vehicle record as your Garage. Add your car once, then return here.</p><Link className="care-entry-button" href="/garage">Add a vehicle in Garage</Link></section>}
+    {!loading && access === "ready" && !vehicles.length && <section className="care-entry-state"><div className="care-entry-icon" aria-hidden="true">+</div><h2>Add a vehicle first</h2><p>Add your car to your Garage once, then come back here.</p><Link className="care-entry-button" href="/garage">Add a vehicle in Garage</Link></section>}
 
     {!loading && access === "ready" && !!vehicles.length && <form className="care-entry-form" onSubmit={submit}>
-      <fieldset disabled={disabled}><legend>1. Choose the service</legend><div className="service-options">
-        <label><input type="radio" name="service" value="repair" checked={service === "repair"} onChange={() => changeService("repair")} /><span><strong>Fix scratches or dents</strong><small>Cosmetic repair request for review</small></span></label>
-        <label><input type="radio" name="service" value="cleaning" checked={service === "cleaning"} onChange={() => changeService("cleaning")} /><span><strong>Detail or clean my car</strong><small>Interior, exterior or full detailing need</small></span></label>
+      <fieldset disabled={disabled}><legend>1. Choose a service</legend><div className="service-options">
+        <label><input type="radio" name="service" value="repair" checked={service === "repair"} onChange={() => changeService("repair")} /><span><strong>Fix scratches or dents</strong><small>Bumpers, doors, guards and more</small></span></label>
+        <label><input type="radio" name="service" value="cleaning" checked={service === "cleaning"} onChange={() => changeService("cleaning")} /><span><strong>Detail or clean my car</strong><small>Inside, outside or both</small></span></label>
       </div></fieldset>
-      <fieldset disabled={disabled}><legend>2. Select your vehicle</legend><label className="care-field" htmlFor="care-vehicle">Active Garage vehicle<select id="care-vehicle" required value={vehicleId} onChange={event => selectVehicle(event.target.value)}>{vehicles.map(vehicle => <option value={vehicle.id} key={vehicle.id}>{vehicleName(vehicle)}</option>)}</select></label><p className="care-help">Archived vehicles are history-only and cannot receive a new request.</p></fieldset>
+      <fieldset disabled={disabled}><legend>2. Choose your car</legend><label className="care-field" htmlFor="care-vehicle">Active Garage vehicle<select id="care-vehicle" required value={vehicleId} onChange={event => selectVehicle(event.target.value)}>{vehicles.map(vehicle => <option value={vehicle.id} key={vehicle.id}>{vehicleName(vehicle)}</option>)}</select></label><p className="care-help">Archived cars aren’t shown.</p></fieldset>
       <fieldset disabled={disabled}><legend>3. Tell us what you need</legend><label className="care-field" htmlFor="care-description">Describe the damage or cleaning work<textarea id="care-description" required minLength={10} maxLength={2000} rows={6} value={description} onChange={event => setDescription(event.target.value)} placeholder={service === "repair" ? "Example: Scratch on the left rear door and a small dent near the handle." : "Example: Full interior detail with attention to the rear seats."} /></label><span className="care-count">{[...description].length} / 2000</span></fieldset>
-      <fieldset disabled={disabled}><legend>4. Preferred timing</legend><label className="care-field" htmlFor="care-window">When would you prefer the work?<select id="care-window" value={preferredWindow} onChange={event => setPreferredWindow(event.target.value as CareInput["preferred_window"])}><option value="one_to_two_business_days">Within 1–2 business days</option><option value="seven_to_fourteen_days">Within 7–14 days</option><option value="flexible">I’m flexible</option></select></label><p className="care-help">This is a preference only, reviewed in Australia/Adelaide. It does not reserve a technician or a time.</p></fieldset>
-      <fieldset disabled={disabled}><legend>5. Check your service area</legend><div className="care-field coverage-field"><label htmlFor="care-postcode">Where will the work happen? Postcode</label><input id="care-postcode" name="postcode" inputMode="numeric" autoComplete="postal-code" maxLength={4} placeholder="4-digit postcode" value={postcode} onChange={event => changePostcode(event.target.value)} aria-invalid={postcodeError} aria-describedby={postcodeError ? "care-postcode-error" : "care-postcode-help"} /></div>{postcodeError ? <CoveragePostcodeError id="care-postcode-error" /> : <p className="care-help" id="care-postcode-help">Used only to check that Skycar services your area. It is not saved with this request.</p>}<MobileService service={service} /></fieldset>
-      <fieldset disabled={disabled}><SavedTechnicianChoice service={service} postcode={normalisePostcode(postcode)} value={savedTechnician} onChange={setSavedTechnician} /></fieldset>
+      <fieldset disabled={disabled}><legend>4. Preferred timing</legend><label className="care-field" htmlFor="care-window">When would you prefer the work?<select id="care-window" value={preferredWindow} onChange={event => setPreferredWindow(event.target.value as CareInput["preferred_window"])}><option value="one_to_two_business_days">Within 1–2 business days</option><option value="seven_to_fourteen_days">Within 7–14 days</option><option value="flexible">I’m flexible</option></select></label><p className="care-help">This helps technicians offer a time that suits you. It doesn’t book one yet.</p></fieldset>
+      <fieldset disabled={disabled}><legend>5. Where will we come?</legend><div className="care-field coverage-field"><label htmlFor="care-postcode">Where will the work happen? Postcode</label><input id="care-postcode" name="postcode" inputMode="numeric" autoComplete="postal-code" maxLength={4} placeholder="4-digit postcode" value={postcode} onChange={event => changePostcode(event.target.value)} aria-invalid={postcodeError} aria-describedby={postcodeError ? "care-postcode-error" : "care-postcode-help"} /></div>{postcodeError ? <CoveragePostcodeError id="care-postcode-error" /> : <p className="care-help" id="care-postcode-help">We use it to check that we cover your area.</p>}<MobileService service={service} /></fieldset>
+      <fieldset className="care-saved-technician" disabled={disabled}><SavedTechnicianChoice service={service} postcode={normalisePostcode(postcode)} value={savedTechnician} onChange={setSavedTechnician} /></fieldset>
       {areaStatus === "in_area" && <CoverageConfirmed postcode={normalisePostcode(postcode)} />}
       {coverage && <CoverageNotice outcome={coverage} contact={supportContact} busy={checking} onRetry={() => void startSubmit()} onChangePostcode={() => document.getElementById("care-postcode")?.focus()} />}
-      {error && <div className="care-entry-warning" role="alert"><strong>{uncertain ? "Submission not confirmed" : "Request not submitted"}</strong><p>{error.message}</p>{uncertain && <p>Use “Check same request” to safely repeat the exact attempt. Do not change the details yet.</p>}{error.status === 404 && <button type="button" onClick={() => void loadVehicles()}>Reload active vehicles</button>}</div>}
-      <div className="care-entry-actions"><button className="care-entry-button" type="submit" disabled={saving || checking}>{checking ? "Checking your area…" : saving ? "Submitting…" : uncertain ? "Check same request" : "Submit for review"}</button><Link href="/garage">Back to Garage</Link></div>
-      <p className="care-entry-boundary">Submission records a request and next-update deadline. It does not confirm coverage, a price, technician, appointment or payment.<br /><Link href="/auth/sign-out">Sign out on this device</Link></p>
+      {uncertain ? <SignalNote title="Still sending your request">We haven’t had an answer yet. Keep this page open and we’ll keep trying by ourselves. Nothing is sent twice.</SignalNote> : slow && <SignalNote title="Still sending your request">Your connection is slow. Please keep this page open. We’ll open your booking as soon as it’s in.</SignalNote>}
+      {error && !uncertain && <div className="care-entry-warning" role="alert"><strong>Request not submitted</strong><p>{error.message}</p>{error.status === 404 && <button type="button" onClick={() => void loadVehicles()}>Reload active vehicles</button>}</div>}
+      <div className="care-entry-actions"><button className="care-entry-button" type="submit" disabled={saving || checking}>{checking ? "Checking your area…" : saving ? "Sending…" : uncertain ? "Try now" : "Submit for review"}</button><Link href="/garage">Back to Garage</Link></div>
+      <p className="care-entry-boundary">This sends your request. Nothing is booked or paid until you choose a quote.<br /><Link href="/auth/sign-out">Sign out on this device</Link></p>
     </form>}
   </main>;
 }

@@ -162,7 +162,7 @@ export async function journeySnapshot(access:JourneyAccess) {
  const aftercare=j?.state==='completed'&&!access.privilegedReviewer?await aftercareDates(access.db,access.id):null;
  const finishBy=j?.completion_review_state==='awaiting_review'&&paymentSummary(results[3].data).status==='held'?await finishDeadline(access.db,access.id):null;
  const cancelTogether=await readCancelTogether(access.db,access.id,j?.state,paymentSummary(results[3].data).status==='held');
- const visibleQuotes=quotes.filter(q=>q.status==='selected'||(q.status==='issued'&&Date.parse(q.expires_at)>now&&Date.parse(q.starts_at)>now));
+ const visibleQuotes=quotes.filter(q=>q.status==='selected'||(q.status==='issued'&&Date.parse(q.expires_at)>now&&(!q.starts_at||Date.parse(q.starts_at)>now)));
  // #202: reviews, jobs done and next free day help compare quotes. They are extras: never block the quotes without them.
  let profiles:Record<string,unknown>={};
  if(j?.state==='quotes_ready'&&visibleQuotes.length){
@@ -210,7 +210,7 @@ export async function journeySnapshot(access:JourneyAccess) {
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details,revision:j?.revision||0,
   ...(technicianReview?{technician_review:technicianReview}:{}),...(askedFirst?{asked_first:askedFirst}:{}),...(wait?{wait}:{}),
   ...(cleaning?{cleaning:{choice:cleaning.choice,booked:cleaning.booked,held_until:cleaning.held_until}}:{}),
-  quotes:visibleQuotes.map(q=>({...q,...(cleaning?.listed.includes(q.id)?{from_price_list:true}:{}),...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),...nearby(q.expert_id),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(farAbove(q)?{far_above_estimate:true}:{}),...(weather===undefined?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
+  quotes:visibleQuotes.map(q=>({...q,...(cleaning?.listed.includes(q.id)?{from_price_list:true}:{}),...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),...nearby(q.expert_id),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(farAbove(q)?{far_above_estimate:true}:{}),...(weather===undefined||!q.starts_at?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
   ...(weather!==undefined&&j?.starts_at?{weather:bookingForecast(weather,j.starts_at,j.ends_at)}:{}),
   events:results[2].data||[],photos:photos.map(v=>v.slot),arrival_photos:arrival.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),

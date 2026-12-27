@@ -147,7 +147,7 @@ try {
 
   // Switched off, a technician has no button.
   enabled = false; items = [];
-  await page.goto(job); await page.getByRole('heading', { name: 'Completion evidence' }).waitFor(); await page.waitForTimeout(500);
+  await page.goto(job); await page.getByRole('heading', { name: 'After photos' }).waitFor(); await page.waitForTimeout(500);
   assert.equal(await extra.count(), 0);
 
   // The same promises are one tap away when choosing a quote.

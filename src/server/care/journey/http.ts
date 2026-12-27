@@ -13,8 +13,9 @@ const errors: Record<string,[number,string]> = {
  INVALID_RATING:[400,'Choose 1 to 5 stars and keep your comment to 500 characters.'],
  IDEMPOTENCY_CONFLICT:[409,'This command key was used with different details.'],
  QUOTE_EXPIRED:[409,'That quote has expired. Refresh to see current options.'],
- SLOT_UNAVAILABLE:[409,'This expert already has work in that time window. Choose another appointment.'],
+ SLOT_UNAVAILABLE:[409,'The technician already has work at that time. Choose another time.'],
  EXPERT_UNAVAILABLE:[409,'The expert’s service area, insurance or availability needs review.'],
+ TIME_PASSED:[409,'Choose a later time, within the next 90 days.'],
  PHOTO_REQUIRED:[409,'This technician has no approved profile photo yet, so they can’t be sent jobs.'],
  EXPERT_ACCOUNT_REQUIRED:[409,'This expert has no technician login yet. Link a technician account before booking with them.'],
  AVAILABILITY_REQUIRED:[409,'This expert has not published availability yet. Choose another quote or ask operations.'],
@@ -44,7 +45,7 @@ const errors: Record<string,[number,string]> = {
  // docs/MESSAGES.md
  PERSONAL_DETAILS:[422,PERSONAL_DETAILS_MESSAGE],
  MESSAGE_LIMIT:[409,'You’ve sent a lot of messages. Wait a few minutes, then try again.'],
- UNAVAILABLE:[503,'We could not confirm the result. Retry the same action safely.'],
+ UNAVAILABLE:[503,'We’re not sure that went through. Please try again.'],
 };
 // Same as submit (src/server/care/http.ts): an unavailable coverage list is a fail-closed answer, not an
 // uncertain write, so the client must not keep the key for a blind retry.

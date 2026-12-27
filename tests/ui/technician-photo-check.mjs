@@ -56,12 +56,13 @@ try {
   await page.getByText('Scratch, 5 to 15 cm, surface only. 4 similar past repairs: $380').waitFor();
   assert.match(await page.locator('.technician-photos li').nth(1).innerText(), /^Possible .*dent, 5 to 15 cm, surface only$/);
   await page.getByText('check each photo yourself').waitFor();
-  assert.equal(await page.getByLabel('Your price before GST (AUD)').inputValue(), '', 'the photo check never fills in a price');
-  if (process.env.EVIDENCE) { await page.setViewportSize({ width: 390, height: 844 }); await page.locator('.technician-panel', { hasText: 'Private request photos' }).screenshot({ path: process.env.EVIDENCE }); }
+  await page.getByRole('button', { name: 'Set your price' }).click();
+  assert.equal(await page.getByLabel('Your price before GST, in dollars').inputValue(), '', 'the photo check never fills in a price');
+  if (process.env.EVIDENCE) { await page.setViewportSize({ width: 390, height: 844 }); await page.locator('.technician-panel', { hasText: 'Customer’s photos' }).screenshot({ path: process.env.EVIDENCE }); }
 
   checks = [];
   await page.reload();
-  await page.getByRole('heading', { name: 'Private request photos' }).waitFor();
+  await page.getByRole('heading', { name: 'Customer’s photos' }).waitFor();
   assert.equal(await page.locator('.ringed').count(), 0); assert.equal(await page.getByText('AI ringed').count(), 0);
   assert.deepEqual(errors, []);
   console.log('PASS: technicians see each ring on the right photo and in the right place, and nothing extra when there are none');

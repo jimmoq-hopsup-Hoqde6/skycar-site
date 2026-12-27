@@ -63,6 +63,7 @@ import { verifyCareRefunds } from "./care-refunds.acceptance.mjs";
 import { verifyCareRefundHardening } from "./care-refund-hardening.acceptance.mjs";
 import { verifySavedTechnicians } from "./saved-technicians.acceptance.mjs";
 import { verifyCareWaits } from "./care-waits.acceptance.mjs";
+import { verifyPriceFirst } from "./price-first.acceptance.mjs";
 import { verifyInvoices } from "./invoices.acceptance.mjs";
 import { verifyTechnicianApplications } from "./technician-applications.acceptance.mjs";
 import { verifyCleaningPrices } from "./cleaning-prices.acceptance.mjs";
@@ -232,6 +233,7 @@ before(() => {
     '20270128090000_care_waits.sql',
     '20270129090000_care_contractor_applications.sql',
     '20270130090000_account_email_limits.sql',
+    '20270131090000_care_price_first.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -602,4 +604,8 @@ test('A paid job ends early with a full refund only when both sides agree (20270
 
 test('A waiting customer gets a time, technicians a reminder, and a late answer reaches staff (20270128090000, D-030)', () => {
   verifyCareWaits({ sql, quote });
+});
+
+test('A technician sends a price, and the two agree on one time that nobody else has (20270131090000, D-034)', async () => {
+  await verifyPriceFirst({ sql, quote, result });
 });

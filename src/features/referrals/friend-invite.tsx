@@ -18,7 +18,7 @@ export function FriendInvite({ code }: { code: string }) {
       <p className="invite-code-label">Your friend’s code</p>
       <p className="invite-code">{showCode(code)}</p>
       <p>We’ll fill it in when you pay. If you pay on another device, type it in there.</p>
-      <Link className="invite-primary" href="/care/start">Get started</Link>
+      <Link className="invite-primary" href="/care/start">Book a service</Link>
     </section>
     <p className="invite-small">For new customers, on a first job of {wholeDollars(REFERRAL_OFFER.friend_min_total_cents)} or more. One discount per person. It can’t be swapped for cash.</p>
   </main>;

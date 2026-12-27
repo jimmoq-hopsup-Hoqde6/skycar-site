@@ -1,13 +1,13 @@
 /* Investor demo steps. Shares the quote screen's colours and buttons. */
 .quote-screen .demo-journey .cam-title h1:focus{outline:none}
-.quote-screen .cam-title .demo-badge{display:inline-block;margin:0 0 8px;padding:3px 9px;border-radius:999px;background:#f3c96b;color:#2b2105;font:700 11px/1.5 system-ui}
+.quote-screen .cam-title .demo-badge{display:inline-block;margin:0 0 8px;padding:3px 9px;border-radius:999px;background:#f3c96b;color:#2b2105;font:700 12px/1.5 system-ui}
 .quote-screen .demo-body{display:grid;gap:12px;padding:16px 19px 20px}
 .quote-screen .demo-line,.quote-screen .demo-total{display:flex;justify-content:space-between;gap:8px;margin:0;font-size:15px}
 .quote-screen .demo-total{margin-top:10px;padding-top:12px;border-top:1px solid light-dark(#e4e5e6,#393a3b);align-items:center}
 .quote-screen .demo-total strong{font-size:22px;font-variant-numeric:tabular-nums}
 .quote-screen .demo-journey article.demo-card,.quote-screen .demo-card{position:relative;width:auto;overflow:visible;box-shadow:none;border:1px solid light-dark(#dadbdc,#48494a);border-radius:14px;padding:14px 15px;background:light-dark(#fafcfd,#1c1d1e)}
 .quote-screen .demo-card .primary{width:100%;margin-top:12px}
-.quote-screen .demo-sample{display:inline-block;margin-bottom:7px;padding:2px 8px;border-radius:999px;background:light-dark(#eaebec,#393a3b);color:inherit;font:700 11px/1.5 system-ui}
+.quote-screen .demo-sample{display:inline-block;margin-bottom:7px;padding:2px 8px;border-radius:999px;background:light-dark(#eaebec,#393a3b);color:inherit;font:700 12px/1.5 system-ui}
 .quote-screen .demo-offer-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .quote-screen .demo-offer-top strong{font-size:20px;font-variant-numeric:tabular-nums}
 .quote-screen .demo-card small,.quote-screen .demo-options small{display:block;font-size:12px;font-weight:400;color:light-dark(#636465,#c7c8c9)}
@@ -29,7 +29,7 @@
 /* Vehicle type and sample photo */
 .quote-screen .vehicle-types{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0;padding:10px 12px;border:0;background:#131415}
 .quote-screen .vehicle-types button{display:grid;justify-items:center;grid-template-columns:minmax(0,1fr);gap:3px;padding:4px 4px 6px;border:2px solid transparent;border-radius:10px;background:#252627;color:#eeeff0;font:550 12px system-ui;cursor:pointer}
-@media (max-width:430px){.quote-screen .vehicle-types{padding-inline:8px;gap:4px}.quote-screen .vehicle-types button{padding-inline:2px;font-size:11px}}
+@media (max-width:430px){.quote-screen .vehicle-types{padding-inline:8px;gap:4px}.quote-screen .vehicle-types button{padding-inline:2px;font-size:12px}}
 .quote-screen .vehicle-types img{display:block;width:100%;height:auto;border-radius:6px}
 .quote-screen .vehicle-types button[aria-pressed="true"]{border-color:#f2f4f5;background:#3c3d3e}
 .quote-screen .sample-start{width:100%;margin:0 0 12px}

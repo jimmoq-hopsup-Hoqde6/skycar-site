@@ -7,6 +7,7 @@ import { recordExtraWorkPaid, syncExtraWorkRefunds } from '@/server/care/extra-w
 import { createCareCheckoutSession, retrieveCheckoutSession, expireCheckoutSession, createFullRefund, retrieveRefund, listRefunds } from '@/server/payments/stripe';
 import { runRefund, runRefundCheck, readRefunds, isDefinitiveStripeFailure } from '@/server/care/refund-flow.mjs';
 import { paidCareCheckout } from '@/server/payments/stripe-core.mjs';
+import { closeCheckout } from '@/server/payments/close-checkout.mjs';
 import { paymentAllowsWorkStart } from '@/domain/care/payment-rules.mjs';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
 
@@ -26,7 +27,10 @@ export async function careCheckout(access: JourneyAccess, appOrigin: string) {
   const payment = (started.data as Started[] | null)?.[0];
   if (!payment) throw new JourneyError('UNAVAILABLE');
   if (payment.status === 'held') return { status: 'held' as const };
-  if (payment.previous_checkout_session_id) await expireCheckoutSession(payment.previous_checkout_session_id);
+  if (payment.previous_checkout_session_id) {
+    const earlier = await settleEarlierCheckout(access.db, payment.previous_checkout_session_id);
+    if (earlier) return { status: earlier };
+  }
   if (payment.amount_cents === 0) {
     // A gift voucher covers the whole price: there is nothing to charge.
     const held = await access.db.rpc('care_payment_hold_without_card', { p_payment: payment.payment_id });
@@ -47,6 +51,15 @@ export async function careCheckout(access: JourneyAccess, appOrigin: string) {
   const attached = await access.db.rpc('care_payment_attach_session', { p_payment: payment.payment_id, p_session: session.id });
   if (attached.error) { await expireCheckoutSession(session.id); rpcError(attached.error); }
   return { status: 'awaiting_payment' as const, client_secret: session.client_secret, amount_cents: payment.amount_cents };
+}
+
+/** Before a new checkout opens: null when the earlier one is closed. If it was paid after all, its payment is recorded instead. */
+export async function settleEarlierCheckout(db: Db, sessionId: string) {
+  let paid;
+  try { paid = await closeCheckout(sessionId, { expire: expireCheckoutSession, retrieve: retrieveCheckoutSession }); }
+  catch { throw new JourneyError('UNAVAILABLE'); }
+  if (!paid) return null;
+  return await recordPaidCheckout(db, paid) === 'held' ? 'held' as const : 'needs_review' as const;
 }
 
 // Records a paid session. Shared by the webhook and the customer's return to Skycar.

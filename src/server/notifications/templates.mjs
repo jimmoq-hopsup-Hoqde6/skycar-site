@@ -49,13 +49,13 @@ const copy = {
   booking_late: () => ({
     subject: 'We’re still confirming your Skycar booking',
     heading: 'Your booking is taking longer than it should',
-    lines: ['Your booking isn’t confirmed yet, and we’re sorry about the wait. Skycar staff have been told again.', 'You don’t need to do anything. We’ll email you when it’s confirmed, and you pay after that.'],
+    lines: ['Your booking isn’t confirmed yet, and we’re sorry about the wait. Skycar staff have been told.', 'You don’t need to do anything. We’ll email you when it’s confirmed, and you pay after that.'],
     action: 'View your booking',
   }),
   quote_ready: () => ({
     subject: 'Your Skycar quote is ready',
     heading: 'Your quote is ready',
-    lines: ['A technician has reviewed your request and sent a quote.', 'Open your booking to see the price and choose a time that suits you.'],
+    lines: ['A technician has reviewed your request and sent a quote.', 'Open your booking to see the technician and the price. When you choose one, you agree on a day and time together.'],
     action: 'View your quote',
   }),
   booking_confirmed: ({ appointment }) => ({
@@ -93,7 +93,7 @@ const copy = {
   job_invited: () => ({
     subject: 'New Skycar job to quote',
     heading: 'A new job is ready for your quote',
-    lines: ['A customer in your area has sent a job, and you’re one of the technicians asked to quote.', 'Open it to see the photos and details, then send your price and a time, or decline. The customer is waiting, so please answer within the hour if you can.'],
+    lines: ['A customer in your area has sent a job, and you’re one of the technicians asked to quote.', 'Open it to see the photos and details, then approve the price, change it, or decline. The customer is waiting, so please answer within the hour if you can.'],
     action: 'View the job',
     path: '/technician/jobs/',
     footer: 'You’re receiving this because you’re a Skycar technician.',
@@ -102,7 +102,7 @@ const copy = {
   quote_reminder: () => ({
     subject: 'A customer is still waiting for your quote',
     heading: 'Can you do this job?',
-    lines: ['A customer sent this job and has no quote yet.', 'Please send your price and a time, or decline so we can ask someone else.'],
+    lines: ['A customer sent this job and has no quote yet.', 'Please approve the price or change it, or decline so we can ask someone else.'],
     action: 'View the job',
     path: '/technician/jobs/',
     footer: 'You’re receiving this because you’re a Skycar technician.',
@@ -193,6 +193,40 @@ const copy = {
     action: 'Read and reply',
     path: '/technician/jobs/',
     hash: '#messages',
+  }),
+  // Agreeing on the day and time (D-034).
+  chosen_technician: () => ({
+    subject: 'A Skycar customer picked you',
+    heading: 'The customer picked you',
+    lines: ['A customer chose you for their job.', 'Open it to suggest a day and time. Once you both agree, the booking is confirmed.'],
+    action: 'Suggest a time',
+    path: '/technician/jobs/',
+    hash: '#time',
+    footer: 'You’re receiving this because you’re a Skycar technician.',
+  }),
+  time_offered: () => ({
+    subject: 'Your Skycar technician suggested a time',
+    heading: 'Does this time suit you?',
+    lines: ['Your technician suggested a day and time for your job.', 'Open your booking to accept it or suggest another. You pay once you’ve agreed.'],
+    action: 'See the time',
+    hash: '#time',
+  }),
+  time_offered_technician: () => ({
+    subject: 'A Skycar customer suggested a time',
+    heading: 'Does this time suit you?',
+    lines: ['Your customer suggested a day and time for their job.', 'Open the job to accept it or suggest another. The customer is waiting for your answer.'],
+    action: 'See the time',
+    path: '/technician/jobs/',
+    hash: '#time',
+    footer: 'You’re receiving this because you’re a Skycar technician.',
+  }),
+  time_agreed_technician: () => ({
+    subject: 'Your Skycar job is booked',
+    heading: 'The customer accepted your time',
+    lines: ['Your booking is confirmed. The customer pays next, before the work starts.', 'Open the job to see the day, the address and what to do next.'],
+    action: 'View the job',
+    path: '/technician/jobs/',
+    footer: 'You’re receiving this because you’re a Skycar technician.',
   }),
   cancel_offered: () => ({
     subject: 'Your technician asks to cancel your Skycar job',

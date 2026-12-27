@@ -148,14 +148,14 @@ try {
   assert.equal(await address.inputValue(), '');
   await address.fill('1 Test Street');
   await page.getByRole('button', { name: 'Request this appointment' }).click();
-  const retry = page.getByRole('button', { name: 'Check same action' });
+  const retry = page.getByRole('button', { name: 'Check again' });
   await retry.waitFor();
   await page.clock.fastForward(3600001);
-  await page.getByText(/There are no current quotes to select/).waitFor();
-  assert.equal(await address.count(), 0);
-  await retry.click();
+  // No tap needed: the app asks again by itself, with the same key.
   await page.getByRole('heading', { name: 'Your appointment is requested' }).waitFor();
-  await page.getByText('Proposed appointment — confirmation required').waitFor();
+  await page.getByText('That went through').waitFor();
+  assert.equal(await address.count(), 0);
+  await page.getByText('Not confirmed yet').waitFor();
   assert.equal(await page.getByText('Confirmed appointment', { exact: true }).count(), 0);
 
   activeAccount = operationsAccount;
@@ -189,7 +189,7 @@ try {
   await page.goto(`${origin}/care/requests/${id}`);
   await page.getByRole('heading', { name: 'Your service is complete' }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Ask for another review' }).count(), 0);
-  await page.getByRole('link', { name: 'View completion record' }).click();
+  await page.getByRole('link', { name: 'See the finished job' }).click();
   await page.getByRole('heading', { name: 'Your service is complete' }).waitFor();
   await page.goto(`${origin}/garage/jobs`);
   await page.getByText('Service complete', { exact: true }).waitFor();

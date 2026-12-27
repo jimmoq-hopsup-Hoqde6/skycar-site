@@ -22,3 +22,16 @@ export async function saveGuestIntake({ client, key, payload, fingerprint, photo
   await store({ db: client, bucket: client.storage.from('private-media'), requestId: receipt.id, photos });
   return receipt;
 }
+
+/** The receipt of a request that is completely saved, photos included. Null means it should be sent again with the same key. */
+export async function findGuestIntake({ client, key, photos }) {
+  const { data, error } = await client.from('care_guest_requests').select('id,stage,created_at').eq('idempotency_key', key).maybeSingle();
+  if (error) throw new GuestError('UNAVAILABLE');
+  if (!data) return null;
+  if (photos > 0) {
+    const saved = await client.from('care_request_photo_sets').select('photo_count').eq('request_id', data.id).eq('request_kind', 'guest').maybeSingle();
+    if (saved.error) throw new GuestError('UNAVAILABLE');
+    if (saved.data?.photo_count !== photos) return null;
+  }
+  return guestReceipt(data);
+}

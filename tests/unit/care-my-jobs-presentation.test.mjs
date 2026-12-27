@@ -42,7 +42,7 @@ test("fails closed for malformed or future list responses", () => {
 test("presents only implemented receipt, delayed, overdue and recovery states", () => {
   assert.deepEqual(careJobSummary(base), {
     status: "Request received",
-    detail: "Your request is recorded and waiting for review by Skycar operations.",
+    detail: "We have your request and are looking at it.",
     tone: "received",
   });
   assert.equal(careJobSummary({ ...base, customer_stage: "delayed" }).status, "Response delayed");
@@ -66,14 +66,14 @@ test("connected milestones outrank stale overdue and no-match projections", () =
 test("recorded journey states outrank stale request projections", () => {
   const confirmed = { ...base, quote_state: "accepted", assignment_state: "accepted", fulfilment_state: "scheduled", journey_state: "cancellation_requested", completion_review_state: null };
   assert.equal(careJobSummary(confirmed).status, "Cancellation requested");
-  assert.match(careJobSummary(confirmed).detail, /holds the recorded appointment/);
-  assert.equal(careJobAction(confirmed), "Skycar cancellation review");
+  assert.match(careJobSummary(confirmed).detail, /appointment stays in place until then/);
+  assert.equal(careJobAction(confirmed), "Skycar confirms the cancellation");
   assert.equal(careJobLink(confirmed), "View cancellation request");
   const paused = { ...base, fulfilment_state: "paused", journey_state: "in_progress", completion_review_state: null };
   assert.equal(careJobSummary(paused).status, "Service paused");
   const issue = { ...base, fulfilment_state: "completed", journey_state: "completed", completion_review_state: "issue_reported" };
-  assert.equal(careJobSummary(issue).status, "Completion issue reported");
-  assert.equal(careJobLink(issue), "View completion issue");
+  assert.equal(careJobSummary(issue).status, "Problem reported");
+  assert.equal(careJobLink(issue), "See your report");
   const waiting = { ...base, fulfilment_state: "completed", journey_state: "completed", completion_review_state: "awaiting_review" };
   assert.equal(careJobAction(waiting), "Sign off the work");
   assert.equal(careJobLink(waiting), "Check and sign off");

@@ -8,7 +8,9 @@ import { careJobAction, careJobLink, careJobSummary, journeyStateLabel, readCare
 import { connectedCareStage } from "@/domain/care/presentation";
 import { garageApi, type Vehicle } from "@/features/garage/types";
 import "./my-jobs.css";
+import { YourRequest } from "@/features/care/your-request";
 import { SkycarHome } from "@/components/skycar-logo";
+import { date as displayDate } from "@/domain/care/when.mjs";
 
 class JobsError extends Error {
   constructor(public status: number, public retryable = false) { super("Jobs request failed"); }
@@ -16,10 +18,6 @@ class JobsError extends Error {
 
 type VehiclePage = { items: Vehicle[]; nextCursor: string | null };
 type AccessState = "ready" | "session" | "access" | "error";
-
-function displayDate(value: string) {
-  return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-}
 
 function vehicleName(vehicle: Vehicle) {
   return `${vehicle.make} ${vehicle.model}${vehicle.registration ? ` · ${vehicle.registration}` : ""}`;
@@ -143,7 +141,7 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
       <SkycarHome/>
       <div><Link href="/garage">Garage</Link><Link href="/care/request/garage">Request care</Link><span aria-current="page">My Jobs</span></div>
     </nav>
-    <header className="jobs-header"><div><p className="eyebrow">GARAGE · MY JOBS</p><h1>Your care.<br /><span>All together.</span></h1><p>See what Skycar has recorded and what needs to happen next.</p><p><Link href="/care/technicians">Your saved technicians</Link></p></div></header>
+    <header className="jobs-header"><div><p className="eyebrow">MY JOBS</p><h1>Your jobs.<br /><span>All together.</span></h1><p>Where each job is up to, and what happens next.</p><p><Link href="/care/technicians">Your saved technicians</Link></p></div></header>
 
     <section className="jobs-controls" aria-label="Request controls">
       <label htmlFor="vehicle-filter">Vehicle</label>
@@ -151,12 +149,13 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
         <option value="">All vehicles</option>
         {vehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicleName(vehicle)}{vehicle.archived_at ? " (Archived)" : ""}</option>)}
       </select>
-      <div className="jobs-verified" aria-live="polite">{loading && !items.length ? "Checking your requests…" : checked ? `Verified ${displayDate(checked)}` : "Not verified"}</div>
+      <div className="jobs-verified" aria-live="polite">{loading && !items.length ? "Checking your requests…" : checked ? `Checked ${displayDate(checked)}` : ""}</div>
       <button type="button" disabled={loading || loadingMore} onClick={() => void load()}>{loading ? "Refreshing…" : "Refresh"}</button>
     </section>
 
     {filteredVehicle?.archived_at && <p className="jobs-archive-note" role="status">Showing saved history for archived vehicle: {vehicleName(filteredVehicle)}. New requests need an active vehicle.</p>}
     {stale && <div className="jobs-warning" role="alert"><strong>Last checked information</strong><p>{message}</p><button type="button" onClick={() => void load()}>Try again</button></div>}
+    {access === "session" && <YourRequest/>}
     {access === "session" && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">↗</div><h2>Sign in to see My Jobs</h2><p>Your requests are private. Sign in to Skycar, then try again.</p><Link className="jobs-link-button" href="/auth/sign-in?next=%2Fgarage%2Fjobs">Sign in</Link></section>}
     {access === "access" && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">!</div><h2>These requests are unavailable</h2><p>Check the selected vehicle and signed-in account. No saved request details are being shown.</p><button type="button" onClick={() => { setVehicleId(""); void load({ discard: true }); }}>Reset and try again</button></section>}
     {access === "error" && !items.length && !loading && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">…</div><h2>We couldn’t load My Jobs</h2><p>{message}</p><button type="button" onClick={() => void load({ discard: true })}>Try again</button></section>}
@@ -172,14 +171,14 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
           <p>{summary.detail}</p>
           <div className="job-next-action"><AppIcon name={item.responsible_role === "customer" || item.payment_due ? "arrow" : "jobs"}/><div><span>WHAT HAPPENS NEXT</span><strong>{careJobAction(item)}</strong></div></div>
           {item.new_messages && <Link className="job-message" href={`/care/journey/${encodeURIComponent(item.id)}#messages`}>New message from a technician</Link>}
-          {item.vehicle_archived && <span className="job-archived">Archived vehicle history</span>}
-          <dl><div><dt>Responsible</dt><dd>{item.journey_state === "cancellation_requested" ? "Skycar operations" : connected === "appointment_requested" ? "Skycar availability team" : item.responsible_role === "customer" || (item.journey_state === "scheduled" && item.payment_due) || (item.journey_state === "completed" && item.completion_review_state === "awaiting_review") ? "You" : "Skycar operations"}</dd></div>{journeyStateLabel(item) && <div><dt>Journey</dt><dd>{journeyStateLabel(item)}</dd></div>}<div><dt>{connected || item.journey_state ? "Journey updated" : item.is_overdue ? "Overdue since" : "Next update"}</dt><dd>{connected || item.journey_state ? displayDate(item.updated_at) : item.next_update_at ? displayDate(item.next_update_at) : "No update time committed"}</dd></div><div><dt>Submitted</dt><dd>{displayDate(item.created_at)}</dd></div></dl>
+          {item.vehicle_archived && <span className="job-archived">Archived car</span>}
+          <dl><div><dt>Who’s next</dt><dd>{item.journey_state === "cancellation_requested" ? "Skycar" : connected === "appointment_requested" ? "Skycar" : item.responsible_role === "customer" || (item.journey_state === "scheduled" && item.payment_due) || (item.journey_state === "completed" && item.completion_review_state === "awaiting_review") ? "You" : "Skycar"}</dd></div>{journeyStateLabel(item) && <div><dt>Stage</dt><dd>{journeyStateLabel(item)}</dd></div>}<div><dt>{connected || item.journey_state ? "Last update" : item.is_overdue ? "Was due" : "Next update"}</dt><dd>{connected || item.journey_state ? displayDate(item.updated_at) : item.next_update_at ? displayDate(item.next_update_at) : "No time set yet"}</dd></div><div><dt>Sent</dt><dd>{displayDate(item.created_at)}</dd></div></dl>
           <Link className="job-detail-link" href={`/care/journey/${encodeURIComponent(item.id)}`}>{careJobLink(item)} <span aria-hidden="true">→</span></Link>
         </article>;
       })}
     </section>}
     {invite && access === "ready" && !loading && <p className="jobs-boundary"><Link href="/garage/invite">Invite a friend, and you both get money off</Link></p>}
     {nextCursor && access === "ready" && <button className="jobs-load-more" type="button" disabled={loadingMore} onClick={() => void load({ cursor: nextCursor })}>{loadingMore ? "Loading more…" : "Load more requests"}</button>}
-    <p className="jobs-boundary">A requested appointment is not confirmed until its status says “Appointment confirmed”. You pay in the booking once it is confirmed.<br /><Link href="/auth/sign-out">Sign out on this device</Link></p>
+    <p className="jobs-boundary">Your appointment is booked once it says “Appointment confirmed”. You pay after that.<br /><Link href="/auth/sign-out">Sign out on this device</Link></p>
   </main>;
 }

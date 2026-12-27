@@ -1,7 +1,7 @@
 /* Customer quote screen (#205). Ported from docs/ai-quoting/skycar-repair-analysis.html (PR #201). */
 .quote-screen{display:grid;place-items:start center;min-height:100vh;padding:16px 12px 120px;font:14px/1.42 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:light dark}
 .quote-screen article{width:min(100%,490px);border-radius:22px;overflow:hidden;background:light-dark(#fff,#131415);color:light-dark(#171819,#f1f5f8);box-shadow:0 8px 25px #18191a1a}
-.quote-screen header{display:flex;align-items:center;gap:14px;background:#131415;color:#c9cacb;padding:15px 19px 0;font-size:11px}
+.quote-screen header{display:flex;align-items:center;gap:14px;background:#131415;color:#c9cacb;padding:15px 19px 0;font-size:12px}
 .quote-screen header b{font-size:15px;font-weight:750;font-style:italic;letter-spacing:2.8px;color:#fff}
 .quote-screen h1,.quote-screen h2{font-family:inherit;font-weight:600;letter-spacing:-.5px;margin:0}
 .quote-screen h1{font-size:23px;line-height:1.2}.quote-screen h2{font-size:18px}
@@ -101,7 +101,7 @@
 /* Estimate */
 .quote-screen .assessment .cam-title{padding:22px 20px 20px}
 .quote-screen .assessment .cam-title h1{font-size:26px;line-height:1.16;letter-spacing:-.04em}
-.quote-screen .cam-title .preliminary-badge{display:inline-block;margin:0 0 8px;padding:3px 9px;border-radius:999px;background:#f3c96b;color:#2b2105;font:700 11px/1.5 system-ui;letter-spacing:.06em;text-transform:uppercase}
+.quote-screen .cam-title .preliminary-badge{display:inline-block;margin:0 0 8px;padding:3px 9px;border-radius:999px;background:#f3c96b;color:#2b2105;font:700 12px/1.5 system-ui;letter-spacing:.06em;text-transform:uppercase}
 .quote-screen .estimate-content{padding:16px 19px}
 .quote-screen .estimate-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:7px 0;border-bottom:1px solid light-dark(#e4e5e6,#393a3b)}
 .quote-screen .estimate-row strong,.quote-screen .estimate-row small{display:block}
