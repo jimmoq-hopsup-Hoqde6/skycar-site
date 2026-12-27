@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { preparePhoto } from './prepare-photo';
 
-function PhotoPreview({file,label}: {file: File; label: string}) {
+export function PhotoPreview({file,label}: {file: File; label: string}) {
   const image = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const url = URL.createObjectURL(file);

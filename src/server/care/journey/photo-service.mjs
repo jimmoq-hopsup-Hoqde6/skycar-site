@@ -48,7 +48,7 @@ export async function recordedPhotoSet(db, requestId, kind = 'account') {
     if (error || !data) return null;
     const state = data.marker_state ?? 'recorded';
     const count = Number(data.photo_count);
-    if (!Number.isInteger(count) || count < 1 || count > 3) return null;
+    if (!Number.isInteger(count) || count < 1 || count > (kind === 'guest' ? 36 : 3)) return null;
     if (state === 'recorded' && typeof data.manifest_sha256 === 'string') return { state, manifestSha256: data.manifest_sha256, count };
     if (state === 'legacy_unknown' && data.manifest_sha256 == null) return { state, manifestSha256: null, count };
     return null;

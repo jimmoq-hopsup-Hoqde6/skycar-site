@@ -11,6 +11,7 @@ import {unreadMessages} from '@/server/care/messages';
 import {readCancelTogether} from '@/server/care/cancel-together';
 import {storeCarePhotos} from '@/server/care/guest-photos.mjs';
 import {verifyCompletionEvidence} from '@/server/care/completion-evidence.mjs';
+import { groupsFromManifest } from "@/domain/quoting/repair-photos";
 import {photoManifest,journeyPhoto,recordArrivalPhotos,type PhotoSet} from '@/server/care/journey/repository';
 import {missingReason} from '@/domain/quoting/job-estimate.mjs';
 import {readSavedEstimate,saveEstimateDecision,saveOnsitePrice} from '@/server/quoting/job-estimates.mjs';
@@ -79,7 +80,7 @@ export async function readTechnician(id?:string) {
   const customer_answer=customerAnswer(review?.data?.completion_review_state,review?.data?.completion_review_state==='awaiting_review'?await finishDeadline(result.db,id):null);
   const distance=(await ownDistances(result.db,result.data.profile.expert_id,[job.postcode]))(job.postcode);
   const cancel_together=job.access==='selected'&&['scheduled','in_progress'].includes(job.state)?await readCancelTogether(result.db,id,job.state,await workStartPaymentHeld(result.db,id)==='held'):null;
-  return {account:result.actor,data:{...result.data,arrival_photos:arrival.map(p=>p.slot),...weather,completion_photos:completion.map(p=>p.slot),job:{...result.data.job,contact:technicianContact(result.data.job.contact,featureEnabled('CHAT')),photos:photos.map(p=>p.slot)},own_quotes:quotes.data,estimate,photo_checks,asked_first_until:first?.data?.asked_first_until??null,customer_answer,cancel_together,distance_km:distance??null}};
+  return {account:result.actor,data:{...result.data,arrival_photos:arrival.map(p=>p.slot),...weather,completion_photos:completion.map(p=>p.slot),job:{...result.data.job,contact:technicianContact(result.data.job.contact,featureEnabled('CHAT')),photos:photos.map(p=>p.slot)},photo_groups:groupsFromManifest(photos),own_quotes:quotes.data,estimate,photo_checks,asked_first_until:first?.data?.asked_first_until??null,customer_answer,cancel_together,distance_km:distance??null}};
 }
 export async function readTechnicianPhoto(id:string,slot:number) {
   const result=await detailAccess(id);

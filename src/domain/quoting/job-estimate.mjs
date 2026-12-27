@@ -30,7 +30,7 @@ export function readJobEstimate(value) {
     value.lines.some(line => !object(line) || !text(line.label, 200) || !range(line) || !(line.note === null || text(line.note, 200)))) throw new Error('Unsupported job estimate');
   return {
     status: value.status, source: value.source, low_cents: value.low_cents, high_cents: value.high_cents,
-    lines: value.lines.map(({ label, low_cents, high_cents, note }) => ({ label, low_cents, high_cents, note })),
+    lines: value.lines.map(({ panel, label, low_cents, high_cents, note }) => ({ ...(text(panel,80) ? { panel } : {}), label, low_cents, high_cents, note })),
   };
 }
 

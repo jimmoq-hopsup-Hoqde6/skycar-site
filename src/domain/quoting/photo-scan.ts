@@ -17,7 +17,7 @@ export type JobMark = Readonly<{
   similar: Readonly<{ jobs: number; low_cents: number | null; high_cents: number | null }>;
 }>;
 export type JobPhotoCheck = Readonly<{ slot: number; label: string; marks: readonly JobMark[] }>;
-export type ServiceScan = Readonly<{ status: "found" | "none_found" | "retake"; retake_reason: RetakeReason | null; marks: readonly JobMark[]; scan_version: string }>;
+export type ServiceScan = Readonly<{ status: "found" | "none_found" | "retake"; retake_reason: RetakeReason | null; marks: readonly JobMark[]; detected_panel?: string | null; scan_version: string }>;
 /** A mark as customers see it. */
 export type PhotoMark = Readonly<{ ring: Ring; kind: MarkKind; sure: boolean; similar_jobs: number }>;
 export type PhotoScan = Readonly<{ status: "found" | "none_found" | "retake"; retake_reason: RetakeReason | null; marks: readonly PhotoMark[] }>;
@@ -50,10 +50,11 @@ function readMarks(value: unknown): JobMark[] {
 export function readServiceScan(body: unknown): ServiceScan {
   if (!isRecord(body)) throw new Error("Photo check answer is not readable");
   const marks = readMarks(body.marks), { scan_version } = body;
+  const detection = Object.hasOwn(body, "detected_panel") ? { detected_panel: typeof body.detected_panel === "string" ? body.detected_panel : null } : {};
   if (typeof scan_version !== "string" || !scan_version || scan_version.length > 60) throw new Error("Photo check version is missing");
-  if (body.status === "found" && marks.length) return { status: "found", retake_reason: null, marks, scan_version };
-  if (body.status === "none_found" && !marks.length) return { status: "none_found", retake_reason: null, marks, scan_version };
-  if (body.status === "retake" && !marks.length && oneOf(RETAKE_REASONS, body.retake_reason)) return { status: "retake", retake_reason: body.retake_reason, marks, scan_version };
+  if (body.status === "found" && marks.length) return { ...detection, status: "found", retake_reason: null, marks, scan_version };
+  if (body.status === "none_found" && !marks.length) return { ...detection, status: "none_found", retake_reason: null, marks, scan_version };
+  if (body.status === "retake" && !marks.length && oneOf(RETAKE_REASONS, body.retake_reason)) return { ...detection, status: "retake", retake_reason: body.retake_reason, marks, scan_version };
   throw new Error("Photo check answer does not add up");
 }
 
@@ -67,7 +68,7 @@ export const customerScan = ({ status, retake_reason, marks }: ServiceScan): Pho
 
 /** The checks a technician sees with a job's photos. Every one must belong to a photo on the job. */
 export function readJobPhotoChecks(value: unknown, slots: readonly number[]): JobPhotoCheck[] {
-  if (!Array.isArray(value) || value.length > 3) throw new Error("Unsupported photo checks");
+  if (!Array.isArray(value) || value.length > slots.length) throw new Error("Unsupported photo checks");
   const checks = value.map(item => {
     if (!isRecord(item) || typeof item.slot !== "number" || !slots.includes(item.slot) || typeof item.label !== "string" || !item.label || item.label.length > 100) throw new Error("Unsupported photo check");
     const marks = readMarks(item.marks);

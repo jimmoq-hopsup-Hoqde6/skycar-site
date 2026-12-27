@@ -92,7 +92,7 @@ export function photoScanHandlers({ enabled, scan, sealSecret, allow = createSca
         if (!isTrustedWriteOrigin(request)) throw new ScanHttpError("CSRF_FAILED");
         if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "image/jpeg") throw new ScanHttpError("UNSUPPORTED_MEDIA_TYPE");
         const panel = new URL(request.url).searchParams.get("panel") ?? "";
-        if (!isPart(panel) || parentPart(panel) !== panel) throw new ScanHttpError("VALIDATION_FAILED");
+        if (panel !== "auto" && (!isPart(panel) || parentPart(panel) !== panel)) throw new ScanHttpError("VALIDATION_FAILED");
         const photo = await readPhoto(request);
         // Vercel owns this header, so a visitor can't choose it. The address is only counted, never logged.
         const address = request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || "unknown";
@@ -109,8 +109,11 @@ export function photoScanHandlers({ enabled, scan, sealSecret, allow = createSca
         try { result = await scan({ panel, photo }); }
         catch { throw new ScanHttpError("SCAN_UNAVAILABLE"); }
         // The seal travels with the customer's request, so technicians get the full check without paying for a second one.
-        const seal = sealSecret && result.status === "found" ? { seal: sealPhotoCheck(photo, { panel, scan: result }, sealSecret), damage: sealDamage({ panel, scan: result }, sealSecret) } : {};
-        return json({ data: { ...customerScan(result), ...seal } }, 200);
+        const candidate = result.detected_panel;
+        const identified = typeof candidate === "string" && isPart(candidate) && parentPart(candidate) === candidate && result.status !== "retake" ? candidate : null;
+        const resolvedPanel = panel === "auto" ? identified : panel;
+        const seal = resolvedPanel && sealSecret && result.status === "found" ? { seal: sealPhotoCheck(photo, { panel: resolvedPanel, scan: result }, sealSecret), damage: sealDamage({ panel: resolvedPanel, scan: result }, sealSecret) } : {};
+        return json({ data: { ...customerScan(result), ...(panel === "auto" ? { detected_panel: identified } : {}), ...seal } }, 200);
       } catch (error) {
         const code: Code = error instanceof ScanHttpError ? error.code : "INTERNAL_ERROR";
         const { status, message } = errors[code];

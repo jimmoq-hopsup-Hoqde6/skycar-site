@@ -11,6 +11,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 
 const mark = (ring, extra = {}) => ({ ring, kind: 'scratch', size: '5_to_15cm', paint: 'surface_only', place: 'flat', sure: true, similar: { jobs: 0, low_cents: null, high_cents: null }, ...extra });
 const answers = {
+  auto: {status:"none_found", marks:[], detected_panel:"left-front-door"},
   'front-right-bumper': { status: 'found', retake_reason: null, marks: [mark({ cx: 0.18, cy: 0.16, rx: 0.14, ry: 0.1 }, { similar: { jobs: 4, low_cents: 38000, high_cents: 50000 } })] },
   'left-front-door': { status: 'retake', retake_reason: 'too_dark', marks: [] },
 };
@@ -27,7 +28,7 @@ const service = createServer(async (request, response) => {
   if (request.url !== '/v1/photos/scan') return response.writeHead(503).end();
   await slow;
   scans.push({ ...body, key: request.headers.authorization });
-  const answer = answers[body.panel];
+  const answer = body.image === scans.find(scan => scan.panel === body.panel)?.image ? answers[body.panel] : {status:'none_found',marks:[]};
   if (!answer) return response.writeHead(503).end();
   response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ...answer, scan_version: 'test', library_version: 'test', scan_id: 'scan_test' }));
 }).listen(0, '127.0.0.1');
@@ -53,7 +54,13 @@ try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
     page.setDefaultTimeout(10000);
     await page.goto(`${origin}/care/quote`);
+    const manual = page.getByRole('button', {name:'Choose on the car instead'});
+    if (await manual.count()) await manual.click();
     return page;
+  };
+  const addClose = async page => {
+    await page.locator('.photo-box').click();
+    await page.locator('.cam-library input').setInputFiles('public/images/quote-car-front.webp');
   };
   const add = async (page, panel) => {
     await page.locator('label', { hasText: 'Panel or area' }).locator('select').selectOption(panel);
@@ -78,6 +85,9 @@ try {
   assert.equal(scans[0].key, 'Bearer test-key');
   assert.deepEqual([...Buffer.from(scans[0].image, 'base64').subarray(0, 3)], [255, 216, 255]);
 
+  for (const panel of ['front-right-bumper','left-front-door','bonnet']) {
+    await page.getByLabel('Panel or area').selectOption(panel); await addClose(page);
+  }
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('heading', { name: 'Damage we found in your photos' }).waitFor();
   assert.equal(await page.locator('.ringed').count(), 1, 'only photos with damage found are shown again');
@@ -96,7 +106,7 @@ try {
     return route.fulfill({ status: 201, json: { data: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', stage: 'request_received', created_at: new Date().toISOString() } } });
   });
   await page.getByRole('button', { name: 'Send to technicians' }).click();
-  await page.getByRole('button', { name: 'Remove photo 3' }).waitFor();
+  await page.getByRole('region', {name:'Your repair photos'}).getByRole('img').nth(5).waitFor();
   await page.getByLabel('Your car', { exact: true }).fill('Synthetic Mazda 3 2020');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByLabel('Suburb', { exact: true }).fill('Adelaide');
@@ -123,6 +133,7 @@ try {
   let release; slow = new Promise(resolve => { release = resolve; });
   await add(early, 'front-right-bumper');
   await early.getByText('Looking for the damage…').waitFor();
+  await addClose(early);
   await early.getByRole('button', { name: 'Continue', exact: true }).click();
   await early.waitForTimeout(3200); assert.equal(prices.length, 1, 'the price waits for the photo check');
   release(); await early.getByText('Priced from the damage in the photo.').waitFor();
@@ -137,5 +148,23 @@ try {
   assert.equal(await quiet.locator('.photo-check').count(), 0);
   assert.ok(!requests.some(url => url.includes('photo-scans')));
   assert.doesNotMatch(await (await fetch(`${off.origin}/privacy`)).text(), /Anthropic/);
+  // Simulate the photo reader while exercising the real HTTP contract, camera UI and estimate.
+  const camera = await browser.newPage({viewport:{width:390,height:844}});
+  await camera.goto(on.origin + '/care/quote');
+  await camera.getByLabel('Use existing photo').setInputFiles('public/images/quote-car-front.webp');
+  const detectedPanel = camera.getByLabel('Panel · change if needed');
+  await detectedPanel.waitFor();
+  assert.equal(await detectedPanel.inputValue(),'left-front-door');
+  await camera.getByLabel('Use existing photo').setInputFiles('public/images/quote-sample-scratch.webp');
+  await camera.getByRole('button',{name:'See my estimate'}).waitFor();
+  const originals = await camera.locator('.repair-pair img').evaluateAll(images=>images.map(i=>i.src));
+  await detectedPanel.selectOption('right-front-door');
+  assert.deepEqual(await camera.locator('.repair-pair img').evaluateAll(images=>images.map(i=>i.src)),originals);
+  await camera.getByRole('img',{name:'Right front door highlighted on your car'}).waitFor();
+  await camera.getByRole('button',{name:'See my estimate'}).click();
+  await camera.getByRole('heading',{name:'Your repair estimate'}).waitFor();
+  assert.equal(prices.at(-1)[0].panel,'right-front-door');
+  assert.equal(prices.at(-1)[0].photos,2);
+  await camera.close();
   console.log('PASS: damage is ringed on the photo when checks are on, and photos stay on the device when they are off');
 } finally { if (browser) await browser.close(); for (const server of servers) server.kill('SIGTERM'); service.close(); }

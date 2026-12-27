@@ -21,7 +21,7 @@ test('other sites and bad codes never reach the database', async () => {
   const never = handler(() => { throw new Error('must not be called'); });
   assert.equal((await never(ask({ origin: 'https://evil.example' }))).status, 403);
   assert.equal((await never(ask({ 'idempotency-key': '1' }))).status, 400);
-  assert.equal((await never(ask({}, '9'))).status, 400);
+  assert.equal((await never(ask({}, '37'))).status, 400);
 });
 test('a request whose photos are not all saved counts as not arrived, so it is sent again', async () => {
   const client = photo_count => ({ from: table => { const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: table === 'care_guest_requests' ? row : photo_count === null ? null : { photo_count }, error: null }) }; return query; } });

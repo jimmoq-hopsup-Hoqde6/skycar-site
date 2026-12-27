@@ -23,7 +23,7 @@ test('technician inbox/detail decode only reviewed scoped fields',()=>{
 });
 // Every field readTechnician sends for one job. A field missing here or in the decoder closes every job page.
 test('a job page accepts everything the server sends for it',async()=>{
-  const sent={...detail,arrival_photos:[],completion_photos:[],own_quotes:[],estimate:null,photo_checks:[],asked_first_until:null,rain_outlook:null,customer_answer:null,cancel_together:null,distance_km:null};
+  const sent={...detail,arrival_photos:[],completion_photos:[],own_quotes:[],estimate:null,photo_groups:[],photo_checks:[],asked_first_until:null,rain_outlook:null,customer_answer:null,cancel_together:null,distance_km:null};
   const source=await readFile(new URL('../../src/server/technician/repository.ts',import.meta.url),'utf8');
   const [,fields]=source.match(/return \{account:result\.actor,data:\{\.\.\.result\.data,(arrival_photos.*)\}\};/);
   for(const [,field] of fields.replace(/\{[^{}]*\}/g,'').matchAll(/(?:^|,)([a-z_]+)(?=[:,]|$)/g))assert.ok(Object.hasOwn(sent,field),field);
