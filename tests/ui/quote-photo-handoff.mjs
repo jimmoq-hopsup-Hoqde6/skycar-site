@@ -92,7 +92,7 @@ try {
   const job={id,kind:'guest',vehicle:'Synthetic Mazda 3',service:'repair',description:'Four panel repairs',postcode:'5000',state:'review',access:'invited',created_at:new Date().toISOString(),appointment:null,contact:null};
   const request={id,scope:'Repair four panels',quote:null,estimate:null};
   const tech=await browser.newPage({viewport:{width:390,height:844}});
-  await tech.route('**/api/v1/technician/jobs**',async route => {
+  await tech.route(/\/api\/v1\/technician\/jobs(?:\/|$)/,async route => {
     const path=new URL(route.request().url()).pathname;
     const headers={'X-Skycar-Account':account};
     if(path.endsWith('/jobs')) return route.fulfill({headers,json:{data:{profile,jobs:[job],has_more:false,requests:[request]}}});
@@ -102,6 +102,10 @@ try {
     return route.fulfill({status:404});
   });
   await tech.goto(origin+'/technician/jobs');
+  const card = tech.locator('.quick-card').filter({hasText:'Synthetic Mazda 3'});
+  await card.scrollIntoViewIfNeeded();
+  const pictures = card.locator('.repair-pair img');
+  await pictures.nth(7).waitFor({state:'attached'});
   await tech.waitForFunction(()=>[...document.querySelectorAll('.repair-pair img')].filter(image=>image.naturalWidth>0).length===8);
   assert.equal(await tech.locator('.quick-card .repair-card').count(),4);
   assert.equal(await tech.getByText('Close-up',{exact:true}).count(),4);
