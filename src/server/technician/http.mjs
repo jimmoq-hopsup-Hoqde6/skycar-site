@@ -57,7 +57,7 @@ export function createTechnicianHandlers(dependencies,options={}) {
     async photo(request,id,slot,set='request'){
       // Binary replies still recheck the session/link/job before reading private storage.
       try{
-        query(request);const key=identifier(id);if(!/^[1-3]$/.test(slot))throw technicianFault('VALIDATION_FAILED');
+        query(request);const key=identifier(id);if(!(set==='request' ? /^(?:[1-9]|[12][0-9]|3[0-6])$/ : /^[1-3]$/).test(slot))throw technicianFault('VALIDATION_FAILED');
         const result=await dependencies.photo(key,Number(slot));try{identifier(result.account);}catch{throw technicianFault('UNAVAILABLE');}
         if(!['image/jpeg','image/png','image/webp'].includes(result.mime)||!result.bytes||result.bytes.byteLength<128||result.bytes.byteLength>900000)throw technicianFault('UNAVAILABLE');
         return new Response(result.bytes,{headers:{'Content-Type':result.mime,'Cache-Control':'private, no-store',Vary:'Cookie','X-Content-Type-Options':'nosniff','X-Skycar-Account':result.account}});

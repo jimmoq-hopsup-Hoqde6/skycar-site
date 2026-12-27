@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- Private images are fetched after access verification and use local object URLs. */
 import Link from 'next/link';
+import { panelHeading, photoSlots, viewLabel, type PhotoGroup } from "@/domain/quoting/repair-photos";
 import {DamagePhotos} from '@/features/care/damage-photos';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {readTechnicianInbox,readTechnicianDetail} from '@/domain/technician/inbox.mjs';
@@ -36,8 +37,8 @@ type Profile={expert_id:string;business_name:string;description:string;services:
 type Job={id:string;kind:'account'|'guest';vehicle:string;service:'repair'|'cleaning';description:string;postcode:string;state:string;access:'invited'|'selected';created_at:string;appointment:{starts_at:string;ends_at:string}|null;contact:Record<string,string>|null;photos?:number[]};
 type Inbox={profile:Profile;jobs:Job[];has_more:boolean;requests?:QuickRequest[];rain_jobs?:string[];new_messages?:string[];distances?:Record<string,number>};
 type OwnQuote={id:string;scope_summary:string;technician_price_cents?:number|null;total_price_cents:number;currency:string;status:string;expires_at:string;starts_at:string|null;ends_at:string|null};
-type JobEstimate={status:'estimated'|'needs_review';source:'service'|'preview';low_cents:number|null;high_cents:number|null;lines:{label:string;low_cents:number|null;high_cents:number|null;note:string|null}[]};
-type Detail={profile:Profile;job:Job;own_quotes?:OwnQuote[];arrival_photos?:number[];completion_photos?:number[];estimate?:JobEstimate|null;photo_checks?:JobPhotoCheck[];asked_first_until?:string|null;distance_km?:number|null;customer_answer?:ReturnType<typeof readCustomerAnswer>|null;cancel_together?:ReturnType<typeof readCancelView>;weather?:unknown;rain_outlook?:unknown};
+type JobEstimate={status:'estimated'|'needs_review';source:'service'|'preview';low_cents:number|null;high_cents:number|null;lines:{panel?:string;label:string;low_cents:number|null;high_cents:number|null;note:string|null}[]};
+type Detail={photo_groups?:PhotoGroup[];profile:Profile;job:Job;own_quotes?:OwnQuote[];arrival_photos?:number[];completion_photos?:number[];estimate?:JobEstimate|null;photo_checks?:JobPhotoCheck[];asked_first_until?:string|null;distance_km?:number|null;customer_answer?:ReturnType<typeof readCustomerAnswer>|null;cancel_together?:ReturnType<typeof readCancelView>;weather?:unknown;rain_outlook?:unknown};
 type Attempt={key:string;account:string;id:string;action:'start'|'complete'|'upload';body?:string;files?:File[];photos?:'arrival'|'completion'};
 // The customer's page has its own wording for the same states.
 const states:Record<string,{title:string;detail:string}>={
@@ -90,7 +91,7 @@ function PhotoCheckNote({check}:{check:JobPhotoCheck}){
   return <figcaption><strong>AI photo check · {check.label}</strong><ol>{check.marks.map((mark,index)=><li key={index}>{markDetails(mark)}{mark.similar.low_cents!==null&&`. ${mark.similar.jobs} similar past repairs: ${estimateRange(mark.similar.low_cents,mark.similar.high_cents)} before GST`}</li>)}</ol></figcaption>;
 }
 
-function PrivatePhoto({id,slot,account,set='request',check}:{id:string;slot:number;account:string;set?:'request'|'arrival'|'completion';check?:JobPhotoCheck}){
+function PrivatePhoto({id,slot,account,set='request',check,onLoaded}:{onLoaded?:(slot:number)=>void;id:string;slot:number;account:string;set?:'request'|'arrival'|'completion';check?:JobPhotoCheck}){
   const element=useRef<HTMLImageElement>(null);const[failed,setFailed]=useState(false);
   useEffect(()=>{const controller=new AbortController();let url:string|undefined;const image=element.current;
     void fetch(`/api/v1/technician/jobs/${id}/${set==='request'?'photos':`${set}-photos`}/${slot}`,{cache:'no-store',credentials:'same-origin',signal:controller.signal}).then(async response=>{
@@ -99,10 +100,50 @@ function PrivatePhoto({id,slot,account,set='request',check}:{id:string;slot:numb
     }).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
     return()=>{controller.abort();if(image)image.removeAttribute('src');if(url)URL.revokeObjectURL(url);};
   },[id,slot,account,set]);
-  return <figure>{failed?<figcaption>Private photo unavailable. Refresh to retry.</figcaption>:check?<><div className="ringed"><img ref={element} alt={`Request photo ${slot} with the damage ringed`}/><Rings marks={check.marks} numbered/></div><PhotoCheckNote check={check}/></>:<img ref={element} alt={`${{request:'Request',arrival:'Before',completion:'Completion'}[set]} photo ${slot}`}/>}</figure>;
+  return <figure>{failed?<figcaption>Private photo unavailable. Refresh to retry.</figcaption>:check?<><div className="ringed"><img ref={element} onLoad={()=>onLoaded?.(slot)} onError={()=>setFailed(true)} alt={`Request photo ${slot} with the damage ringed`}/><Rings marks={check.marks} numbered/></div><PhotoCheckNote check={check}/></>:<img ref={element} onLoad={()=>onLoaded?.(slot)} onError={()=>setFailed(true)} alt={`${{request:'Request',arrival:'Before',completion:'Completion'}[set]} photo ${slot}`}/>}</figure>;
+}
+
+function RepairGallery({detail,account,onLoaded}:{detail:Detail;account:string;onLoaded?:(slot:number)=>void}) {
+  const { job, photo_groups: groups = [], estimate } = detail;
+  const image = (slot:number) => <PrivatePhoto key={slot} account={account} id={job.id} slot={slot} onLoaded={onLoaded} check={detail.photo_checks?.find(check => check.slot === slot)}/>;
+  const guidance = !!detail.photo_checks?.length && <p>The AI ringed the damage it could see. It can miss marks or get them wrong, so check each photo yourself.</p>;
+  if (!groups.length) return job.photos?.length ? <>{guidance}<div className="technician-photos">{job.photos.map(image)}</div></> : <p>The customer didn’t add any photos.</p>;
+  const slots = photoSlots(groups);
+  return <div>{guidance}{groups.map((group,index) => <article key={index} className="repair-card">
+    <h3>{panelHeading(group, groups, index)}</h3>
+    <div className="repair-pair">{slots.filter(photo => photo.area === index).map(photo => <div key={photo.slot}>{image(photo.slot)}<small>{viewLabel[photo.view]}</small></div>)}</div>
+    {!groups.slice(index + 1).some(item => item.panel === group.panel) && estimate?.lines.filter(line => line.panel === group.panel).map((line,i) => <p key={i}><strong>{estimateRange(line.low_cents,line.high_cents)}</strong> · {line.label}{line.low_cents !== null && " · before GST"}</p>)}
+  </article>)}</div>;
+}
+
+function InboxRepairQuote({request,account,vehicle,locked,onBusy,onDone}:{request:QuickRequest;account:string;vehicle:string;locked:boolean;onBusy:(busy:boolean)=>void;onDone:(result:QuickOutcome)=>Promise<void>}) {
+  const [detail,setDetail] = useState<Detail|null>(null);
+  const [failed,setFailed] = useState(false);
+  const [loaded,setLoaded] = useState<Set<number>>(new Set());
+  const [attempt,setAttempt] = useState(0);
+  const section=useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const watcher = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      watcher.disconnect();
+      void api(`/api/v1/technician/jobs/${request.id}`,{signal:controller.signal}).then(result => {
+        if (result.account !== account) throw new Error("Account changed");
+        const next:Detail = readTechnicianDetail(result.data,request.id);
+        if (!controller.signal.aborted && next.job.access === "invited") setDetail(next);
+      }).catch(() => {if (!controller.signal.aborted) setFailed(true);});
+    },{rootMargin:"250px"});
+    if(section.current) watcher.observe(section.current);
+    return () => {watcher.disconnect(); controller.abort();};
+  },[request.id,account,attempt]);
+  return <div ref={section}>{detail ? <RepairGallery key={attempt} detail={detail} account={account} onLoaded={slot => setLoaded(prev => prev.has(slot) ? prev : new Set([...prev,slot]))}/> : <p role="status">{failed ? "The repair photos could not be loaded." : "Loading repair photos…"}</p>}
+    {(failed || (detail && loaded.size < (detail.job.photos?.length ?? 0))) && <button type="button" onClick={() => {setFailed(false);setDetail(null);setLoaded(new Set());setAttempt(a=>a+1);}}>Reload photos</button>}
+    <QuickQuote request={request} vehicle={vehicle} account={account} locked={locked || !detail || loaded.size < (detail.job.photos?.length ?? 0)} onBusy={onBusy} onDone={onDone}/>
+  </div>;
 }
 
 export function TechnicianInbox({id}:{id?:string}){
+  const [readPhotos,setReadPhotos] = useState<Set<number>>(new Set());
   const[inbox,setInbox]=useState<Inbox|null>(null);const[detail,setDetail]=useState<Detail|null>(null);const[account,setAccount]=useState('');
   const[loading,setLoading]=useState(true);const[error,setError]=useState('');const[status,setStatus]=useState(0);
   const[photoRevision,setPhotoRevision]=useState(0);const[verified,setVerified]=useState(false);const canAct=useRef(false);
@@ -123,7 +164,7 @@ export function TechnicianInbox({id}:{id?:string}){
       const next=id?readTechnicianDetail(result.data,id):readTechnicianInbox(result.data);
       const scope=`${id||'inbox'}:${result.account}:${next.profile.expert_id}`;
       if(verifiedScope.current!==scope){authority.current++;attempt.current=null;setUncertain(false);setNotice('');setFiles([]);setPreparing(false);}
-      if(id){setInbox(null);setDetail(next);// Unsaved before photos must never carry over into the after photos.
+      if(id){setReadPhotos(new Set());setInbox(null);setDetail(next);// Unsaved before photos must never carry over into the after photos.
         if(photosFor.current!==next.job.state){photosFor.current=next.job.state;setFiles([]);setPreparing(false);}}else{setDetail(null);setInbox(next);}
       cancelling.current=!!id&&next.cancel_together?.offer?.status==='open';verifiedScope.current=scope;setPhotoRevision(value=>value+1);setError('');setStatus(0);setLost(false);setFresh({});setAccount(result.account);setCheckedAt(Date.now());canAct.current=true;setVerified(true);
     }catch(caught){if(version!==epoch.current||controller.signal.aborted)return;
@@ -188,10 +229,10 @@ export function TechnicianInbox({id}:{id?:string}){
   const waiting=requests.filter(({request})=>!request.quote),sent=requests.filter(({request})=>request.quote);
   const listed=jobs.filter(item=>!requests.some(({request})=>request.id===item.id));
   const requestCard=({request,item}:(typeof requests)[number])=><li key={item.id} className="quick-card">
-    <div className="quick-head"><RequestThumb id={item.id} account={account}/><div><h3>{item.vehicle}</h3><p className="quick-where">{item.service==='repair'?'Repair':'Cleaning'} · {item.postcode}{inbox?.distances?.[item.id]!==undefined&&` · ${aboutKm(inbox.distances[item.id])} away`}</p></div></div>
+    <div className="quick-head">{item.service !== "repair" && <RequestThumb id={item.id} account={account}/>}<div><h3>{item.vehicle}</h3><p className="quick-where">{item.service==='repair'?'Repair':'Cleaning'} · {item.postcode}{inbox?.distances?.[item.id]!==undefined&&` · ${aboutKm(inbox.distances[item.id])} away`}</p></div></div>
     <p className="quick-work">{item.description}</p>
     {inbox?.new_messages?.includes(item.id)&&<span className="message-label">New message</span>}
-    <QuickQuote request={request} vehicle={item.vehicle} account={account} locked={answering!==''&&answering!==item.id} onBusy={on=>setAnswering(on?item.id:'')} onDone={answered}/>
+    {item.service === "repair" ? <InboxRepairQuote key={account + item.id} request={request} vehicle={item.vehicle} account={account} locked={answering!==''&&answering!==item.id} onBusy={on=>setAnswering(on?item.id:'')} onDone={answered}/> : <QuickQuote request={request} vehicle={item.vehicle} account={account} locked={answering!==''&&answering!==item.id} onBusy={on=>setAnswering(on?item.id:'')} onDone={answered}/>}
     <Link className="quick-more" href={`/technician/jobs/${item.id}`}>{request.quote?'Messages and details':'All photos and details'} →</Link>
   </li>;
   const agreeing=job?.access==='selected'&&job.state==='booking_requested'&&!job.appointment;
@@ -218,10 +259,11 @@ export function TechnicianInbox({id}:{id?:string}){
       <section className="technician-panel"><p className="technician-eyebrow">{job.access==='invited'?'NEW REQUEST · NOT BOOKED YET':'YOUR SELECTED JOB'}</p><h2>{job.vehicle}</h2><h3>{states[job.state].title}</h3><p>{states[job.state].detail}</p><p className="technician-description">{job.description}</p><p>Service postcode {job.postcode}{typeof detail?.distance_km==='number'&&` · ${aboutKm(detail.distance_km)} from where you start`}</p>{job.appointment&&<p><strong>{dateRange(job.appointment.starts_at,job.appointment.ends_at)}</strong><br/>{['scheduled','in_progress','completed'].includes(job.state)?'Confirmed appointment':'Appointment requires confirmation'}</p>}</section>
       {job.access==='selected'&&<BookingWeather role="technician" forecast={readBookingForecast(detail?.weather)}/>}
       {!!detail?.own_quotes?.length&&<section className="technician-panel"><h2>Your quotes</h2><p>Only your own prices are shown.</p>{detail.own_quotes.map(quote=><article key={quote.id} className="technician-saved-quote"><strong>{quote.technician_price_cents?`Your price ${money(quote.technician_price_cents)} before GST`:money(quote.total_price_cents)} · {quote.status}</strong>{quote.technician_price_cents?<p>Customer total {money(quote.total_price_cents)}, including Skycar’s service fee and GST.</p>:null}<p>{quote.scope_summary}</p><p>{quote.starts_at&&quote.ends_at&&<>{dateRange(quote.starts_at,quote.ends_at)}<br/></>}Valid until {date(quote.expires_at)}</p></article>)}</section>}
+      {detail && <section className="technician-panel"><h2>Customer’s photos</h2><RepairGallery key={photoRevision} detail={detail} account={account} onLoaded={slot => setReadPhotos(previous => previous.has(slot) ? previous : new Set([...previous,slot]))}/></section>}
       {job.access==='invited'&&detail?.estimate&&<JobEstimatePanel estimate={detail.estimate}/>}
       {job.access==='invited'&&detail?.asked_first_until&&!detail.own_quotes?.some(quote=>quote.status==='issued')&&<section className="technician-panel"><h2>This customer asked for you</h2><p>You’ve worked for them before, so only you have this job until <strong>{date(detail.asked_first_until)}</strong>. After that, other technicians are asked too. If you can’t take it, please decline so they don’t have to wait.</p></section>}
       {job.access==='invited'&&!!detail?.own_quotes?.length&&<Messages key={`${account}:${id}:messages`} role="technician" id={job.id} account={account} name="the customer" revision={photoRevision} quoting/>}
-      {quick&&<section className="technician-panel"><h2>{quick.quote?'Your price is with the customer':'Send your price'}</h2>{!quick.quote&&<p>Approve the price, or change it and say why. Skycar adds its fee and GST. You agree on the day and time once they choose you.</p>}<QuickQuote key={`${account}:${id}:${current?.id??'new'}:quick`} request={quick} vehicle={job.vehicle} account={account} locked={busy||uncertain||loading} onBusy={on=>setAnswering(on?job.id:'')} onDone={answered}/></section>}
+      {quick&&<section className="technician-panel"><h2>{quick.quote?'Your price is with the customer':'Send your price'}</h2>{!quick.quote&&<p>Approve the price, or change it and say why. Skycar adds its fee and GST. You agree on the day and time once they choose you.</p>}<QuickQuote key={`${account}:${id}:${current?.id??'new'}:quick`} request={quick} vehicle={job.vehicle} account={account} locked={busy||uncertain||loading||readPhotos.size < (job.photos?.length ?? 0)} onBusy={on=>setAnswering(on?job.id:'')} onDone={answered}/></section>}
       {job.access==='selected'&&job.state==='scheduled'&&job.appointment&&<TechnicianTripPanel key={`${account}:${id}:trip`} id={job.id} account={account} contact={job.contact} appointment={job.appointment} revision={photoRevision}/>}
       {agreeing&&<AgreeTime key={`${account}:${id}:time`} role="technician" id={job.id} account={account} name="the customer" revision={photoRevision} onAgreed={reload}><RainOutlookNote outlook={readRainOutlook(detail?.rain_outlook)} postcode={job.postcode}/></AgreeTime>}
       {job.access==='selected'&&<Messages key={`${account}:${id}:messages`} role="technician" id={job.id} account={account} name={job.contact?.name?.trim().split(/\s+/)[0]||'your customer'} revision={photoRevision} agreeing={agreeing}/>}
@@ -257,7 +299,7 @@ export function TechnicianInbox({id}:{id?:string}){
         {job.state==='completed'&&<p>The completed work and photos are saved on the customer’s journey.</p>}
       </section>}
       {job.access==='selected'&&job.state==='completed'&&<WorkProblem key={`${account}:${id}:problem`} role="technician" id={job.id} account={account} revision={photoRevision} onChanged={reload}/>}
-      <section className="technician-panel"><h2>Customer’s photos</h2>{!!detail?.photo_checks?.length&&<p>The AI ringed the damage it could see. It can miss marks or get them wrong, so check each photo yourself.</p>}{job.photos?.length?<div className="technician-photos">{job.photos.map(slot=><PrivatePhoto key={`${account}:${id}:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot} check={detail?.photo_checks?.find(item=>item.slot===slot)}/>)}</div>:<p>The customer didn’t add any photos.</p>}</section>
+
       <section className="technician-panel"><h2>Customer and address</h2>{job.contact?<ContactAddress contact={job.contact}/>:<p>You’ll see the customer’s name, phone and address once the booking is confirmed.</p>}</section>
       <section className="technician-panel"><h2>Expected payout</h2><p>Skycar pays you your quoted price, plus GST if you’re registered, once the job is finished: you’ve recorded the work and the customer has signed it off.</p><p>Every job has a 7-day satisfaction guarantee. If the customer isn’t happy, you come back and put it right at no extra cost.</p></section>
       <p className="technician-note">A price doesn’t book the job. It’s booked once you and the customer agree on a time.</p>

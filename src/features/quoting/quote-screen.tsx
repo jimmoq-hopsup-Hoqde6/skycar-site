@@ -23,7 +23,9 @@ import { DemoJourney, isDemoStep } from "./demo-journey";
 import { QuoteArea, type Place } from "./quote-area";
 import { useStep } from "./use-step";
 import { PhotoCheck, checkPhoto, type PhotoCheckState } from "./photo-check";
-import { holdPhotos, pickRequestPhotos } from "./photo-handoff";
+import { holdPhotos } from "./photo-handoff";
+import { PHOTO_VIEWS, viewLabel } from "@/domain/quoting/repair-photos";
+import { MAX_AREAS } from "@/domain/quoting/estimate";
 import "./quote-screen.css";
 import "./demo-journey.css";
 import { SkycarLogo } from "@/components/skycar-logo";
@@ -69,6 +71,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
   const [view, setView] = useState<View>("right");
   const [zoom, setZoom] = useState(1);
   const [focus, setFocus] = useState<[number, number]>([SCENE_W / 2, SCENE_H / 2]);
+  const [photoFirst, setPhotoFirst] = useState(photoScan);
   const [areas, setAreas] = useState<Area[]>([]);
   const [activeId, setActiveId] = useState("");
   const [sourceOpen, setSourceOpen] = useState(false);
@@ -93,7 +96,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
   const selected = useMemo(() => areas.filter(area => area.parts.length), [areas]);
   const active = areas.find(area => area.id === activeId);
   const picked = useMemo(() => new Set(selected.flatMap(area => area.parts)), [selected]);
-  const missing = selected.filter(area => !photoCount(area));
+  const missing = selected.filter(area => !(area.photos.wide && area.photos.close) && !(demo && area.photos.wide?.url === SAMPLE_PHOTO));
   const displayName = (area: Area, all: Area[]) => areaTitle(vehicle, area, all);
   const demoJob = useMemo<DemoJob>(() => {
     const estimate = outcome?.kind === "estimate" ? outcome.estimate : null;
@@ -138,6 +141,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     let record = newMark ? undefined : (active?.panel === panel ? active : areas.find(area => area.panel === panel && area.parts.length) ?? areas.find(area => area.panel === panel));
     let next = areas;
     if (!record) {
+      if (selected.length >= MAX_AREAS) { setHelp("You can include up to 12 repairs in one request."); return; }
       const number = 1 + Math.max(0, ...areas.filter(area => area.panel === panel).map(area => area.number));
       record = { id: String(++serial.current), panel, parts: [], number, damage: PDR_ONLY.has(panel) ? "dent" : wanted, photos: {} };
       next = [...areas, record];
@@ -194,6 +198,49 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     setAreas(current => current.map(area => (area.photos[step.id]?.url === url ? { ...area, photos: { ...area.photos, [step.id]: { ...area.photos[step.id], check } } } : area)));
   }
 
+  function renameRepair(id: string, key: string) {
+    if (!isPart(key)) return;
+    const panel = parentPart(key);
+    const previous = areas.find(area => area.id === id);
+    for (const photo of Object.values(previous?.photos ?? {})) checks.current.delete(photo.url);
+    setAreas(current => current.map(area => area.id !== id ? area : {
+      ...area, panel, parts: [key], number: 1 + current.filter(other => other.id !== id && other.panel === panel).length,
+      damage: PDR_ONLY.has(panel) ? "dent" : wanted,
+      photos: Object.fromEntries(Object.entries(area.photos).map(([view, photo]) => [view, { ...photo, check: undefined }])),
+    }));
+    turn(homeView(panel)); setHelp("");
+  }
+
+  async function addCameraPhoto(input: HTMLInputElement, view: "wide" | "close") {
+    const file = input.files?.[0]; input.value = "";
+    if (!file) return;
+    if (!await isPhoto(file).catch(() => false)) { setHelp("That photo could not be read. Choose another photo."); return; }
+    const id = active?.id ?? String(++serial.current);
+    const url = URL.createObjectURL(file); urls.current.add(url);
+    const scanPanel = view === "wide" ? "auto" : active?.panel;
+    const photo: Photo = { file, name: file.name, url, ...(scanPanel ? {check: "checking"} : {}) };
+    setAreas(current => {
+      const record = current.find(item => item.id === id);
+      return record ? current.map(item => item.id === id ? {...item, photos: {...item.photos, [view]: photo}} : item)
+        : [...current, {id, panel: "", parts: [], number: 1, damage: wanted, photos: {[view]: photo}}];
+    });
+    setActiveId(id); setHelp("");
+    if (!scanPanel) return;
+    const promise = checkPhoto(file, scanPanel); checks.current.set(url, promise);
+    const check = await promise;
+    setAreas(current => current.map(area => {
+      if (area.id !== id || area.photos[view]?.url !== url) return area;
+      const detected = typeof check === "object" ? check.detected_panel : null;
+      // A customer's correction always wins over a late recognition result.
+      const panel = area.panel || (view === "wide" && detected && isPart(detected) ? detected : "");
+      const samePanel = scanPanel === panel || (scanPanel === "auto" && detected === panel);
+      return {...area, panel, parts: area.parts.length ? area.parts : panel ? [panel] : [],
+        number: area.panel || !panel ? area.number : 1 + current.filter(other => other.id !== id && other.panel === panel).length,
+        damage: PDR_ONLY.has(panel) ? "dent" : area.damage,
+        photos: {...area.photos, [view]: {...area.photos[view], check: samePanel ? check : undefined}}};
+    }));
+  }
+
   function removePhoto(stepId: string) {
     const photo = active?.photos[stepId];
     if (photo) { URL.revokeObjectURL(photo.url); urls.current.delete(photo.url); }
@@ -201,8 +248,10 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
   }
 
   function onContinue() {
+    const unresolved = areas.find(area => !area.panel && area.photos.wide);
+    if (unresolved) { setActiveId(unresolved.id); setHelp("Choose which panel these photos show."); return; }
     if (!selected.length) { partSelect.current?.focus(); setHelp("Select a damaged part to continue."); return; }
-    if (missing.length) { focusArea(missing[0]); setHelp(`Add a photo of the ${displayName(missing[0], selected).toLowerCase()} to continue.`); addPhoto.current?.focus(); return; }
+    if (missing.length) { focusArea(missing[0]); setHelp(`Add the ${missing[0].photos.wide ? "close-up" : "whole-panel photo"} of the ${displayName(missing[0], selected).toLowerCase()} to continue.`); addPhoto.current?.focus(); return; }
     // With the car scan on, the area is checked before any price is shown.
     if (carScan !== "off") setAskingPlace(true); else void analyse();
   }
@@ -211,7 +260,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     setScanning(true);
     setOutcome(null);
     // The scan plays for at least MIN_SCAN_MS so the customer sees what the photo step will look like.
-    const minimum = new Promise(resolve => setTimeout(resolve, MIN_SCAN_MS));
+    const minimum = demo ? new Promise(resolve => setTimeout(resolve, MIN_SCAN_MS)) : Promise.resolve();
     let result: Outcome;
     try {
       const areas = await estimateAreas();
@@ -260,7 +309,17 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
   async function estimateAreas() {
     const wait = new Promise<null>(resolve => setTimeout(resolve, MAX_CHECK_WAIT_MS, null));
     return Promise.all(selected.map(async area => {
-      const seen = await Promise.all(Object.values(area.photos).map(photo => Promise.race([checks.current.get(photo.url), wait])));
+      const seen = await Promise.all(Object.values(area.photos).map(photo => {
+        let checking = checks.current.get(photo.url);
+        if (!checking && photoFirst && photoScan && photo.file) {
+          checking = checkPhoto(photo.file, area.panel);
+          checks.current.set(photo.url, checking);
+          void checking.then(check => setAreas(current => current.map(item => item.id !== area.id || item.panel !== area.panel ? item : {
+            ...item, photos: Object.fromEntries(Object.entries(item.photos).map(([key, currentPhoto]) => [key, currentPhoto.url === photo.url ? {...currentPhoto, check} : currentPhoto])),
+          })));
+        }
+        return Promise.race([checking, wait]);
+      }));
       const sealed = seen.flatMap(check => (check && typeof check === "object" && check.damage) || []).slice(0, 3);
       return { panel: area.panel, parts: area.parts, damage: area.damage, photos: Math.min(3, photoCount(area)), ...(sealed.length ? { checks: sealed } : {}) };
     }));
@@ -270,16 +329,19 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     if (sending.current) return;
     sending.current = true;
     // The demo's sample photo has no file, so it is never sent with a real request.
-    const photos = selected.map(area => Object.values(area.photos).filter(photo => photo.file));
-    const chosen = pickRequestPhotos(photos);
+    const groups = selected.map(area => ({ panel: area.panel, views: PHOTO_VIEWS.filter(view => area.photos[view]?.file) }));
+    const chosen = groups.flatMap((group, index) => group.views.map(view => selected[index].photos[view]));
+    if (groups.some(group => !group.views.includes("wide") || !group.views.includes("close"))) {
+      sending.current = false; setHelp("Take both photos of each panel to request a real quote."); go(""); return;
+    }
     // A photo with the customer's own ring drawn on it is a different picture, so the AI's rings no longer belong to it.
     const seals = chosen.flatMap(photo => (!photo.spot && typeof photo.check === "object" && photo.check.seal) || []);
     const lines = selected.map(area => `${displayName(area, selected)} (${area.damage === "unsure" ? "damage type not sure" : area.damage})`);
     const estimate = outcome?.kind === "estimate" ? outcome.estimate : null;
     const range = estimate && estimate.low_cents !== null && estimate.high_cents !== null ? formatRange(estimate.low_cents, estimate.high_cents) : null;
     const description = `Damage selected on the quote screen: ${lines.join("; ")}.${range ? ` Preliminary estimate ${range}, all fees and GST included.` : ""}`;
-    try { sessionStorage.setItem(QUOTE_HANDOFF_KEY, JSON.stringify({ description: description.slice(0, 2000), areas: await estimateAreas(), photos: photos.flat().length, checks: seals, ...(car?.label ? { vehicle: carText(car) } : {}), ...(area ?? {}) })); } catch { /* the form still works without it */ }
-    holdPhotos(await Promise.all(chosen.flatMap(photo => photo.file ? withRing(photo.file, photo.spot) : [])));
+    try { sessionStorage.setItem(QUOTE_HANDOFF_KEY, JSON.stringify({ description: description.slice(0, 2000), areas: await estimateAreas(), photos: chosen.length, photo_groups: groups, checks: seals, ...(car?.label ? { vehicle: carText(car) } : {}), ...(area ?? {}) })); } catch { sending.current = false; setHelp("Your browser could not carry the repair details. Try again."); go(""); return; }
+    holdPhotos(await Promise.all(chosen.flatMap(photo => photo.file ? withRing(photo.file, photo.spot) : [])), groups);
     router.push("/care/request?service=repair&from=quote");
   }
 
@@ -324,7 +386,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
   const hasPhoto = active ? photoCount(active) > 0 : false;
   const status = !selected.length ? "Select a damaged part to continue."
     : missing.length ? `Add a photo of the ${displayName(missing[0], selected).toLowerCase()} to continue.`
-    : selected.length === 1 ? "Your damage photo is ready. You can continue." : "Every selected area has a photo. You can continue.";
+    : selected.length === 1 ? "Both damage photos are ready." : "Both photos are ready for every repair.";
   const featured = selected.flatMap(area => Object.values(area.photos))[0];
   const ringed = selected.flatMap(area => Object.values(area.photos)).filter(photo => typeof photo.check === "object" && photo.check.status === "found");
   const totalPhotos = selected.reduce((n, area) => n + photoCount(area), 0);
@@ -338,9 +400,42 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
       {stage === "place" && <QuoteArea place={area} contact={supportContact} onBack={() => setAskingPlace(false)} onDone={found => { setArea(found); setAskingPlace(false); void analyse(); }}/>}
 
       {stage === "capture" && <section aria-labelledby="quote-title">
-        <div className="cam-title"><h1 id="quote-title">Where’s the damage?</h1><p>Add one photo of each damaged area to continue.</p></div>
+        <div className="cam-title"><h1 id="quote-title">{photoFirst ? "Your repair photos" : "Where’s the damage?"}</h1>{!photoFirst && <p>Take a whole-panel photo and a close-up of each repair.</p>}</div>
         {carScan !== "off" && <div className="car-known"><span>{car?.label ?? carText(car) ?? "Choose your style of car"}</span><button type="button" className="car-link" onClick={() => setFindingCar(true)}>{car ? "Change car" : "Scan my car"}</button></div>}
-        {!car?.style && <div className="vehicle-types" role="group" aria-label="Vehicle type">{VEHICLES.map(key => <button key={key} type="button" aria-pressed={vehicle === key} onClick={() => { setVehicle(key); setZoom(1); setFocus([SCENE_W / 2, SCENE_H / 2]); }}>
+        {photoFirst ? <main className="photo-first">
+          <h2>{!active?.photos.wide ? "Photograph the whole panel" : !active.photos.close ? "Now take the close-up" : active.panel ? displayName(active, selected) : "Which panel is this?"}</h2>
+          <p>{!active?.photos.wide ? "Step back until all four edges fit in the frame." : !active.photos.close ? "Keep the full scratch or dent in the frame." : "Both photos stay together with this repair."}</p>
+          {active?.panel && <svg className="recognised-car" viewBox="0 0 1000 562.5" role="img" aria-label={partLabel(active.panel) + " highlighted on your car"}>
+            <g transform={homeView(active.panel) === "left" ? "translate(1000 0) scale(-1 1)" : undefined}>
+              <CarPicture vehicle={vehicle} view={homeView(active.panel)} colour={car?.colour ?? null} id="recognised-car-colour"/>
+              {vehicleShapes(vehicle,homeView(active.panel)).filter(s => s.key === active.panel).map(shape => {
+                const position = shapePlacement(vehicle,homeView(active.panel));
+                return <path key={shape.key} d={shape.path} transform={`scale(${position.scale}) translate(${position.x} ${position.y})`} fill="#228fff" fillOpacity=".45" stroke="#8ed0ff" strokeWidth="4"/>;
+              })}
+            </g>
+          </svg>}
+          {active && <div className="repair-pair">{PHOTO_VIEWS.filter(view => active.photos[view]).map(view => <figure key={view}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- customer preview */}
+            <img src={active.photos[view].url} alt={viewLabel[view]}/><figcaption>{viewLabel[view]}</figcaption><button className="car-link" type="button" onClick={() => removePhoto(view)}>Retake {viewLabel[view].toLowerCase()}</button></figure>)}</div>}
+          {(!active?.photos.wide || !active.photos.close) && <>
+            <div className="cam-actions">{[true,false].map(camera => <label key={String(camera)} className={camera ? "cam-file" : "cam-file cam-library"}>{camera ? "Take photo" : "Use existing photo"}
+              <input type="file" accept="image/*" capture={camera ? "environment" : undefined} onChange={event => void addCameraPhoto(event.currentTarget, active?.photos.wide ? "close" : "wide")}/></label>)}</div>
+            {!active?.photos.wide && <p className="scan-notice">Anthropic’s AI checks the panel and damage. Keep people and number plates out of the frame. <Link href="/privacy">Privacy</Link></p>}
+          </>}
+          {active?.photos.wide && <>
+            {active.photos.wide.check === "checking" && !active.panel && <p role="status">Identifying the panel…</p>}
+            <label className="cam-select">{active.panel ? "Panel · change if needed" : "Choose the panel if needed"}
+              <select value={active.panel} onChange={event => renameRepair(active.id, event.target.value)}>
+                <option value="" disabled>Which panel?</option>{[...new Set([...PART_OPTIONS.map(p => parentPart(p.key)), ...PDR_ONLY])].map(key => <option key={key} value={key}>{vehicleWording(vehicle, partLabel(key))}</option>)}
+              </select></label>
+            {active.panel && active.photos.close && areas.length < MAX_AREAS && <button className="secondary" type="button" onClick={() => {setActiveId(""); setHelp("");}}>Add another panel</button>}
+            <button className="car-link" type="button" onClick={() => removeArea(active.id)}>Remove this repair</button>
+          </>}
+          {areas.length > 1 && <div className="damage-list">{areas.map((item,index) => <button key={item.id} type="button" onClick={() => setActiveId(item.id)}>{item.panel ? displayName(item, selected) : "Repair " + (index+1)}</button>)}</div>}
+          {selected.length > 0 && !missing.length && !areas.some(item => !item.panel) && <button className="primary" type="button" onClick={onContinue}>See my estimate</button>}
+          {!areas.length && <button type="button" className="car-link" onClick={() => setPhotoFirst(false)}>Choose on the car instead</button>}
+          <p role="status">{help}</p>
+        </main> : <>{!car?.style && <div className="vehicle-types" role="group" aria-label="Vehicle type">{VEHICLES.map(key => <button key={key} type="button" aria-pressed={vehicle === key} onClick={() => { setVehicle(key); setZoom(1); setFocus([SCENE_W / 2, SCENE_H / 2]); }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- small decorative picture, already sized */}
           <img src={vehiclePicture(key, "right")} alt="" width={160} height={90}/>{VEHICLE_NAMES[key]}</button>)}</div>}
         <div className="ev-view">
@@ -383,10 +478,10 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
               onClick={() => { if (!active?.parts.length) { partSelect.current?.focus(); return; } setSourceOpen(open => !open); }}>
               <span className="photo-plus" aria-hidden="true">+</span>
               <strong>{hasPhoto ? "Add another photo" : "Add a photo"}</strong>
-              <span className="photo-part">{active?.parts.length ? `${displayName(active, selected)}${hasPhoto ? " · Optional" : ""}` : "Select the damaged area first"}</span>
+              <span className="photo-part">{active?.parts.length ? `${displayName(active, selected)}${nextStep?.id === "angle" ? " · Optional" : ""}` : "Select the damaged area first"}</span>
             </button>}
             {sourceOpen && nextStep && active && <div id="quote-photo-sources" className="cam-guide">
-              <small>{displayName(active, selected)} · {hasPhoto ? "Optional extra photo" : "One photo needed"}</small>
+              <small>{displayName(active, selected)} · {nextStep.id === "angle" ? "Optional extra photo" : nextStep.id === "wide" ? "Photo 1 of 2" : "Photo 2 of 2"}</small>
               <h2>{nextStep.name}</h2><p>{nextStep.tip}</p>
               {photoScan && <p className="scan-notice">Your photo is sent to Anthropic’s AI to find the damage. Leave number plates and people out if you can. <Link href="/privacy" target="_blank">Privacy</Link></p>}
               <div className="cam-actions">
@@ -427,7 +522,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
 
           <div className="capture-next"><p id="quote-status" aria-live="polite">{status}</p><button type="button" className="primary" onClick={onContinue} aria-describedby="quote-status">Continue</button></div>
           <p className="cam-help">{photoScan ? "The estimate uses the parts you select and the damage the AI can see in your photos." : "Your photos stay on this device for the estimate. Only the parts you select and the damage type are sent."}</p>
-        </main>
+        </main></>}
       </section>}
 
       {stage === "scanning" && <section className="analysis-stage" aria-label="Preparing your estimate">
@@ -443,7 +538,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
       {stage === "estimate" && <section className="assessment" aria-labelledby="estimate-title">
         <div className="cam-title"><p className="preliminary-badge">Preliminary estimate</p><h1 id="estimate-title" tabIndex={-1}>Your repair estimate</h1><p>For the damage you selected.</p></div>
         <div className="estimate-content">
-          {outcome?.kind === "estimate" ? <EstimateLines estimate={outcome.estimate} vehicle={vehicle}/> : <p className="estimate-unavailable" role="status">{outcome?.message}</p>}
+          {outcome?.kind === "estimate" ? <EstimateLines estimate={outcome.estimate} vehicle={vehicle} areas={selected}/> : <p className="estimate-unavailable" role="status">{outcome?.message}</p>}
           {ringed.length > 0 && <section className="ringed-photos" aria-labelledby="ringed-title"><h2 id="ringed-title">Damage we found in your photos</h2>
             {ringed.map(photo => <PhotoCheck key={photo.url} url={photo.url} check={photo.check!}/>)}</section>}
           <p className="estimate-note">This is a preliminary estimate, not a confirmed price. Nearby technicians will confirm it or send their own price with a reason, and you choose who does the job.</p>
@@ -458,13 +553,19 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
   </div>;
 }
 
-function EstimateLines({ estimate, vehicle }: { estimate: Estimate; vehicle: Vehicle }) {
+function EstimateLines({ estimate, vehicle, areas }: { estimate: Estimate; vehicle: Vehicle; areas: Area[] }) {
   const total = estimate.low_cents !== null && estimate.high_cents !== null ? formatRange(estimate.low_cents, estimate.high_cents) : null;
   return <>
-    <div className="estimate-lines">{estimate.lines.map((line, index) => <div className="estimate-row" key={`${line.panel}-${index}`}>
+    <div className="estimate-lines">{[...new Set(areas.map(area => area.panel))].map(panel => <section className="repair-card" key={panel}>
+      <h2>{vehicleWording(vehicle,partLabel(panel))}</h2>
+      {areas.filter(area => area.panel === panel).map(area => <div className="repair-pair" key={area.id}>{PHOTO_VIEWS.filter(view => area.photos[view]).map(view => <figure key={view}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- customer's local photos */}
+        <img src={area.photos[view].url} alt={viewLabel[view] + " of " + partLabel(panel)}/><figcaption>{viewLabel[view]}</figcaption>
+      </figure>)}</div>)}
+      {estimate.lines.filter(line => line.panel === panel).map((line, index) => <div className="estimate-row" key={`${line.panel}-${index}`}>
       <span>{line.note && <small>{line.note}</small>}<strong>{vehicleWording(vehicle, line.label)}</strong></span>
       <span>{line.low_cents !== null && line.high_cents !== null ? formatRange(line.low_cents, line.high_cents) : "Technician to price"}</span>
-    </div>)}</div>
+    </div>)}</section>)}{estimate.lines.filter(line => !areas.some(area => area.panel === line.panel)).map((line,i) => <div key={i} className="estimate-row"><strong>{line.label}</strong>{line.low_cents !== null && line.high_cents !== null ? formatRange(line.low_cents,line.high_cents) : "Technician to price"}</div>)}</div>
     <div className="estimate-sum"><span>{estimate.status === "needs_review" && total ? "Estimate for the priced parts" : "Estimated total"}</span><strong aria-live="polite">{total ?? "Technician to price"}</strong></div>
     {total && estimate.basis === "customer_total" && <p className="estimate-fees">All fees and GST included</p>}
     {estimate.source === "preview" && <p className="estimate-source">Test preview: the AI quoting service isn’t connected yet, so this range comes from typical Skycar quotes.</p>}

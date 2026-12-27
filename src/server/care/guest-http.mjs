@@ -1,10 +1,11 @@
 import { GuestError, guestInput, guestKey, guestReceipt } from '../../domain/care/guest.mjs';
 import { readGuestPhotos } from './guest-photos.mjs';
 import { isTrustedWriteOrigin } from '../http/request-origin.mjs';
+import { MAX_REPAIR_PHOTOS, readPhotoGroups, photoSlots } from '../../domain/quoting/repair-photos.ts';
 const replies = {
   VALIDATION_FAILED: [400,'Check your contact, vehicle and service details.'],
   CSRF_FAILED: [403,'Submit this request from Skycar.'],
-  PAYLOAD_TOO_LARGE: [413,'Your photos and details are too large. Choose up to three smaller images.'],
+  PAYLOAD_TOO_LARGE: [413,'Your photos and details are too large. Try smaller images.'],
   UNSUPPORTED_MEDIA_TYPE: [415,'Use JSON or a photo upload.'],
   OUT_OF_AREA: [422,'Skycar does not cover that postcode yet. Nothing was submitted.'],
   COVERAGE_UNAVAILABLE: [503,"We can't check your service area right now. Nothing was submitted. Please try again in a moment."],
@@ -32,7 +33,7 @@ export function guestStatusHandler({enabled, find, receiptHeaders}) {
       if (!enabled()) throw new GuestError('UNAVAILABLE');
       if (!isTrustedWriteOrigin(request)) throw new GuestError('CSRF_FAILED');
       const key = guestKey(request.headers.get('idempotency-key')), photos = Number(new URL(request.url).searchParams.get('photos') ?? 0);
-      if (!Number.isInteger(photos) || photos < 0 || photos > 3) throw new GuestError('VALIDATION_FAILED');
+      if (!Number.isInteger(photos) || photos < 0 || photos > MAX_REPAIR_PHOTOS) throw new GuestError('VALIDATION_FAILED');
       const receipt = await find(key,photos);
       return receipt ? receiptReply(receipt,200,receiptHeaders(key,receipt)) : json({data:null},200);
     } catch(error) { return failure(error,'guest_status_failed'); }
@@ -62,7 +63,17 @@ export function guestHandler({enabled, save, receiptHeaders = (key,receipt) => {
           const data = await new Response(bytes, {headers:{'Content-Type':request.headers.get('content-type')}}).formData();
           if ([...data.keys()].some(key => !['details','photos'].includes(key)) || data.getAll('details').length !== 1 || typeof data.get('details') !== 'string') throw new GuestError('VALIDATION_FAILED');
           input = JSON.parse(data.get('details'));
-          photos = await readGuestPhotos(data.getAll('photos'));
+          const files = data.getAll('photos');
+          if (input && Object.hasOwn(input, 'photo_groups')) {
+            if (input.service !== 'repair') throw new GuestError('VALIDATION_FAILED');
+            const groups = readPhotoGroups(input.photo_groups, files.length);
+            if (!Array.isArray(input.estimate_areas) || groups.length !== input.estimate_areas.length ||
+              groups.some((g,i) => g.panel !== input.estimate_areas[i]?.panel || g.views.length !== input.estimate_areas[i]?.photos))
+              throw new GuestError('VALIDATION_FAILED');
+            const layout = photoSlots(groups);
+            photos = (await readGuestPhotos(files, MAX_REPAIR_PHOTOS)).map((photo, i) => ({ ...photo, repair: layout[i] }));
+            delete input.photo_groups;
+          } else photos = await readGuestPhotos(files);
         } else input = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
       }
       catch { throw new GuestError('VALIDATION_FAILED'); }

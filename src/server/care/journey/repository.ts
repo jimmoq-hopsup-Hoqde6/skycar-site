@@ -24,7 +24,8 @@ import { PhotoError,reservePhotoSlot,releasePhotoSlot,recordedPhotoSet,savePhoto
 type Photo = {bytes:Buffer;mimeType:string;hash:string};
 // The customer's own photos, the technician's photos on arrival (before) and of the finished work (after).
 export type PhotoSet='request'|'arrival'|'completion';
-type ManifestEntry = {slot:number;mime_type:string;size_bytes:number;sha256:string};
+import type { PhotoView } from "@/domain/quoting/repair-photos";
+type ManifestEntry = {slot:number;mime_type:string;size_bytes:number;sha256:string;repair?:{area:number;panel:string;view:PhotoView;slot:number}};
 export async function operationsAccess() {
  if(!featureEnabled('CARE'))throw new JourneyError('UNAVAILABLE');
  const session=await createSupabaseServerClient();
@@ -70,9 +71,9 @@ function photoPrefix(access:MediaAccess,set:PhotoSet='request') {return `${set!=
 export async function photoManifest(access:MediaAccess,set:PhotoSet='request'):Promise<ManifestEntry[]> {
  const result=await access.db.storage.from('private-media').download(`${photoPrefix(access,set)}/manifest.json`);
  if(result.error){if(String(result.error.statusCode)==='404'||result.error.message==='Object not found')return [];throw new JourneyError('UNAVAILABLE');}
- if(result.data.size>4096)throw new JourneyError('UNAVAILABLE');
+ if(result.data.size>(set==='request'&&access.kind==='guest'?16384:4096))throw new JourneyError('UNAVAILABLE');
  let list;try{list=JSON.parse(await result.data.text());}catch{throw new JourneyError('UNAVAILABLE');}
- if(!Array.isArray(list)||list.length<1||list.length>3||list.some((v,i)=>!v||v.slot!==i+1||!['image/jpeg','image/png','image/webp'].includes(v.mime_type)||!Number.isInteger(v.size_bytes)||v.size_bytes<128||v.size_bytes>900000||typeof v.sha256!=='string'||!/^[0-9a-f]{64}$/.test(v.sha256)))throw new JourneyError('UNAVAILABLE');
+ if(!Array.isArray(list)||list.length<1||list.length>(set==='request'&&access.kind==='guest'?36:3)||list.some((v,i)=>!v||v.slot!==i+1||!['image/jpeg','image/png','image/webp'].includes(v.mime_type)||!Number.isInteger(v.size_bytes)||v.size_bytes<128||v.size_bytes>900000||typeof v.sha256!=='string'||!/^[0-9a-f]{64}$/.test(v.sha256)))throw new JourneyError('UNAVAILABLE');
  return list;
 }
 export async function journeyPhoto(access:MediaAccess,slot:number,set:PhotoSet='request') {

@@ -58,7 +58,9 @@ try {
   assert.equal(await page.locator('label', { hasText: 'Damage type' }).locator('select').inputValue(), 'scratch');
   await page.locator('.photo-box').click();
   await page.locator('.cam-guide .cam-library input').setInputFiles('public/images/quote-sample-scratch.webp');
-  const spot = page.getByRole('button', { name: 'Mark the damage on your photo' }); await spot.scrollIntoViewIfNeeded();
+  await page.locator('.photo-box').click();
+  await page.locator('.cam-library input').setInputFiles('public/images/quote-car-front.webp');
+  const spot = page.getByRole('button', { name: 'Mark the damage on your photo' }).first(); await spot.scrollIntoViewIfNeeded();
   const box = await spot.boundingBox(); await spot.click({ position: { x: box.width * 0.25, y: box.height * 0.4 } });
   await page.locator('.spot-ring').waitFor(); await shot(page, '4-damage');
   await page.route(coverage.pattern, coverage.handler);
@@ -81,10 +83,10 @@ try {
   await page.getByRole('button', { name: 'Back', exact: true }).click(); await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('heading', { level: 2, name: 'Where is your car?' }).waitFor(); await page.getByText('We don’t cover 5700 yet').waitFor();
   await page.getByLabel('Postcode', { exact: true }).fill('5000'); await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.getByRole('heading', { level: 2, name: 'How can we reach you?' }).waitFor(); await page.getByText('STEP 2 OF 2').waitFor(); await page.getByText('Repair · Adelaide 5000 · 1 photo').waitFor(); await shot(page, '4d-contact');
+  await page.getByRole('heading', { level: 2, name: 'How can we reach you?' }).waitFor(); await page.getByText('STEP 2 OF 2').waitFor(); await page.getByText('Repair · Adelaide 5000 · 2 photos').waitFor(); await shot(page, '4d-contact');
   await page.getByRole('button', { name: 'Back', exact: true }).click(); await page.getByText('Your area: Adelaide 5000').waitFor();
   // The ring travels on the photo itself: look for its amber at the ring's left edge.
-  const sent = page.locator('.damage-photo-card img').first(); await sent.waitFor();
+  const sent = page.locator('.repair-pair img').first(); await sent.waitFor();
   const amber = await sent.evaluate(async image => {
     await image.decode(); const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
     const context = canvas.getContext('2d'); context.drawImage(image, 0, 0);

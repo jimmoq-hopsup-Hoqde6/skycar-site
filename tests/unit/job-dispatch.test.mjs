@@ -7,7 +7,7 @@ import { createJobTypesHandlers } from '../../src/server/technician/job-types-ht
 import { createTravelHandlers } from '../../src/server/technician/travel-http.mjs';
 import { aboutKm, locationDue, reachOf, readKm, readTravel } from '../../src/domain/technician/travel.mjs';
 import { readFileSync } from 'node:fs';
-import { pickRequestPhotos } from '../../src/features/quoting/photo-handoff.ts';
+import { readPhotoGroups, photoSlots, groupsFromManifest } from '../../src/domain/quoting/repair-photos.ts';
 
 function fakeDb({ due = [], broken = [] } = {}) {
   const ran = [];
@@ -31,10 +31,13 @@ test('a failure never throws and never stops the other jobs', async t => {
   assert.equal((await dispatchJobs({ db: fakeDb({ due: new Error('missing') }), id: 'x' })).ran, 1);
 });
 
-test('request photos cover every damaged area before repeating one', () => {
-  assert.deepEqual(pickRequestPhotos([['a1', 'a2', 'a3'], ['b1']]), ['a1', 'b1', 'a2']);
-  assert.deepEqual(pickRequestPhotos([['a1'], ['b1'], ['c1'], ['d1']]), ['a1', 'b1', 'c1']);
-  assert.deepEqual(pickRequestPhotos([]), []);
+test('four repairs retain their eight photo slots in order', () => {
+  const groups = ['left-front-door','left-rear-door','front-whole','rear-whole'].map(panel => ({panel,views:['wide','close']}));
+  const slots = photoSlots(readPhotoGroups(groups, 8));
+  assert.deepEqual(slots.map(p => p.slot), [1,2,3,4,5,6,7,8]);
+  assert.deepEqual(groupsFromManifest(slots.map(repair => ({repair}))), groups);
+  assert.throws(() => readPhotoGroups(groups, 7));
+  assert.throws(() => readPhotoGroups([{panel:'rear-whole',views:['close','wide']}], 2));
 });
 
 test('what the damage needs decides who is asked', async () => {
