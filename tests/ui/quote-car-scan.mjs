@@ -41,8 +41,10 @@ try {
   // Practice: scratch repair, from the first screen to the request form.
   const page = await open(practice.origin);
   const calls = []; page.on('request', request => { if (request.url().includes('/vehicles/')) calls.push(request.url()); });
-  await page.getByRole('link', { name: 'Get started' }).click();
+  assert.equal(await page.locator('.home-actions a[href^="/care"]:not(.home-example)').count(), 1, 'one way to book on the first page');
+  await page.getByRole('link', { name: 'Book a service' }).click();
   await heading(page, 'How can we help?'); await shot(page, '1-services');
+  assert.equal(await page.getByRole('navigation', { name: 'App navigation' }).getByRole('link', { name: 'Care' }).getAttribute('href'), '/care/start', 'Care in the bottom bar starts in the same place');
   await page.getByRole('link', { name: 'Scratch repair' }).click();
   await heading(page, 'Scan the front of your car'); await shot(page, '2-scan');
   await scan(page); await heading(page, 'Finding your car…');
