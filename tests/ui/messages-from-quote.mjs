@@ -69,7 +69,7 @@ try {
   await send(techPanel, 'Yes, that’s included. Thursday at 9:30 works, I’ll change the quote.');
   await techPanel.screenshot({ path: '.garage-qa/chat-quote-technician.png' });
   await tech.getByRole('heading', { name: 'Change your quote' }).waitFor();
-  assert.equal(await tech.getByLabel('Work and inspection scope').inputValue(), quotes[0].scope_summary);
+  assert.equal(await tech.getByLabel('What you’ll do').inputValue(), quotes[0].scope_summary);
   assert.equal(await tech.getByLabel('Your price before GST (AUD)').inputValue(), '650.00');
   assert.equal(await tech.getByLabel('Proposed appointment start').inputValue(), '2026-12-31T10:30');
   await tech.getByLabel('Quote valid until').fill('2026-12-31T10:00');
@@ -78,7 +78,7 @@ try {
   await tech.getByText('must be before the appointment starts', { exact: false }).waitFor(); assert.equal(sentQuotes.length, 0);
   await tech.getByLabel('Quote valid until').fill('2026-12-30T10:30');
   await tech.getByRole('button', { name: 'Send changed quote' }).click();
-  await tech.getByText('Your proposal is saved', { exact: false }).waitFor();
+  await tech.getByText('Your quote is saved', { exact: false }).waitFor();
   assert.equal(sentQuotes[0].starts_at, '2026-12-30T23:00:00.000Z'); assert.equal(sentQuotes[0].total_price_cents, 65000);
 
   // The customer's open chat notices, and the quote shows the new time without losing the conversation.

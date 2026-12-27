@@ -48,11 +48,11 @@ try{
   const date=new Date(instant);
   return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
  },value);
- async function fill(){await tech.getByLabel('Work and inspection scope').fill('Inspect and repair the visible bumper scratch.');await tech.getByLabel('Your price before GST (AUD)').fill('495.00');await tech.getByLabel('Quote valid until').fill(await local(expiry));await tech.getByLabel('Proposed appointment start').fill(await local(start));await tech.getByLabel('Proposed appointment end').fill(await local(end));}
- await tech.goto(`${origin}/technician/jobs/${id}`);await tech.getByRole('heading',{name:'Propose your work and appointment'}).waitFor();await fill();failAfterSave=true;await tech.getByRole('button',{name:'Send proposal to customer'}).click();await tech.getByRole('button',{name:'Retry same action'}).waitFor();
- assert.equal(await tech.getByRole('button',{name:'Send proposal to customer'}).isDisabled(),true);await tech.evaluate(()=>window.dispatchEvent(new Event('focus')));await tech.getByRole('button',{name:'Retry same action'}).waitFor();await tech.getByRole('button',{name:'Retry same action'}).click();await tech.getByRole('heading',{name:'Your saved proposals'}).waitFor();assert.equal(commands.length,2);assert.deepEqual(commands[0],commands[1]);assert.equal(quotes.length,1);
- await customer.goto(`${origin}/care/journey/${id}`);await customer.getByRole('heading',{name:'Choose the care that suits you.'}).waitFor();assert.equal(await customer.getByText('$495.00 total',{exact:true}).count(),1);await customer.getByRole('button',{name:'Choose a time →'}).click();await customer.getByLabel('Service street address').fill('1 Test Street');await customer.getByRole('button',{name:'Request this appointment'}).click();await customer.getByRole('heading',{name:'Your appointment is requested'}).waitFor();
- await tech.getByRole('button',{name:'Refresh jobs'}).click();await tech.getByRole('heading',{name:'The customer picked you'}).waitFor();assert.equal(await tech.getByRole('button',{name:'Send proposal to customer'}).count(),0);assert.equal(await tech.locator('address').count(),0);
+ async function fill(){await tech.getByLabel('What you’ll do').fill('Inspect and repair the visible bumper scratch.');await tech.getByLabel('Your price before GST (AUD)').fill('495.00');await tech.getByLabel('Quote valid until').fill(await local(expiry));await tech.getByLabel('Proposed appointment start').fill(await local(start));await tech.getByLabel('Proposed appointment end').fill(await local(end));}
+ await tech.goto(`${origin}/technician/jobs/${id}`);await tech.getByRole('heading',{name:'Send your quote'}).waitFor();await fill();failAfterSave=true;await tech.getByRole('button',{name:'Send quote to customer'}).click();await tech.getByRole('button',{name:'Retry same action'}).waitFor();
+ assert.equal(await tech.getByRole('button',{name:'Send quote to customer'}).isDisabled(),true);await tech.evaluate(()=>window.dispatchEvent(new Event('focus')));await tech.getByRole('button',{name:'Retry same action'}).waitFor();await tech.getByRole('button',{name:'Retry same action'}).click();await tech.getByRole('heading',{name:'Your quotes'}).waitFor();assert.equal(commands.length,2);assert.deepEqual(commands[0],commands[1]);assert.equal(quotes.length,1);
+ await customer.goto(`${origin}/care/journey/${id}`);await customer.getByRole('heading',{name:'Choose your technician'}).waitFor();assert.equal(await customer.getByText('$495.00 total',{exact:true}).count(),1);await customer.getByRole('button',{name:'Choose a time →'}).click();await customer.getByLabel('Service street address').fill('1 Test Street');await customer.getByRole('button',{name:'Request this appointment'}).click();await customer.getByRole('heading',{name:'Your appointment is requested'}).waitFor();
+ await tech.getByRole('button',{name:'Refresh jobs'}).click();await tech.getByRole('heading',{name:'The customer picked you'}).waitFor();assert.equal(await tech.getByRole('button',{name:'Send quote to customer'}).count(),0);assert.equal(await tech.locator('address').count(),0);
  state='scheduled';await tech.getByRole('button',{name:'Refresh jobs'}).click();await tech.getByText('1 Test Street',{exact:false}).waitFor();
  assert.equal(await tech.getByRole('button',{name:'Start work',exact:true}).count(),0,'future appointment cannot be started');
  appointmentStart=new Date(Date.now()-60000).toISOString();await tech.getByRole('button',{name:'Refresh jobs'}).click();await tech.getByText('Save your before photos first.').waitFor();
@@ -68,15 +68,15 @@ try{
  await tech.evaluate(()=>window.dispatchEvent(new Event('focus')));await tech.getByRole('button',{name:'Retry same action'}).waitFor();await tech.getByRole('button',{name:'Retry same action'}).click();await tech.getByText('Work has started. The customer can see this saved progress.').waitFor();
  assert.equal(commands.length,beforeStart+2);assert.deepEqual(commands[beforeStart],commands[beforeStart+1]);assert.equal(await tech.getByRole('button',{name:'Start work',exact:true}).count(),0);
  await customer.getByRole('button',{name:'Refresh',exact:true}).click();await customer.getByRole('heading',{name:'Your car is being cared for'}).waitFor();await customer.getByRole('heading',{name:'Before photos',exact:true}).waitFor();await customer.getByAltText('Before photo 1').waitFor();
- state='quotes_ready';quotes=quotes.map(q=>({...q,status:'issued'}));await tech.getByRole('button',{name:'Refresh jobs'}).click();await tech.getByLabel('I cannot take this request and want to withdraw my current proposal.').check();await tech.getByRole('button',{name:'Decline request'}).click();await tech.getByText('You declined this request. It has been removed from your review inbox.').waitFor();assert.equal(await tech.getByLabel('Work and inspection scope').count(),0);
- await customer.getByRole('button',{name:'Refresh',exact:true}).click();await customer.getByRole('region',{name:'Quote status'}).waitFor();await customer.getByText('Expert proposal withdrawn',{exact:true}).waitFor();assert.equal(await customer.getByRole('button',{name:'Choose a time →'}).count(),0);
+ state='quotes_ready';quotes=quotes.map(q=>({...q,status:'issued'}));await tech.getByRole('button',{name:'Refresh jobs'}).click();await tech.getByLabel('I cannot take this request and want to withdraw my current quote.').check();await tech.getByRole('button',{name:'Decline request'}).click();await tech.getByText('You declined this request. It has been removed from your review inbox.').waitFor();assert.equal(await tech.getByLabel('What you’ll do').count(),0);
+ await customer.getByRole('button',{name:'Refresh',exact:true}).click();await customer.getByRole('region',{name:'Quote status'}).waitFor();await customer.getByText('Quote withdrawn',{exact:true}).waitFor();assert.equal(await customer.getByRole('button',{name:'Choose a time →'}).count(),0);
  for(const width of [320,390,1440]){await customer.setViewportSize({width,height:900});assert.equal(await customer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
  // Denied or changed-account POST clears all private details, drafts and pending actions.
  for(const problem of [401,403,404,'changed']){
   invited=true;state='review';quotes=[];account=accountA;denial=0;changedWrite=false;await tech.reload();await fill();if(problem==='changed')changedWrite=true;else denial=problem;
-  const before=commands.length;await tech.getByRole('button',{name:'Send proposal to customer'}).click();await tech.getByRole('alert').filter({hasText:/Technician access denied|Your technician account changed/}).waitFor();assert.equal(await tech.getByText('Private bumper scratch',{exact:true}).count(),0);assert.equal(await tech.getByLabel('Work and inspection scope').count(),0);assert.equal(await tech.getByRole('button',{name:'Retry same action'}).count(),0);assert.equal(commands.length,before+1);
+  const before=commands.length;await tech.getByRole('button',{name:'Send quote to customer'}).click();await tech.getByRole('alert').filter({hasText:/Technician access denied|Your technician account changed/}).waitFor();assert.equal(await tech.getByText('Private bumper scratch',{exact:true}).count(),0);assert.equal(await tech.getByLabel('What you’ll do').count(),0);assert.equal(await tech.getByRole('button',{name:'Retry same action'}).count(),0);assert.equal(commands.length,before+1);
  }
- denial=0;changedWrite=false;account=accountA;await tech.reload();await fill();account=accountB;await tech.evaluate(()=>window.dispatchEvent(new Event('focus')));await tech.getByRole('heading',{name:'Other Scoped Expert'}).waitFor();assert.equal(await tech.getByLabel('Work and inspection scope').inputValue(),'','account switch drops private draft');
+ denial=0;changedWrite=false;account=accountA;await tech.reload();await fill();account=accountB;await tech.evaluate(()=>window.dispatchEvent(new Event('focus')));await tech.getByRole('heading',{name:'Other Scoped Expert'}).waitFor();assert.equal(await tech.getByLabel('What you’ll do').inputValue(),'','account switch drops private draft');
  for(const width of [320,390,1440]){await tech.setViewportSize({width,height:900});assert.equal(await tech.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
 
  // Quote entry uses the device timezone. Never silently shift or guess a clock-change time.
@@ -86,7 +86,7 @@ try{
  const expires=tech.getByLabel('Quote valid until',{exact:true});
  const starts=tech.getByLabel('Proposed appointment start',{exact:true});
  const ends=tech.getByLabel('Proposed appointment end',{exact:true});
- const submit=tech.getByRole('button',{name:/^Send (proposal to customer|changed quote)$/});
+ const submit=tech.getByRole('button',{name:/^Send (quote to customer|changed quote)$/});
  const beforeClockChange=commands.length;
  await expires.fill('2027-10-03T01:30');
  await starts.fill('2027-10-03T02:30');
@@ -114,8 +114,8 @@ try{
   const posted=tech.waitForRequest(req=>req.method()==='POST'&&req.url().endsWith('/'+id));
   await submit.click();
   assert.equal((await posted).postDataJSON().payload.starts_at,expected);
-  await tech.getByText('Your proposal is saved for the customer to review. The appointment is not confirmed.').waitFor();
-  await tech.getByRole('heading',{name:'Your saved proposals'}).waitFor();
+  await tech.getByText('Your quote is saved for the customer to review. The appointment is not confirmed.').waitFor();
+  await tech.getByRole('heading',{name:'Your quotes'}).waitFor();
   const display=`2:30 am ${offset}`;
   await tech.locator('.technician-saved-quote').first().getByText(display,{exact:false}).waitFor();
   await customer.goto(`${origin}/care/journey/${id}`);

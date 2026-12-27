@@ -249,13 +249,13 @@ test('duplicate reopening clicks send one request with a stable recovery key', a
 
 test('a ready quote assigns its next action to the customer, not stale request ownership', async () => {
   await mount({initial:receipt(id, {quote_state:'issued', responsible_role:'operations', next_action:'review_request'})});
-  const owner = [...document.querySelectorAll('dt')].find(element => element.textContent === 'Next action owner');
+  const owner = [...document.querySelectorAll('dt')].find(element => element.textContent === 'Who’s next');
   assert.equal(owner.nextElementSibling.textContent, 'You');
   assert.equal(document.querySelector('a[href^="/care/journey/"]').textContent, 'Review quotes');
 });
 
 for (const [label, changes, owner] of [
-  ['appointment request', {quote_state:'accepted', assignment_state:'reserved'}, 'Skycar availability team'],
+  ['appointment request', {quote_state:'accepted', assignment_state:'reserved'}, 'Skycar'],
   ['confirmed appointment', {quote_state:'accepted', assignment_state:'accepted', fulfilment_state:'scheduled'}, null],
   ['work in progress', {quote_state:'accepted', assignment_state:'accepted', fulfilment_state:'in_progress'}, null],
   ['completed service', {quote_state:'accepted', assignment_state:'accepted', fulfilment_state:'completed'}, null],
@@ -263,7 +263,7 @@ for (const [label, changes, owner] of [
 ]) {
   test(`${label}: current ownership is shown only when known, not inferred from the original request`, async () => {
     await mount({initial:receipt(id, {...changes, responsible_role:'customer'})});
-    const term = [...document.querySelectorAll('dt')].find(element => element.textContent === 'Next action owner');
+    const term = [...document.querySelectorAll('dt')].find(element => element.textContent === 'Who’s next');
     assert.equal(term?.nextElementSibling.textContent ?? null, owner);
   });
 }

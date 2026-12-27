@@ -240,12 +240,12 @@ test('customer: an invalid upload receipt retains exact photos and request ident
     await f.choose(1); await f.page.getByRole('button', {name:'Remove photo 2'}).waitFor();
     f.current.postData = {stored:1};
     await f.submit();
-    await f.page.getByRole('button', {name:'Check same action'}).waitFor();
+    await f.page.getByRole('button', {name:'Check again'}).waitFor();
     assert.equal(f.current.posts.length, 1);
     await f.refresh();
     delete f.current.postData;
-    await f.submit(f.page.getByRole('button', {name:'Check same action'}));
-    await f.page.getByRole('button', {name:'Check same action'}).waitFor({state:'hidden'});
+    await f.submit(f.page.getByRole('button', {name:'Check again'}));
+    await f.page.getByRole('button', {name:'Check again'}).waitFor({state:'hidden'});
     assert.equal(f.current.posts.length, 2);
     const bytes = files => Promise.all(files.map(file => file.arrayBuffer()));
     assert.equal(f.current.posts[1].key, f.current.posts[0].key, 'retry keeps its idempotency key');

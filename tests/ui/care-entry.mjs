@@ -88,7 +88,7 @@ try {
   await page.goto(origin);
   await page.getByRole("link", { name: "Request a service — no account needed" }).click();
   await page.getByRole("link", { name: "Use my Garage", exact: true }).click();
-  await page.getByRole("heading", { name: /What does your car need today/ }).waitFor();
+  await page.getByRole("heading", { name: /What does your car need/ }).waitFor();
   await page.getByLabel("Active Garage vehicle").selectOption(vehicle.id);
   await page.getByLabel("Describe the damage or cleaning work").fill(received.description);
   await page.getByLabel("Where will the work happen? Postcode").fill("5000");
@@ -97,7 +97,7 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.getByRole("button", { name: "Submit for review" }).click();
   await page.getByRole("button", { name: "Check same request" }).waitFor();
-  await page.getByText("Do not change the details yet.").waitFor();
+  await page.getByText("before you change anything.").waitFor();
   assert.equal(await page.getByLabel("Describe the damage or cleaning work").isDisabled(), true);
   const uncertainVehicleLoads = vehicleLoads;
   const uncertainRefresh = page.waitForResponse(response => response.url().includes("/api/v1/garage/vehicles?") && response.request().method() === "GET");

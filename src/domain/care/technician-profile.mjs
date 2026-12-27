@@ -20,6 +20,6 @@ export function describeTechnicianProfile(p){
   rating:p.rating_average===null?null:p.rating_average.toFixed(1),
   reviews:p.rating_count===0?'No reviews yet':`${p.rating_count} verified ${p.rating_count===1?'review':'reviews'}`,
   jobs:p.jobs_completed===0?'New to Skycar':`${p.jobs_completed} ${p.jobs_completed===1?'job':'jobs'} completed`,
-  next:p.next_available===null?'Ask Skycar':dayFormat.format(new Date(p.next_available)),
+  next:p.next_available===null?'Ask Skycar':dayFormat.format(new Date(p.next_available)).replace(',',''),
  };
 }
