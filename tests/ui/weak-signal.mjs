@@ -56,8 +56,13 @@ try {
     assert.equal(sent, 1);
     await page.goto(origin);
     await page.getByRole('region', { name: 'Your requests' }).getByRole('link', { name: /2015 Test Hatch, grey/ }).waitFor(); await shot(page, '3-first-page');
-    const kept = await page.evaluate(() => JSON.stringify(localStorage));
-    assert.equal(/fixture@example|0400|Synthetic/.test(kept), false, 'no contact details stay on the phone');
+    const kept = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
+    const { 'skycar-requests': savedRequests, ...otherStorage } = kept;
+    assert.deepEqual(JSON.parse(savedRequests), [
+      { id, vehicle: '2015 Test Hatch, grey', at: Date.parse(receipt.created_at) },
+    ], 'the receipt stores only the request number, vehicle and timestamp');
+    assert.equal('skycar-sending' in otherStorage, false, 'the temporary request is cleared');
+    assert.doesNotMatch(JSON.stringify(otherStorage), /fixture@example|0400|Synthetic/, 'no contact details stay elsewhere on the phone');
     await page.context().close();
   }
   // 2. The connection drops, and the request is sent as soon as it returns.
