@@ -77,7 +77,7 @@ try {
   const note = page.getByRole('note', { name: 'Rain forecast' });
   await note.getByText('Likely: Tue 5 Jan (70%)').waitFor(); await note.getByText('Possible: Wed 6 Jan').waitFor();
   await fits(); await shot('technician-time', note);
-  detail = { rain_outlook: null }; await page.reload(); await page.getByRole('heading', { name: 'Propose your work and appointment' }).waitFor(); assert.equal(await note.count(), 0);
+  detail = { rain_outlook: null }; await page.reload(); await page.getByRole('heading', { name: 'Send your quote' }).waitFor(); assert.equal(await note.count(), 0);
   assert.deepEqual(errors, []);
   console.log('PASS: rain shows on bookings, jobs and offered times, and nothing shows when there is no forecast');
 } finally { if (browser) await browser.close(); server.kill('SIGTERM'); }

@@ -34,7 +34,7 @@ try{
   await page.goto(`${origin}/technician/jobs/${id}`);
   const price=page.getByLabel('Your price before GST (AUD)'),reason=page.getByLabel('Main reason for a different price'),words=page.getByLabel('In your own words');
   await price.waitFor();assert.equal(await reason.count(),0,'a price inside the range needs no reason');
-  await price.fill('800');await page.getByLabel('Work and inspection scope').fill('Repair and repaint the front guard');
+  await price.fill('800');await page.getByLabel('What you’ll do').fill('Repair and repaint the front guard');
   const local=hours=>{const d=new Date(Date.now()+hours*3600000);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
   for(const [name,hours] of [['expires_at',24],['starts_at',48],['ends_at',50]])await page.locator(`input[name=${name}]`).fill(local(hours));
   const send=page.locator('form').filter({has:price}).getByRole('button');
@@ -45,7 +45,7 @@ try{
   await words.fill('The dent is deeper than it looks');await fits();
   await price.fill('700');assert.equal(await page.getByText('Please check this price.').count(),0);await price.fill('800');
   await page.locator('section').filter({has:price}).screenshot({path:'.garage-qa/technician-price-reason.png'});
-  await send.click();await page.getByText('Your proposal is saved for the customer to review.').waitFor();
+  await send.click();await page.getByText('Your quote is saved for the customer to review.').waitFor();
   assert.equal(sent[0].body.payload.estimate_reason_code,'more_damage');assert.equal(sent[0].body.payload.estimate_reason,'The dent is deeper than it looks');
 
   state='in_progress';sent.length=0;await page.reload();

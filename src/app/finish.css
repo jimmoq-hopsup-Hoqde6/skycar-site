@@ -38,3 +38,4 @@ html body .journey-header { padding-bottom: 8px; }
 html body :is(.voucher-primary, .voucher-secondary, .invite-primary) { border-radius: 28px; }
 html body .garage-app .vehicle-actions .text-button { font-size: 14px; }
 html body .mobile-service p { margin: 6px 0 14px; }
+html body .voucher-view h1.voucher-screen { margin-bottom: 22px; }
