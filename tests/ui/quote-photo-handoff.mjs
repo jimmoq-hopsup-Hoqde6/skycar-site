@@ -62,7 +62,7 @@ try {
   await page.getByLabel('Phone', { exact: true }).fill('0400000000');
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Send my request', exact: true }).click();
-  await page.getByRole('heading', { name: 'Request received.', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Your request is in.', exact: true }).waitFor();
 
   assert.equal(sent.details.estimate_areas.length, 3);
   const colours = [];

@@ -112,7 +112,7 @@ try {
     if (pick) { await fits(); await choice.scrollIntoViewIfNeeded(); await shot('choose', choice); }
     await page.getByLabel(/I agree/).check();
     await page.getByRole('button', { name: 'Send my request' }).click();
-    await page.getByRole('heading', { name: 'Request received.' }).waitFor();
+    await page.getByRole('heading', { name: 'Your request is in.' }).waitFor();
   };
   await book(false); await book(true);
   assert.deepEqual(sent.map(body => [body.saved_technician, 'saved_choice' in body]), [[undefined, false], [expert, false]]);

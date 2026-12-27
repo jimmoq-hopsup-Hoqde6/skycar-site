@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react';
 import { QUOTE_HANDOFF_KEY } from '@/domain/quoting/estimate';
 import { checkCoverage, isPostcodeShape, normalisePostcode, type CoverageOutcome } from '@/domain/care/coverage';
 import { carSize, cleaningPackage, readCleaningChoice } from '@/domain/care/cleaning.mjs';
-import { guestReceipt } from '@/domain/care/guest.mjs';
 import type { SupportContact } from '@/domain/care/support-contact';
 import { CoverageConfirmed, CoverageNotice, CoveragePostcodeError } from './coverage-notice';
 import { heldPhotos, holdPhotos } from '../quoting/photo-handoff';
@@ -18,8 +17,12 @@ import { AddScannedCar } from '@/features/garage/add-scanned-car';
 import './request-form.css';
 import './guest-request-form.css';
 import { SkycarHome } from '@/components/skycar-logo';
+import { findGuestRequest, sendGuestRequest, type GuestAttempt, type GuestReceipt } from './guest-send';
+import { useKeepChecking, useSlow } from './keep-checking';
+import { forgetSending, rememberSending, rememberSent } from './sent-requests';
+import { SignalNote } from './signal-note';
+import { YourRequest } from './your-request';
 
-type Receipt = { id: string; stage: string; created_at: string };
 const steps = ['Your car', 'Location', 'Contact'];
 const windowLabels: Record<string, string> = {
   flexible: 'Flexible timing',
@@ -85,9 +88,9 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
   const [service, setService] = useState(initialService);
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
-  const [slow, setSlow] = useState(false);
+  const [reason, setReason] = useState<'signal' | 'busy'>('signal');
   const [message, setMessage] = useState('');
-  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [receipt, setReceipt] = useState<GuestReceipt | null>(null);
   const [checking, setChecking] = useState(false);
   const [postcodeError, setPostcodeError] = useState(false);
   const [coverage, setCoverage] = useState<Extract<CoverageOutcome, { kind: 'out_of_area' | 'unknown' }> | null>(null);
@@ -98,7 +101,12 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
   const serviceNow = useRef(initialService);
   const decided = useRef(new Set<string>());
   const postcodeInput = useRef<HTMLInputElement>(null);
-  const attempt = useRef<{ key: string; body: string; photos: File[] } | null>(null);
+  const attempt = useRef<GuestAttempt | null>(null);
+  // True once an answer was lost: the request may already be saved.
+  const lost = useRef(false);
+  const receiptBox = useRef<HTMLElement>(null);
+  // The customer is at the bottom of a long form: bring the good news into view.
+  useEffect(() => { if (receipt) receiptBox.current?.scrollIntoView({ block: 'start' }); }, [receipt]);
   const sending = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   const stepTitle = useRef<HTMLHeadingElement>(null);
@@ -183,54 +191,41 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
       delete fields.saved_choice; // sent as saved_technician below
       attempt.current = { key: crypto.randomUUID(), body: JSON.stringify({ ...fields, consent: fields.consent === 'on', ...(estimateAreas.current && fields.service === 'repair' ? { estimate_areas: estimateAreas.current } : {}), ...(photoChecks.current.length && photos.length && fields.service === 'repair' ? { photo_checks: photoChecks.current } : {}), ...(cleaning && fields.service === 'cleaning' ? { cleaning } : {}), ...(savedTechnician ? { saved_technician: savedTechnician } : {}) }), photos: [...photos] };
     }
+    await deliver();
+  }
+  // Sends the held request, or finds out whether an earlier try arrived. Always the same key, so it is never sent twice.
+  async function deliver() {
+    const held = attempt.current;
+    if (!held || sending.current) return;
+    const carName = vehicle.current?.value.trim() || 'your car';
     sending.current = true; setBusy(true); setMessage('');
+    rememberSending({ key: held.key, photos: held.photos.length, vehicle: carName });
     try {
-      const upload = new FormData();
-      upload.set('details',attempt.current.body);
-      attempt.current.photos.forEach(photo => upload.append('photos',photo));
-      const withPhotos = attempt.current.photos.length > 0;
-      const { key, body } = attempt.current;
-      const send = async () => {
-        const response = await fetch('/api/v1/care/guest-requests', {
-          method: 'POST', headers: { ...(!withPhotos ? {'Content-Type':'application/json'} : {}), 'Idempotency-Key': key },
-          body: withPhotos ? upload : body, cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(withPhotos ? 60_000 : 30_000),
-        });
-        return { response, result: await response.json() };
-      };
-      // On a weak signal the request often arrives but the answer doesn't. The key stays the same, so sending again only finds the saved request.
-      let answer: Awaited<ReturnType<typeof send>> | null = null;
-      let lost = uncertain;
-      for (const wait of [2_000, 4_000, null]) {
-        try { answer = await send(); break; }
-        catch (error) {
-          lost = true;
-          if (wait === null) throw error;
-          setSlow(true);
-          await new Promise(resolve => setTimeout(resolve, wait));
-        }
-      }
-      if (!answer) return;
-      const { response, result } = answer;
-      if (!response.ok) {
-        const retryable = typeof result.error?.retryable === 'boolean' ? result.error.retryable : response.status >= 500;
-        const unresolved = lost || retryable;
-        setUncertain(unresolved);
-        if (!unresolved) attempt.current = null;
-        setMessage(unresolved && !retryable
-          ? 'This retry could not confirm your earlier request. Keep checking the same request to avoid submitting it twice.'
-          : typeof result.error?.message === 'string' ? result.error.message : 'Your request has not been confirmed.');
+      let answer: GuestReceipt | { message: string; retryable: boolean } | null = lost.current ? await findGuestRequest(held.key, held.photos.length) : null;
+      answer ??= await sendGuestRequest(held);
+      if ('id' in answer) {
+        rememberSent(answer.id, carName, answer.created_at);
+        setReceipt(answer); holdPhotos([]); attempt.current = null; lost.current = false; setUncertain(false);
         return;
       }
-      setReceipt(guestReceipt(result.data)); holdPhotos([]); attempt.current = null; setUncertain(false);
+      if (answer.retryable) { lost.current = true; setReason('busy'); setUncertain(true); return; }
+      // Refused. After a lost answer, make sure the earlier try wasn't saved before saying so.
+      const saved = lost.current ? await findGuestRequest(held.key, held.photos.length) : null;
+      if (saved) { rememberSent(saved.id, carName, saved.created_at); setReceipt(saved); holdPhotos([]); }
+      else { forgetSending(); setMessage(answer.message); }
+      attempt.current = null; lost.current = false; setUncertain(false);
     } catch {
-      setUncertain(true); setMessage('Your signal is weak, so we couldn’t confirm your request. It may already be saved. Keep this page open, find better signal and tap “Check same request”. It won’t be sent twice.');
-    } finally { sending.current = false; setBusy(false); setSlow(false); }
+      lost.current = true; setReason('signal'); setUncertain(true);
+    } finally { sending.current = false; setBusy(false); }
   }
+  useKeepChecking(uncertain, deliver);
+  const slow = useSlow(busy);
 
   return <main className="care-entry-shell guest-flow" aria-busy={busy}>
     <nav className="care-entry-nav" aria-label="Main navigation"><SkycarHome/><Link href="/care/request/garage" aria-label="Use my Garage">Use my Garage <span aria-hidden="true">↗</span></Link></nav>
     <header className="care-entry-header"><p className="eyebrow">CAR CARE, WITHOUT THE RUNAROUND</p>{known ? <><h1>Almost<br/><span>done.</span></h1><p>We’ve kept what you told us. Check it, then tell us how to reach you. No account required.</p></> : <><h1>Let’s get your car<br/><span>sorted.</span></h1><p>Repair or cleaning. Start here, and we’ll review what you need. No account required.</p></>}</header>
-    {receipt ? <section className="care-entry-state guest-receipt" role="status"><div className="guest-success-icon"><AppIcon name="check"/></div><p className="eyebrow">YOU’RE ON YOUR WAY</p>{priced ? <><h2>Now choose your time.</h2><p>Your prices are ready. Pick a technician and a free time, and you’re booked.</p></> : <><h2>Request received.</h2><p>We’ve saved your details{photos.length > 0 ? ' and photos' : ''} for review.</p><ol className="quote-journey"><li><strong>1. Review the work</strong><span>Your details help clarify the repair or cleaning scope.</span></li><li><strong>2. Confirm a quote</strong><span>Pricing and any inspection requirements need confirmation.</span></li><li><strong>3. Arrange an expert</strong><span>Coverage, the repairer and appointment are confirmed before work starts.</span></li></ol></>}<div className="guest-reference"><span>Your request reference</span><strong>{receipt.id}</strong></div>{!priced && <p>This is a service request. Your quote and appointment still need confirmation. Keep this reference for follow-up.</p>}<Link className="care-entry-button" href={`/care/journey/${encodeURIComponent(receipt.id)}`}>{priced ? 'Choose my time' : 'Track request and quotes'} <AppIcon name="arrow"/></Link>{(fromQuote || fromScan) && <AddScannedCar accountsOpen={accountsOpen} className="guest-secondary-link"/>}<Link className="guest-secondary-link" href="/">Back to Skycar</Link></section> : <form ref={form} className="care-entry-form guest-form" onSubmit={submit} noValidate>
+    {!receipt && !busy && !uncertain && <YourRequest sendingOnly/>}
+    {receipt ? <section ref={receiptBox} className="care-entry-state guest-receipt" role="status"><div className="guest-success-icon"><AppIcon name="check"/></div><p className="eyebrow">YOU’RE ON YOUR WAY</p>{priced ? <><h2>Now choose your time.</h2><p>Your prices are ready. Pick a technician and a free time, and you’re booked.</p></> : <><h2>Your request is in.</h2><p>We’ve saved your details{photos.length > 0 ? ' and photos' : ''}. You can close this page. To come back, open Skycar on this phone and tap your car on the first page.</p><ol className="quote-journey"><li><strong>1. Technicians look at your car</strong><span>They send you their price and a time.</span></li><li><strong>2. You choose</strong><span>Compare the quotes and pick the one that suits you.</span></li><li><strong>3. Skycar confirms your appointment</strong><span>You pay in the app once it is confirmed, before the work starts.</span></li></ol></>}<div className="guest-reference"><span>Your request reference</span><strong>{receipt.id}</strong></div>{!priced && <p>Nothing to pay yet. Your appointment is only booked once you choose a quote and Skycar confirms it.</p>}<Link className="care-entry-button" href={`/care/journey/${encodeURIComponent(receipt.id)}`}>{priced ? 'Choose my time' : 'Track request and quotes'} <AppIcon name="arrow"/></Link>{(fromQuote || fromScan) && <AddScannedCar accountsOpen={accountsOpen} className="guest-secondary-link"/>}<Link className="guest-secondary-link" href="/">Back to Skycar</Link></section> : <form ref={form} className="care-entry-form guest-form" onSubmit={submit} noValidate>
       <ol className="guest-steps" aria-label="Request progress">{shown.map((index, place) => <li key={steps[index]} aria-current={index === step ? 'step' : undefined} data-complete={index < step}><span>{index < step ? <AppIcon name="check"/> : place + 1}</span>{index === 0 && known ? 'Your job' : steps[index]}</li>)}</ol>
       <div className="guest-step-heading"><p className="eyebrow">STEP {position + 1} OF {shown.length}</p><h2 ref={stepTitle} tabIndex={-1}>{[known ? 'Check your job' : 'What needs attention?', 'Where is your car?', 'How can we reach you?'][step]}</h2><p>{[known ? 'This is what technicians will see. Change anything that isn’t right.' : 'Choose the care you need and tell us about your car.', 'We’ll check service coverage for your area.', 'Your details are used to follow up on this request.'][step]}</p></div>
       <fieldset data-step="0" hidden={step !== 0} disabled={busy || uncertain}><legend className="sr-only">Service and vehicle</legend>
@@ -243,9 +238,10 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
       </fieldset>
       <fieldset data-step="1" hidden={step !== 1} disabled={busy || uncertain || checking}><legend className="sr-only">Service area</legend><label className="care-field">Suburb<input name="suburb" required minLength={2} maxLength={100} placeholder="Your service suburb" autoComplete="address-level2"/></label><label className="care-field">Postcode<input ref={postcodeInput} name="postcode" required pattern="[0-9]{4}" maxLength={4} inputMode="numeric" placeholder="4-digit postcode" autoComplete="postal-code" onChange={clearArea} aria-invalid={postcodeError} aria-describedby={postcodeError ? 'guest-postcode-error' : undefined}/></label>{postcodeError && <CoveragePostcodeError id="guest-postcode-error"/>}{coverage && step === 1 && <CoverageNotice outcome={coverage} contact={supportContact} busy={checking} onRetry={() => void gateArea()} onChangePostcode={() => postcodeInput.current?.focus()}/>}<MobileService service={service}/><div className="guest-trust-note"><AppIcon name="shield"/><p>We’ll confirm coverage before arranging your service.</p></div></fieldset>
       <fieldset data-step="2" hidden={step !== 2} disabled={busy || uncertain}><legend className="sr-only">Contact details</legend><section className="booking-summary" aria-label="Request summary"><p className="eyebrow">YOUR REQUEST AT A GLANCE</p><strong>{summary.vehicle}</strong><p>{service === "repair" ? "Repair" : "Cleaning"} · {summary.suburb} {summary.postcode} · {photos.length} photo{photos.length !== 1 ? "s" : ""}</p><p>{summary.description}</p><p hidden={priced}>{windowLabels[summary.preferred_window] ?? 'Preferred timing recorded'} · Australia/Adelaide</p><p className="care-help" hidden={priced}>This preference is not a confirmed appointment.</p>{areaStatus && <CoverageConfirmed postcode={areaStatus.postcode}/>}<button type="button" onClick={() => moveTo(0)}>Edit car and details</button></section>{step === 2 && <SavedTechnicianChoice service={service} postcode={areaStatus?.postcode ?? ""} value={savedTechnician} onChange={setSavedTechnician}/>}<label className="care-field">Name<input name="name" required minLength={2} maxLength={100} autoComplete="name" placeholder="Your name"/></label><label className="care-field">Email<input type="email" name="email" required maxLength={254} autoComplete="email" placeholder="you@example.com"/></label><label className="care-field">Phone<input type="tel" name="phone" required minLength={8} maxLength={24} autoComplete="tel" placeholder="Your contact number"/></label><label className="guest-consent"><input type="checkbox" name="consent" required/> I agree that Skycar may contact me about this service request.</label><div className="guest-trust-note"><AppIcon name="shield"/><p>Saved privately with your request. Submitting does not create an account. Our <a href="/terms" target="_blank">terms</a> and <a href="/privacy" target="_blank">privacy page</a> apply.</p></div></fieldset>
-      {message && <div className="care-entry-warning" role="alert"><p>{message}</p>{uncertain && <p>Your details and photos are kept.</p>}</div>}
-      {slow && <p className="care-help" role="status">Your signal is slow, so we’re checking that your request arrived. Please keep this page open.</p>}
-      <div className="guest-flow-actions">{step > 0 && <button className="guest-back" type="button" disabled={busy || uncertain} onClick={() => moveTo(step === 2 && known?.place ? 0 : step - 1)}>Back</button>}<button className="care-entry-button" type="submit" disabled={busy || preparing || checking}>{busy ? 'Submitting…' : checking ? 'Checking your area…' : uncertain ? 'Check same request' : step < 2 ? 'Continue' : priced ? 'See my times' : 'Send my request'}<AppIcon name="arrow"/></button></div>
+      {message && !uncertain && <div className="care-entry-warning" role="alert"><p>{message}</p></div>}
+      {uncertain ? <SignalNote title="Still sending your request">{reason === 'signal' ? 'Your signal is weak.' : 'Skycar is slow to answer right now.'} Keep this page open and we’ll keep trying by ourselves. Your details{photos.length > 0 ? ' and photos' : ''} are safe, and nothing is sent twice.</SignalNote>
+        : slow && <SignalNote title="Still sending your request">Your connection is slow{photos.length > 0 ? ', and photos take a little longer' : ''}. Please keep this page open. We’ll tell you as soon as it’s in.</SignalNote>}
+      <div className="guest-flow-actions">{step > 0 && <button className="guest-back" type="button" disabled={busy || uncertain} onClick={() => moveTo(step === 2 && known?.place ? 0 : step - 1)}>Back</button>}<button className="care-entry-button" type="submit" disabled={busy || preparing || checking}>{busy ? 'Sending…' : checking ? 'Checking your area…' : uncertain ? 'Try now' : step < 2 ? 'Continue' : priced ? 'See my times' : 'Send my request'}<AppIcon name="arrow"/></button></div>
       <details className="booking-explainer" hidden={priced}><summary>How does a request become a booking?</summary><p>First, your details and photos are reviewed. A quote needs to explain the proposed work, price and any inspection required. Expert availability and an appointment are then confirmed before work goes ahead.</p><p>You can review the proposed work before deciding to proceed. No payment is taken here.</p></details><p className="care-entry-boundary">{priced ? 'You see your technicians and times next. No payment is taken here.' : step === 2 ? 'Your request will be reviewed. Pricing, coverage and appointment availability need confirmation.' : 'No account needed. No payment taken here.'}</p>
     </form>}
   </main>;

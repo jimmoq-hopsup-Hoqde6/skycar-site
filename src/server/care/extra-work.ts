@@ -6,6 +6,7 @@ import { emailCustomerNow } from '@/server/notifications/run';
 import { createCareCheckoutSession, expireCheckoutSession } from '@/server/payments/stripe';
 import type { createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import { JourneyError, commandBody } from './journey/http';
+import { settleEarlierCheckout } from './journey/payments';
 import { extraWorkRpc, refundExtraWork, releaseExtraWorkPayouts } from './extra-work-payments';
 
 type Db = ReturnType<typeof createSupabaseTrustedServerClient>;
@@ -57,7 +58,10 @@ export async function runCustomerExtraWork(db: Db, journeyId: string, command: C
   if (!featureEnabled('EXTRA_WORK')) throw new JourneyError('INVALID_TRANSITION');
   const row = await extraWorkRpc<Row>(db, 'care_extra_work_pay', { p_id: command.id, p_journey: journeyId });
   if (row.status === 'approved') return { status: 'held' };
-  if (row.stripe_checkout_session_id) await expireCheckoutSession(row.stripe_checkout_session_id);
+  if (row.stripe_checkout_session_id) {
+    const earlier = await settleEarlierCheckout(db, row.stripe_checkout_session_id);
+    if (earlier) return { status: earlier };
+  }
   let session;
   try {
     session = await createCareCheckoutSession({

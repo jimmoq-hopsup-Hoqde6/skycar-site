@@ -13,9 +13,33 @@ const replies = {
   UNAVAILABLE: [503,'Guest requests are temporarily unavailable. Your request has not been confirmed.'],
   CONFIGURATION_UNAVAILABLE: [503,'Service requests are unavailable right now. Nothing was saved. Please try again later.'],
 };
+const json = (body,status) => Response.json(body,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+function failure(error,event) {
+  const code = error instanceof GuestError && error.code in replies ? error.code : 'UNAVAILABLE';
+  const [status,message] = replies[code];
+  if (status>=500) console.error(JSON.stringify({event,code}));
+  return json({error:{code,message,retryable:status===503 && !['CONFIGURATION_UNAVAILABLE','COVERAGE_UNAVAILABLE'].includes(code)}},status);
+}
+function receiptReply(receipt,status,headers) {
+  const response=json({data:receipt},status);
+  for(const [name,value] of Object.entries(headers)) response.headers.set(name,String(value));
+  return response;
+}
+/** Tells a phone that lost the answer whether its request was saved: the receipt, or null when it wasn't. */
+export function guestStatusHandler({enabled, find, receiptHeaders}) {
+  return async request => {
+    try {
+      if (!enabled()) throw new GuestError('UNAVAILABLE');
+      if (!isTrustedWriteOrigin(request)) throw new GuestError('CSRF_FAILED');
+      const key = guestKey(request.headers.get('idempotency-key')), photos = Number(new URL(request.url).searchParams.get('photos') ?? 0);
+      if (!Number.isInteger(photos) || photos < 0 || photos > 3) throw new GuestError('VALIDATION_FAILED');
+      const receipt = await find(key,photos);
+      return receipt ? receiptReply(receipt,200,receiptHeaders(key,receipt)) : json({data:null},200);
+    } catch(error) { return failure(error,'guest_status_failed'); }
+  };
+}
 export function guestHandler({enabled, save, receiptHeaders = (key,receipt) => { void key; void receipt; return {}; }}) {
   return async request => {
-    const json = (body,status) => Response.json(body,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
     try {
       if (!enabled()) throw new GuestError('UNAVAILABLE');
       if (!isTrustedWriteOrigin(request)) throw new GuestError('CSRF_FAILED');
@@ -47,14 +71,7 @@ export function guestHandler({enabled, save, receiptHeaders = (key,receipt) => {
       let estimateAreas, photoChecks, savedTechnician, cleaning;
       if (input && typeof input === 'object' && !Array.isArray(input)) ({ estimate_areas: estimateAreas, photo_checks: photoChecks, saved_technician: savedTechnician, cleaning, ...input } = input);
       const receipt = guestReceipt(await save(key,guestInput(input),request,photos,estimateAreas,photoChecks,savedTechnician,cleaning));
-      const response=json({data:receipt},201);
-      for(const [name,value] of Object.entries(receiptHeaders(key,receipt))) response.headers.set(name,String(value));
-      return response;
-    } catch(error) {
-      const code = error instanceof GuestError && error.code in replies ? error.code : 'UNAVAILABLE';
-      const [status,message] = replies[code];
-      if (status>=500) console.error(JSON.stringify({event:'guest_request_failed',code}));
-      return json({error:{code,message,retryable:status===503 && !['CONFIGURATION_UNAVAILABLE','COVERAGE_UNAVAILABLE'].includes(code)}},status);
-    }
+      return receiptReply(receipt,201,receiptHeaders(key,receipt));
+    } catch(error) { return failure(error,'guest_request_failed'); }
   };
 }

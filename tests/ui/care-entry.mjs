@@ -96,8 +96,8 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.getByRole("button", { name: "Submit for review" }).click();
-  await page.getByRole("button", { name: "Check same request" }).waitFor();
-  await page.getByText("before you change anything.").waitFor();
+  await page.getByRole("button", { name: "Try now" }).waitFor();
+  await page.getByText("Nothing is sent twice.").waitFor();
   assert.equal(await page.getByLabel("Describe the damage or cleaning work").isDisabled(), true);
   const uncertainVehicleLoads = vehicleLoads;
   const uncertainRefresh = page.waitForResponse(response => response.url().includes("/api/v1/garage/vehicles?") && response.request().method() === "GET");
@@ -107,7 +107,7 @@ try {
   assert.equal(await page.getByLabel("Active Garage vehicle").inputValue(), vehicle.id);
   assert.equal(await page.getByLabel("Describe the damage or cleaning work").inputValue(), received.description);
   await page.screenshot({ path: new URL("mobile-uncertain-retry.png", evidence).pathname, fullPage: true });
-  await page.getByRole("button", { name: "Check same request" }).click();
+  await page.getByRole("button", { name: "Try now" }).click();
   await page.waitForURL(`${origin}/care/requests/${requestId}`);
   await page.getByText(received.description).waitFor();
   assert.equal(page.url(), `${origin}/care/requests/${requestId}`);
@@ -177,7 +177,7 @@ try {
   assert.equal(vehicleLoads, inFlightVehicleLoads + 1);
   assert.equal(await inFlightPage.getByLabel("Describe the damage or cleaning work").inputValue(), "Keep one request while focus changes");
   assert.equal(keys.length, inFlightStart + 1);
-  assert.equal(await inFlightPage.getByRole("button", { name: "Submitting…" }).isDisabled(), true);
+  assert.equal(await inFlightPage.getByRole("button", { name: "Sending…" }).isDisabled(), true);
   releaseDeferredSubmission();
   await submitClick;
   await inFlightPage.waitForURL(`${origin}/care/requests/${requestId}`);
@@ -279,10 +279,10 @@ try {
   assert.equal(failedValidationPage.url(), `${origin}/care/request/garage`);
   vehicleMode = "ready";
   await failedValidationPage.getByRole("button", { name: "Try again" }).click();
-  await failedValidationPage.getByRole("button", { name: "Check same request" }).waitFor();
+  await failedValidationPage.getByRole("button", { name: "Try now" }).waitFor();
   assert.equal(await failedValidationPage.getByLabel("Describe the damage or cleaning work").inputValue(), "Retain this exact request after validation failure");
   submissionMode = "success";
-  await failedValidationPage.getByRole("button", { name: "Check same request" }).click();
+  await failedValidationPage.getByRole("button", { name: "Try now" }).click();
   await failedValidationPage.waitForURL(`${origin}/care/requests/${requestId}`);
   assert.equal(keys.length, failedValidationStart + 2);
   assert.equal(keys[failedValidationStart], keys[failedValidationStart + 1]);
@@ -297,7 +297,7 @@ try {
   await uncertainSessionPage.getByLabel("Describe the damage or cleaning work").fill("Private uncertain request from the first account");
   await uncertainSessionPage.getByLabel("Where will the work happen? Postcode").fill("5000");
   await uncertainSessionPage.getByRole("button", { name: "Submit for review" }).click();
-  await uncertainSessionPage.getByRole("button", { name: "Check same request" }).waitFor();
+  await uncertainSessionPage.getByRole("button", { name: "Try now" }).waitFor();
   vehicleMode = "session";
   const uncertainSessionRefresh = uncertainSessionPage.waitForResponse(response => response.url().includes("/api/v1/garage/vehicles?") && response.request().method() === "GET");
   await uncertainSessionPage.evaluate(() => window.dispatchEvent(new Event("focus")));
@@ -314,7 +314,7 @@ try {
   await uncertainAccountPage.getByLabel("Describe the damage or cleaning work").fill("Private uncertain request before account switch");
   await uncertainAccountPage.getByLabel("Where will the work happen? Postcode").fill("5000");
   await uncertainAccountPage.getByRole("button", { name: "Submit for review" }).click();
-  await uncertainAccountPage.getByRole("button", { name: "Check same request" }).waitFor();
+  await uncertainAccountPage.getByRole("button", { name: "Try now" }).waitFor();
   vehicleMode = "other";
   const uncertainAccountRefresh = uncertainAccountPage.waitForResponse(response => response.url().includes("/api/v1/garage/vehicles?") && response.request().method() === "GET");
   await uncertainAccountPage.evaluate(() => window.dispatchEvent(new Event("focus")));
@@ -322,8 +322,8 @@ try {
   await uncertainAccountPage.getByLabel("Active Garage vehicle").waitFor();
   assert.equal(await uncertainAccountPage.getByLabel("Active Garage vehicle").inputValue(), otherVehicle.id);
   assert.equal(await uncertainAccountPage.getByText("Private uncertain request before account switch").count(), 0);
-  assert.equal(await uncertainAccountPage.getByRole("button", { name: "Check same request" }).count(), 0);
-  assert.equal(await uncertainAccountPage.getByText("Submission not confirmed").count(), 0);
+  assert.equal(await uncertainAccountPage.getByRole("button", { name: "Try now" }).count(), 0);
+  assert.equal(await uncertainAccountPage.getByText("Still sending your request").count(), 0);
   assert.equal(await uncertainAccountPage.getByLabel("Describe the damage or cleaning work").inputValue(), "");
   assert.equal(await uncertainAccountPage.getByRole("button", { name: "Submit for review" }).isEnabled(), true);
 

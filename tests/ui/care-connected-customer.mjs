@@ -151,10 +151,10 @@ try {
   const retry = page.getByRole('button', { name: 'Check again' });
   await retry.waitFor();
   await page.clock.fastForward(3600001);
-  await page.getByText(/There are no quotes to choose from right now/).waitFor();
-  assert.equal(await address.count(), 0);
-  await retry.click();
+  // No tap needed: the app asks again by itself, with the same key.
   await page.getByRole('heading', { name: 'Your appointment is requested' }).waitFor();
+  await page.getByText('That went through').waitFor();
+  assert.equal(await address.count(), 0);
   await page.getByText('Not confirmed yet').waitFor();
   assert.equal(await page.getByText('Confirmed appointment', { exact: true }).count(), 0);
 

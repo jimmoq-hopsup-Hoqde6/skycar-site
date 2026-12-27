@@ -14,6 +14,8 @@ import { MobileService } from "./mobile-service";
 import { CoverageConfirmed, CoverageNotice, CoveragePostcodeError } from "./coverage-notice";
 import { SavedTechnicianChoice } from "./saved-technicians";
 import "./request-form.css";
+import { useKeepChecking, useSlow } from "./keep-checking";
+import { SignalNote } from "./signal-note";
 import { SkycarHome } from "@/components/skycar-logo";
 
 type AccessState = "ready" | "session" | "access" | "vehicle" | "conflict" | "error";
@@ -51,7 +53,7 @@ async function submitCare(body: string, key: string) {
     response = await fetch("/api/v1/care/requests", {
       method: "POST", cache: "no-store", credentials: "same-origin",
       headers: { "Content-Type": "application/json", "Idempotency-Key": key }, body,
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(30000),
     });
   } catch {
     throw new SubmitError("NETWORK_ERROR", "We could not confirm whether your request reached Skycar.", 0, true);
@@ -299,6 +301,8 @@ export function CareRequestForm({ supportContact = null }: { supportContact?: Su
     }
   }
 
+  useKeepChecking(uncertain, startSubmit);
+  const slow = useSlow(saving);
   const disabled = saving || uncertain || checking;
   return <main className="care-entry-shell" aria-busy={loading || saving}>
     <nav className="care-entry-nav" aria-label="Main navigation"><SkycarHome/><div><Link href="/garage">Garage</Link><Link href="/garage/jobs">My Jobs</Link><span aria-current="page">Request care</span></div></nav>
@@ -324,8 +328,9 @@ export function CareRequestForm({ supportContact = null }: { supportContact?: Su
       <fieldset className="care-saved-technician" disabled={disabled}><SavedTechnicianChoice service={service} postcode={normalisePostcode(postcode)} value={savedTechnician} onChange={setSavedTechnician} /></fieldset>
       {areaStatus === "in_area" && <CoverageConfirmed postcode={normalisePostcode(postcode)} />}
       {coverage && <CoverageNotice outcome={coverage} contact={supportContact} busy={checking} onRetry={() => void startSubmit()} onChangePostcode={() => document.getElementById("care-postcode")?.focus()} />}
-      {error && <div className="care-entry-warning" role="alert"><strong>{uncertain ? "Submission not confirmed" : "Request not submitted"}</strong><p>{error.message}</p>{uncertain && <p>Press “Check same request” before you change anything. It won’t be sent twice.</p>}{error.status === 404 && <button type="button" onClick={() => void loadVehicles()}>Reload active vehicles</button>}</div>}
-      <div className="care-entry-actions"><button className="care-entry-button" type="submit" disabled={saving || checking}>{checking ? "Checking your area…" : saving ? "Submitting…" : uncertain ? "Check same request" : "Submit for review"}</button><Link href="/garage">Back to Garage</Link></div>
+      {uncertain ? <SignalNote title="Still sending your request">We haven’t had an answer yet. Keep this page open and we’ll keep trying by ourselves. Nothing is sent twice.</SignalNote> : slow && <SignalNote title="Still sending your request">Your connection is slow. Please keep this page open. We’ll open your booking as soon as it’s in.</SignalNote>}
+      {error && !uncertain && <div className="care-entry-warning" role="alert"><strong>Request not submitted</strong><p>{error.message}</p>{error.status === 404 && <button type="button" onClick={() => void loadVehicles()}>Reload active vehicles</button>}</div>}
+      <div className="care-entry-actions"><button className="care-entry-button" type="submit" disabled={saving || checking}>{checking ? "Checking your area…" : saving ? "Sending…" : uncertain ? "Try now" : "Submit for review"}</button><Link href="/garage">Back to Garage</Link></div>
       <p className="care-entry-boundary">This sends your request. Nothing is booked or paid until you choose a quote.<br /><Link href="/auth/sign-out">Sign out on this device</Link></p>
     </form>}
   </main>;

@@ -9,6 +9,7 @@ import { featureEnabled, getPublicEnvironment } from "@/server/env";
 import { carScanMode } from "@/server/vehicle/identify-http";
 import { vouchersOnSale } from "@/server/vouchers/vouchers";
 import "./home.css";
+import { YourRequest } from "@/features/care/your-request";
 import { SkycarHome, SkycarLogo } from "@/components/skycar-logo";
 
 const services = [
@@ -38,6 +39,7 @@ export default async function Home() {
   const cards = scan ? SERVICE_CHOICES.map(item => ({ ...item, label: item.title })) : services.map(item => ({ ...item, href: `/care/request?service=${item.service}` }));
   return <main className="home-shell" id="main-content">
     <nav className="home-nav" aria-label="Main navigation"><SkycarHome/><div><Link href="/garage">Your Garage</Link><Link href="/garage/jobs">My Jobs</Link><Link className="home-signin" href="/auth/sign-in">Sign in <span aria-hidden="true">↗</span></Link></div></nav>
+    <YourRequest/>
     <section className="home-hero" aria-labelledby="home-title">
       <div className="home-hero-copy"><p className="eyebrow">THE DIGITAL HOME FOR YOUR CAR</p><h1 id="home-title">Your car.<br/><span>In good hands.</span></h1><StudioCar className="home-car-mobile"/><p className="home-intro">{demo ? "Photograph the damage, get a price range, then choose a local technician who comes to you." : "From the little scratches to a fresh start. Car care that keeps life moving."}</p><div className="home-actions">{scan && <Link className="home-primary" href="/care/start">Book a service <AppIcon name="arrow"/></Link>}{demo && <>{!scan && <Link className="home-primary" href="/care/quote">Get a price estimate <AppIcon name="arrow"/></Link>}<Link className="home-secondary home-example" href="/care/example">See a real repair <AppIcon name="arrow"/></Link></>}{!scan && <Link className={demo ? "home-secondary home-request" : "home-primary"} href="/care/request" aria-label="Request a service — no account needed">Find the care you need <AppIcon name="arrow"/></Link>}<Link className="home-secondary" href="/garage">Open your Garage <AppIcon name="arrow"/></Link></div><p className="home-guest-note"><AppIcon name="shield"/> {scan ? "No account needed." : "Request a service. No account needed."}</p></div>
       <StudioCar className="home-car-scene"/>

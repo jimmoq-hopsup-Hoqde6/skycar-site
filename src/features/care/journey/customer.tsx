@@ -30,6 +30,8 @@ import {groupQuotes} from '@/domain/care/quote-groups.mjs';
 import {readCustomerCompletionReviewResult} from '@/domain/care/completion-review.mjs';
 import '../request-form.css';
 import '../guest-request-form.css';
+import {useKeepChecking,useSlow} from '@/features/care/keep-checking';
+import {SignalNote} from '@/features/care/signal-note';
 import './journey.css';
 import { SkycarHome } from '@/components/skycar-logo';
 type Attempt={key:string;account:string;action?:string;body?:string;photos?:File[]};
@@ -45,6 +47,8 @@ function scheduleQuoteExpiry(expiresAt:number, onExpiry:(now:number)=>void){
 export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefunds=false,terms={},supportEmail=null}:{id:string;warranty?:boolean;autoFinish?:boolean;agreedRefunds?:boolean;terms?:{repair?:ReactNode;cleaning?:ReactNode};supportEmail?:string|null}){
  const[data,setData]=useState<Journey|null>(null);const[account,setAccount]=useState('');const[loading,setLoading]=useState(true);
  const[error,setError]=useState('');const[busy,setBusy]=useState(false);const[uncertain,setUncertain]=useState(false);
+ // The page couldn't be read over a weak signal. It is tried again by itself.
+ const[unread,setUnread]=useState(false);const[wentThrough,setWentThrough]=useState(false);
  // Manifest slots may exist before every image has uploaded. Recovery resends the original set.
  const[recoveringPhotos,setRecoveringPhotos]=useState(false);const recovering=useRef(false);
  const setPhotoRecovery=useCallback((value:boolean)=>{recovering.current=value;setRecoveringPhotos(value);},[]);
@@ -69,8 +73,8 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    if(!['review','quotes_ready'].includes(next.state)){setPhotoRecovery(false);setFiles([]);setPreparing(false);}
    else if(next.photos.length&&!recovering.current){setFiles([]);setPreparing(false);}
    verifiedScope.current=scope;
-   setPhotoRevision(value=>value+1);setData(next);setAccount(result.account);canAct.current=true;setVerified(true);
-  }catch(e){if(version!==epoch.current||controller.signal.aborted)return;setError(e instanceof Error?e.message:'Unable to load request.');if(!(e instanceof JourneyApiError)||[401,403,404].includes(e.status))clearPrivate();}
+   setUnread(false);setPhotoRevision(value=>value+1);setData(next);setAccount(result.account);canAct.current=true;setVerified(true);
+  }catch(e){if(version!==epoch.current||controller.signal.aborted)return;if(e instanceof JourneyApiError&&e.retryable){setUnread(true);return;}setUnread(false);setError(e instanceof Error?e.message:'Unable to load request.');if(!(e instanceof JourneyApiError)||[401,403,404].includes(e.status))clearPrivate();}
   finally{if(version===epoch.current)setLoading(false);}
  },[id,clearPrivate,setPhotoRecovery]);
  const invalidate=useCallback(()=>{authority.current++;canAct.current=false;epoch.current++;read.current?.abort();},[]);
@@ -114,7 +118,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
   if(locked.current||!canAct.current||loading||verifiedScope.current!==`${id}:${account}`||!account||preparing)return;
   if(!attempt.current)attempt.current={key:crypto.randomUUID(),account,action,...(upload?{photos:[...files]}:{body:JSON.stringify({action,payload})})};
   const original=attempt.current;if(original.account!==account)return;
-  locked.current=true;setBusy(true);setError('');
+  const again=uncertain;locked.current=true;setBusy(true);setError('');setWentThrough(false);
   // Refreshes supersede reads, not writes from the same verified scope.
   const version=authority.current;
   try{
@@ -124,7 +128,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    if(version!==authority.current)return;if(result.account!==account)throw new JourneyApiError('Your account changed. Refresh before continuing.',403,false);
    if(original.photos&&(!result.data||Object.keys(result.data).length!==1||result.data.stored!==original.photos.length))throw new Error('We could not verify that every selected photo was saved. Retry the same upload.');
    if(original.action==='confirm_completion'||original.action==='report_completion_issue')readCustomerCompletionReviewResult(result.data,id,original.action);
-   attempt.current=null;setUncertain(false);if(original.photos){setFiles([]);setPhotoRecovery(false);}setIssueDetails('');if(original.action==='update_details')forgetCheckedPostcode(id);if(original.action==='confirm_completion')setJustConfirmed(true);await load();
+   attempt.current=null;setUncertain(false);if(original.photos){setFiles([]);setPhotoRecovery(false);}setIssueDetails('');if(original.action==='update_details')forgetCheckedPostcode(id);if(original.action==='confirm_completion')setJustConfirmed(true);if(again)setWentThrough(true);await load();
   }catch(e){
    if(version!==authority.current)return;
    if(e instanceof JourneyApiError&&[401,403,404].includes(e.status))clearPrivate(true);
@@ -134,6 +138,9 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
   finally{locked.current=false;setBusy(false);if(attempt.current)setUncertain(true);}
  }
  const visible=verified&&!loading&&data?.id===id;
+ useKeepChecking(unread,load);useKeepChecking(uncertain,()=>send());
+ useEffect(()=>{if(!wentThrough)return;const timer=window.setTimeout(()=>setWentThrough(false),10000);return()=>window.clearTimeout(timer);},[wentThrough]);
+ const slow=useSlow(busy),slowRead=useSlow(loading);
  const refunded=data?.payment.status==='refunded'&&['booking_requested','scheduled'].includes(data.state);
  // Booked from a price list, but not paid yet (D-027).
  const held=data?.state==='scheduled'&&['not_requested','awaiting_payment'].includes(data.payment.status)?data.cleaning?.held_until??null:null;
@@ -173,9 +180,12 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  return <main className="journey-shell">
   <nav className="journey-nav"><SkycarHome/><Link href="/garage/jobs">My Jobs ↗</Link></nav>
   <header className="journey-header"><p className="eyebrow">YOUR BOOKING</p><h1>{visible?data.request.vehicle:'Your booking'}</h1><p>Your quotes, your technician and every update, in one place.</p></header>
-  <div className="journey-toolbar"><span>{loading?'Checking your request…':visible?'Up to date':'Request unavailable'}</span><button type="button" disabled={loading||busy} onClick={()=>void load()}>Refresh</button></div>
-  {error&&<div className="care-entry-warning" role="alert"><p>{error}</p>{!visible&&<Link href={`/auth/sign-in?next=${encodeURIComponent(`/care/journey/${id}`)}`}>Sign in for a Garage request</Link>}</div>}
-  {uncertain&&<div className="care-entry-warning" role="status"><p>We’re not sure your last step went through. Check it here. It won’t be sent twice.</p><button disabled={busy||!visible||!account} onClick={()=>void send()}>Check again</button></div>}
+  <div className="journey-toolbar"><span>{loading||unread?'Opening your booking…':visible?'Up to date':'Request unavailable'}</span><button type="button" disabled={loading||busy} onClick={()=>void load()}>Refresh</button></div>
+  {error&&!uncertain&&<div className="care-entry-warning" role="alert"><p>{error}</p>{!visible&&<Link href={`/auth/sign-in?next=${encodeURIComponent(`/care/journey/${id}`)}`}>Sign in for a Garage request</Link>}</div>}
+  {(unread||slowRead)&&<SignalNote title="Still opening your booking">Your signal is weak. Everything you’ve sent is saved. Keep this page open and it will appear by itself.</SignalNote>}
+  {uncertain&&<div className="signal-note" role="status"><strong>Still checking your last step</strong><p>We haven’t had an answer yet. Keep this page open and we’ll keep trying by ourselves. Nothing is sent twice.</p><button className="journey-text-button" disabled={busy||!visible||!account} onClick={()=>void send()}>Check again</button></div>}
+  {!uncertain&&slow&&<SignalNote title="Still sending">Your connection is slow. Please keep this page open.</SignalNote>}
+  {wentThrough&&visible&&<SignalNote title="That went through">Your last step is saved. This page shows where things are now.</SignalNote>}
   {data&&state&&<div key={`${data.id}:${account}`} hidden={!visible} inert={!visible}>
    {data.staff_view&&<div className="care-entry-warning" role="note"><p>You’re signed in as Skycar staff. Only the customer can pay for this job or finish it. To do that, <Link href="/auth/sign-out">sign out</Link> and sign in as the customer.</p></div>}
    <ol className="journey-progress" aria-label="Service progress">{['Review','Quote','Appointment','Service','Sign off'].map((label,index)=><li key={label} aria-current={index===state.step?'step':undefined} data-done={index<state.step||signedOff}><span>{index<state.step||signedOff?'✓':index+1}</span>{label}</li>)}</ol>

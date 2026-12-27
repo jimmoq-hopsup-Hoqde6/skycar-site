@@ -30,6 +30,8 @@ try {
     if(calls.length===1) return route.abort('failed');
     return route.fulfill({status:201,json:{data:{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',stage:'request_received',created_at:new Date().toISOString()}}});
   });
+  // The first try never arrived, so it is sent again by itself.
+  await page.route('**/api/v1/care/guest-requests/status?*',route=>route.fulfill({json:{data:null}}));
   const coverage=coverageRoute();await page.route(coverage.pattern,coverage.handler);
   await page.goto(`${origin}/care/request`);
   await page.getByLabel('Your car',{exact:true}).fill('Toyota Corolla 2020');
@@ -47,7 +49,7 @@ try {
   await page.getByLabel('Phone',{exact:true}).fill('0400000000');
   await page.getByRole('checkbox').check();
   await page.getByRole('button',{name:'Send my request',exact:true}).click();
-  await page.getByRole('heading',{name:'Request received.',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Your request is in.',exact:true}).waitFor();
   assert.equal(calls.length,2,'a lost answer is checked again without a tap');
   assert.deepEqual(calls[0],calls[1]);
   for(const width of [320,390,1440]) {

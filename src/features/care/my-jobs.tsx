@@ -8,6 +8,7 @@ import { careJobAction, careJobLink, careJobSummary, journeyStateLabel, readCare
 import { connectedCareStage } from "@/domain/care/presentation";
 import { garageApi, type Vehicle } from "@/features/garage/types";
 import "./my-jobs.css";
+import { YourRequest } from "@/features/care/your-request";
 import { SkycarHome } from "@/components/skycar-logo";
 import { date as displayDate } from "@/domain/care/when.mjs";
 
@@ -154,6 +155,7 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
 
     {filteredVehicle?.archived_at && <p className="jobs-archive-note" role="status">Showing saved history for archived vehicle: {vehicleName(filteredVehicle)}. New requests need an active vehicle.</p>}
     {stale && <div className="jobs-warning" role="alert"><strong>Last checked information</strong><p>{message}</p><button type="button" onClick={() => void load()}>Try again</button></div>}
+    {access === "session" && <YourRequest/>}
     {access === "session" && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">↗</div><h2>Sign in to see My Jobs</h2><p>Your requests are private. Sign in to Skycar, then try again.</p><Link className="jobs-link-button" href="/auth/sign-in?next=%2Fgarage%2Fjobs">Sign in</Link></section>}
     {access === "access" && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">!</div><h2>These requests are unavailable</h2><p>Check the selected vehicle and signed-in account. No saved request details are being shown.</p><button type="button" onClick={() => { setVehicleId(""); void load({ discard: true }); }}>Reset and try again</button></section>}
     {access === "error" && !items.length && !loading && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">…</div><h2>We couldn’t load My Jobs</h2><p>{message}</p><button type="button" onClick={() => void load({ discard: true })}>Try again</button></section>}

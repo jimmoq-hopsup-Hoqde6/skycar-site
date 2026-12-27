@@ -61,7 +61,7 @@ export {clock,date,dateRange} from '@/domain/care/when.mjs';
 export class JourneyApiError extends Error {constructor(message:string,public status:number,public retryable:boolean){super(message);}}
 export async function api(path:string,options:RequestInit={}) {
  let response:Response;
- try{response=await fetch(path,{...options,cache:'no-store',credentials:'same-origin',signal:options.signal?AbortSignal.any([options.signal,AbortSignal.timeout(30000)]):AbortSignal.timeout(30000)});}catch{throw new JourneyApiError('We’re not sure that went through. Please try again.',0,true);}
+ try{response=await fetch(path,{...options,cache:'no-store',credentials:'same-origin',signal:options.signal?AbortSignal.any([options.signal,AbortSignal.timeout(30000)]):AbortSignal.timeout(30000)});}catch{throw new JourneyApiError(options.method&&options.method!=='GET'?'We’re not sure that went through. Please try again.':'We couldn’t reach Skycar. Your signal may be weak.',0,true);}
  let envelope;try{envelope=await response.json();}catch{throw new JourneyApiError('We’re not sure that went through. Please refresh, or try again.',response.status,true);}
  if(!response.ok)throw new JourneyApiError(envelope.error?.message||'The request could not be completed.',response.status,envelope.error?.retryable===true||(response.status>=500&&envelope.error?.code!=='COVERAGE_UNAVAILABLE'));
  return {data:envelope.data,account:response.headers.get('X-Skycar-Account')};

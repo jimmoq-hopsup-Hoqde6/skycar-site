@@ -30,6 +30,8 @@ try {
     if (guestMode === 'lost') return route.abort('failed');
     return route.fulfill({ status: guestMode === 'success' ? 201 : 503, json: guestMode === 'success' ? { data: receipt } : rejected });
   });
+  let statusMode = 'missing';
+  await page.route('**/api/v1/care/guest-requests/status?*', route => statusMode === 'lost' ? route.abort('failed') : route.fulfill({ json: { data: statusMode === 'saved' ? receipt : null } }));
   const coverage = coverageRoute();
   await page.route(coverage.pattern, coverage.handler);
   // Past the opening door, as on a second page view; tests/ui/opening.mjs covers the door itself.
@@ -52,21 +54,24 @@ try {
   await page.getByRole('alert').filter({ hasText: 'Nothing was saved.' }).waitFor();
   assert.equal(await page.getByLabel('Name', { exact: true }).isEnabled(), true, 'definite first failure keeps details editable');
   await page.getByLabel('Name', { exact: true }).fill('Updated Tester');
-  guestMode = 'lost';
+  guestMode = 'lost'; statusMode = 'lost';
   await page.getByRole('button', { name: 'Send my request', exact: true }).click();
-  await page.getByRole('status').filter({ hasText: 'checking that your request arrived' }).waitFor();
-  await page.getByRole('button', { name: 'Check same request' }).waitFor();
-  assert.equal(guestCalls.length, 4, 'a lost answer is checked twice more before asking the customer');
-  assert.equal(await page.getByLabel('Name', { exact: true }).isEnabled(), false);
-  guestMode = 'rejected';
-  await page.getByRole('button', { name: 'Check same request' }).click();
-  await page.getByText('This retry could not confirm your earlier request.', { exact: false }).waitFor();
-  assert.equal(await page.getByLabel('Name', { exact: true }).isEnabled(), false, 'a later rejection cannot resolve an earlier lost response');
-  guestMode = 'success';
-  await page.getByRole('button', { name: 'Check same request' }).click();
-  await page.getByRole('heading', { name: 'Request received.', exact: true }).waitFor();
+  await page.getByText('Your signal is weak.', { exact: false }).waitFor();
+  await page.getByRole('button', { name: 'Try now' }).waitFor();
+  assert.equal(await page.getByLabel('Name', { exact: true }).isEnabled(), false, 'the details stay as sent until the answer is known');
+  guestMode = 'rejected'; statusMode = 'missing';
+  await page.getByRole('button', { name: 'Try now' }).click();
+  await page.getByRole('alert').filter({ hasText: 'Nothing was saved.' }).waitFor();
+  assert.equal(await page.getByLabel('Name', { exact: true }).isEnabled(), true, 'editable once the server says the earlier try was never saved');
   assert.notEqual(guestCalls[0].key, guestCalls[1].key, 'editing after a definite failure starts a new request');
-  assert.deepEqual(guestCalls.slice(1), Array(5).fill(guestCalls[1]), 'uncertain retries retain key and payload');
+  assert.deepEqual(guestCalls[2], guestCalls[1], 'a repeat keeps the key and the details');
+  guestMode = 'lost'; statusMode = 'lost';
+  await page.getByRole('button', { name: 'Send my request', exact: true }).click();
+  await page.getByRole('button', { name: 'Try now' }).waitFor();
+  const posts = guestCalls.length;
+  statusMode = 'saved';
+  await page.getByRole('heading', { name: 'Your request is in.', exact: true }).waitFor();
+  assert.equal(guestCalls.length, posts, 'a request that arrived is found by itself and not sent again');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   console.log('PASS: guest entry, editable first rejection, lost-response retries and confirmed receipt on mobile');
 

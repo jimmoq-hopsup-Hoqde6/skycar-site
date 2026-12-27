@@ -45,7 +45,7 @@ try {
   const field = () => page.getByLabel('Postcode', { exact: true });
   const save = () => page.getByRole('button', { name: 'Save service details' }).click();
   const alert = () => page.locator('.care-entry-warning[role=alert]');
-  const uncertain = () => page.getByText('We’re not sure your last step went through.');
+  const uncertain = () => page.getByText('Still checking your last step');
   await page.goto(`${origin}/care/journey/${id}`);
   await field().waitFor();
   assert.equal(await field().inputValue(), '5000');

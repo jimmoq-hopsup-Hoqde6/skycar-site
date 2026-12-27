@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { CAR_SIZES, CLEANING_PACKAGES, PAY_WITHIN_MINUTES, carSize, cleaningPackage, durationText, timesByDay } from '@/domain/care/cleaning.mjs';
 import { api, clock, money, JourneyApiError, type Cleaning, type Quote } from './types';
+import { useKeepChecking, useSlow } from '@/features/care/keep-checking';
+import { SignalNote } from '@/features/care/signal-note';
 import './cleaning.css';
 
 export function ChooseCleaning({ id, account, cleaning, onChanged }: { id: string; account: string; cleaning: Cleaning; onChanged: () => Promise<void> | void }) {
@@ -43,6 +45,8 @@ export function BookCleaning({ id, account, quote, area, ready, children, onBook
   const [error, setError] = useState('');
   // A lost answer is asked again with the same key and details, so it can never book twice.
   const [attempt, setAttempt] = useState<{ key: string; body: string } | null>(null);
+  const sendingNow = useRef(false);
+  const [lost, setLost] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -60,17 +64,21 @@ export function BookCleaning({ id, account, quote, area, ready, children, onBook
   const days = timesByDay(times ?? []), shown = days[Math.min(day, days.length - 1)];
   async function book(event?: FormEvent) {
     event?.preventDefault();
-    if (busy || (!attempt && (!picked || !ready))) return;
+    if (sendingNow.current || (!attempt && (!picked || !ready))) return;
+    sendingNow.current = true;
     const sending = attempt ?? { key: crypto.randomUUID(), body: JSON.stringify({ action: 'book', quote_id: quote.id, starts_at: picked, address: address.trim() }) };
     setAttempt(sending); setBusy(true); setError('');
     try {
       await api(`/api/v1/care/journey/${id}/cleaning`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': sending.key }, body: sending.body });
-      setAttempt(null); await onBooked();
+      setAttempt(null); setLost(false); await onBooked();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'We couldn’t confirm your booking.');
-      if (caught instanceof JourneyApiError && !caught.retryable) { setAttempt(null); setPicked(''); void load(); }
-    } finally { setBusy(false); }
+      if (caught instanceof JourneyApiError && caught.retryable) { setLost(true); return; }
+      setLost(false); setError(caught instanceof Error ? caught.message : 'We couldn’t confirm your booking.');
+      if (caught instanceof JourneyApiError) { setAttempt(null); setPicked(''); void load(); }
+    } finally { sendingNow.current = false; setBusy(false); }
   }
+  useKeepChecking(lost, () => book());
+  const slow = useSlow(busy);
   const minutes = Math.round((Date.parse(quote.ends_at) - Date.parse(quote.starts_at)) / 60000);
   return <form className="journey-panel journey-choice cleaning-book" onSubmit={book}>
     <h3 ref={title} tabIndex={-1}>{quote.expert_name} · {money(quote.total_price_cents)} total</h3>
@@ -86,6 +94,7 @@ export function BookCleaning({ id, account, quote, area, ready, children, onBook
     {children}
     {!ready && <p className="care-entry-warning" role="status">Add your name and phone under “Service details” below first, so your technician can reach you.</p>}
     {error && <p role="alert">{error}</p>}
+    {(lost || slow) && <SignalNote title="Still booking your time">Your signal is weak. Keep this page open and we’ll keep trying by ourselves. You can’t be booked twice.</SignalNote>}
     {!!days.length && <button className="care-entry-button" type="submit" disabled={busy || (!attempt && (!picked || !ready))}>{busy ? 'Booking…' : attempt ? 'Check my booking' : picked ? `Book ${shown?.name}, ${clock(picked)}` : 'Choose a time'}</button>}
     <p className="care-help">You’re booked straight away. Then pay within {PAY_WITHIN_MINUTES} minutes to keep the time. Skycar holds your payment until the job is done.</p>
     <button className="journey-text-button" type="button" disabled={busy || !!attempt} onClick={onBack}>Back to prices</button>
