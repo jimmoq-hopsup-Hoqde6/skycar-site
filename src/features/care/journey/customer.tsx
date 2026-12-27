@@ -225,7 +225,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    <div className="journey-columns"><section className="journey-panel"><p className="eyebrow">THE WORK</p><h2>Your request</h2><p className="journey-description">{data.request.description}</p><div className="journey-private-photos">{data.photos.map(slot=><PrivateJourneyPhoto key={`${account}:${slot}:${photoRevision}`} id={id} slot={slot} account={account}/>)}</div>
    {['review','quotes_ready'].includes(data.state)&&<>
     {!!data.photos.length&&!recoveringPhotos?<>
-     <p className="care-help">If an upload was interrupted, retry all of its original photos in the same order, using the same browser and device. Photos prepared elsewhere may not match. Saved photos cannot be replaced.</p>
+     <p className="care-help">Your photos are saved. Is one missing because the upload stopped halfway? Choose all the same photos again, in the same order, on the same browser and device. Saved photos can’t be replaced.</p>
      <button className="journey-text-button" disabled={busy||uncertain} onClick={()=>setPhotoRecovery(true)}>Retry an interrupted photo upload</button>
     </>:<>
      <DamagePhotos files={files} disabled={busy||uncertain} onChange={setFiles} onProcessing={setPreparing}/>

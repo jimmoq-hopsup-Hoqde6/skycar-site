@@ -106,7 +106,7 @@ export function AgreeTime({ role, id, account, name, revision, wait, onAgreed, c
       : <>
         <div role="status">{offer ? <>
           <p>{mine ? 'You suggested' : `${name[0].toUpperCase()}${name.slice(1)} suggests`}</p><p className="agree-offer">{dateRange(offer.starts_at, offer.ends_at)}</p>
-          {mine && <p>Waiting for {name} to answer.{!technician && wait && now < Date.parse(wait.due_at) ? ` We expect an answer by ${waitTime(wait.due_at, now)}.` : ''}{!technician && wait?.chased ? ' It’s taking longer than it should, so Skycar staff have been told.' : ''}</p>}
+          {mine && <p>Waiting for {name} to answer.{!technician && wait && now < Date.parse(wait.due_at) && Date.parse(wait.due_at) < Date.parse(offer.starts_at) ? ` We expect an answer by ${waitTime(wait.due_at, now)}.` : ''}{!technician && wait?.chased ? ' It’s taking longer than it should, so Skycar staff have been told.' : ''}</p>}
         </> : <p>{view.offer ? 'The last suggested time has passed. ' : ''}Suggest a time, or wait for {name} to suggest one. Talk it through in the messages below.</p>}</div>
         {children}
         {error && <p role="alert">{error}</p>}

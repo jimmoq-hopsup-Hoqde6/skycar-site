@@ -18,6 +18,7 @@ import {MembershipNotice} from './membership';
 import {TechnicianNav} from './nav';
 import type {readCustomerAnswer} from '@/domain/care/finish-job.mjs';
 import {CustomerAnswer} from './customer-answer';
+import {useKeepChecking} from '@/features/care/keep-checking';
 import {QuickQuote,RequestThumb,type QuickOutcome,type QuickRequest} from './quick-quote';
 import {quickRequest} from '@/domain/technician/quick-quote.mjs';
 import {ContactAddress,TechnicianSchedule,TechnicianTripPanel} from './trip';
@@ -52,6 +53,8 @@ const states:Record<string,{title:string;detail:string}>={
 };
 // Matches the database rule: before photos can be saved from one hour before the appointment.
 const BEFORE_PHOTOS_OPEN_MS=3_600_000;
+// How long a price can be chosen (20270131090000). The list from the server has the exact time.
+const QUOTE_DAYS=7;
 
 const estimateRange=(low:number|null,high:number|null)=>low===null||high===null?'You price this part':low===high?money(low):`${money(low)} to ${money(high)}`;
 
@@ -146,25 +149,27 @@ export function TechnicianInbox({id}:{id?:string}){
   const epoch=useRef(0);const authority=useRef(0);const read=useRef<AbortController|null>(null);
   const attempt=useRef<Attempt|null>(null);const verifiedScope=useRef('');const photosFor=useRef('');const cancelling=useRef(false);const locked=useRef(false);
   const[files,setFiles]=useState<File[]>([]);const[preparing,setPreparing]=useState(false);const[checkedAt,setCheckedAt]=useState(0);const[busy,setBusy]=useState(false);const[uncertain,setUncertain]=useState(false);const[notice,setNotice]=useState('');const[answering,setAnswering]=useState('');
-  const clearPrivate=useCallback((cancelRead=false)=>{if(cancelRead){epoch.current++;read.current?.abort();setLoading(false);}authority.current++;canAct.current=false;setVerified(false);setNotice('');setFiles([]);setPreparing(false);attempt.current=null;verifiedScope.current='';setUncertain(false);setAccount('');setInbox(null);setDetail(null);},[]);
+  // `lost`: the list couldn't be fetched, so it is asked for again. `fresh`: answers the server has confirmed since the last list.
+  const[lost,setLost]=useState(false);const[fresh,setFresh]=useState<Record<string,NonNullable<QuickRequest['quote']>|'gone'>>({});
+  const clearPrivate=useCallback((cancelRead=false)=>{if(cancelRead){epoch.current++;read.current?.abort();setLoading(false);}authority.current++;canAct.current=false;setVerified(false);setNotice('');setFiles([]);setPreparing(false);attempt.current=null;verifiedScope.current='';setUncertain(false);setLost(false);setFresh({});setAccount('');setInbox(null);setDetail(null);},[]);
   // `quiet` keeps the page on screen, so answering one request doesn't interrupt the next.
   const load=useCallback(async(quiet=false)=>{
     read.current?.abort();const controller=new AbortController();read.current=controller;const version=++epoch.current;
     // Native photo pickers trigger focus/visibility events. Preserve drafts, not visible access.
-    if(!quiet){canAct.current=false;setVerified(false);setLoading(true);}setError('');setStatus(0);
+    if(!quiet){canAct.current=false;setVerified(false);setLoading(true);setError('');setStatus(0);}
     try{
       const result=await api(`/api/v1/technician/jobs${id?`/${id}`:''}`,{signal:controller.signal});if(version!==epoch.current)return;
       if(!result.account||!/^[0-9a-f-]{36}$/i.test(result.account))throw new Error('The technician account could not be verified.');
       const next=id?readTechnicianDetail(result.data,id):readTechnicianInbox(result.data);
       const scope=`${id||'inbox'}:${result.account}:${next.profile.expert_id}`;
       if(verifiedScope.current!==scope){authority.current++;attempt.current=null;setUncertain(false);setNotice('');setFiles([]);setPreparing(false);}
-      if(id){if(verifiedScope.current !== scope) setReadPhotos(new Set());setInbox(null);setDetail(next);// Unsaved before photos must never carry over into the after photos.
+      if(id){setReadPhotos(new Set());setInbox(null);setDetail(next);// Unsaved before photos must never carry over into the after photos.
         if(photosFor.current!==next.job.state){photosFor.current=next.job.state;setFiles([]);setPreparing(false);}}else{setDetail(null);setInbox(next);}
-      cancelling.current=!!id&&next.cancel_together?.offer?.status==='open';verifiedScope.current=scope;setPhotoRevision(value=>value+1);setAccount(result.account);setCheckedAt(Date.now());canAct.current=true;setVerified(true);
+      cancelling.current=!!id&&next.cancel_together?.offer?.status==='open';verifiedScope.current=scope;setPhotoRevision(value=>value+1);setError('');setStatus(0);setLost(false);setFresh({});setAccount(result.account);setCheckedAt(Date.now());canAct.current=true;setVerified(true);
     }catch(caught){if(version!==epoch.current||controller.signal.aborted)return;
       // A cancelled job can't be opened any more, so say why it's gone (D-028).
       if(cancelling.current&&caught instanceof JourneyApiError&&caught.status===404){clearPrivate();setVerified(true);setNotice('This job is cancelled. Don’t do any more work on it. The customer gets a full refund.');return;}
-      setError(caught instanceof Error?caught.message:'Technician jobs could not be loaded.');if(caught instanceof JourneyApiError){setStatus(caught.status);if([401,403,404].includes(caught.status))clearPrivate();}else clearPrivate();}
+      setError(caught instanceof Error?caught.message:'Technician jobs could not be loaded.');setLost(caught instanceof JourneyApiError&&caught.retryable);if(caught instanceof JourneyApiError){setStatus(caught.status);if([401,403,404].includes(caught.status))clearPrivate();}else clearPrivate();}
     finally{if(version===epoch.current)setLoading(false);}
   },[id,clearPrivate]);
   const invalidate=useCallback(()=>{authority.current++;canAct.current=false;epoch.current++;read.current?.abort();},[]);
@@ -173,6 +178,7 @@ export function TechnicianInbox({id}:{id?:string}){
     return()=>{invalidate();window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);document.removeEventListener('visibilitychange',visible);};
   },[load,invalidate]);
   const reload=useCallback(()=>load(),[load]);
+  useKeepChecking(lost,()=>locked.current||answering!==''?undefined:load(true));
   // The customer can answer, or ask to cancel, at any moment while the job is on (D-028).
   useJobChanges({url:`/api/v1/technician/jobs/${id}`,account,watching:!!detail?.cancel_together&&(detail.job.state==='in_progress'||detail.cancel_together.offer?.status==='open'),signature:jobSignature(detail),busy:locked,onChanged:reload});
   async function send(action?:'start'|'complete'|'upload',payload?:Record<string,unknown>){
@@ -203,19 +209,24 @@ export function TechnicianInbox({id}:{id?:string}){
   // After a quick answer: say what happened, then fetch the new list.
   async function answered(outcome:QuickOutcome){
     if('denied' in outcome){clearPrivate(true);setStatus(outcome.denied.status);setError(outcome.denied.message);return;}
-    setNotice(outcome.notice);
+    setNotice(outcome.notice);setError('');
+    // Shown straight away: on a weak signal the new list can take a while, and a sent price must not be offered again.
+    const answer=outcome.gone?'gone' as const:{price_cents:outcome.price_cents??null,expires_at:new Date(Date.now()+QUOTE_DAYS*86_400_000).toISOString()};
+    setFresh(current=>({...current,[outcome.id]:answer}));
     // Nothing is left to open on the job's own page.
     if(id&&outcome.gone){epoch.current++;read.current?.abort();setLoading(false);canAct.current=false;setVerified(true);setDetail(null);return;}
-    await load(true);
+    void load(true);
   }
   const profile=inbox?.profile||detail?.profile;const job=detail?.job;
   // The price the customer can choose now.
   const current=job?.access==='invited'?detail?.own_quotes?.find(quote=>quote.status==='issued'&&Date.parse(quote.expires_at)>checkedAt):undefined;
   const quick:QuickRequest|null=job?.access==='invited'?quickRequest(job,detail?.estimate??null,current):null;
+  const justSent=job?fresh[job.id]:undefined;if(quick&&justSent&&justSent!=='gone')quick.quote=justSent;
+  const jobs=inbox?.jobs.filter(item=>fresh[item.id]!=='gone')??[];
   // The customer who has waited longest comes first.
-  const requests=(inbox?.requests??[]).flatMap(request=>{const item=inbox!.jobs.find(found=>found.id===request.id);return item?[{request,item}]:[];}).sort((a,b)=>Date.parse(a.item.created_at)-Date.parse(b.item.created_at));
+  const requests=(inbox?.requests??[]).flatMap(request=>{const item=jobs.find(found=>found.id===request.id),answer=fresh[request.id];return item?[{request:answer&&answer!=='gone'?{...request,quote:answer}:request,item}]:[];}).sort((a,b)=>Date.parse(a.item.created_at)-Date.parse(b.item.created_at));
   const waiting=requests.filter(({request})=>!request.quote),sent=requests.filter(({request})=>request.quote);
-  const listed=inbox?.jobs.filter(item=>!requests.some(({request})=>request.id===item.id))??[];
+  const listed=jobs.filter(item=>!requests.some(({request})=>request.id===item.id));
   const requestCard=({request,item}:(typeof requests)[number])=><li key={item.id} className="quick-card">
     <div className="quick-head">{item.service !== "repair" && <RequestThumb id={item.id} account={account}/>}<div><h3>{item.vehicle}</h3><p className="quick-where">{item.service==='repair'?'Repair':'Cleaning'} · {item.postcode}{inbox?.distances?.[item.id]!==undefined&&` · ${aboutKm(inbox.distances[item.id])} away`}</p></div></div>
     <p className="quick-work">{item.description}</p>
@@ -230,14 +241,14 @@ export function TechnicianInbox({id}:{id?:string}){
     <TechnicianNav current={id?undefined:'/technician/jobs'}/>
     <header><p className="technician-eyebrow">TECHNICIAN WORKSPACE</p><h1>{id?'Job review':'Your job inbox'}</h1>{!id&&<p>New requests and booked jobs, all here.</p>}</header>
     <div className="technician-toolbar"><span role="status">{loading?'Loading your jobs…':visible?'Up to date':''}</span><button type="button" disabled={loading||busy||answering!==''} onClick={()=>void load()}>Refresh jobs</button></div>
-    {error&&<section className="technician-error" role="alert"><h2>{status===403?'Technician access required':status===404?'Job unavailable':'Unable to load technician jobs'}</h2><p>{error}</p>{[401,403].includes(status)&&<Link href={`/auth/sign-in?next=${encodeURIComponent(next)}`}>Sign in as a technician</Link>}{status===404&&<Link href="/technician/jobs">Return to your inbox</Link>}</section>}
+    {error&&<section className="technician-error" role="alert"><h2>{lost?'Your signal is weak':status===403?'Technician access required':status===404?'Job unavailable':'Unable to load technician jobs'}</h2><p>{lost?'Your jobs couldn’t be updated just now. We’ll keep trying by ourselves. Answers you’ve sent are saved.':error}</p>{[401,403].includes(status)&&<Link href={`/auth/sign-in?next=${encodeURIComponent(next)}`}>Sign in as a technician</Link>}{status===404&&<Link href="/technician/jobs">Return to your inbox</Link>}</section>}
     <div key={`${account}:${profile?.expert_id}:${id||'inbox'}`} hidden={!visible} inert={!visible}>
     {notice&&<section className="technician-panel" role="status"><p>{notice}</p>{!detail&&id&&<Link href="/technician/jobs">Return to your inbox</Link>}</section>}
     {uncertain&&<section className="technician-panel" role="status"><p>We’re not sure your last step went through. Try it again here. It won’t be sent twice.</p><button disabled={busy||loading||!account} onClick={()=>void send()}>Retry same action</button></section>}
     {job&&profile&&<section className="technician-profile"><h2>{profile.business_name}</h2></section>}
     {waiting.length>0&&<section aria-labelledby="waiting-title"><h2 id="waiting-title" className="quick-title">{waiting.length===1?'1 customer is waiting for your price':`${waiting.length} customers are waiting for your price`}</h2><p className="quick-intro">Approve the price, or change it and say why. Skycar adds its fee and GST. You agree on the day and time once they choose you.</p><ul className="quick-list">{waiting.map(requestCard)}</ul></section>}
     {inbox&&<TechnicianSchedule jobs={inbox.jobs}/>}
-    {inbox&&<section aria-label="Your technician jobs">{requests.length>0&&listed.length>0&&<h2 className="quick-title">Your jobs</h2>}{inbox.jobs.length===0?<div className="technician-panel"><h2>No jobs shared yet</h2><p>Skycar sends you jobs that match the work you can do, the distance you travel and your open hours. Keep your availability up to date so you’re asked.</p></div>:<ul className="technician-jobs">{listed.map(item=><li key={item.id}><Link href={`/technician/jobs/${item.id}`}><span className="technician-eyebrow">{item.service==='repair'?'REPAIR':'CLEANING'} · {item.access==='invited'?'INVITED TO REVIEW':'YOUR JOB'}</span><h2>{item.vehicle}</h2><p>{item.description}</p><strong>{states[item.state].title}</strong><span>Service postcode {item.postcode}{inbox.distances?.[item.id]!==undefined&&` · ${aboutKm(inbox.distances[item.id])} away`}</span>{inbox.rain_jobs?.includes(item.id)&&<span className="rain-label">Rain likely at this booking</span>}{inbox.new_messages?.includes(item.id)&&<span className="message-label">New message</span>}<span className="technician-open">Review job →</span></Link></li>)}</ul>}{inbox.has_more&&<p>Showing your latest 50 jobs. Ask operations about older work.</p>}</section>}
+    {inbox&&<section aria-label="Your technician jobs">{requests.length>0&&listed.length>0&&<h2 className="quick-title">Your jobs</h2>}{jobs.length===0?<div className="technician-panel"><h2>No jobs shared yet</h2><p>Skycar sends you jobs that match the work you can do, the distance you travel and your open hours. Keep your availability up to date so you’re asked.</p></div>:<ul className="technician-jobs">{listed.map(item=><li key={item.id}><Link href={`/technician/jobs/${item.id}`}><span className="technician-eyebrow">{item.service==='repair'?'REPAIR':'CLEANING'} · {item.access==='invited'?'INVITED TO REVIEW':'YOUR JOB'}</span><h2>{item.vehicle}</h2><p>{item.description}</p><strong>{states[item.state].title}</strong><span>Service postcode {item.postcode}{inbox.distances?.[item.id]!==undefined&&` · ${aboutKm(inbox.distances[item.id])} away`}</span>{inbox.rain_jobs?.includes(item.id)&&<span className="rain-label">Rain likely at this booking</span>}{inbox.new_messages?.includes(item.id)&&<span className="message-label">New message</span>}<span className="technician-open">Review job →</span></Link></li>)}</ul>}{inbox.has_more&&<p>Showing your latest 50 jobs. Ask operations about older work.</p>}</section>}
     {sent.length>0&&<section aria-labelledby="sent-title"><h2 id="sent-title" className="quick-title">Prices you’ve sent</h2><ul className="quick-list">{sent.map(requestCard)}</ul></section>}
     {inbox&&profile&&<section className="technician-profile"><h2>{profile.business_name}</h2><p>{profile.description}</p><p>{profile.services.map(service=>service==='repair'?'Repair':'Cleaning').join(' · ')}</p>{profile.postcodes.length>5?<details><summary>You cover {profile.postcodes.length} postcodes</summary><p>{profile.postcodes.join(', ')}</p></details>:<p>Service postcodes: {profile.postcodes.join(', ')}</p>}</section>}
     {inbox&&account&&<ProfilePhotoPanel key={`photo:${account}`}/>}
@@ -247,11 +258,11 @@ export function TechnicianInbox({id}:{id?:string}){
       <section className="technician-panel"><p className="technician-eyebrow">{job.access==='invited'?'NEW REQUEST · NOT BOOKED YET':'YOUR SELECTED JOB'}</p><h2>{job.vehicle}</h2><h3>{states[job.state].title}</h3><p>{states[job.state].detail}</p><p className="technician-description">{job.description}</p><p>Service postcode {job.postcode}{typeof detail?.distance_km==='number'&&` · ${aboutKm(detail.distance_km)} from where you start`}</p>{job.appointment&&<p><strong>{dateRange(job.appointment.starts_at,job.appointment.ends_at)}</strong><br/>{['scheduled','in_progress','completed'].includes(job.state)?'Confirmed appointment':'Appointment requires confirmation'}</p>}</section>
       {job.access==='selected'&&<BookingWeather role="technician" forecast={readBookingForecast(detail?.weather)}/>}
       {!!detail?.own_quotes?.length&&<section className="technician-panel"><h2>Your quotes</h2><p>Only your own prices are shown.</p>{detail.own_quotes.map(quote=><article key={quote.id} className="technician-saved-quote"><strong>{quote.technician_price_cents?`Your price ${money(quote.technician_price_cents)} before GST`:money(quote.total_price_cents)} · {quote.status}</strong>{quote.technician_price_cents?<p>Customer total {money(quote.total_price_cents)}, including Skycar’s service fee and GST.</p>:null}<p>{quote.scope_summary}</p><p>{quote.starts_at&&quote.ends_at&&<>{dateRange(quote.starts_at,quote.ends_at)}<br/></>}Valid until {date(quote.expires_at)}</p></article>)}</section>}
-      {detail && <section className="technician-panel"><h2>Customer’s photos</h2><RepairGallery detail={detail} account={account} onLoaded={slot => setReadPhotos(previous => previous.has(slot) ? previous : new Set([...previous,slot]))}/></section>}
+      {detail && <section className="technician-panel"><h2>Customer’s photos</h2><RepairGallery key={photoRevision} detail={detail} account={account} onLoaded={slot => setReadPhotos(previous => previous.has(slot) ? previous : new Set([...previous,slot]))}/></section>}
       {job.access==='invited'&&detail?.estimate&&<JobEstimatePanel estimate={detail.estimate}/>}
       {job.access==='invited'&&detail?.asked_first_until&&!detail.own_quotes?.some(quote=>quote.status==='issued')&&<section className="technician-panel"><h2>This customer asked for you</h2><p>You’ve worked for them before, so only you have this job until <strong>{date(detail.asked_first_until)}</strong>. After that, other technicians are asked too. If you can’t take it, please decline so they don’t have to wait.</p></section>}
       {job.access==='invited'&&!!detail?.own_quotes?.length&&<Messages key={`${account}:${id}:messages`} role="technician" id={job.id} account={account} name="the customer" revision={photoRevision} quoting/>}
-      {quick&&<section className="technician-panel"><h2>{current?'Your price is with the customer':'Send your price'}</h2>{!current&&<p>Approve the price, or change it and say why. Skycar adds its fee and GST. You agree on the day and time once they choose you.</p>}<QuickQuote key={`${account}:${id}:${current?.id??'new'}:quick`} request={quick} vehicle={job.vehicle} account={account} locked={busy||uncertain||loading||readPhotos.size < (job.photos?.length ?? 0)} onBusy={on=>setAnswering(on?job.id:'')} onDone={answered}/></section>}
+      {quick&&<section className="technician-panel"><h2>{quick.quote?'Your price is with the customer':'Send your price'}</h2>{!quick.quote&&<p>Approve the price, or change it and say why. Skycar adds its fee and GST. You agree on the day and time once they choose you.</p>}<QuickQuote key={`${account}:${id}:${current?.id??'new'}:quick`} request={quick} vehicle={job.vehicle} account={account} locked={busy||uncertain||loading||readPhotos.size < (job.photos?.length ?? 0)} onBusy={on=>setAnswering(on?job.id:'')} onDone={answered}/></section>}
       {job.access==='selected'&&job.state==='scheduled'&&job.appointment&&<TechnicianTripPanel key={`${account}:${id}:trip`} id={job.id} account={account} contact={job.contact} appointment={job.appointment} revision={photoRevision}/>}
       {agreeing&&<AgreeTime key={`${account}:${id}:time`} role="technician" id={job.id} account={account} name="the customer" revision={photoRevision} onAgreed={reload}><RainOutlookNote outlook={readRainOutlook(detail?.rain_outlook)} postcode={job.postcode}/></AgreeTime>}
       {job.access==='selected'&&<Messages key={`${account}:${id}:messages`} role="technician" id={job.id} account={account} name={job.contact?.name?.trim().split(/\s+/)[0]||'your customer'} revision={photoRevision} agreeing={agreeing}/>}
