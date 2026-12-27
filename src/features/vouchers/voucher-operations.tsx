@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApplicationApiError, applicationApi } from '@/features/technician/application-api';
 import { displayCode, lastDay, readStaffVouchers, voucherMoney, voucherState } from '@/domain/vouchers/voucher.mjs';
 import './vouchers.css';
+import { SkycarHome } from '@/components/skycar-logo';
 
 type Item = ReturnType<typeof readStaffVouchers>[number];
 const PATH = '/api/v1/operations/vouchers';
@@ -49,7 +50,7 @@ export function VoucherOperations() {
   }
 
   return <main className="voucher-shell voucher-staff" id="main-content">
-    <nav className="voucher-nav" aria-label="Operations"><Link className="voucher-wordmark" href="/" aria-label="Skycar home">skycar<span>●</span></Link><Link href="/operations/care">Requests</Link></nav>
+    <nav className="voucher-nav" aria-label="Operations"><SkycarHome/><Link href="/operations/care">Requests</Link></nav>
     <h1>Gift vouchers</h1>
     <form className="voucher-search" role="search" onSubmit={event => { event.preventDefault(); setError(''); setNotice(''); void load(search.trim()); }}><label className="voucher-field">Name, email or code<input type="search" value={search} maxLength={254} onChange={event => setSearch(event.target.value)} /></label><button className="voucher-secondary" type="submit" disabled={busy}>Search</button></form>
     {error && <p role="alert" className="voucher-error">{error}{signIn && <> <Link href="/auth/sign-in?next=%2Foperations%2Fvouchers">Sign in</Link></>}</p>}

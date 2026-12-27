@@ -7,6 +7,7 @@ import '../request-form.css';
 import './journey.css';
 import './technician-review.css';
 import '../saved-technicians.css';
+import { SkycarHome } from '@/components/skycar-logo';
 
 type Review = { expert: string; expert_id: string; eligible: boolean; submitted: boolean; saved?: boolean | null };
 const labels = ['Tap a star to rate', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
@@ -145,7 +146,7 @@ export function TechnicianReviewForm({ id }: { id: string }) {
   return (
     <main className="journey-shell technician-review-page">
       <nav className="journey-nav">
-        <Link className="care-entry-wordmark" href="/">skycar<span>●</span></Link>
+        <SkycarHome/>
         <Link href={'/care/journey/' + id}>Back to booking</Link>
       </nav>
       <header className="journey-header">

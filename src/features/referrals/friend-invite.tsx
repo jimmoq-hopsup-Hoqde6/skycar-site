@@ -5,12 +5,13 @@ import { REFERRAL_OFFER, showCode } from '@/domain/care/credit.mjs';
 import { wholeDollars } from './dollars';
 import { saveFriendCode } from './saved-code';
 import './referrals.css';
+import { SkycarHome } from '@/components/skycar-logo';
 
 export function FriendInvite({ code }: { code: string }) {
   useEffect(() => saveFriendCode(code), [code]);
   const off = wholeDollars(REFERRAL_OFFER.friend_cents);
   return <main className="invite-shell invite-landing">
-    <nav className="invite-nav"><Link className="invite-wordmark" href="/">skycar<span>●</span></Link></nav>
+    <nav className="invite-nav"><SkycarHome/></nav>
     <header><p className="eyebrow">FROM A FRIEND</p><h1>{off} off your first Skycar job</h1>
       <p>Local technicians repair scratches and dents, or clean your car, at your place.</p></header>
     <section className="invite-panel">

@@ -1,5 +1,5 @@
 {
- "note": "Middle of each covered postcode, to about 1 km, for weather forecasts only. Median of the suburb points in github.com/matthewproctor/australianpostcodes (retrieved 2026-12-23), for the postcodes included in ../care/coverage-areas.json. [latitude, longitude]",
+ "note": "Middle of each covered postcode, to about 1 km, for weather forecasts and matching technicians by distance. Median of the suburb points in github.com/matthewproctor/australianpostcodes (retrieved 2026-12-23), for the postcodes included in ../care/coverage-areas.json. [latitude, longitude]",
  "areas": {
   "5000": [-34.94, 138.61],
   "5006": [-34.91, 138.58],

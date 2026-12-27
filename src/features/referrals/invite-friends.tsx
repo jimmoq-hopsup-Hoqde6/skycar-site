@@ -5,6 +5,7 @@ import { readReferrals, showCode } from '@/domain/care/credit.mjs';
 import { api, JourneyApiError } from '@/features/care/journey/types';
 import { wholeDollars } from './dollars';
 import './referrals.css';
+import { SkycarHome } from '@/components/skycar-logo';
 
 type Referrals = ReturnType<typeof readReferrals>;
 type Reward = Referrals['rewards'][number];
@@ -52,7 +53,7 @@ export function InviteFriends() {
 
   const ready = saved?.rewards.filter(reward => reward.state === 'ready') ?? [];
   return <main className="invite-shell">
-    <nav className="invite-nav"><Link className="invite-wordmark" href="/">skycar<span>●</span></Link><Link href="/garage/jobs">My Jobs</Link></nav>
+    <nav className="invite-nav"><SkycarHome/><Link href="/garage/jobs">My Jobs</Link></nav>
     <header><p className="eyebrow">INVITE A FRIEND</p><h1>{off ? `Give ${off}, get ${earned}` : 'Invite a friend'}</h1>
       <p>Your friend gets money off their first Skycar job. Once it’s finished and they’re happy, you get money off yours.</p></header>
     {error && <section className="invite-panel" role="alert"><p>{error}</p>{signIn

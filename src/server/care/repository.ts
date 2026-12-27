@@ -2,7 +2,8 @@ import "server-only";
 import { CareError } from "@/domain/care/request";
 import type { CareInput, CareReceipt } from "@/domain/care/request";
 import type { CareListQuery, CareListRows } from "@/domain/care/list";
-import { createSupabaseServerClient } from "@/server/supabase/server";
+import { createSupabaseServerClient, createSupabaseTrustedServerClient } from "@/server/supabase/server";
+import { unreadMessages } from "@/server/care/messages";
 import { featureEnabled } from "@/server/env";
 import { careHandlers } from "@/server/care/http";
 
@@ -27,10 +28,15 @@ export const careApi = careHandlers({
       return data as T;
     }
     return {
-      list: (query: CareListQuery) => rpc<CareListRows>("care_list_requests", {
-        p_limit: query.limit, p_vehicle_id: query.vehicle_id,
-        p_before_created_at: query.before?.created_at ?? null, p_before_id: query.before?.id ?? null,
-      }),
+      list: async (query: CareListQuery) => {
+        const rows = await rpc<CareListRows>("care_list_requests", {
+          p_limit: query.limit, p_vehicle_id: query.vehicle_id,
+          p_before_created_at: query.before?.created_at ?? null, p_before_id: query.before?.id ?? null,
+        });
+        if (!featureEnabled("CHAT")) return rows;
+        const unread = new Set(await unreadMessages(createSupabaseTrustedServerClient(), "customer", rows.items.map(item => item.id)));
+        return { ...rows, items: rows.items.map(item => ({ ...item, new_messages: unread.has(item.id) })) };
+      },
       submit: (key: string, input: CareInput) => rpc<{ request: CareReceipt; replayed: boolean }>("care_submit_request", { p_key: key, p_payload: input }),
       get: (id: string) => rpc<CareReceipt>("care_get_request", { p_id: id }),
       retry: (id: string, key: string) => rpc<{ request: CareReceipt; replayed: boolean }>("care_retry_request", { p_id: id, p_key: key }),

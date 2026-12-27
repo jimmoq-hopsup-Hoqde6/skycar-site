@@ -1,4 +1,5 @@
 // Gift voucher emails: a copy for the person who paid, and one for the person it is for.
+import { emailBrand } from '../notifications/brand.mjs';
 import { displayCode, lastDay, voucherMoney } from '../../domain/vouchers/voucher.mjs';
 
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -20,15 +21,15 @@ export function renderVoucherEmail({ kind, code, view_token: token, amount_cents
   const row = (content, style) => `<tr><td style="${style}">${content}</td></tr>`;
   const html = `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;padding:28px">
+${emailBrand(base)}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:0 0 12px 12px;padding:12px 28px 28px">
 ${[
-    row('SKYCAR', 'font-size:14px;font-weight:700;letter-spacing:.08em;color:#4f46e5'),
     row(escapeHtml(heading), 'padding-top:16px;font-size:22px;font-weight:700'),
     ...(forBuyer || !message ? [] : [row(`“${escapeHtml(message).replace(/\n/g, '<br>')}”`, 'padding-top:12px;font-size:16px;line-height:1.5;font-style:italic')]),
     ...lines.map(line => row(escapeHtml(line), 'padding-top:12px;font-size:16px;line-height:1.5')),
     row(escapeHtml(displayCode(code)), 'padding-top:24px;font-size:24px;font-weight:700;letter-spacing:.06em'),
     row(escapeHtml(`${money} · Use by ${until}`), 'padding-top:6px;font-size:16px;font-weight:700'),
-    row(`<a href="${escapeHtml(link)}" style="display:inline-block;background:#4f46e5;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">Open the voucher</a>`, 'padding-top:24px'),
+    row(`<a href="${escapeHtml(link)}" style="display:inline-block;background:#0b0c0e;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">Open the voucher</a>`, 'padding-top:24px'),
     row(escapeHtml(terms), 'padding-top:24px;font-size:14px;line-height:1.5;color:#4b5563'),
   ].join('\n')}
 </table></td></tr></table></body></html>`;

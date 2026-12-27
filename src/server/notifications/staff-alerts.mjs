@@ -6,8 +6,11 @@ const copy = {
   new_request: ['New request', 'A customer has sent a new request.'],
   booking_requested: ['Booking to confirm', 'A customer has chosen a quote and time. Confirm the booking so they can pay.'],
   cancellation_requested: ['Cancellation to confirm', 'A customer has asked to cancel. The appointment stays held until you confirm.'],
+  quote_late: ['No quote yet', 'A customer has waited longer than we aim for, or no technician is free. Open the job to see who was asked, and call or invite someone.'],
+  booking_late: ['Booking still to confirm', 'A customer chose a quote over an hour ago and is still waiting. Confirm the booking so they can pay.'],
   completion_issue: ['Problem reported', 'A customer has reported a problem with finished work. The technician is not paid while it is open.'],
   extra_payment_to_refund: ['Payment to refund', 'A customer paid for extra work that had already ended, or paid twice. Open the job to refund it, or refund it in Stripe if it isn’t listed there.'],
+  agreed_refund_waiting: ['Refund not sent yet', 'A customer and technician agreed to cancel, but the full refund hasn’t gone through. Skycar keeps trying for a week. Check the job, and Stripe’s balance.'],
 };
 export const STAFF_ALERT_KINDS = Object.freeze(Object.keys(copy));
 

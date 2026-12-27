@@ -1,4 +1,5 @@
 import { isTrustedWriteOrigin } from '../../http/request-origin.mjs';
+import { PERSONAL_DETAILS_MESSAGE } from '../../../domain/care/personal-details.mjs';
 import { PhotoError } from './photo-service.mjs';
 export class JourneyError extends Error { code: string; retryAfter?: number; constructor(code: string, retryAfter?: number) {super(code);this.code=code;this.retryAfter=retryAfter;} }
 const errors: Record<string,[number,string]> = {
@@ -39,6 +40,9 @@ const errors: Record<string,[number,string]> = {
  VOUCHER_NOT_FOUND:[404,'We don’t recognise that code. Check it and try again.'],
  VOUCHER_EXPIRED:[409,'This voucher has expired.'],
  VOUCHER_EMPTY:[409,'There’s nothing left on this voucher, or another booking is using it.'],
+ // docs/MESSAGES.md
+ PERSONAL_DETAILS:[422,PERSONAL_DETAILS_MESSAGE],
+ MESSAGE_LIMIT:[409,'You’ve sent a lot of messages. Wait a few minutes, then try again.'],
  UNAVAILABLE:[503,'We could not confirm the result. Retry the same action safely.'],
 };
 // Same as submit (src/server/care/http.ts): an unavailable coverage list is a fail-closed answer, not an

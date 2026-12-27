@@ -19,7 +19,7 @@ try{
   const req=route.request();if(req.method()==='GET'){
    if(!invited)return route.fulfill({status:404,json:{error:{message:'Job unavailable',retryable:false}}});
    if(/arrival-photos\/1$/.test(req.url()))return route.fulfill({body:arrival,contentType:'image/jpeg',headers:{'X-Skycar-Account':account}});
-   return route.fulfill({json:{data:{profile:profile(),job:job(),arrival_photos:account===accountA&&arrival&&['scheduled','in_progress'].includes(state)?[1]:[],own_quotes:account===accountA?quotes.map(({expert_name,expert_description,...q})=>{void expert_name;void expert_description;return q;}):[]}},headers:{'X-Skycar-Account':account}});
+   return route.fulfill({json:{data:{profile:profile(),job:job(),arrival_photos:account===accountA&&arrival&&['scheduled','in_progress'].includes(state)?[1]:[],own_quotes:account===accountA?quotes.map(({expert_name,expert_description,...q})=>{void expert_name;void expert_description;return {...q,technician_price_cents:q.total_price_cents,total_price_cents:62618};}):[]}},headers:{'X-Skycar-Account':account}});
   }
   if(/arrival-photos$/.test(req.url())){
    const form=await new Response(req.postDataBuffer(),{headers:{'Content-Type':req.headers()['content-type']}}).formData();assert.deepEqual([...form.keys()],['photos']);assert.equal(req.headers()['x-skycar-account'],accountA);assert.equal(state,'scheduled');
@@ -52,7 +52,7 @@ try{
  await tech.goto(`${origin}/technician/jobs/${id}`);await tech.getByRole('heading',{name:'Propose your work and appointment'}).waitFor();await fill();failAfterSave=true;await tech.getByRole('button',{name:'Send proposal to customer'}).click();await tech.getByRole('button',{name:'Retry same action'}).waitFor();
  assert.equal(await tech.getByRole('button',{name:'Send proposal to customer'}).isDisabled(),true);await tech.evaluate(()=>window.dispatchEvent(new Event('focus')));await tech.getByRole('button',{name:'Retry same action'}).waitFor();await tech.getByRole('button',{name:'Retry same action'}).click();await tech.getByRole('heading',{name:'Your saved proposals'}).waitFor();assert.equal(commands.length,2);assert.deepEqual(commands[0],commands[1]);assert.equal(quotes.length,1);
  await customer.goto(`${origin}/care/journey/${id}`);await customer.getByRole('heading',{name:'Choose the care that suits you.'}).waitFor();assert.equal(await customer.getByText('$495.00 total',{exact:true}).count(),1);await customer.getByRole('button',{name:'Choose a time →'}).click();await customer.getByLabel('Service street address').fill('1 Test Street');await customer.getByRole('button',{name:'Request this appointment'}).click();await customer.getByRole('heading',{name:'Your appointment is requested'}).waitFor();
- await tech.getByRole('button',{name:'Refresh jobs'}).click();await tech.getByRole('heading',{name:'Your appointment is requested'}).waitFor();assert.equal(await tech.getByRole('button',{name:'Send proposal to customer'}).count(),0);assert.equal(await tech.locator('address').count(),0);
+ await tech.getByRole('button',{name:'Refresh jobs'}).click();await tech.getByRole('heading',{name:'The customer picked you'}).waitFor();assert.equal(await tech.getByRole('button',{name:'Send proposal to customer'}).count(),0);assert.equal(await tech.locator('address').count(),0);
  state='scheduled';await tech.getByRole('button',{name:'Refresh jobs'}).click();await tech.getByText('1 Test Street',{exact:false}).waitFor();
  assert.equal(await tech.getByRole('button',{name:'Start work',exact:true}).count(),0,'future appointment cannot be started');
  appointmentStart=new Date(Date.now()-60000).toISOString();await tech.getByRole('button',{name:'Refresh jobs'}).click();await tech.getByText('Save your before photos first.').waitFor();
@@ -69,7 +69,7 @@ try{
  assert.equal(commands.length,beforeStart+2);assert.deepEqual(commands[beforeStart],commands[beforeStart+1]);assert.equal(await tech.getByRole('button',{name:'Start work',exact:true}).count(),0);
  await customer.getByRole('button',{name:'Refresh',exact:true}).click();await customer.getByRole('heading',{name:'Your car is being cared for'}).waitFor();await customer.getByRole('heading',{name:'Before photos',exact:true}).waitFor();await customer.getByAltText('Before photo 1').waitFor();
  state='quotes_ready';quotes=quotes.map(q=>({...q,status:'issued'}));await tech.getByRole('button',{name:'Refresh jobs'}).click();await tech.getByLabel('I cannot take this request and want to withdraw my current proposal.').check();await tech.getByRole('button',{name:'Decline request'}).click();await tech.getByText('You declined this request. It has been removed from your review inbox.').waitFor();assert.equal(await tech.getByLabel('Work and inspection scope').count(),0);
- await customer.getByRole('button',{name:'Refresh',exact:true}).click();await customer.getByRole('heading',{name:'Your request is under review'}).waitFor();await customer.getByText('Expert proposal withdrawn',{exact:true}).waitFor();assert.equal(await customer.getByRole('button',{name:'Choose a time →'}).count(),0);
+ await customer.getByRole('button',{name:'Refresh',exact:true}).click();await customer.getByRole('region',{name:'Quote status'}).waitFor();await customer.getByText('Expert proposal withdrawn',{exact:true}).waitFor();assert.equal(await customer.getByRole('button',{name:'Choose a time →'}).count(),0);
  for(const width of [320,390,1440]){await customer.setViewportSize({width,height:900});assert.equal(await customer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
  // Denied or changed-account POST clears all private details, drafts and pending actions.
  for(const problem of [401,403,404,'changed']){
@@ -86,7 +86,7 @@ try{
  const expires=tech.getByLabel('Quote valid until',{exact:true});
  const starts=tech.getByLabel('Proposed appointment start',{exact:true});
  const ends=tech.getByLabel('Proposed appointment end',{exact:true});
- const submit=tech.getByRole('button',{name:'Send proposal to customer'});
+ const submit=tech.getByRole('button',{name:/^Send (proposal to customer|changed quote)$/});
  const beforeClockChange=commands.length;
  await expires.fill('2027-10-03T01:30');
  await starts.fill('2027-10-03T02:30');

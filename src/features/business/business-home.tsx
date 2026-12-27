@@ -7,6 +7,7 @@ import { BusinessApiError, businessApi, isBusiness, type Business } from './busi
 import { BusinessCars } from './business-cars';
 import '@/features/garage/garage.css';
 import './business.css';
+import { SkycarHome } from '@/components/skycar-logo';
 
 type Own = { email: string | null; business: Business | null };
 const PATH = '/api/v1/business/account';
@@ -67,7 +68,7 @@ export function BusinessHome({ accountsOpen }: { accountsOpen: boolean }) {
   const note = (name: string) => fields[name] ? <span className="field-error" id={`${name}-error`}>{fields[name]}</span> : null;
 
   return <main className="garage-shell business-shell">
-    <nav className="garage-nav" aria-label="Main navigation"><Link className="wordmark" href="/">skycar<span>●</span></Link><div className="garage-nav-links"><Link href="/garage">Garage</Link><Link href="/garage/jobs">My Jobs</Link></div></nav>
+    <nav className="garage-nav" aria-label="Main navigation"><SkycarHome/><div className="garage-nav-links"><Link href="/garage">Garage</Link><Link href="/garage/jobs">My Jobs</Link></div></nav>
     <header className="garage-header"><div><p className="eyebrow">SKYCAR FOR BUSINESS</p><h1>{business?.status === 'approved' ? business.business_name : 'All your cars, one account'}</h1>
       <p>{business?.status === 'approved' ? `${businessKindName(business.kind)} · ABN ${business.abn}` : 'For car dealers and fleets. Keep your cars together and book repairs and cleaning for each one.'}</p></div></header>
     {error && <section className="form-error" role="alert"><p>{error}</p>{status !== 401 && !own && <button type="button" className="secondary-button" onClick={() => void load()}>Try again</button>}{status === 403 && <p><Link href="/auth/sign-out">Sign out</Link> and use a customer account.</p>}</section>}

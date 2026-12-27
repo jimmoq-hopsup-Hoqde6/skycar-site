@@ -6,6 +6,7 @@ import { money } from '@/features/care/journey/types';
 import { applicationApi, ApplicationApiError } from '@/features/technician/application-api';
 import '@/features/technician/inbox.css';
 import './dashboard.css';
+import { SkycarHome } from '@/components/skycar-logo';
 
 type Dashboard = ReturnType<typeof readDashboard>;
 type Period = (typeof PERIODS)[number];
@@ -60,7 +61,7 @@ function Figures({ data }: { data: Dashboard }) {
       <dl className="dashboard-money">
         <Amount label="Customers paid" cents={sums.customers_paid_cents}>{many(sums.payments, 'card payment')}, including GST and before refunds.{included && ` That includes ${included}.`}</Amount>
         <Amount label="Refunded" cents={sums.refunded_cents}>{sums.refunds ? `Sent back to customers in ${many(sums.refunds, 'refund')}.` : 'Nothing sent back to customers.'}</Amount>
-        <Amount label="Paid to technicians" cents={sums.technicians_paid_cents}>For {many(sums.jobs_paid_out, 'finished job')}.</Amount>
+        <Amount label="Paid to technicians" cents={sums.technicians_paid_cents}>For {many(sums.jobs_paid_out, 'finished job')}.{sums.reserves_cents > 0 && ' That includes anything kept for their warranty reserves.'}</Amount>
         <Amount label="Skycar keeps" cents={sums.kept_cents}>
           {sums.jobs_paid_out ? <>What’s left from {sums.jobs_paid_out === 1 ? 'that finished job' : `those ${sums.jobs_paid_out} finished jobs`} after refunds, any referral discount and paying the technician.
             {' '}About {money(sums.gst_cents)} of it is GST to set aside for the tax office, which leaves {money(sums.kept_cents - sums.gst_cents)} before Stripe’s card fees.</> : 'No technician payouts yet, so nothing to count.'}
@@ -68,6 +69,7 @@ function Figures({ data }: { data: Dashboard }) {
       </dl>
       <p className="technician-note">“Skycar keeps” only counts jobs once the technician is paid, so these amounts don’t add up to “Customers paid”. The GST is an estimate. Check it with your accountant.</p>
       <div className="dashboard-held"><h3>Held right now: {money(sums.held_now_cents)}</h3><p>Paid by customers for jobs that aren’t settled yet. Most of it will go to technicians, or back to customers if a job is refunded, so don’t count it as Skycar’s.</p></div>
+      {sums.reserves_cents > 0 && <div className="dashboard-held"><h3>Technicians’ warranty reserves: {money(sums.reserves_cents)}</h3><p>Kept from their payouts to pay for redoing faulty work. It’s owed back to them if it isn’t needed, so don’t count it as Skycar’s. <Link href="/operations/technicians#reserves">See each technician</Link></p></div>}
       {sums.vouchers_unused_cents > 0 && <div className="dashboard-held"><h3>Gift vouchers not used yet: {money(sums.vouchers_unused_cents)}</h3><p>Skycar has this money but still owes the work, so don’t count it as Skycar’s until the vouchers are used.</p></div>}
     </section>
 
@@ -136,7 +138,7 @@ export function OwnerDashboard() {
 
   const shown = data?.period === period ? data : null;
   return <main className="technician-shell">
-    <nav className="technician-nav technician-menu" aria-label="Operations navigation"><Link className="technician-wordmark" href="/operations/dashboard">skycar<span>●</span></Link><Link href="/operations/dashboard" aria-current="page">Dashboard</Link><Link href="/operations/care">Requests</Link><Link href="/operations/technicians">Technicians</Link><Link href="/auth/sign-out">Sign out</Link></nav>
+    <nav className="technician-nav technician-menu" aria-label="Operations navigation"><SkycarHome href="/operations/dashboard"/><Link href="/operations/dashboard" aria-current="page">Dashboard</Link><Link href="/operations/care">Requests</Link><Link href="/operations/technicians">Technicians</Link><Link href="/auth/sign-out">Sign out</Link></nav>
     <header><p className="technician-eyebrow">PRIVATE OPERATIONS</p><h1>Dashboard</h1></header>
     {!denied && <div className="dashboard-periods" role="group" aria-label="Time period">{PERIODS.map(item => <button key={item} type="button" aria-pressed={period === item} onClick={() => setPeriod(item)}>{periods[item].button}</button>)}</div>}
     {error && <section className="technician-error" role="alert"><p>{error}</p>{denied ? <Link href="/auth/sign-in?next=%2Foperations%2Fdashboard">Sign in with a Skycar staff account</Link> : <button type="button" onClick={() => void load(period)}>Try again</button>}</section>}

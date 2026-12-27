@@ -41,6 +41,7 @@ function deps(s, overrides = {}) {
     funding: async () => ({ card_cents: 25300, refusals: 0 }),
     claim: s.claim,
     recordAttempt: s.recordAttempt,
+    keepBack: async () => 0,
     findTransfer: async ({ payoutId }) => { calls.push("find"); return stripe.transfers.find(t => t.payoutId === payoutId) ?? null; },
     retrievePaymentIntent: async () => { calls.push("intent"); return { status: "succeeded", latest_charge: "ch_1" }; },
     createTransfer: async ({ payoutId }) => { calls.push("transfer"); const t = { id: "tr_1", payoutId }; stripe.transfers.push(t); return t; },

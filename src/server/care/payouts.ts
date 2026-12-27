@@ -8,6 +8,7 @@ import {
   findTechnicianTransfer,
 } from '@/server/payments/stripe';
 import { accountReadyForPayouts } from '@/server/payments/stripe-core.mjs';
+import { reserveOn } from '@/domain/technician/reserve.mjs';
 import { releasePayout } from './payout-release.mjs';
 import { isDefinitiveStripeFailure } from './refund-flow.mjs';
 
@@ -93,6 +94,11 @@ export async function releaseCarePayout(db: Db, journeyId: string): Promise<Payo
         const claimed = await db.rpc('care_payout_claim', { p_payout: payoutId });
         if (claimed.error) fail(claimed.error);
         return ((claimed.data as unknown[] | null) ?? [])[0];
+      },
+      keepBack: async (payoutId: string, reconcile: boolean) => {
+        const kept = await db.rpc('care_reserve_hold', { p_payout: payoutId, p_extra: null, p_on: reserveOn(process.env), p_reconcile: reconcile });
+        if (kept.error) fail(kept.error);
+        return kept.data as number;
       },
       findTransfer: findTechnicianTransfer,
       retrievePaymentIntent,

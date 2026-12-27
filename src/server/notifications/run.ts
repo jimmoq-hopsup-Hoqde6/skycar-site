@@ -2,11 +2,14 @@
 // set, so merging this changes nothing until the owner switches it on in the hosting settings.
 import { after } from 'next/server';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
+import { featureEnabled } from '@/server/env';
 import { autoFinishOn } from '@/domain/care/finish-job.mjs';
 import { createResendSender } from './email-sender.mjs';
 import { dispatchJourneyNotifications, supabaseNotificationStore } from './dispatcher.mjs';
 import { invoicesOn, issueInvoices, sendInvoiceEmails } from '@/server/care/invoices';
+import { followUpWaits } from '@/server/care/waits.mjs';
 import { sendStaffAlert } from './staff-alerts.mjs';
+import { sendMessageEmails } from './message-emails.mjs';
 import { renderJourneyEmail } from './templates.mjs';
 
 export function emailNotificationsEnabled() {
@@ -31,6 +34,14 @@ export async function runJourneyNotifications(limit = 10) {
   });
 }
 
+// Remind technicians who haven't answered, and tell staff and the customer when a wait is over its time (D-030).
+export async function runWaitFollowUps() {
+  if (!emailNotificationsEnabled()) return { disabled: true };
+  try {
+    return await followUpWaits({ db: createSupabaseTrustedServerClient(), send: emailSender(), baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '', staffEmail: process.env.NOTIFICATIONS_STAFF_EMAIL?.trim() });
+  } catch { console.error(JSON.stringify({ event: 'wait_follow_up_failed' })); return { failed: true }; }
+}
+
 // Issue any invoice that is due (a finished job or a refund), then email it. Without email set up, customers still open
 // it from their booking and Garage.
 export async function runInvoices(limit = 10) {
@@ -52,6 +63,16 @@ export function kickJourneyNotifications() {
   });
 }
 
+// Tell the other side about chat messages they haven't read (docs/MESSAGES.md).
+export async function runMessageEmails(limit = 10, journeyId: string | null = null) {
+  if (!emailNotificationsEnabled() || !featureEnabled('CHAT')) return { disabled: true };
+  return sendMessageEmails({ db: createSupabaseTrustedServerClient(), send: emailSender(), baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '', limit, journeyId });
+}
+export function kickMessageEmails(journeyId: string) {
+  if (!emailNotificationsEnabled()) return;
+  after(async () => { try { await runMessageEmails(2, journeyId); } catch { console.warn(JSON.stringify({ event: 'message_email_dispatch_failed' })); } });
+}
+
 // Tell staff about a customer action once the response has been sent. `key` is the customer's own
 // idempotency key. A failure is logged and never affects the customer; the item is still in the queue.
 export function alertStaff(kind: string, requestId: string, key: string) {
@@ -64,22 +85,35 @@ export function alertStaff(kind: string, requestId: string, key: string) {
   });
 }
 
-// Tell the customer that their technician is waiting for an answer about extra work. One try: the technician is with
-// them, and the request is already on their booking page.
-export function emailExtraWork(db: ReturnType<typeof createSupabaseTrustedServerClient>, journeyId: string, extraWorkId: string) {
+type Db = ReturnType<typeof createSupabaseTrustedServerClient>;
+
+// Sent once, straight away, because the other person may be waiting. The same thing is already on their page.
+function emailNow(kind: string, journeyId: string, key: string, address: () => Promise<string | null | undefined>) {
   if (!emailNotificationsEnabled()) return;
   after(async () => {
     let outcome = 'failed';
     try {
-      const guest = await db.from('care_guest_requests').select('payload').eq('id', journeyId).maybeSingle();
-      let to = guest.data?.payload?.email;
-      if (!guest.data) {
-        const request = await db.from('care_requests').select('customer_id').eq('id', journeyId).single();
-        to = (await db.auth.admin.getUserById(request.data?.customer_id)).data.user?.email;
-      }
-      const message = renderJourneyEmail({ kind: 'extra_work', journeyId, service: '', startsAt: null, endsAt: null }, { baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '' });
-      ({ outcome } = await emailSender()({ to, ...message, idempotencyKey: `skycar-extra-work-${extraWorkId}` }));
+      const message = renderJourneyEmail({ kind, journeyId, service: '', startsAt: null, endsAt: null }, { baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '' });
+      ({ outcome } = await emailSender()({ to: await address(), ...message, idempotencyKey: key }));
     } catch { /* logged below */ }
-    if (outcome !== 'sent') console.warn(JSON.stringify({ event: 'extra_work_email_not_sent', journey_id: journeyId, outcome }));
+    if (outcome !== 'sent') console.warn(JSON.stringify({ event: `${kind}_email_not_sent`, journey_id: journeyId, outcome }));
+  });
+}
+
+export function emailCustomerNow(db: Db, kind: string, journeyId: string, itemId: string) {
+  emailNow(kind, journeyId, `skycar-${kind.replaceAll('_', '-')}-${itemId}`, async () => {
+    const guest = await db.from('care_guest_requests').select('payload').eq('id', journeyId).maybeSingle();
+    if (guest.data) return guest.data.payload?.email;
+    const request = await db.from('care_requests').select('customer_id').eq('id', journeyId).single();
+    return (await db.auth.admin.getUserById(request.data?.customer_id)).data.user?.email;
+  });
+}
+
+/** The technician doing the job. */
+export function emailTechnicianNow(db: Db, kind: string, journeyId: string, itemId: string) {
+  emailNow(kind, journeyId, `skycar-${kind.replaceAll('_', '-')}-${itemId}`, async () => {
+    const journey = await db.from('care_journeys').select('expert_id').eq('id', journeyId).single();
+    const account = await db.from('care_technician_accounts').select('user_id').eq('expert_id', journey.data?.expert_id).eq('active', true).single();
+    return (await db.auth.admin.getUserById(account.data?.user_id)).data.user?.email;
   });
 }

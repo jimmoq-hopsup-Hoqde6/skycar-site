@@ -5,6 +5,7 @@ import { ApplicationInputError, readTechnicianApplication } from '@/domain/techn
 import { applicationApi, ApplicationApiError, isApplication, type Application } from './application-api';
 import './inbox.css';
 import './application.css';
+import { SkycarHome } from '@/components/skycar-logo';
 
 type Own = { email: string | null; technician: boolean; application: Application | null };
 function readOwn(value: unknown): Own {
@@ -65,7 +66,7 @@ export function TechnicianApplication() {
   const note = (name: string) => fields[name] ? <span className="application-error" id={`${name}-error`}>{fields[name]}</span> : null;
 
   return <main className="technician-shell">
-    <nav className="technician-nav" aria-label="Main navigation"><Link className="technician-wordmark" href="/">skycar<span>●</span></Link>{own && <Link href="/auth/sign-out">Sign out</Link>}</nav>
+    <nav className="technician-nav" aria-label="Main navigation"><SkycarHome/>{own && <Link href="/auth/sign-out">Sign out</Link>}</nav>
     <header><p className="technician-eyebrow">WORK WITH SKYCAR</p><h1>Get car jobs near you</h1><p>Skycar sends you repair and cleaning requests in your area. You set your own price for each job.</p></header>
     {error && <section className="technician-error" role="alert"><p>{error}</p>{status !== 401 && !own && <button type="button" onClick={() => void load()}>Try again</button>}</section>}
     {status === null && !error && <p role="status">Checking your account…</p>}

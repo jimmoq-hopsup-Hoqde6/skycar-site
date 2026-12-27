@@ -2,6 +2,8 @@
 // Plain, short, no prices or addresses: the
 // journey page shows the details after the customer signs in or opens it on their device.
 
+import { emailBrand } from './brand.mjs';
+
 const SERVICE = { repair: 'scratch and dent repair', cleaning: 'car cleaning' };
 const TIME_ZONE = 'Australia/Adelaide';
 
@@ -22,16 +24,34 @@ function escapeHtml(value) {
 export function emailHtml({ heading, body, link, action, footer = undefined }) {
   return `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;padding:28px">
-<tr><td style="font-size:14px;font-weight:700;letter-spacing:.08em;color:#4f46e5">SKYCAR</td></tr>
+${emailBrand(link)}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:0 0 12px 12px;padding:12px 28px 28px">
 <tr><td style="padding-top:16px;font-size:22px;font-weight:700">${escapeHtml(heading)}</td></tr>
 ${body.map(line => `<tr><td style="padding-top:12px;font-size:16px;line-height:1.5">${escapeHtml(line)}</td></tr>`).join('\n')}
-<tr><td style="padding-top:24px"><a href="${escapeHtml(link)}" style="display:inline-block;background:#4f46e5;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">${escapeHtml(action)}</a></td></tr>
+<tr><td style="padding-top:24px"><a href="${escapeHtml(link)}" style="display:inline-block;background:#0b0c0e;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">${escapeHtml(action)}</a></td></tr>
 <tr><td style="padding-top:28px;font-size:13px;color:#6b7280">Skycar car care · ${footer ?? 'You’re receiving this because you booked a service with Skycar.'}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
 const copy = {
+  request_sent: () => ({
+    subject: 'We’ve got your Skycar request',
+    heading: 'Your request is on its way',
+    lines: ['You can close Skycar now. We’ll email you when a technician sends a quote.', 'Technicians answer from 8 am to 6 pm. Open your request to see who we’ve asked and when to expect your first quote. You pay nothing until your booking is confirmed.'],
+    action: 'View your request',
+  }),
+  quote_late: () => ({
+    subject: 'We’re still working on your Skycar quote',
+    heading: 'Your quote is taking longer than it should',
+    lines: ['We don’t have a quote for you yet, and we’re sorry about the wait. Skycar staff have been told to follow it up.', 'You don’t need to do anything. We’ll email you when a quote arrives.'],
+    action: 'View your request',
+  }),
+  booking_late: () => ({
+    subject: 'We’re still confirming your Skycar booking',
+    heading: 'Your booking is taking longer than it should',
+    lines: ['Your booking isn’t confirmed yet, and we’re sorry about the wait. Skycar staff have been told again.', 'You don’t need to do anything. We’ll email you when it’s confirmed, and you pay after that.'],
+    action: 'View your booking',
+  }),
   quote_ready: () => ({
     subject: 'Your Skycar quote is ready',
     heading: 'Your quote is ready',
@@ -73,7 +93,16 @@ const copy = {
   job_invited: () => ({
     subject: 'New Skycar job to quote',
     heading: 'A new job is ready for your quote',
-    lines: ['A customer in your area has sent a job, and you’re one of the technicians asked to quote.', 'Open it to see the photos and details, then send your price and a time, or decline.'],
+    lines: ['A customer in your area has sent a job, and you’re one of the technicians asked to quote.', 'Open it to see the photos and details, then send your price and a time, or decline. The customer is waiting, so please answer within the hour if you can.'],
+    action: 'View the job',
+    path: '/technician/jobs/',
+    footer: 'You’re receiving this because you’re a Skycar technician.',
+  }),
+  // Sent straight away by followUpWaits, not through the queue.
+  quote_reminder: () => ({
+    subject: 'A customer is still waiting for your quote',
+    heading: 'Can you do this job?',
+    lines: ['A customer sent this job and has no quote yet.', 'Please send your price and a time, or decline so we can ask someone else.'],
     action: 'View the job',
     path: '/technician/jobs/',
     footer: 'You’re receiving this because you’re a Skycar technician.',
@@ -83,6 +112,21 @@ const copy = {
     heading: 'Your technician is on the way',
     lines: ['They’ve set off for your booking today.', 'Open your booking to see when they expect to arrive.'],
     action: 'See arrival time',
+  }),
+  // Cleaning booked and paid straight from a price list (D-027).
+  cleaning_booked: ({ appointment }) => ({
+    subject: appointment ? `New cleaning job: ${appointment}` : 'New cleaning job booked',
+    heading: 'You have a new booking',
+    lines: [appointment ? `A customer booked and paid for a job from your price list on ${appointment}.` : 'A customer booked and paid for a job from your price list.', 'Open it to see the address, the car and what’s included. If you can’t do it, reply to this email straight away.'],
+    action: 'View the job',
+    path: '/technician/jobs/',
+    footer: 'You’re receiving this because you’re a Skycar technician.',
+  }),
+  booking_released: () => ({
+    subject: 'Your Skycar time is no longer held',
+    heading: 'Your time is no longer held',
+    lines: ['We held your cleaning time for an hour, but it wasn’t paid for, so others can book it again. You haven’t been charged.', 'Your request is still here. Open it to choose a new time.'],
+    action: 'Choose a new time',
   }),
   fix_needed: () => ({
     subject: 'A customer reported a problem with your Skycar job',
@@ -127,12 +171,50 @@ const copy = {
     path: '/technician/jobs/',
     footer: 'You’re receiving this because you’re a Skycar technician.',
   }),
-  // Sent straight away while the technician is at the car (emailExtraWork), not through the queue.
+  // From here on: sent straight away (emailCustomerNow, emailTechnicianNow), not through the queue.
   extra_work: () => ({
     subject: 'Your technician found extra work',
     heading: 'Your OK is needed for extra work',
     lines: ['Your technician found something that isn’t in your quote.', 'Open your booking to see the work and its price. It only goes ahead if you approve and pay for it. If you say no, your original job stays at the same price.'],
     action: 'See the extra work',
+  }),
+  // Chat messages (message-emails.mjs), also outside the queue. The message itself is never in the email.
+  new_message: () => ({
+    subject: 'New message from a Skycar technician',
+    heading: 'You have a new message',
+    lines: ['A technician sent you a message about your job.', 'Please answer in Skycar. Replies to this email don’t reach the technician.'],
+    action: 'Read and reply',
+    hash: '#messages',
+  }),
+  new_message_technician: () => ({
+    subject: 'New message from a Skycar customer',
+    heading: 'You have a new message',
+    lines: ['A customer sent you a message about a job.', 'Please answer in Skycar. Replies to this email don’t reach the customer.'],
+    action: 'Read and reply',
+    path: '/technician/jobs/',
+    hash: '#messages',
+  }),
+  cancel_offered: () => ({
+    subject: 'Your technician asks to cancel your Skycar job',
+    heading: 'Do you agree to cancel?',
+    lines: ['Your technician has asked to cancel your job.', 'Open your booking to answer. If you agree, the job stops and we refund everything you paid straight away. If you say no, the job goes ahead as booked.'],
+    action: 'Answer now',
+  }),
+  cancel_offered_technician: () => ({
+    subject: 'The customer asks to cancel your Skycar job',
+    heading: 'Do you agree to cancel?',
+    lines: ['The customer has asked to cancel this job.', 'Open the job to answer. If you agree, the customer is refunded in full and you aren’t paid for it. If you say no, the job goes ahead as booked.'],
+    action: 'Answer now',
+    path: '/technician/jobs/',
+    footer: 'You’re receiving this because you’re a Skycar technician.',
+  }),
+  cancelled_together_technician: () => ({
+    subject: 'Your Skycar job was cancelled',
+    heading: 'The customer agreed to cancel',
+    lines: ['This job is cancelled, as you suggested. Please don’t do any more work on it.', 'The customer gets a full refund, so you aren’t paid for this job.'],
+    action: 'See your jobs',
+    path: '/technician/jobs/',
+    footer: 'You’re receiving this because you’re a Skycar technician.',
   }),
 };
 
@@ -144,7 +226,7 @@ export function renderJourneyEmail({ kind, journeyId, service, startsAt, endsAt 
   const base = new URL(baseUrl);
   if (base.protocol !== 'https:' && base.hostname !== 'localhost') throw new Error('INVALID_BASE_URL');
   const message = copy[kind]({ appointment: formatAppointment(startsAt, endsAt), autoFinish });
-  const link = new URL(`${message.path ?? '/care/journey/'}${journeyId.toLowerCase()}`, base).toString();
+  const link = new URL(`${message.path ?? '/care/journey/'}${journeyId.toLowerCase()}${message.hash ?? ''}`, base).toString();
   const serviceLine = SERVICE[service] ? `Service: ${SERVICE[service]}` : null;
   const body = [...message.lines, ...(serviceLine ? [serviceLine] : [])];
   const text = [`${message.heading}`, '', ...body, '', `${message.action}: ${link}`, '', '— Skycar car care'].join('\n');

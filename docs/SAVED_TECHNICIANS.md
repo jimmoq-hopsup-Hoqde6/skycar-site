@@ -29,8 +29,8 @@ selected unless they change it.
 If they choose a saved technician who can take the job (the rules in [JOB_DISPATCH.md](JOB_DISPATCH.md)), only that
 technician is asked. The job goes to every other matching technician when:
 
-- they decline, or 24 hours pass without a quote
-- their quote expires or is withdrawn after those 24 hours
+- they decline, or 2 hours pass (counted from 8 am to 6 pm) without a quote
+- their quote expires or is withdrawn after that time
 - the customer presses "Ask other technicians too", which they can do at any time
 - the customer moves the job to a postcode they don't cover
 
@@ -38,6 +38,6 @@ If the saved technician can't take the job at all, it goes to everyone straight 
 
 ## Running it
 
-Apply `20261230090000_care_saved_technicians.sql` before deploying the screens. The 24 hours is `answer_time` in
-`care_dispatch_job`. The scheduled call that retries waiting jobs also ends a saved technician's turn, so it needs
+Apply `20261230090000_care_saved_technicians.sql` before deploying the screens. The 2 hours is set by
+`care_saved_technician_time` ([WAITING.md](WAITING.md)), which replaces the 24 hours in `care_dispatch_job`. The scheduled call that retries waiting jobs also ends a saved technician's turn, so it needs
 `CRON_SECRET` as before.
