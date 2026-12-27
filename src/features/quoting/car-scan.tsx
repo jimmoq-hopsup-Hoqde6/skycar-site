@@ -116,7 +116,12 @@ export function CarScan({ practice, next = "Yes, choose the damage", onDone }: {
 
   return <section className="car-scan" aria-labelledby="car-title">
     <div className="cam-title"><h1 id="car-title" ref={heading} tabIndex={-1}>{saved.length ? "Which car is it?" : "Scan the front of your car"}</h1><p>{saved.length ? "Pick one from your Garage, or scan another." : "One photo, and we’ll find your make and model."}</p></div>
-    {!saved.length && <div className="car-stage" aria-hidden="true"><svg viewBox="0 0 1000 562.5"><CarPicture vehicle="suv" view="front" colour={null} id="car-guide"/></svg><span className="scan-corners"/></div>}
+    {!saved.length && <div className="car-stage">
+      <svg viewBox="0 0 1000 563" role="img" aria-label="Example front photo of a car on a driveway with its number plate clearly visible">
+        <image href="/images/scan-front-driveway.webp" width="1000" height="563"/>
+      </svg>
+      <span className="scan-corners" aria-hidden="true"/>
+    </div>}
     <main>
       {saved.length > 0 && <div className="car-saved" role="group" aria-label="Your Garage">{saved.map(car => <button key={car.id} type="button" onClick={() => finish({ label: garageLabel(car), style: garageStyle(car), colour: garageColour(car) })}>
         <strong>{garageLabel(car)}</strong>{car.registration && <span>{car.registration}{car.registration_state && ` · ${car.registration_state}`}</span>}</button>)}</div>}
