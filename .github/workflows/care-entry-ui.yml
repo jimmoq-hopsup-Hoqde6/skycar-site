@@ -67,6 +67,7 @@ jobs:
           node tests/ui/care-operations.mjs
           node tests/ui/technician-inbox.mjs
           node tests/ui/technician-quotes.mjs
+          node tests/ui/quick-quotes.mjs
           node tests/ui/technician-completion.mjs
           node tests/ui/technician-price-reasons.mjs
           node tests/ui/technician-trip.mjs

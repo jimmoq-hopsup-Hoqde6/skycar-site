@@ -15,9 +15,9 @@ export function readTechnicianCommand(value){
   // Why the price differs from the AI estimate (#203). The server decides whether it is needed.
   if(p&&Object.hasOwn(p,'estimate_reason')&&!isReasonText(p.estimate_reason))throw new Error('Unsupported estimate reason');
   if(p&&Object.hasOwn(p,'estimate_reason_code')&&(!isPriceReason(p.estimate_reason_code)||!Object.hasOwn(p,'estimate_reason')))throw new Error('Unsupported estimate reason');
-  if(!exact(p,['scope_summary','total_price_cents','expires_at','starts_at','ends_at',...['estimate_reason','estimate_reason_code'].filter(k=>Object.hasOwn(p??{},k))])||typeof p.scope_summary!=='string'||p.scope_summary.trim().length<10||p.scope_summary.trim().length>2000||
-    !Number.isInteger(p.total_price_cents)||p.total_price_cents<1||p.total_price_cents>MAX_TECHNICIAN_PRICE_CENTS||![p.expires_at,p.starts_at,p.ends_at].every(instant)||
-    Date.parse(p.expires_at)>Date.parse(p.starts_at)||Date.parse(p.ends_at)<=Date.parse(p.starts_at)||Date.parse(p.ends_at)-Date.parse(p.starts_at)>7*86400000)throw new Error('Unsupported quote');
+  // A price without a day or time (D-034): they agree on that once the customer has chosen.
+  if(!exact(p,['scope_summary','total_price_cents',...['estimate_reason','estimate_reason_code'].filter(k=>Object.hasOwn(p??{},k))])||typeof p.scope_summary!=='string'||p.scope_summary.trim().length<10||p.scope_summary.trim().length>2000||
+    !Number.isInteger(p.total_price_cents)||p.total_price_cents<1||p.total_price_cents>MAX_TECHNICIAN_PRICE_CENTS)throw new Error('Unsupported quote');
   return value;
 }
 export function readTechnicianCommandResult(value,id,action){
@@ -35,7 +35,7 @@ const ownQuoteShape=q=>q!==null&&typeof q==='object'&&!Array.isArray(q)&&ownQuot
 export function readOwnTechnicianQuotes(value){
   if(!Array.isArray(value)||value.length>20||new Set(value.map(q=>q?.id)).size!==value.length||value.some(q=>!ownQuoteShape(q)||
     !uuid(q.id)||typeof q.scope_summary!=='string'||q.scope_summary.trim().length<10||q.scope_summary.length>2000||!Number.isInteger(q.total_price_cents)||q.total_price_cents<1||q.total_price_cents>100000000||q.currency!=='AUD'||
-    !['issued','selected','superseded','withdrawn'].includes(q.status)||![q.expires_at,q.starts_at,q.ends_at].every(instant)||Date.parse(q.expires_at)>Date.parse(q.starts_at)||Date.parse(q.ends_at)<=Date.parse(q.starts_at)))throw new Error('Unsupported own quotes');
+    !['issued','selected','superseded','withdrawn'].includes(q.status)||!instant(q.expires_at)||!(q.starts_at===null&&q.ends_at===null)&&(![q.starts_at,q.ends_at].every(instant)||Date.parse(q.expires_at)>Date.parse(q.starts_at)||Date.parse(q.ends_at)<=Date.parse(q.starts_at))))throw new Error('Unsupported own quotes');
   return value;
 }
 export function quotePriceCents(value){const text=String(value).trim();if(!/^\d{1,8}(?:\.\d{1,2})?$/.test(text))throw new Error('Enter an AUD price with up to two decimal places.');const cents=Math.round(Number(text)*100);if(cents<1||cents>MAX_TECHNICIAN_PRICE_CENTS)throw new Error('Enter a price between $0.01 and $790,000.');return cents;}

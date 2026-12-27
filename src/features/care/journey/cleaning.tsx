@@ -71,7 +71,7 @@ export function BookCleaning({ id, account, quote, area, ready, children, onBook
       if (caught instanceof JourneyApiError && !caught.retryable) { setAttempt(null); setPicked(''); void load(); }
     } finally { setBusy(false); }
   }
-  const minutes = Math.round((Date.parse(quote.ends_at) - Date.parse(quote.starts_at)) / 60000);
+  const minutes = Math.round((Date.parse(quote.ends_at!) - Date.parse(quote.starts_at!)) / 60000);
   return <form className="journey-panel journey-choice cleaning-book" onSubmit={book}>
     <h3 ref={title} tabIndex={-1}>{quote.expert_name} · {money(quote.total_price_cents)} total</h3>
     <p className="journey-booking-meta">All fees and GST included. Takes about {durationText(minutes)}. Adelaide time.</p>

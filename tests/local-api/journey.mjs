@@ -56,7 +56,7 @@ await ops('invite_technician',{expert_id:expert});
 await request(technician,`/api/v1/technician/jobs/${id}`);
 const now=Date.now(),start=now+30000;
 const tech=(action,payload={},key)=>request(technician,`/api/v1/technician/jobs/${id}`,{method:'POST',body:{action,payload},key});
-const quote=(await tech('quote',{scope_summary:'Synthetic local repair with no payment or dispatch',total_price_cents:49500,expires_at:new Date(start-3000).toISOString(),starts_at:new Date(start).toISOString(),ends_at:new Date(start+3600000).toISOString()})).data;
+const quote=(await tech('quote',{scope_summary:'Synthetic local repair with no payment or dispatch',total_price_cents:49500})).data;
 await journey('select_quote',{quote_id:quote.quote_id,address:'1 Synthetic Test Street'});
 // Prepare a second genuine booking for the same expert/time and race confirmations.
 const secondReceipt=(await request(customer,'/api/v1/care/requests',{method:'POST',body:{vehicle_id:vehicle.id,service:'repair',description:'Second synthetic local capacity race request',preferred_window:'flexible',postcode:'5000'},status:201})).data;
@@ -64,13 +64,17 @@ const other=secondReceipt.request.id;
 await request(customer,`/api/v1/care/journey/${other}/photos`,{method:'POST',form:form(),status:201});
 await request(customer,`/api/v1/care/journey/${other}`,{method:'POST',body:{action:'update_details',payload:{name:'Synthetic Customer',phone:'0400000000',suburb:'Adelaide',postcode:'5000'}}});
 await ops('invite_technician',{expert_id:expert},other);
-const otherQuote=(await request(technician,`/api/v1/technician/jobs/${other}`,{method:'POST',body:{action:'quote',payload:{scope_summary:'Second synthetic quote for capacity race only',total_price_cents:49500,expires_at:new Date(start-3000).toISOString(),starts_at:new Date(start).toISOString(),ends_at:new Date(start+3600000).toISOString()}}})).data;
+const otherQuote=(await request(technician,`/api/v1/technician/jobs/${other}`,{method:'POST',body:{action:'quote',payload:{scope_summary:'Second synthetic quote for capacity race only',total_price_cents:49500}}})).data;
 await request(customer,`/api/v1/care/journey/${other}`,{method:'POST',body:{action:'select_quote',payload:{quote_id:otherQuote.quote_id,address:'2 Synthetic Test Street'}}});
-const confirmations=await Promise.all([ops('confirm',{availability_confirmed:true},id,[200,409]),ops('confirm',{availability_confirmed:true},other,[200,409])]);
-assert.equal(confirmations.filter(x=>x.res.status===200).length,1,'exactly one overlapping real HTTP confirmation succeeds');
+// Both customers ask for the same time. The technician says yes to both at once.
+const time=(actor,journeyId,body,status=200)=>request(actor,`${actor===technician?'/api/v1/technician/jobs':'/api/v1/care/journey'}/${journeyId}/time`,{method:'POST',body,status});
+const offers=[];for(const journeyId of [id,other]){const offer={action:'offer',id:randomUUID(),starts_at:new Date(start).toISOString(),ends_at:new Date(start+3600000).toISOString()};offers.push(offer.id);assert.equal((await time(customer,journeyId,offer)).data.offer.by,'customer');}
+await time(stranger,id,{action:'accept',id:offers[0]},404);await time(customer,id,{action:'accept',id:offers[0]},404);
+const confirmations=await Promise.all([time(technician,id,{action:'accept',id:offers[0]},[200,409]),time(technician,other,{action:'accept',id:offers[1]},[200,409])]);
+assert.equal(confirmations.filter(x=>x.res.status===200).length,1,'exactly one overlapping real HTTP booking succeeds');
 assert.equal(confirmations.find(x=>x.res.status===409).json.error.code,'SLOT_UNAVAILABLE');checks+=2;
 if(confirmations[1].res.status===200)id=other;
-console.log('PASS real request/photos, technician quote, customer selection and operations confirmation');
+console.log('PASS real request/photos, technician price, customer selection and an agreed time');
 await sleep(Math.max(0,start-Date.now()+200));
 // Stripe isn't part of this harness, so the held payment is recorded directly.
 sql(`insert into public.care_payments(journey_id,quote_id,amount_cents,status,stripe_checkout_session_id,stripe_payment_intent_id,held_at) select j.id,q.id,q.total_price_cents,'held','cs_test_local','pi_local',now() from public.care_journeys j join public.care_reviewed_quotes q on q.id=j.selected_quote_id where j.id='${id}'`);

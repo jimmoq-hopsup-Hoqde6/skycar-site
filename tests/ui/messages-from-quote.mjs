@@ -1,4 +1,4 @@
-// The chat before the customer chooses: one for each quote, and a new time agreed there goes on the quote (mock API).
+// The chat before the customer chooses: one for each quote, and a new price agreed there goes on the quote (mock API).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
@@ -17,7 +17,7 @@ try {
   const tech = await context.newPage(), customer = await context.newPage(), errors = [];
   for (const page of [tech, customer]) { page.setDefaultTimeout(10000); page.on('pageerror', error => errors.push(error.message)); await page.clock.install({ time: now }); }
 
-  const quote = (letter, expert, name, cents) => ({ id: uuid(letter), expert_id: expert, expert_name: name, expert_description: 'Mobile paint repairs.', scope_summary: 'Repair and repaint the left rear door', total_price_cents: cents, currency: 'AUD', status: 'issued', expires_at: iso(2880), starts_at: iso(4320), ends_at: iso(4440) });
+  const quote = (letter, expert, name, cents) => ({ id: uuid(letter), expert_id: expert, expert_name: name, expert_description: 'Mobile paint repairs.', scope_summary: 'Repair and repaint the left rear door', total_price_cents: cents, currency: 'AUD', status: 'issued', expires_at: iso(2880), starts_at: null, ends_at: null });
   const quotes = [quote('1', coast, 'Coastline Paint Repair', 82225), quote('2', other, 'Hills Mobile Repairs', 90000)];
   const chats = { [coast]: [], [other]: [] }, readTo = { customer: { [coast]: 0, [other]: 0 }, technician: { [coast]: 0 } }, asked = new Set(), sentQuotes = [];
   let heldQuote = null; // what the chat still answers while only the booking page knows about a change
@@ -43,7 +43,7 @@ try {
     if (!path.endsWith(id)) return route.fulfill(failed);
     if (route.request().method() === 'POST') {
       const { payload } = route.request().postDataJSON(); sentQuotes.push(payload);
-      quotes[0] = { ...quotes[0], id: uuid('3'), starts_at: payload.starts_at, ends_at: payload.ends_at };
+      quotes[0] = { ...quotes[0], id: uuid('3'), total_price_cents: 88500 };
       return route.fulfill({ headers, json: { data: { id, action: 'quote', state: 'quotes_ready', quote_id: uuid('3'), replayed: false } } });
     }
     const { id: quoteId, scope_summary, total_price_cents, currency, status, expires_at, starts_at, ends_at } = quotes[0];
@@ -62,30 +62,24 @@ try {
   await send(panel, 'Can you fix the dent too? I’m free Wed 30/12 or Thu 31/12, 9:00 to 11:00.');
   assert.deepEqual([...asked].sort(), [coast, other]); assert.equal(chats[other].length, 0);
 
-  // The technician answers, then puts the agreed time on the quote. The form starts from the quote they sent.
+  // The technician answers, then changes the price they agreed on.
   await tech.bringToFront(); await tech.goto(`${origin}/technician/jobs/${id}#messages`);
   const techPanel = tech.getByRole('region', { name: 'Messages', exact: true });
   await techPanel.getByText('Can you fix the dent too?', { exact: false }).waitFor();
-  await send(techPanel, 'Yes, that’s included. Thursday at 9:30 works, I’ll change the quote.');
+  await send(techPanel, 'Yes, that’s $50 more. I’ll change the quote.');
   await techPanel.screenshot({ path: '.garage-qa/chat-quote-technician.png' });
-  await tech.getByRole('heading', { name: 'Change your quote' }).waitFor();
-  assert.equal(await tech.getByLabel('What you’ll do').inputValue(), quotes[0].scope_summary);
-  assert.equal(await tech.getByLabel('Your price before GST (AUD)').inputValue(), '650.00');
-  assert.equal(await tech.getByLabel('Proposed appointment start').inputValue(), '2026-12-31T10:30');
-  await tech.getByLabel('Quote valid until').fill('2026-12-31T10:00');
-  await tech.getByLabel('Proposed appointment start').fill('2026-12-31T09:30');
-  await tech.getByRole('button', { name: 'Send changed quote' }).click();
-  await tech.getByText('must be before the appointment starts', { exact: false }).waitFor(); assert.equal(sentQuotes.length, 0);
-  await tech.getByLabel('Quote valid until').fill('2026-12-30T10:30');
-  await tech.getByRole('button', { name: 'Send changed quote' }).click();
-  await tech.getByText('Your quote is saved', { exact: false }).waitFor();
-  assert.equal(sentQuotes[0].starts_at, '2026-12-30T23:00:00.000Z'); assert.equal(sentQuotes[0].total_price_cents, 65000);
+  await tech.getByRole('heading', { name: 'Your price is with the customer' }).waitFor();
+  await tech.getByRole('button', { name: 'Change price' }).click();
+  assert.equal(await tech.getByLabel('Your price before GST, in dollars').inputValue(), '650');
+  await tech.getByRole('button', { name: '$50 more' }).click(); await tech.getByRole('button', { name: 'Send $700' }).click();
+  await tech.getByText('$700 sent for the Toyota Corolla 2020.', { exact: false }).waitFor();
+  assert.deepEqual(sentQuotes, [{ scope_summary: 'Repair and repaint the left rear door', total_price_cents: 70000 }]);
 
-  // The customer's open chat notices, and the quote shows the new time without losing the conversation.
+  // The customer's open chat notices, and the quote shows the new price without losing the conversation.
   await customer.bringToFront(); await customer.clock.runFor(9000);
   await panel.getByText('Coastline Paint Repair changed their quote.', { exact: false }).waitFor();
   await panel.getByRole('log').getByText('I’ll change the quote', { exact: false }).waitFor();
-  await card.getByText(/9:30/).first().waitFor();
+  await card.getByText('$885', { exact: false }).first().waitFor();
   await card.screenshot({ path: '.garage-qa/chat-quote-customer.png' });
   // The booking page refreshes by itself too (D-030). When it shows a change before the chat does, the customer is still told.
   await customer.reload();
@@ -102,5 +96,5 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `no sideways scrolling at ${width}`);
   }
   assert.deepEqual(errors, []);
-  console.log('PASS: a chat for each quote → dates get through → technician changes the quote → customer’s page shows the new time (mock API).');
+  console.log('PASS: a chat for each quote → dates get through → technician changes the quote → customer’s page shows the new price (mock API).');
 } finally { await browser?.close(); server.kill('SIGTERM'); }

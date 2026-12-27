@@ -636,3 +636,18 @@ Status: Marcel's decision ("Become a premium Skycar contractor"). The details ar
 - "Premium" is only the name of this way to apply. Customers never see it, and it has nothing to do with the paid preferred
   technician membership: no fee, and no quotes shown first.
 - The page never promises work or income. How it works: [CONTRACTORS.md](CONTRACTORS.md).
+
+## D-034 — Price first, then the two agree on the time
+Date: 2026-12-27
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **The technician only approves the AI price, or changes it and says why.** All waiting customers are in one list, so many can be
+  answered quickly.
+- **The customer sees the technician and the price straight away. The one they choose agrees on the day and time with them in the
+  chat.** One suggests a time, the other accepts it or suggests another.
+- Accepting a time confirms the booking and the customer pays then. Skycar staff no longer confirm it. This replaces "staff confirm
+  each booking by hand" (D-030) for these quotes. Quotes that come with a time (staff quotes) are still confirmed by staff.
+- A price can be chosen for 7 days. A listed reason is enough for a different price; own words are needed for "Something else" and for
+  a price far above the estimate (D-021).
+- The chat still opens with the first quote. Marcel was asked whether it should wait until the customer has chosen.
+- See `docs/QUICK_QUOTES.md`.

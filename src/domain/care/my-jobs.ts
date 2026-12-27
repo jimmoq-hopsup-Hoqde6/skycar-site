@@ -133,14 +133,14 @@ export function careJobAction(item: CareRequestSummary) {
   if (journey === "in_progress") return "Your technician finishes the work";
   if (journey === "scheduled" && item.payment_due) return "Pay for your booking";
   if (journey === "scheduled") return "Your appointment";
-  if (journey === "booking_requested") return "Skycar confirms the time";
+  if (journey === "booking_requested") return "Agree on the time";
   if (journey === "quotes_ready") return "Review your quotes";
   if (journey === "review") return "Skycar review";
   const connected = connectedCareStage(item);
   if (connected === "completed") return "See the finished job";
   if (connected === "in_progress") return "Your technician finishes the work";
   if (connected === "appointment_confirmed") return "Your appointment";
-  if (connected === "appointment_requested") return "Skycar confirms the time";
+  if (connected === "appointment_requested") return "Agree on the time";
   if (connected === "quote_ready") return "Review your quotes";
   if (connected === "cancelled") return "Nothing more to do";
   if (item.next_action === "choose_recovery") return "Your decision";

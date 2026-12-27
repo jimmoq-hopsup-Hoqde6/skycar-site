@@ -35,7 +35,7 @@ export async function verifyCarePayments({sql, quote}) {
   // ---- 2. Payment only starts once Skycar has confirmed the booking. ---------------------------------
   fails(`select * from public.care_payment_start(${quote(journey)}::uuid)`, 'INVALID_TRANSITION', 'unconfirmed booking cannot be paid');
   fails(`select * from public.care_payment_start(${quote(randomUUID())}::uuid)`, 'NOT_FOUND', 'unknown journey');
-  sql(`update public.care_journeys set state='scheduled' where id=${quote(journey)}::uuid`);
+  sql(`update public.care_journeys set state='scheduled',starts_at=clock_timestamp()+interval '2 hours',ends_at=clock_timestamp()+interval '3 hours' where id=${quote(journey)}::uuid`);
   equal(start(), 'awaiting_payment,25300,AUD,-', 'payment is the quote customer total');
   equal(start(), 'awaiting_payment,25300,AUD,-', 'starting again resumes the same payment');
   equal(sql(`select count(*) from public.care_payments where journey_id=${quote(journey)}::uuid`), '1', 'one payment per journey');

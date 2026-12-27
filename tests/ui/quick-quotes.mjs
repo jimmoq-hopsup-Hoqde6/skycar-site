@@ -1,0 +1,151 @@
+// A technician answers many requests from one list, then agrees on a day and time with the customer who chose them (D-034, mock API).
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const origin = 'http://127.0.0.1:3227', uuid = n => `${String(n).repeat(8)}-1111-4111-8111-111111111111`;
+const account = uuid('b'), expert = uuid('c'), id = uuid(1), guest = `guest:${id}`;
+const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '-p', '3227'], { stdio: 'ignore' });
+let browser;
+try {
+  let ready = false;
+  for (let i = 0; i < 150 && !ready; i++) { try { ready = (await fetch(origin)).ok; } catch {} if (!ready) await new Promise(resolve => setTimeout(resolve, 100)); }
+  assert.ok(ready, 'server started');
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  const now = Date.parse('2027-01-12T00:00:00Z'), iso = minutes => new Date(now + minutes * 60000).toISOString(); // 10:30 am in Adelaide
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, timezoneId: 'Australia/Perth' });
+  const tech = await context.newPage(), customer = await context.newPage(), errors = [];
+  for (const page of [tech, customer]) { page.setDefaultTimeout(10000); page.on('pageerror', error => errors.push(error.message)); await page.clock.install({ time: now }); }
+
+  const line = (label, low, high) => ({ label, low_cents: low, high_cents: high, note: null });
+  const estimate = (...lines) => ({ status: 'estimated', source: 'service', low_cents: lines.reduce((sum, item) => sum + item.low_cents, 0), high_cents: lines.reduce((sum, item) => sum + item.high_cents, 0), lines });
+  const people = [
+    [1, 'Mazda 3 2021', 'Scratch along the front bumper', estimate(line('Front bumper', 42000, 55000)), 12],
+    [2, 'Toyota Corolla 2020', 'Dent in the left front guard', estimate(line('Left front guard', 60000, 70000)), 5],
+    [3, 'Hyundai i30 2019', 'Deep scratch over two doors', estimate(line('Left front door', 60000, 70000), line('Left rear door', 30000, 50000)), 18],
+    [4, 'Ford Ranger 2022', 'Tailgate scraped on a post', null, 25],
+  ];
+  let state = 'review', agreed = null, loseNext = false; const quoted = {}, gone = new Set(), commands = [], times = [], stored = new Map();
+  const profile = { expert_id: expert, business_name: 'Coastline Paint Repair', description: 'Mobile paint repairs.', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' };
+  const job = ([n, vehicle, description, , ago]) => { const chosen = n === 1 && !['review', 'quotes_ready'].includes(state);
+    return { id: uuid(n), kind: 'guest', vehicle, service: 'repair', description, postcode: '5000', state: chosen ? state : quoted[n] ? 'quotes_ready' : 'review', access: chosen ? 'selected' : 'invited', created_at: iso(-60 + n), appointment: chosen ? agreed : null, contact: null, ago }; };
+  const listed = () => people.filter(([n]) => !gone.has(n));
+  const mine = { 'X-Skycar-Account': account }, theirs = { 'X-Skycar-Account': guest };
+  const suggestions = [['2027-01-12T22:30:00Z', '2027-01-13T01:30:00Z'], ['2027-01-14T02:30:00Z', '2027-01-14T05:30:00Z'], ['2027-01-14T22:30:00Z', '2027-01-15T01:30:00Z']].map(([starts_at, ends_at]) => ({ starts_at: new Date(starts_at).toISOString(), ends_at: new Date(ends_at).toISOString() }));
+  let offer = null;
+  const time = (route, role, headers) => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      const command = request.postDataJSON(); times.push({ role, command });
+      if (command.action === 'accept') { assert.notEqual(offer.by, role); assert.equal(command.id, offer.id); agreed = { starts_at: offer.starts_at, ends_at: offer.ends_at }; state = 'scheduled'; }
+      else if (offer?.id !== command.id) offer = { id: command.id, by: role, starts_at: command.starts_at, ends_at: command.ends_at };
+      if (loseNext) { loseNext = false; return route.abort('failed'); }
+    }
+    const open = state === 'booking_requested';
+    return route.fulfill({ headers, json: { data: { open, offer: open ? offer : null, minutes: 180, suggestions: open ? suggestions : [] } } });
+  };
+  const chat = (route, headers) => route.fulfill({ headers, json: { data: { enabled: true, open: true, unread: 0, messages: state === 'review' ? [] : [{ id: 1, sender: 'customer', body: 'Hi, is the driveway at home OK?', created_at: iso(3) }] } } });
+  await tech.route(/\/api\/v1\/technician\//, route => {
+    const request = route.request(), path = new URL(request.url()).pathname, headers = mine;
+    if (path.endsWith('/time')) return time(route, 'technician', headers);
+    if (path.endsWith('/messages')) return chat(route, headers);
+    if (path === '/api/v1/technician/jobs') return route.fulfill({ headers, json: { data: { profile, jobs: listed().map(person => { const { ago, ...rest } = job(person); void ago; return rest; }), has_more: false,
+      distances: Object.fromEntries(listed().map(person => [uuid(person[0]), person[4]])),
+      requests: listed().filter(person => job(person).access === 'invited').map(([n, , description, price]) => ({ id: uuid(n), estimate: price, scope: price ? `Repair: ${price.lines.map(item => item.label).join(', ')}.` : `Work as requested: ${description}`, quote: quoted[n] ? { price_cents: quoted[n], expires_at: iso(7 * 1440) } : null })) } } });
+    const found = people.find(([n]) => path.endsWith(`/jobs/${uuid(n)}`));
+    if (!found) return route.fulfill({ status: 404, json: { error: { message: 'Not part of this test', retryable: false } } });
+    if (request.method() === 'POST') {
+      const key = request.headers()['idempotency-key'], body = request.postDataJSON(), [n] = found; commands.push({ n, key, body });
+      if (!stored.has(key)) { stored.set(key, body); if (body.action === 'decline') gone.add(n); else quoted[n] = body.payload.total_price_cents; }
+      if (loseNext) { loseNext = false; return route.abort('failed'); }
+      return route.fulfill({ headers, json: { data: { id: uuid(n), action: body.action, state: body.action === 'quote' ? 'quotes_ready' : 'review', quote_id: body.action === 'quote' ? uuid(9) : null, replayed: false } } });
+    }
+    const { ago, ...rest } = job(found); void ago;
+    return route.fulfill({ headers, json: { data: { profile, job: { ...rest, photos: [] }, own_quotes: [], estimate: found[3] } } });
+  });
+  await customer.route(/\/api\/v1\/care\/journey\//, route => {
+    const path = new URL(route.request().url()).pathname, headers = theirs;
+    if (path.endsWith('/time')) return time(route, 'customer', headers);
+    if (path.endsWith('/messages')) return chat(route, headers);
+    if (!path.endsWith(id)) return route.fulfill({ status: 503, json: { error: { message: 'Not part of this test', retryable: false } } });
+    if (route.request().method() === 'POST') { const { action, payload } = route.request().postDataJSON(); assert.equal(action, 'select_quote'); assert.deepEqual(payload, { quote_id: uuid(9), address: '1 Test Street' }); state = 'booking_requested'; return route.fulfill({ headers, json: { data: { id, state, replayed: false } } }); }
+    return route.fulfill({ headers, json: { data: { id, kind: 'guest', state: state === 'review' && quoted[1] ? 'quotes_ready' : state, revision: 1, request: { vehicle: 'Mazda 3 2021', service: 'repair', description: 'Scratch along the front bumper', created_at: iso(-59) },
+      details: { name: 'Sam Example', phone: '0400000000', suburb: 'Adelaide', postcode: '5000', address: '1 Test Street' }, quotes: [{ id: uuid(9), expert_id: expert, expert_name: 'Coastline Paint Repair', expert_description: 'Mobile paint repairs.', scope_summary: 'Repair: Front bumper.', total_price_cents: 61400, currency: 'AUD', status: ['review'].includes(state) ? 'issued' : 'selected', expires_at: iso(7 * 1440), starts_at: null, ends_at: null }],
+      selected_quote_id: state === 'review' ? null : uuid(9), appointment: agreed, wait: state === 'booking_requested' ? { kind: 'booking', asked: 1, asked_first: false, due_at: iso(60), chased: false, emails: true } : null, events: [], photos: [], completion_photos: [], completion_review: { state: null }, payment: { status: 'not_requested' } } } });
+  });
+  await mkdir('.garage-qa', { recursive: true });
+  const fits = async page => { for (const width of [320, 390, 1280]) { await page.setViewportSize({ width, height: 844 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `no sideways scrolling at ${width}`); } await page.setViewportSize({ width: 390, height: 844 }); };
+
+  // Four customers are waiting. The one who has waited longest comes first, with everything needed to answer.
+  await tech.goto(`${origin}/technician/jobs`);
+  await tech.getByRole('heading', { name: '4 customers are waiting for your price' }).waitFor();
+  const card = n => tech.locator('.quick-card', { hasText: people[n - 1][1] });
+  assert.deepEqual(await tech.locator('.quick-card h3').allInnerTexts(), people.map(person => person[1]));
+  await fits(tech); await tech.screenshot({ path: '.garage-qa/quick-list.png' });
+  // One tap approves. Nothing asks for a day or time.
+  await card(1).getByRole('button', { name: 'Approve $485' }).click();
+  await tech.getByText('$485 sent for the Mazda 3 2021.', { exact: false }).waitFor();
+  await tech.getByRole('heading', { name: '3 customers are waiting for your price' }).waitFor();
+  assert.deepEqual(commands[0].body, { action: 'quote', payload: { scope_summary: 'Repair: Front bumper.', total_price_cents: 48500 } });
+  assert.equal(await tech.locator('input[type="datetime-local"], input[type="date"]').count(), 0);
+  // Another price needs one tap on a reason.
+  await card(2).getByRole('button', { name: 'Change price' }).click();
+  await card(2).getByRole('button', { name: '$50 more' }).click(); await card(2).getByRole('button', { name: '$50 more' }).click();
+  await card(2).getByRole('radio', { name: 'Worse than selected' }).check();
+  await fits(tech); await card(2).screenshot({ path: '.garage-qa/quick-change.png' });
+  await card(2).getByRole('button', { name: 'Send $750' }).click();
+  await tech.getByRole('heading', { name: '2 customers are waiting for your price' }).waitFor();
+  assert.deepEqual(commands[1].body.payload, { scope_summary: 'Repair: Left front guard.', total_price_cents: 75000, estimate_reason: 'Worse than selected', estimate_reason_code: 'more_damage' });
+  // A lost answer: trying again never sends a second price.
+  loseNext = true; await card(3).getByRole('button', { name: 'Approve $1,050' }).click();
+  await card(3).getByRole('button', { name: 'Try again' }).click();
+  await tech.getByRole('heading', { name: '1 customer is waiting for your price' }).waitFor();
+  assert.deepEqual(commands[2], commands[3]);
+  // No estimate: the technician sets the price. Or can't do it.
+  assert.equal(await card(4).getByRole('button', { name: /^Approve/ }).count(), 0); await card(4).getByRole('button', { name: 'Set your price' }).waitFor();
+  await card(4).getByRole('button', { name: 'Can’t do it' }).click(); await card(4).getByRole('button', { name: 'Yes, decline' }).click();
+  await tech.getByText('You declined the Ford Ranger 2022.').waitFor(); assert.equal(await card(4).count(), 0);
+  await tech.getByRole('heading', { name: 'Prices you’ve sent' }).waitFor(); assert.equal(await tech.locator('.quick-card').count(), 3);
+
+  // The customer sees the technician and the price straight away, and chooses.
+  await customer.bringToFront(); await customer.goto(`${origin}/care/journey/${id}`);
+  const quote = customer.getByRole('article', { name: 'Quote from Coastline Paint Repair' });
+  await quote.getByText('You agree on it together after you choose').waitFor(); await fits(customer); await quote.screenshot({ path: '.garage-qa/quick-customer-quote.png' });
+  await quote.getByRole('button', { name: 'Choose this technician →' }).click();
+  await customer.getByLabel('Service street address').fill('1 Test Street');
+  await customer.getByRole('button', { name: 'Choose Coastline Paint Repair' }).click();
+  const theirTime = customer.locator('#time'), myTime = tech.locator('#time');
+  await theirTime.getByText('Suggest a time, or wait for Coastline Paint Repair to suggest one.', { exact: false }).waitFor();
+  await customer.getByRole('region', { name: 'Messages' }).getByLabel('Your message').waitFor();
+  assert.equal(await customer.getByText('Skycar confirms').count(), 0); assert.equal(await customer.getByRole('button', { name: /^Pay/ }).count(), 0);
+  await theirTime.getByRole('button', { name: /^Wed 13 Jan, 9:00 am to 12:00 pm/ }).waitFor(); await fits(customer); await theirTime.screenshot({ path: '.garage-qa/quick-time-suggest.png' });
+  // Their own time: Adelaide time, whatever the phone's clock says. A lost answer is sent again unchanged.
+  await theirTime.getByRole('button', { name: 'Choose another day or time' }).click();
+  await theirTime.getByRole('button', { name: 'Suggest this time' }).click(); await theirTime.getByText('Choose a day.').waitFor();
+  await theirTime.getByLabel('Day').fill('2027-01-12'); await theirTime.getByLabel('Start').selectOption('09:00');
+  await theirTime.getByRole('button', { name: 'Suggest this time' }).click(); await theirTime.getByText('That time has already passed.', { exact: false }).waitFor(); assert.equal(times.length, 0);
+  await theirTime.getByLabel('Day').fill('2027-01-16'); await theirTime.getByLabel('Start').selectOption('10:30');
+  loseNext = true; await theirTime.getByRole('button', { name: 'Suggest this time' }).click();
+  await theirTime.getByRole('button', { name: 'Try again' }).click(); await theirTime.getByText('You suggested').waitFor();
+  assert.deepEqual(times[0], times[1]); assert.equal(times[0].command.starts_at, '2027-01-16T00:00:00.000Z'); assert.equal(times[0].command.ends_at, '2027-01-16T03:00:00.000Z');
+  await theirTime.getByText('We expect an answer by 11:30 am.', { exact: false }).waitFor(); assert.equal(await theirTime.getByRole('button', { name: /^Accept/ }).count(), 0);
+
+  // The technician sees it on the job, and suggests another one with a longer time.
+  await tech.bringToFront(); await tech.goto(`${origin}/technician/jobs/${id}`);
+  await tech.getByRole('heading', { name: 'The customer picked you' }).waitFor();
+  await myTime.getByText('The customer suggests', { exact: true }).waitFor(); await myTime.getByText('Sat 16 Jan, 10:30 am to 1:30 pm').waitFor(); await fits(tech); await myTime.screenshot({ path: '.garage-qa/quick-time-answer.png' });
+  await myTime.getByRole('button', { name: 'Suggest another time' }).click(); await myTime.getByRole('button', { name: 'Choose another day or time' }).click();
+  await myTime.getByLabel('Day').fill('2027-01-15'); await myTime.getByLabel('Start').selectOption('08:00'); await myTime.getByLabel('How long it takes').selectOption({ label: '4 hours' }); await fits(tech);
+  await myTime.getByRole('button', { name: 'Suggest this time' }).click(); await myTime.getByText('Waiting for the customer to answer.').waitFor();
+
+  // It appears on the customer's open page by itself. Accepting books it, and paying is next.
+  await customer.bringToFront(); await customer.clock.runFor(9000);
+  await theirTime.getByText('Coastline Paint Repair suggests').waitFor(); await theirTime.getByText('Fri 15 Jan, 8:00 am to 12:00 pm').waitFor(); await theirTime.screenshot({ path: '.garage-qa/quick-time-accept.png' });
+  await theirTime.getByRole('button', { name: 'Accept 8:00 am' }).click();
+  await customer.getByRole('heading', { name: 'Your appointment is confirmed' }).waitFor(); await customer.getByRole('button', { name: /pay/i }).first().waitFor(); assert.equal(await theirTime.count(), 0);
+  await customer.screenshot({ path: '.garage-qa/quick-pay.png' });
+  await tech.bringToFront(); await tech.clock.runFor(9000);
+  await tech.getByRole('heading', { name: 'Booking confirmed' }).waitFor(); assert.equal(await myTime.count(), 0);
+  assert.deepEqual(errors, []);
+  console.log('PASS: four requests answered from one list → customer chooses → both agree on a time in Adelaide time → booked and ready to pay (mock API).');
+} finally { await browser?.close(); server.kill('SIGTERM'); }
