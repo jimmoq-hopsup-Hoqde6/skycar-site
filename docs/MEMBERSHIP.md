@@ -3,6 +3,12 @@
 Members' quotes are shown to the customer first, up to three, lowest price first
 ([JOB_DISPATCH.md](JOB_DISPATCH.md)). Membership never changes who is sent a job.
 
+## Membership checkout
+
+Skycar will sell customer and technician memberships on its website through Stripe. This decision covers membership purchases. Customers can still book and pay for individual physical repairs in the app.
+
+For the Australian iPhone release, customer plans covering physical car care can be recognised when the member signs in. Preferred Technician currently buys priority placement. The proposed web-only version would apply paid ordering on the website and use ordinary quote ordering on iPhone. Confirm the iPhone treatment during App Review before offering paid placement there. [Apple App Review Guidelines, sections 3.1.3(e) and 3.1.3(g)](https://developer.apple.com/app-store/review/guidelines/#other-purchase-methods)
+
 ## How it works
 
 1. A technician asks to join at `/technician/membership`, where they also see what Skycar has brought them.
