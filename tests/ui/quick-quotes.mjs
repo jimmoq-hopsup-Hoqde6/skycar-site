@@ -25,7 +25,7 @@ try {
     [3, 'Hyundai i30 2019', 'Deep scratch over two doors', estimate(line('Left front door', 60000, 70000), line('Left rear door', 30000, 50000)), 18],
     [4, 'Ford Ranger 2022', 'Tailgate scraped on a post', null, 25],
   ];
-  let state = 'review', agreed = null, loseNext = false; const quoted = {}, gone = new Set(), commands = [], times = [], stored = new Map();
+  let state = 'review', agreed = null, loseNext = false, listDown = false, listTries = 0; const quoted = {}, gone = new Set(), commands = [], times = [], stored = new Map();
   const profile = { expert_id: expert, business_name: 'Coastline Paint Repair', description: 'Mobile paint repairs.', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' };
   const job = ([n, vehicle, description, , ago]) => { const chosen = n === 1 && !['review', 'quotes_ready'].includes(state);
     return { id: uuid(n), kind: 'guest', vehicle, service: 'repair', description, postcode: '5000', state: chosen ? state : quoted[n] ? 'quotes_ready' : 'review', access: chosen ? 'selected' : 'invited', created_at: iso(-60 + n), appointment: chosen ? agreed : null, contact: null, ago }; };
@@ -49,6 +49,7 @@ try {
     const request = route.request(), path = new URL(request.url()).pathname, headers = mine;
     if (path.endsWith('/time')) return time(route, 'technician', headers);
     if (path.endsWith('/messages')) return chat(route, headers);
+    if (path === '/api/v1/technician/jobs' && listDown) { listTries++; return route.abort('failed'); }
     if (path === '/api/v1/technician/jobs') return route.fulfill({ headers, json: { data: { profile, jobs: listed().map(person => { const { ago, ...rest } = job(person); void ago; return rest; }), has_more: false,
       distances: Object.fromEntries(listed().map(person => [uuid(person[0]), person[4]])),
       requests: listed().filter(person => job(person).access === 'invited').map(([n, , description, price]) => ({ id: uuid(n), estimate: price, scope: price ? `Repair: ${price.lines.map(item => item.label).join(', ')}.` : `Work as requested: ${description}`, quote: quoted[n] ? { price_cents: quoted[n], expires_at: iso(7 * 1440) } : null })) } } });
@@ -83,11 +84,18 @@ try {
   assert.deepEqual(await tech.locator('.quick-card h3').allInnerTexts(), people.map(person => person[1]));
   await fits(tech); await tech.screenshot({ path: '.garage-qa/quick-list.png' });
   // One tap approves. Nothing asks for a day or time.
+  // The signal drops right after: the price shows as sent, isn't offered again, and the list catches up by itself.
+  listDown = true;
   await card(1).getByRole('button', { name: 'Approve $485' }).click();
   await tech.getByText('$485 sent for the Mazda 3 2021.', { exact: false }).waitFor();
   await tech.getByRole('heading', { name: '3 customers are waiting for your price' }).waitFor();
   assert.deepEqual(commands[0].body, { action: 'quote', payload: { scope_summary: 'Repair: Front bumper.', total_price_cents: 48500 } });
   assert.equal(await tech.locator('input[type="datetime-local"], input[type="date"]').count(), 0);
+  await tech.getByRole('heading', { name: 'Your signal is weak' }).waitFor(); await tech.getByRole('heading', { name: 'Prices you’ve sent' }).waitFor();
+  assert.equal(await card(1).getByRole('button', { name: /^Approve/ }).count(), 0); await card(1).getByText('Your price: $485.', { exact: false }).waitFor();
+  await card(2).getByRole('button', { name: /^Approve/ }).waitFor(); await fits(tech); await tech.screenshot({ path: '.garage-qa/quick-list-lost.png' });
+  const tried = listTries; listDown = false; await tech.getByRole('heading', { name: 'Your signal is weak' }).waitFor({ state: 'detached' }); assert.equal(tried, 1);
+  assert.equal(commands.length, 1); await tech.getByRole('heading', { name: '3 customers are waiting for your price' }).waitFor();
   // Another price needs one tap on a reason.
   await card(2).getByRole('button', { name: 'Change price' }).click();
   await card(2).getByRole('button', { name: '$50 more' }).click(); await card(2).getByRole('button', { name: '$50 more' }).click();
