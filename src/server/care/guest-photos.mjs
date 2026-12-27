@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { GuestError } from '../../domain/care/guest.mjs';
 
 export const PHOTO_MAX_BYTES = 900_000;
-export async function readGuestPhotos(files) {
-  if (files.length > 3) throw new GuestError('VALIDATION_FAILED');
+export async function readGuestPhotos(files, limit = 3) {
+  if (files.length > limit) throw new GuestError('VALIDATION_FAILED');
   return Promise.all(files.map(async file => {
     if (!(file instanceof File) || file.size < 128 || file.size > PHOTO_MAX_BYTES) throw new GuestError('VALIDATION_FAILED');
     const bytes = Buffer.from(await file.arrayBuffer());
@@ -29,7 +29,7 @@ async function immutableUpload(bucket, path, photo) {
 // computed from an incoming body without touching Storage. The DB marker keeps
 // this hash; an identical replay is recognised before any Storage call.
 export function manifestBytes(photos) {
-  return Buffer.from(JSON.stringify(photos.map((photo,index) => ({slot:index+1,mime_type:photo.mimeType,size_bytes:photo.bytes.length,sha256:photo.hash}))));
+  return Buffer.from(JSON.stringify(photos.map((photo,index) => ({slot:index+1,mime_type:photo.mimeType,size_bytes:photo.bytes.length,sha256:photo.hash,...(photo.repair ? {repair:photo.repair} : {})}))));
 }
 export function manifestDigest(photos) {
   return {count:photos.length,manifestSha256:createHash('sha256').update(manifestBytes(photos)).digest('hex')};

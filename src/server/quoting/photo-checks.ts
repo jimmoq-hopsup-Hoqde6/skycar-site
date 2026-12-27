@@ -55,7 +55,7 @@ export function areaForPricing({ checks = [], ...area }: QuoteArea, secret: stri
 export async function savePhotoChecks({ db, requestId, photos, seals, secret }: { db: Db; requestId: string; photos: readonly StoredPhoto[]; seals: unknown; secret: string | undefined }) {
   if (!secret || !Array.isArray(seals) || !photos.length) return;
   try {
-    const checks = seals.slice(0, 3).map(seal => openPhotoCheck(seal, secret)).filter(check => check !== null);
+    const checks = seals.slice(0, photos.length).map(seal => openPhotoCheck(seal, secret)).filter(check => check !== null);
     const rows = photos.flatMap(({ hash }, index) => {
       const check = checks.find(item => item.photo === hash);
       return check && check.scan.marks.length ? [{ request_id: requestId, slot: index + 1, panel: check.panel, marks: check.scan.marks, scan_version: check.scan.scan_version }] : [];

@@ -7,10 +7,11 @@ import { checkCoverage, isPostcodeShape, normalisePostcode, type CoverageOutcome
 import { carSize, cleaningPackage, readCleaningChoice } from '@/domain/care/cleaning.mjs';
 import type { SupportContact } from '@/domain/care/support-contact';
 import { CoverageConfirmed, CoverageNotice, CoveragePostcodeError } from './coverage-notice';
-import { heldPhotos, holdPhotos } from '../quoting/photo-handoff';
+import { heldPhotos, heldPhotoGroups, holdPhotos } from '../quoting/photo-handoff';
 import { SavedTechnicianChoice } from './saved-technicians';
 import { MobileService } from './mobile-service';
-import { DamagePhotos } from './damage-photos';
+import { viewLabel, panelHeading, photoSlots, type PhotoGroup } from "@/domain/quoting/repair-photos";
+import { PhotoPreview, DamagePhotos } from './damage-photos';
 import { preparePhoto } from './prepare-photo';
 import { AppIcon } from '@/components/app-icon';
 import { AddScannedCar } from '@/features/garage/add-scanned-car';
@@ -66,22 +67,31 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
   const [preparing,setPreparing] = useState(false);
   const [photoNote,setPhotoNote] = useState('');
   const [summary,setSummary] = useState<Record<string,string>>({});
-  // The photos taken on the quote screen come along, so the customer never adds them twice.
+  const [paired, setPaired] = useState<PhotoGroup[]>([]);
+  const [missingPair, setMissingPair] = useState(false);
   useEffect(() => {
     if (!fromQuote) return;
-    let current = true, taken = 0;
-    try { taken = Number(JSON.parse(sessionStorage.getItem(QUOTE_HANDOFF_KEY) ?? 'null')?.photos) || 0; } catch { /* nothing to compare with */ }
+    let current = true;
     void (async () => {
-      const held = heldPhotos(), ready: File[] = [];
-      if (held.length) setPreparing(true);
-      for (const photo of held) {
-        try { ready.push(await preparePhoto(photo, `damage-${ready.length + 1}.jpg`)); } catch { /* counted in the note below */ }
-        if (!current) return;
+      const held = heldPhotos(), groups = heldPhotoGroups();
+      let expected = 0;
+      try { expected = Number(JSON.parse(sessionStorage.getItem(QUOTE_HANDOFF_KEY) ?? 'null')?.photos) || 0; } catch { /* no handoff */ }
+      if (!current) return;
+      if (!held.length || (expected && held.length !== expected)) {
+        setMissingPair(true); setPhotoNote('Your repair photos are missing. Return to the camera to add both photos of each panel.'); return;
       }
-      if (held.length) { setPhotos(ready); setPreparing(false); }
-      if (taken > 0 && !ready.length) setPhotoNote('Your photos from the quote screen couldn’t be brought across. Please add them again so technicians can see the damage.');
-      else if (ready.length < held.length) setPhotoNote('Some of your photos couldn’t be brought across. Check the ones below and add any that are missing.');
-      else if (ready.length < taken) setPhotoNote(`A request holds ${ready.length} photos, so we chose ${ready.length} of your ${taken}. Remove one to swap it for another.`);
+      setPreparing(true);
+      try {
+        const ready: File[] = [];
+        const budget = Math.min(900_000, Math.floor(2_450_000 / held.length));
+        for (const photo of held) {
+          ready.push(await preparePhoto(photo, `damage-${ready.length + 1}.jpg`, false, budget));
+          if (!current) return;
+        }
+        setPhotos(ready); setPaired(groups); setMissingPair(false);
+      } catch {
+        if (current) { setMissingPair(true); setPhotoNote('A repair photo could not be prepared. Return to the camera and replace it.'); }
+      } finally { if (current) setPreparing(false); }
     })();
     return () => { current = false; };
   }, [fromQuote]);
@@ -176,7 +186,7 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
   }
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending.current || preparing || checkingNow.current) return;
+    if (sending.current || preparing || missingPair || checkingNow.current) return;
     if (!uncertain && step < 2) {
       if (!validate(step)) { if (step === 1) setPostcodeError(!isPostcodeShape(normalisePostcode(postcodeInput.current?.value))); return; }
       if (step === 1) void gateArea();
@@ -189,7 +199,7 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
       if (!decided.current.has(areaKey())) { moveTo(1); return; }
       const fields = Object.fromEntries(new FormData(event.currentTarget));
       delete fields.saved_choice; // sent as saved_technician below
-      attempt.current = { key: crypto.randomUUID(), body: JSON.stringify({ ...fields, consent: fields.consent === 'on', ...(estimateAreas.current && fields.service === 'repair' ? { estimate_areas: estimateAreas.current } : {}), ...(photoChecks.current.length && photos.length && fields.service === 'repair' ? { photo_checks: photoChecks.current } : {}), ...(cleaning && fields.service === 'cleaning' ? { cleaning } : {}), ...(savedTechnician ? { saved_technician: savedTechnician } : {}) }), photos: [...photos] };
+      attempt.current = { key: crypto.randomUUID(), body: JSON.stringify({ ...fields, ...(paired.length ? { photo_groups: paired } : {}), consent: fields.consent === 'on', ...(estimateAreas.current && fields.service === 'repair' ? { estimate_areas: estimateAreas.current } : {}), ...(photoChecks.current.length && photos.length && fields.service === 'repair' ? { photo_checks: photoChecks.current } : {}), ...(cleaning && fields.service === 'cleaning' ? { cleaning } : {}), ...(savedTechnician ? { saved_technician: savedTechnician } : {}) }), photos: [...photos] };
     }
     await deliver();
   }
@@ -234,14 +244,14 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
         {known?.place && <p className="care-help">Your area: {known.place}. <button type="button" className="guest-inline-button" onClick={() => moveTo(1)}>Change area</button></p>}
         {!known && <div className="booking-vehicle-choice"><div><p className="eyebrow">CHOOSE YOUR CAR</p><strong>Enter your car below</strong><span>Get started without an account</span></div><Link href="/care/request/garage"><AppIcon name="garage"/><strong>Choose from Garage</strong><span>Use a saved vehicle · sign-in required</span></Link></div>}<label className="care-field">Your car<input ref={vehicle} name="vehicle" required minLength={3} maxLength={160} placeholder="Make, model and year" autoComplete="off"/></label>
         <label className="care-field">What would you like done?<textarea ref={description} name="description" required minLength={10} maxLength={2000} rows={4} placeholder={service === 'repair' ? 'e.g. A scratch on the rear bumper and a small dent on the door.' : 'e.g. A full interior clean and an exterior detail.'}/></label>
-        {photoNote && <p className="care-help" role="status">{photoNote}</p>}<DamagePhotos purpose={service === 'cleaning' ? 'interior' : 'damage'} files={photos} disabled={busy || uncertain || preparing} onChange={setPhotos} onProcessing={setPreparing}/><label className="care-field" hidden={priced}>When suits you?<select name="preferred_window" defaultValue="flexible"><option value="flexible">I’m flexible</option><option value="one_to_two_business_days">Within 1–2 business days</option><option value="seven_to_fourteen_days">Within 7–14 days</option></select></label><p className="care-help" hidden={priced}>Your preferred timing helps us review the request in Australia/Adelaide. It isn’t a reserved appointment.</p>
+        {photoNote && <p className="care-help" role="status">{photoNote}</p>}{missingPair ? <Link href="/care/quote">Return to the camera</Link> : fromQuote ? <section aria-label="Your repair photos">{paired.map((group,index) => <article className="repair-card" key={index}><h3>{panelHeading(group,paired,index)}</h3><div className="repair-pair">{photoSlots(paired).filter(photo => photo.area === index).map(photo => <figure key={photo.slot}><PhotoPreview file={photos[photo.slot-1]} label={viewLabel[photo.view]}/><figcaption>{viewLabel[photo.view]}</figcaption></figure>)}</div></article>)}</section> : <DamagePhotos purpose={service === 'cleaning' ? 'interior' : 'damage'} files={photos} disabled={busy || uncertain || preparing} onChange={setPhotos} onProcessing={setPreparing}/>}<label className="care-field" hidden={priced}>When suits you?<select name="preferred_window" defaultValue="flexible"><option value="flexible">I’m flexible</option><option value="one_to_two_business_days">Within 1–2 business days</option><option value="seven_to_fourteen_days">Within 7–14 days</option></select></label><p className="care-help" hidden={priced}>Your preferred timing helps us review the request in Australia/Adelaide. It isn’t a reserved appointment.</p>
       </fieldset>
       <fieldset data-step="1" hidden={step !== 1} disabled={busy || uncertain || checking}><legend className="sr-only">Service area</legend><label className="care-field">Suburb<input name="suburb" required minLength={2} maxLength={100} placeholder="Your service suburb" autoComplete="address-level2"/></label><label className="care-field">Postcode<input ref={postcodeInput} name="postcode" required pattern="[0-9]{4}" maxLength={4} inputMode="numeric" placeholder="4-digit postcode" autoComplete="postal-code" onChange={clearArea} aria-invalid={postcodeError} aria-describedby={postcodeError ? 'guest-postcode-error' : undefined}/></label>{postcodeError && <CoveragePostcodeError id="guest-postcode-error"/>}{coverage && step === 1 && <CoverageNotice outcome={coverage} contact={supportContact} busy={checking} onRetry={() => void gateArea()} onChangePostcode={() => postcodeInput.current?.focus()}/>}<MobileService service={service}/><div className="guest-trust-note"><AppIcon name="shield"/><p>We’ll confirm coverage before arranging your service.</p></div></fieldset>
       <fieldset data-step="2" hidden={step !== 2} disabled={busy || uncertain}><legend className="sr-only">Contact details</legend><section className="booking-summary" aria-label="Request summary"><p className="eyebrow">YOUR REQUEST AT A GLANCE</p><strong>{summary.vehicle}</strong><p>{service === "repair" ? "Repair" : "Cleaning"} · {summary.suburb} {summary.postcode} · {photos.length} photo{photos.length !== 1 ? "s" : ""}</p><p>{summary.description}</p><p hidden={priced}>{windowLabels[summary.preferred_window] ?? 'Preferred timing recorded'} · Australia/Adelaide</p><p className="care-help" hidden={priced}>This preference is not a confirmed appointment.</p>{areaStatus && <CoverageConfirmed postcode={areaStatus.postcode}/>}<button type="button" onClick={() => moveTo(0)}>Edit car and details</button></section>{step === 2 && <SavedTechnicianChoice service={service} postcode={areaStatus?.postcode ?? ""} value={savedTechnician} onChange={setSavedTechnician}/>}<label className="care-field">Name<input name="name" required minLength={2} maxLength={100} autoComplete="name" placeholder="Your name"/></label><label className="care-field">Email<input type="email" name="email" required maxLength={254} autoComplete="email" placeholder="you@example.com"/></label><label className="care-field">Phone<input type="tel" name="phone" required minLength={8} maxLength={24} autoComplete="tel" placeholder="Your contact number"/></label><label className="guest-consent"><input type="checkbox" name="consent" required/> I agree that Skycar may contact me about this service request.</label><div className="guest-trust-note"><AppIcon name="shield"/><p>Saved privately with your request. Submitting does not create an account. Our <a href="/terms" target="_blank">terms</a> and <a href="/privacy" target="_blank">privacy page</a> apply.</p></div></fieldset>
       {message && !uncertain && <div className="care-entry-warning" role="alert"><p>{message}</p></div>}
       {uncertain ? <SignalNote title="Still sending your request">{reason === 'signal' ? 'Your signal is weak.' : 'Skycar is slow to answer right now.'} Keep this page open and we’ll keep trying by ourselves. Your details{photos.length > 0 ? ' and photos' : ''} are safe, and nothing is sent twice.</SignalNote>
         : slow && <SignalNote title="Still sending your request">Your connection is slow{photos.length > 0 ? ', and photos take a little longer' : ''}. Please keep this page open. We’ll tell you as soon as it’s in.</SignalNote>}
-      <div className="guest-flow-actions">{step > 0 && <button className="guest-back" type="button" disabled={busy || uncertain} onClick={() => moveTo(step === 2 && known?.place ? 0 : step - 1)}>Back</button>}<button className="care-entry-button" type="submit" disabled={busy || preparing || checking}>{busy ? 'Sending…' : checking ? 'Checking your area…' : uncertain ? 'Try now' : step < 2 ? 'Continue' : priced ? 'See my times' : 'Send my request'}<AppIcon name="arrow"/></button></div>
+      <div className="guest-flow-actions">{step > 0 && <button className="guest-back" type="button" disabled={busy || uncertain} onClick={() => moveTo(step === 2 && known?.place ? 0 : step - 1)}>Back</button>}<button className="care-entry-button" type="submit" disabled={busy || preparing || missingPair || checking}>{busy ? 'Sending…' : checking ? 'Checking your area…' : uncertain ? 'Try now' : step < 2 ? 'Continue' : priced ? 'See my times' : 'Send my request'}<AppIcon name="arrow"/></button></div>
       <details className="booking-explainer" hidden={priced}><summary>How does a request become a booking?</summary><p>Technicians near you look at your details and photos and send their price. You choose one, agree on a day and time together, and then pay in the app.</p><p>No payment is taken here.</p></details><p className="care-entry-boundary">{priced ? 'You see your technicians and times next. No payment is taken here.' : step === 2 ? 'Sending a request is free, and you decide later whether to go ahead.' : 'No account needed. No payment taken here.'}</p>
     </form>}
   </main>;
