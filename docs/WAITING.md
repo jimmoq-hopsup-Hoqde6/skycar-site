@@ -11,7 +11,7 @@ A customer who has asked for something always sees what is happening now and whe
 | A quote arrives | It appears by itself, with "1 of 4 technicians has sent a quote" |
 | No technician is free | It says so straight away, and that Skycar keeps checking |
 | The time has passed | "This is taking longer than it should", and whether staff have been told |
-| They have chosen a quote | The time to expect the confirmation by |
+| They have chosen a technician | The panel to agree on a day and time, and when to expect the technician's answer |
 
 The page checks for news every 15 seconds while it is open. The number is technicians who can still answer, so it drops when one
 declines. Nothing on the screen is made up: "staff have been told" shows only after the email to staff was sent, and "we'll email
@@ -25,7 +25,8 @@ They count from 8 am to 6 pm, Adelaide time, every day. A request at 5:30 pm is 
 | --- | --- | --- |
 | First quote | 1 hour | Technicians who haven't answered get one reminder |
 | A saved technician asked first | 2 hours, then everyone is asked and the hour starts | They get one reminder |
-| Confirming a chosen quote | 1 hour | |
+| The technician's answer about the time | 1 hour, from the choice or the customer's last suggestion. It stops when the technician suggests one | |
+| Skycar confirming a quote that already has a time (staff quotes) | 1 hour | |
 
 When a wait is over its time, staff get an email. Then the customer gets one that says staff are on it. With no technician at all,
 that happens at the next check in the daytime. To change the times, replace `care_daytime_add` (the hours), `care_start_quote_wait`,

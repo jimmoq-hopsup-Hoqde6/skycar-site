@@ -18,6 +18,7 @@ import {readSavedPhotoChecks} from '@/server/quoting/photo-checks';
 import {bookingForecast,rainOutlook} from '@/domain/weather/forecast';
 import {pageForecast,savedForecasts} from '@/server/weather/run';
 import {ownDistances} from './travel-repository';
+import {quickRequests} from './quick-quotes';
 import {readTechnicianJob,readTechnicianProfile} from '@/domain/technician/inbox.mjs';
 
 export async function sessionAccess() {
@@ -43,7 +44,7 @@ async function detailAccess(id:string,expectedAccount?:string) {
   return {...result,media:{db:result.db,id,kind:result.data.job.kind as 'account'|'guest'}};
 }
 export async function technicianJobAccess(id:string){
-  const result=await detailAccess(id);return {db:result.db,account:result.actor,selected:result.data.job.access==='selected',expert:result.data.profile.expert_id as string};
+  const result=await detailAccess(id);return {db:result.db,account:result.actor,selected:result.data.job.access==='selected',expert:result.data.profile.expert_id as string,service:result.data.job.service as string};
 }
 type ListedJob={id:string;state:string;postcode:string;appointment:{starts_at:string;ends_at:string}|null};
 /** Confirmed jobs in the list that have rain likely, from forecasts already saved. */
@@ -54,9 +55,9 @@ async function rainJobs(jobs:ListedJob[]) {
 }
 export async function readTechnician(id?:string) {
   if(!id){const result=await access();const jobs:ListedJob[]=result.data.jobs,expert=result.data.profile.expert_id;
-   const [rain_jobs,new_messages,distance]=await Promise.all([rainJobs(jobs),unreadMessages(result.db,'technician',jobs.map(job=>job.id),result.actor),ownDistances(result.db,expert,jobs.map(job=>job.postcode))]);
+   const [requests,rain_jobs,new_messages,distance]=await Promise.all([quickRequests(result.db,expert,result.data.jobs),rainJobs(jobs),unreadMessages(result.db,'technician',jobs.map(job=>job.id),result.actor),ownDistances(result.db,expert,jobs.map(job=>job.postcode))]);
    const distances=Object.fromEntries(jobs.flatMap(job=>{const km=distance(job.postcode);return km===undefined?[]:[[job.id,km]];}));
-   return {account:result.actor,data:{...result.data,rain_jobs,new_messages,distances}};}
+   return {account:result.actor,data:{...result.data,...(requests?{requests}:{}),rain_jobs,new_messages,distances}};}
   const result=await detailAccess(id);let photos;
   try{photos=await photoManifest(result.media);}catch{throw technicianFault('UNAVAILABLE');}
   const quotes=await result.db.from('care_reviewed_quotes').select('id,scope_summary,technician_price_cents,total_price_cents,currency,status,expires_at,starts_at,ends_at').eq('journey_id',id).eq('expert_id',result.data.profile.expert_id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(20);
@@ -71,8 +72,8 @@ export async function readTechnician(id?:string) {
   // Until work starts, an interrupted upload reads as not saved, so the technician can send the same photos again.
   if(arrival.length&&result.data.job.state==='scheduled'){try{await verifyCompletionEvidence(arrival,(slot:number)=>journeyPhoto(result.media,slot,'arrival'));}catch{arrival=[];}}
   const {job}=result.data;
-  const forecast=job.access==='invited'||['booking_requested','scheduled'].includes(job.state)?await pageForecast(job.postcode):undefined;
-  const weather=forecast===undefined?{}:job.access==='invited'?{rain_outlook:rainOutlook(forecast)}:job.appointment?{weather:bookingForecast(forecast,job.appointment.starts_at,job.appointment.ends_at)}:{};
+  const forecast=['booking_requested','scheduled'].includes(job.state)?await pageForecast(job.postcode):undefined;
+  const weather=forecast===undefined?{}:job.appointment?{weather:bookingForecast(forecast,job.appointment.starts_at,job.appointment.ends_at)}:{rain_outlook:rainOutlook(forecast)};
   // An extra: the job opens without the customer's answer.
   const review=job.access==='selected'&&job.state==='completed'?await result.db.from('care_journeys').select('completion_review_state').eq('id',id).maybeSingle():null;
   const customer_answer=customerAnswer(review?.data?.completion_review_state,review?.data?.completion_review_state==='awaiting_review'?await finishDeadline(result.db,id):null);

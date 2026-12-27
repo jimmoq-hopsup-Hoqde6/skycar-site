@@ -1,5 +1,9 @@
 # Technician quote and decline commands — M2
 
+> Changed 2026-12-27 (D-034): a quote is a price only, `{scope_summary,total_price_cents}` with an optional reason. The database sets
+> how long it lasts (7 days). The day and time are agreed after the customer chooses: see [QUICK_QUOTES.md](QUICK_QUOTES.md).
+> The rest of this page describes the first version; where it mentions times on a quote, QUICK_QUOTES.md wins.
+
 First implementation increment based on PR #49 `d1c47e71f1d3a2d2ab08f3f0686799a376c5c9e5`. Draft development only; no hosted migration or release acceptance.
 
 ## Authority
@@ -12,7 +16,7 @@ Use the connected `care_reviewed_quotes` ledger from D-008. The server derives t
 
 | Action | Payload | Result |
 | --- | --- | --- |
-| `quote` | `{scope_summary,total_price_cents,expires_at,starts_at,ends_at}` | `{id,action,state,quote_id,replayed}` |
+| `quote` | `{scope_summary,total_price_cents}`, plus `estimate_reason` and `estimate_reason_code` outside the AI estimate | `{id,action,state,quote_id,replayed}` |
 | `decline` | `{}` | `{id,action,state,quote_id:null,replayed}` |
 
 Body is exactly `{action,payload}`. Scope is 10–2000 trimmed characters, price is an integer 1–100000000 cents AUD, dates are explicit UTC/offset instants with seconds. Expiry is future and no later than start; start is future; end follows start and duration is at most seven days. Insurance must cover the appointment end in Adelaide. Proposed work must match expert service area/capability and current insurance. Inputs do not grant credentials or verify insurance authenticity.

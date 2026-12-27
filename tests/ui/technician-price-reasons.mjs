@@ -20,7 +20,7 @@ try{
     if(request.method()==='GET')return route.fulfill({headers,json:{data:{
       profile:{expert_id:account,business_name:'Sample Technician',description:'Synthetic repair specialist.',services:['repair'],postcodes:['5000'],insurance_valid_until:'2030-12-31'},
       job:{id,kind:'guest',vehicle:'Toyota Corolla 2020',service:'repair',description:'Dent in the front guard',postcode:'5000',state,access:selected?'selected':'invited',created_at:at(-24),appointment:selected?{starts_at:at(-1),ends_at:at(1)}:null,contact:null,photos:[]},
-      own_quotes:[],completion_photos:selected?[1]:[],
+      own_quotes:[...sent].filter(item=>item.body.action==='quote').map(item=>({id:quoteId,scope_summary:item.body.payload.scope_summary,technician_price_cents:item.body.payload.total_price_cents,total_price_cents:101200,currency:'AUD',status:'issued',expires_at:at(168),starts_at:null,ends_at:null})),completion_photos:selected?[1]:[],
       estimate:{status:'estimated',source:'service',low_cents:54500,high_cents:63600,lines:[{label:'Left front guard',low_cents:54500,high_cents:63600,note:null}]},
     }}});
     const body=request.postDataJSON();sent.push({key:request.headers()['idempotency-key'],body});
@@ -32,21 +32,19 @@ try{
   await mkdir('.garage-qa',{recursive:true});
 
   await page.goto(`${origin}/technician/jobs/${id}`);
-  const price=page.getByLabel('Your price before GST (AUD)'),reason=page.getByLabel('Main reason for a different price'),words=page.getByLabel('In your own words');
-  await price.waitFor();assert.equal(await reason.count(),0,'a price inside the range needs no reason');
-  await price.fill('800');await page.getByLabel('What you’ll do').fill('Repair and repaint the front guard');
-  const local=hours=>{const d=new Date(Date.now()+hours*3600000);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
-  for(const [name,hours] of [['expires_at',24],['starts_at',48],['ends_at',50]])await page.locator(`input[name=${name}]`).fill(local(hours));
-  const send=page.locator('form').filter({has:price}).getByRole('button');
-  await words.fill('The dent is deeper than it looks');await send.click();assert.equal(sent.length,0,'a reason type is required');
-  await reason.selectOption('more_damage');
-  assert.equal(await page.getByText('Please check this price.').count(),1,'$800 is more than 25% over $636');
-  await words.fill('Deeper dent');await send.click();assert.equal(sent.length,0,'a price far above the estimate needs a fuller reason');
-  await words.fill('The dent is deeper than it looks');await fits();
-  await price.fill('700');assert.equal(await page.getByText('Please check this price.').count(),0);await price.fill('800');
-  await page.locator('section').filter({has:price}).screenshot({path:'.garage-qa/technician-price-reason.png'});
-  await send.click();await page.getByText('Your quote is saved for the customer to review.').waitFor();
-  assert.equal(sent[0].body.payload.estimate_reason_code,'more_damage');assert.equal(sent[0].body.payload.estimate_reason,'The dent is deeper than it looks');
+  const reason=page.getByLabel('Main reason for a different price'),words=page.getByLabel('In your own words');
+  const price=page.getByLabel('Your price before GST, in dollars'),explain=page.getByRole('textbox',{name:/tell the customer why|Tell the customer why/});
+  await page.getByRole('button',{name:'Approve $591'}).waitFor();await page.getByRole('button',{name:'Change price'}).click();
+  const box=page.locator('section').filter({has:price}),send=box.getByRole('button',{name:/^Send/});
+  assert.equal(await price.inputValue(),'591');assert.equal(await box.getByRole('radio').count(),0,'a price inside the range needs no reason');
+  await box.getByRole('button',{name:'$50 more'}).click();assert.equal(await price.inputValue(),'641');
+  await send.click();await box.getByRole('alert').getByText('Choose why your price is different.').waitFor();assert.equal(sent.length,0,'a reason is required');
+  await box.getByRole('radio',{name:'Worse than selected'}).check();assert.equal(await explain.count(),0,'a listed reason says enough');
+  await price.fill('800');await explain.waitFor();await explain.fill('Deeper dent');await send.click();assert.equal(sent.length,0,'a price far above the estimate needs a fuller reason');
+  await explain.fill('The dent is deeper than it looks');await fits();
+  await box.screenshot({path:'.garage-qa/technician-price-reason.png'});
+  await send.click();await page.getByText('$800 sent for the Toyota Corolla 2020.',{exact:false}).waitFor();
+  assert.deepEqual(sent[0].body.payload,{scope_summary:'Repair: Left front guard.',total_price_cents:80000,estimate_reason:'The dent is deeper than it looks',estimate_reason_code:'more_damage'});
 
   state='in_progress';sent.length=0;await page.reload();
   await page.getByLabel('I have finished the confirmed work and saved its completion photos.').check();

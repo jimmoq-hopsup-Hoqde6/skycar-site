@@ -7,7 +7,7 @@ requests to loopback services and strips Supabase URL prefixes.
 
 It covers synthetic account sign-in, vehicle/request creation, private request
 photos, technician linking/invitation/availability/quote, customer selection,
-two overlapping HTTP booking confirmations, technician start/completion with
+two overlapping times accepted over HTTP, technician start/completion with
 stored valid synthetic PNG evidence, customer review/retry and exactly-once Garage history. It
 also checks amount/media references, cross-account denial, direct private
 Storage denial, dual-role replay denial, revoked technician access, account

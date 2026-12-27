@@ -326,15 +326,15 @@ test('technician: a confirmed decline cancels focus reads so the declined job ca
   const f = await mount('technician');
   f.current.state = 'review'; await f.refresh();
   const releasePost = f.deferPost();
-  const decline = button('Decline request');
-  await act(async () => decline.closest('form').dispatchEvent(new Event('submit', {bubbles:true, cancelable:true})));
+  await act(async () => button('Can’t do it').click());
+  await act(async () => button('Yes, decline').click());
   await flush();
   assert.equal(f.current.posts.length, 1);
   const oldRead = f.deferRead(); await f.refresh();
   await releasePost();
   assert.ok(!privateArea());
   assert.equal(oldRead.aborted, true);
-  const notice = [...document.querySelectorAll('[role=status]')].find(element => element.textContent.includes('You declined this request.'));
+  const notice = [...document.querySelectorAll('[role=status]')].find(element => element.textContent.includes('You declined the '));
   assert.ok(notice && !concealed(notice), 'the confirmed decline remains visible');
   await oldRead.release();
   assert.ok(!privateArea(), 'a stale focus read cannot restore the declined job');

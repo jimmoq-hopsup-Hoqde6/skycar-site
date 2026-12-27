@@ -8,7 +8,8 @@ arrives while its answer gets lost, so the app finds out by itself instead of as
   request that is completely saved, photos included, counts as arrived. The answer also sets the cookie that opens the request.
 - **After a lost answer** `useKeepChecking` repeats the step with the same key: after 4 seconds, then with longer pauses, and
   straight away when the signal or the customer comes back. Nothing is sent or booked twice. It is used for sending, opening the
-  booking, choosing a quote, booking a cleaning time, opening the payment form and checking a payment.
+  booking, choosing a quote, agreeing on a time, booking a cleaning time, opening the payment form and checking a payment. A
+  technician's price repeats the same way.
 - **After closing the page.** The phone keeps the car, the request number, when it was sent and, until the answer is known, the
   key and number of photos (`sent-requests.ts`, 30 days, never contact details or photos). The first page then shows "Your
   request", or says that the last one didn't reach Skycar.

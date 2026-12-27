@@ -85,7 +85,7 @@ test('the answer is saved with its reason only when the price changed', async ()
 });
 
 test('a quote may carry a reason, but not an empty or oversized one', () => {
-  const payload = { scope_summary: 'Repair and paint the guard', total_price_cents: 90000, expires_at: '2026-12-24T00:00:00Z', starts_at: '2026-12-25T00:00:00Z', ends_at: '2026-12-25T02:00:00Z' };
+  const payload = { scope_summary: 'Repair and paint the guard', total_price_cents: 90000 };
   const read = reason => readTechnicianCommand({ action: 'quote', payload: { ...payload, estimate_reason: reason } });
   assert.equal(read('Deeper dent').payload.estimate_reason, 'Deeper dent');
   const coded = code => readTechnicianCommand({ action: 'quote', payload: { ...payload, estimate_reason: 'Deeper dent', estimate_reason_code: code } });

@@ -29,6 +29,7 @@ try {
     details: { name: 'Synthetic Customer', phone: '0400000000', suburb: 'Adelaide', postcode: '5000' }, quotes: [], selected_quote_id: null, appointment,
     events: [{ id: 1, type: 'rain_expected', occurred_at: at(-1) }], photos: [], completion_photos: [], completion_review: { state: null }, payment: { status: 'not_requested' }, ...journey } } }));
   await page.route(/\/api\/v1\/technician\//, route => route.fulfill({ status: 503, json: { error: { code: 'UNAVAILABLE', message: 'Not in this test.' } } }));
+  await page.route(/\/jobs\/[^/]+\/time$/, route => route.fulfill({ headers, json: { data: { open: true, offer: null, minutes: 180, suggestions: [] } } }));
   const profile = { expert_id: expert, business_name: 'Synthetic Panel Care', description: 'Synthetic repairer', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' };
   const listed = () => ({ id, kind: 'guest', vehicle: 'Synthetic Mazda 3', service: 'repair', description: 'Scratch on the left door', postcode: '5000', state: 'scheduled', access: 'selected', created_at: at(-20), appointment, contact: null, ...job });
   await page.route(/\/api\/v1\/technician\/jobs$/, route => route.fulfill({ headers, json: { data: { profile, jobs: [listed()], has_more: false, ...list } } }));
@@ -71,13 +72,13 @@ try {
   await page.goto(`${origin}/technician/jobs`); await page.getByText('Rain likely at this booking').waitFor(); await shot('technician-list', page.locator('.technician-jobs'));
   list = {}; await page.reload(); await page.getByText('Service postcode 5000').waitFor();
   assert.equal(await page.getByText('Rain likely at this booking').count(), 0);
-  job = { state: 'review', access: 'invited', appointment: null };
+  job = { state: 'booking_requested', appointment: null };
   detail = { rain_outlook: { source: 'met', until: '2027-01-08', days: [{ date: '2027-01-05', rain: 'likely', chance: 70 }, { date: '2027-01-06', rain: 'possible', chance: null }] } };
   await page.goto(`${origin}/technician/jobs/${id}`);
   const note = page.getByRole('note', { name: 'Rain forecast' });
   await note.getByText('Likely: Tue 5 Jan (70%)').waitFor(); await note.getByText('Possible: Wed 6 Jan').waitFor();
   await fits(); await shot('technician-time', note);
-  detail = { rain_outlook: null }; await page.reload(); await page.getByRole('heading', { name: 'Send your quote' }).waitFor(); assert.equal(await note.count(), 0);
+  detail = { rain_outlook: null }; await page.reload(); await page.getByRole('heading', { name: 'Agree on a day and time' }).waitFor(); assert.equal(await note.count(), 0);
   assert.deepEqual(errors, []);
   console.log('PASS: rain shows on bookings, jobs and offered times, and nothing shows when there is no forecast');
 } finally { if (browser) await browser.close(); server.kill('SIGTERM'); }
