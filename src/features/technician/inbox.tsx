@@ -106,9 +106,10 @@ function PrivatePhoto({id,slot,account,set='request',check,onLoaded}:{onLoaded?:
 function RepairGallery({detail,account,onLoaded}:{detail:Detail;account:string;onLoaded?:(slot:number)=>void}) {
   const { job, photo_groups: groups = [], estimate } = detail;
   const image = (slot:number) => <PrivatePhoto key={slot} account={account} id={job.id} slot={slot} onLoaded={onLoaded} check={detail.photo_checks?.find(check => check.slot === slot)}/>;
-  if (!groups.length) return job.photos?.length ? <div className="technician-photos">{job.photos.map(image)}</div> : <p>The customer didn’t add any photos.</p>;
+  const guidance = !!detail.photo_checks?.length && <p>The AI ringed the damage it could see. It can miss marks or get them wrong, so check each photo yourself.</p>;
+  if (!groups.length) return job.photos?.length ? <>{guidance}<div className="technician-photos">{job.photos.map(image)}</div></> : <p>The customer didn’t add any photos.</p>;
   const slots = photoSlots(groups);
-  return <div>{groups.map((group,index) => <article key={index} className="repair-card">
+  return <div>{guidance}{groups.map((group,index) => <article key={index} className="repair-card">
     <h3>{panelHeading(group, groups, index)}</h3>
     <div className="repair-pair">{slots.filter(photo => photo.area === index).map(photo => <div key={photo.slot}>{image(photo.slot)}<small>{viewLabel[photo.view]}</small></div>)}</div>
     {!groups.slice(index + 1).some(item => item.panel === group.panel) && estimate?.lines.filter(line => line.panel === group.panel).map((line,i) => <p key={i}><strong>{estimateRange(line.low_cents,line.high_cents)}</strong> · {line.label}{line.low_cents !== null && " · before GST"}</p>)}

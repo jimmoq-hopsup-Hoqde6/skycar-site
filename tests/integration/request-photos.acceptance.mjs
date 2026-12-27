@@ -84,9 +84,9 @@ export async function verifyRequestPhotos({ sql, auth, quote, run, carePayload, 
   denies(service(recordCall(guest, 1, guestHash)), 'NOT_FOUND', 'a guest id is not an account request');
   sql(`insert into public.care_guest_requests(id, idempotency_key, fingerprint, payload) values (${quote(guest)}::uuid, gen_random_uuid(), ${quote(sha('fp'))}, '{}'::jsonb)`);
   denies(service(recordCall(guest, 1, guestHash)), 'NOT_FOUND', 'account kind does not match a guest id');
-  equal(json(sql(service(recordCall(guest, 1, guestHash, 'guest')))), { request_id: guest, photo_count: 1, replayed: false });
-  equal(json(sql(service(recordCall(guest, 1, guestHash, 'guest')))), { request_id: guest, photo_count: 1, replayed: true });
-  denies(service(recordCall(guest, 1, sha('different'), 'guest')), 'IDEMPOTENCY_CONFLICT');
+  equal(json(sql(service(recordCall(guest, 4, guestHash, 'guest')))), { request_id: guest, photo_count: 4, replayed: false });
+  equal(json(sql(service(recordCall(guest, 4, guestHash, 'guest')))), { request_id: guest, photo_count: 4, replayed: true });
+  denies(service(recordCall(guest, 4, sha('different'), 'guest')), 'IDEMPOTENCY_CONFLICT');
   equal(sql(service(`select request_kind || ':' || manifest_sha256 from public.care_request_photo_sets where request_id=${quote(guest)}::uuid`)).split('\n')[0], `guest:${guestHash}`);
   equal(list(owner).items.some(entry => entry.id === guest), false, 'guest markers never surface in account lists');
 
