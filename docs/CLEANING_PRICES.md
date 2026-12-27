@@ -6,7 +6,8 @@ booked at once. Repairs, and cleaning jobs nobody has priced, are still quoted.
 ## Flow
 
 1. **Technician:** *My work → Set my prices* (`/technician/prices`). An empty box means "not offered". Only technicians staff
-   approved for cleaning see it.
+   approved for cleaning see it. Customers only see prices from technicians who ticked "Car cleaning" in their job filters; if it
+   isn't ticked, the page says so and can tick it.
 2. **Customer:** car scan → `/care/cleaning` (area, car size, every service with what's included and prices) → contact details →
    booking page. A signed-in customer using a Garage car chooses the service on the booking page instead.
 3. The job goes out as usual (`care_dispatch_job`). `care_cleaning_refresh` then adds a normal quote for every technician who was
