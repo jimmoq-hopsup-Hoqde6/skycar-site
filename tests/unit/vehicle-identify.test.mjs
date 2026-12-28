@@ -149,4 +149,4 @@ test("only a request that could cost money is counted, once, under a scrambled a
   assert.deepEqual([args.p_per_visitor, args.p_total], [15, 50]);
 });
 
-test("the first screen offers four services", () => assert.deepEqual(SERVICE_CHOICES.map(item => item.title), ["Scratch repair", "Dent repair", "Car cleaning", "Detailing"]));
+test("the first screen offers four car services and anything else", () => assert.deepEqual(SERVICE_CHOICES.map(item => item.title), ["Scratch repair", "Dent repair", "Car cleaning", "Detailing", "Something else"]));

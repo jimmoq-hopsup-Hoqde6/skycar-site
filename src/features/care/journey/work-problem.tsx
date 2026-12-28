@@ -64,7 +64,7 @@ export function WorkProblem({ role, id, account, revision, onChanged }: Props) {
   const { open, last, confirmed_before: paid } = view, off = busy || uncertain;
   const did = last?.note && <><p>{last.outcome === 'fixed' ? 'What the technician did' : 'What Skycar support did'} last time:</p><blockquote>{last.note}</blockquote></>;
   if (!open) return last?.note ? box(last.outcome === 'fixed' ? 'The fix is finished' : 'Skycar support has finished', <>{did}
-    <p>{role === 'customer' ? 'Please check the car, then sign off the work or tell us if it still isn’t right.' : 'The customer has been asked to check the car again.'}</p></>) : null;
+    <p>{role === 'customer' ? 'Please check the work, then sign it off or tell us if it still isn’t right.' : 'The customer has been asked to check the work again.'}</p></>) : null;
 
   const visit = open.starts_at && open.ends_at ? <p><strong>{date(open.starts_at)}</strong><br />until {date(open.ends_at)}</p> : null;
   const noteForm = (action: string, label: string, placeholder: string, button: string) => <form onSubmit={(event: FormEvent<HTMLFormElement>) => {
@@ -76,7 +76,7 @@ export function WorkProblem({ role, id, account, revision, onChanged }: Props) {
     const withdraw = <button type="button" className={quiet} disabled={off} onClick={() => void send('withdraw_issue')}>It’s fine after all</button>;
     if (open.status === 'support') return box('Skycar support is looking after this', <><p>We’ll contact you to sort it out.{!paid && ' Your technician isn’t paid while this is open.'}</p>{withdraw}</>);
     if (open.status === 'needs_time') return box('Your technician will offer a time to fix it', <><p>You’ll see the time here and can accept it or ask for another.{!paid && ' Your technician isn’t paid while this is open.'}</p>{withdraw}</>);
-    if (open.status === 'booked') return box('Your fix visit is booked', <>{visit}<p>Once it’s done, you check the car again{!paid && ' before anyone is paid'}.</p>{withdraw}</>);
+    if (open.status === 'booked') return box('Your fix visit is booked', <>{visit}<p>Once it’s done, you check the work again{!paid && ' before anyone is paid'}.</p>{withdraw}</>);
     return box('Your technician can come back to fix it', <>{visit}<p>Does this time suit you?</p>
       <button type="button" className={main} disabled={off} onClick={() => void send('accept_time', { starts_at: open.starts_at! })}>Accept this time</button>
       <button type="button" className={quiet} disabled={off} onClick={() => void send('decline_time', { starts_at: open.starts_at! })}>Ask for another time</button>{withdraw}</>);

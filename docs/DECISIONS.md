@@ -651,3 +651,14 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
   a price far above the estimate (D-021).
 - The chat still opens with the first quote. Marcel was asked whether it should wait until the customer has chosen.
 - See `docs/QUICK_QUOTES.md`.
+
+## D-035 — Quotes for anything that isn't a car
+Date: 2026-12-29
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **Customers can get a quote for anything, not only a car: they upload a picture, describe it and get prices from technicians
+  directly.** It is a separate path that skips the car scan.
+- **It sits with the other services** on "How can we help?", as "Something else".
+- At least one photo is required, because technicians price from it. The AI gives no estimate.
+- Only technicians who ticked "Anything that isn't a car" are asked. Those who confirmed their jobs earlier must tick it.
+- See `docs/OTHER_JOBS.md`.

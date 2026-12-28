@@ -26,7 +26,7 @@ export default async function TermsPage() {
     <h2>Paying</h2>
     <p>You pay after the booking is confirmed and before the work starts. Stripe processes the payment to Skycar. We pay the technician only after the job is finished, as described below.</p>
     <h2>Checking the work</h2>
-    <p>When the technician is done, look over the car and the photos that day. Then sign off the work in your booking, or tell us what is wrong so the technician can come back. While an issue is open, the technician isn’t paid.</p>
+    <p>When the technician is done, look over the work and the photos that day. Then sign off the work in your booking, or tell us what is wrong so the technician can come back. While an issue is open, the technician isn’t paid.</p>
     {autoFinishOn(process.env) && <p>If you do neither by the end of that day, Adelaide time, the job finishes by itself and we pay the technician. If the work is done after 8 pm, you have until the end of the next day. We don’t do this while an issue is open. Your satisfaction guarantee and your rights under Australian Consumer Law stay the same.</p>}
     <h2>If something isn’t right</h2>
     <p>Report it from your booking or contact us. Our services come with guarantees that cannot be excluded under Australian Consumer Law, including that they are provided with due care and skill. If we don’t meet them, you may be entitled to have the problem fixed, a refund, or compensation, depending on how serious it is.</p>
@@ -47,9 +47,9 @@ export default async function TermsPage() {
     </>}
     <h2>What we need from you</h2>
     <ul>
-      <li>Accurate details and photos of a car you own or are allowed to have repaired.</li>
-      <li>Safe access to the car at the agreed time and place, parked off the street, such as in a driveway or garage.</li>
-      <li>A power point within 20 metres of the car. For cleaning and detailing, also a water tap we can use.</li>
+      <li>Accurate details and photos of a car or other item you own or are allowed to have repaired.</li>
+      <li>Safe access to it at the agreed time and place. A car needs to be parked off the street, such as in a driveway or garage.</li>
+      <li>A power point within 20 metres of the work. For cleaning and detailing, also a water tap we can use.</li>
       <li>Honest reviews, with no private details about anyone.</li>
     </ul>
     <h2>Your account</h2>

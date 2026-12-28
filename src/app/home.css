@@ -20,3 +20,4 @@
 .home-service-card h3,.home-section-heading h2,.home-garage-section h2,.home-process h2,.home-about h2{font-weight:400}
 @media(max-width:720px){.home-hero{padding-top:12px}.home-hero h1{font-size:clamp(42px,12vw,60px)}.home-car-mobile{margin:0 -20px}.home-car-mobile img{height:280px;object-position:center 58%}.home-intro{font-size:15px;max-width:none}.home-primary{font-size:15px}.home-hero .eyebrow{display:none}.home-guest-note{font-size:12px}}
 .home-footer>span .skycar-logo{height:18px;margin-bottom:8px}
+.home-service-card:last-child:nth-child(odd){grid-column:1/-1}

@@ -12,7 +12,7 @@ export function FinishJob({ journey, paidBefore, reportedBefore, details, disabl
   const support = reportedBefore && !paidBefore;
   return <section className="journey-panel journey-finish" aria-label="Sign off the work"><p className="eyebrow">LAST STEP · YOUR TECHNICIAN IS DONE</p>
     <h2>Sign off the {work}{journey.invoice_next ? ' to get your invoice' : ''}</h2>
-    <p>Look over your car today, while your technician is still with you if you can. The photos are below.</p>
+    <p>Look over the work today, while your technician is still with you if you can. The photos are below.</p>
     <button className="care-entry-button" type="button" disabled={disabled} onClick={onFinish}>Sign off the {work}</button>
     <p className="care-help">Press this if you’re happy with the work.{journey.invoice_next && ' Your invoice appears here straight away.'}{held && ' Skycar then pays your technician.'} Your {GUARANTEE_DAYS}-day satisfaction guarantee still covers you.</p>
     {journey.finish_by && <p className="journey-finish-by">If you don’t sign off or report a problem by the end of <strong>{lastDay(journey.finish_by)}</strong>, the job finishes by itself{held && ' and your technician is paid'}.</p>}

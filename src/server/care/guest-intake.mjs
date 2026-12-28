@@ -9,7 +9,7 @@ export const GUEST_DB_ERRORS = ['RATE_LIMITED', 'IDEMPOTENCY_CONFLICT', 'VALIDAT
 // writes the immutable manifest and slots and then records the photo marker on the request. Every
 // database rejection (including the service-area check) throws before `store` is reached, so a
 // rejected request does no Storage, photo or marker I/O at all.
-export async function saveGuestIntake({ client, key, payload, fingerprint, photos, store = saveGuestIntakePhotos }) {
+export async function saveGuestIntake({ client, key, payload, fingerprint, photos, store = saveGuestIntakePhotos, other = false }) {
   const { data, error, status } = await client.rpc('care_submit_guest_request', {
     p_key: key, p_payload: payload, p_fingerprint: fingerprint,
   });
@@ -19,6 +19,12 @@ export async function saveGuestIntake({ client, key, payload, fingerprint, photo
     throw new GuestError('UNAVAILABLE');
   }
   const receipt = guestReceipt(data);
+  // Before the photos, which are what makes a request count as complete: if this fails the phone sends it again, so a job
+  // that isn't a car can never be saved without its mark and go out to every car repairer.
+  if (other) {
+    const marked = await client.from('care_job_dispatches').update({ needs: ['other'] }).eq('request_id', receipt.id).select('request_id');
+    if (marked.error || marked.data?.length !== 1) throw new GuestError('UNAVAILABLE');
+  }
   await store({ db: client, bucket: client.storage.from('private-media'), requestId: receipt.id, photos });
   return receipt;
 }

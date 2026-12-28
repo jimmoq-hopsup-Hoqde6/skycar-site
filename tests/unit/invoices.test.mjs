@@ -24,7 +24,7 @@ test('invoices stay off until the name, a valid ABN and the GST answer are all s
 
 test('a tax invoice holds everything the ATO asks for', () => {
   const text = JSON.stringify(invoiceView(invoice));
-  for (const part of ['Tax invoice', 'Example Pty Ltd', '51 824 753 556', '23 December 2026', 'Trần Đức (Pat) Example', 'Car repair: Repaint the rear bumper and blend the edges', 'Extra work: Dent under the bumper', '"quantity":"1"',
+  for (const part of ['Tax invoice', 'Example Pty Ltd', '51 824 753 556', '23 December 2026', 'Trần Đức (Pat) Example', 'Repair: Repaint the rear bumper and blend the edges', 'Extra work: Dent under the bumper', '"quantity":"1"',
     '$759.00', '-$20.00', '$1,065.50', 'GST included in the total', '$96.86', 'Paid with gift voucher', '$100.00', '$965.50']) assert.ok(text.includes(part), part);
 });
 
