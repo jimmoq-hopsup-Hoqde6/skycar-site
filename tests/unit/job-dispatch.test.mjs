@@ -43,6 +43,7 @@ test('four repairs retain their eight photo slots in order', () => {
 test('what the damage needs decides who is asked', async () => {
   const area = (damage, ...parts) => ({ damage, parts });
   assert.deepEqual(jobNeeds([area('dent', 'bonnet')]), ['pdr']);
+  assert.deepEqual(jobNeeds([area('scratch', 'bonnet'), area('scratch', 'roof')]), ['paint'], 'a scratch needs paint on every panel');
   assert.deepEqual(jobNeeds([area('scratch', 'front-whole'), area('scratch', 'left-guard')]), ['paint']);
   assert.deepEqual(jobNeeds([area('unsure', 'left-front-door')]), ['dent']);
   assert.deepEqual(jobNeeds([area('dent', 'roof'), area('scratch', 'left-front-rim'), area('scratch', 'boot')]), ['paint', 'pdr', 'wheels']);

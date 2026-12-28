@@ -28,11 +28,11 @@ export function readJobTypesCommand(value) {
 }
 
 /**
- * What the selected damage needs. "dent" can be done by paint or paintless repair; the bonnet and roof only by
- * paintless repair. One technician does the whole job, so they must cover everything returned.
+ * What the selected damage needs. A scratch needs paint on every panel. "dent" can be done by paint or paintless
+ * repair; a dent in the bonnet or roof only by paintless repair. One technician does the whole job, so they must cover everything returned.
  * @param {readonly { parts: readonly string[], damage: string }[]} areas
  */
 export function jobNeeds(areas) {
   return [...new Set(areas.flatMap(area => area.parts.map(part =>
-    part.endsWith('-rim') ? 'wheels' : ['bonnet', 'roof'].includes(part) ? 'pdr' : area.damage === 'scratch' ? 'paint' : 'dent')))].sort();
+    part.endsWith('-rim') ? 'wheels' : area.damage === 'scratch' ? 'paint' : ['bonnet', 'roof'].includes(part) ? 'pdr' : 'dent')))].sort();
 }
