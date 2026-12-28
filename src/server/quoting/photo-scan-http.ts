@@ -1,8 +1,10 @@
 // POST /api/v1/quoting/photo-scans?panel=… with one JPEG as the body: finds the damage to ring on a customer's photo.
+// With panel=auto the AI also says which panel it sees; &chosen=… is the panel the customer tapped, which wins unless the
+// photo clearly shows another one. The screen then asks the customer.
 // The photo passes straight through to the AI quoting service. It is never saved or logged here.
 
 import { isTrustedWriteOrigin } from "../http/request-origin.mjs";
-import { isPart, parentPart } from "../../domain/quoting/panels.ts";
+import { isPart, parentPart, photoDisagrees } from "../../domain/quoting/panels.ts";
 import { customerScan, readServiceScan, type ServiceScan } from "../../domain/quoting/photo-scan.ts";
 import { sealDamage, sealPhotoCheck } from "./photo-checks.ts";
 import type { TakeCheck } from "./photo-check-limit.ts";
@@ -91,8 +93,10 @@ export function photoScanHandlers({ enabled, scan, sealSecret, allow = createSca
         if (!enabled()) throw new ScanHttpError("NOT_FOUND");
         if (!isTrustedWriteOrigin(request)) throw new ScanHttpError("CSRF_FAILED");
         if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "image/jpeg") throw new ScanHttpError("UNSUPPORTED_MEDIA_TYPE");
-        const panel = new URL(request.url).searchParams.get("panel") ?? "";
-        if (panel !== "auto" && (!isPart(panel) || parentPart(panel) !== panel)) throw new ScanHttpError("VALIDATION_FAILED");
+        const query = new URL(request.url).searchParams, panel = query.get("panel") ?? "", chosen = query.get("chosen");
+        const isPanel = (key: string) => isPart(key) && parentPart(key) === key;
+        if (panel !== "auto" && !isPanel(panel)) throw new ScanHttpError("VALIDATION_FAILED");
+        if (chosen !== null && (panel !== "auto" || !isPanel(chosen))) throw new ScanHttpError("VALIDATION_FAILED");
         const photo = await readPhoto(request);
         // Vercel owns this header, so a visitor can't choose it. The address is only counted, never logged.
         const address = request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || "unknown";
@@ -110,8 +114,8 @@ export function photoScanHandlers({ enabled, scan, sealSecret, allow = createSca
         catch { throw new ScanHttpError("SCAN_UNAVAILABLE"); }
         // The seal travels with the customer's request, so technicians get the full check without paying for a second one.
         const candidate = result.detected_panel;
-        const identified = typeof candidate === "string" && isPart(candidate) && parentPart(candidate) === candidate && result.status !== "retake" ? candidate : null;
-        const resolvedPanel = panel === "auto" ? identified : panel;
+        const identified = typeof candidate === "string" && isPanel(candidate) && result.status !== "retake" ? candidate : null;
+        const resolvedPanel = panel !== "auto" ? panel : chosen && !(identified && photoDisagrees(chosen, identified)) ? chosen : identified;
         const seal = resolvedPanel && sealSecret && result.status === "found" ? { seal: sealPhotoCheck(photo, { panel: resolvedPanel, scan: result }, sealSecret), damage: sealDamage({ panel: resolvedPanel, scan: result }, sealSecret) } : {};
         return json({ data: { ...customerScan(result), ...(panel === "auto" ? { detected_panel: identified } : {}), ...seal } }, 200);
       } catch (error) {

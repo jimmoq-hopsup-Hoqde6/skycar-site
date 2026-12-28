@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { customerScan, readServiceScan, scanSummary } from "../../src/domain/quoting/photo-scan.ts";
+import { photoDisagrees } from "../../src/domain/quoting/panels.ts";
+import { areaForPricing } from "../../src/server/quoting/photo-checks.ts";
 import { createSharedLimit, visitorOf } from "../../src/server/quoting/photo-check-limit.ts";
 import { createPhotoScanner, createScanLimiter, photoScanEnabled, photoScanHandlers } from "../../src/server/quoting/photo-scan-http.ts";
 
@@ -130,4 +132,25 @@ test("the service gets the panel and photo with the key, over HTTPS only", async
   await assert.rejects(createPhotoScanner({ serviceUrl: "http://quotes.example", environment: "staging", fetch: fetcher })(input), /HTTPS/);
   await assert.rejects(createPhotoScanner({ fetch: fetcher })(input), /not configured/);
   await assert.rejects(createPhotoScanner({ serviceUrl: "https://quotes.example", fetch: async () => new Response("", { status: 503 }) })(input), /503/);
+});
+
+test("the panel the customer chose is used unless the photo clearly shows another one", async () => {
+  const seals = [];
+  const check = async (chosen, detected_panel) => {
+    const { create } = api({ sealSecret: "k", scan: async ({ panel }) => { seals.push(panel); return readServiceScan(answer({ detected_panel })); } });
+    const { data } = await (await create(post({ panel: `auto&chosen=${chosen}` }))).json();
+    return { seen: data.detected_panel, sealed: panelsOf(data.damage) };
+  };
+  const panelsOf = damage => ["left-guard", "right-guard", "front-whole", "front-left-bumper"].filter(panel => areaForPricing({ panel, parts: [panel], damage: "scratch", photos: 1, checks: [damage] }, "k").seen);
+  assert.deepEqual(await check("left-guard", null), { seen: null, sealed: ["left-guard"] });
+  assert.deepEqual(await check("left-guard", "left-guard"), { seen: "left-guard", sealed: ["left-guard"] });
+  assert.deepEqual(await check("left-guard", "right-guard"), { seen: "right-guard", sealed: ["right-guard"] });
+  assert.deepEqual(await check("front-left-bumper", "front-whole"), { seen: "front-whole", sealed: ["front-left-bumper"] });
+  assert.deepEqual(seals, Array(4).fill("auto"));
+  for (const bad of ["auto&chosen=wheel", "left-guard&chosen=left-guard"]) assert.equal((await api().create(post({ panel: bad }))).status, 400);
+});
+
+test("only a real difference between the chosen and the photographed panel is worth a question", () => {
+  for (const [chosen, seen] of [["left-guard", "right-guard"], ["front-whole", "rear-whole"], ["front-left-bumper", "front-right-bumper"], ["left-front-door", "left-rear-door"], ["left-sill", "right-front-door"]]) assert.equal(photoDisagrees(chosen, seen), true, `${chosen} ${seen}`);
+  for (const [chosen, seen] of [["left-guard", "left-guard"], ["front-whole", "front-left-bumper"], ["rear-right-bumper", "rear-whole"], ["left-sill", "left-front-door"], ["right-a-pillar", "right-guard"]]) assert.equal(photoDisagrees(chosen, seen), false, `${chosen} ${seen}`);
 });

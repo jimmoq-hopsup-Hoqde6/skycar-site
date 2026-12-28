@@ -90,7 +90,12 @@ with a reason, and a technician always confirms the final price.
 ## Photo check: ringing the damage
 
 Off unless the app has `QUOTING_PHOTO_SCAN=on`. When it is on, each photo a customer adds on the quote screen is checked
-straight away straight away and the damage is ringed on it. The customer can carry on. The estimate waits up to 20 seconds for checks still running.
+straight away and the damage is ringed on it. The customer can carry on. The estimate waits up to 20 seconds for checks still running.
+
+**The customer chooses the panel first.** They tap it on the car, then photograph it. The whole-panel photo goes as
+`panel=auto&chosen=…`: the service is asked for `auto` and says in `detected_panel` which panel it sees, or null when unsure.
+The chosen panel is the one used. Only when the photo clearly shows another panel does the screen ask the customer, and no price
+is shown until they answer (`photoDisagrees` in `src/domain/quoting/panels.ts`). The close-up is always checked as the chosen panel.
 
 **The damage in the photo sets the estimate.** The check comes back with a second sealed value (`damage`) that holds the panel and
 the sure marks' kind, size and paint. The browser sends it back as `checks` with that area, for the estimate and again with the

@@ -5,11 +5,14 @@ import { Rings } from "./rings";
 /** The seals let the server attach this check to the customer's request and price the damage in it. They mean nothing to the browser. */
 export type PhotoCheckState = "checking" | "failed" | (PhotoScan & { detected_panel?: string | null; seal?: string; damage?: string | null });
 
-/** Sends a small copy of the photo to be checked. A failure never gets in the customer's way. */
-export async function checkPhoto(file: File, panel: string): Promise<PhotoCheckState> {
+/**
+ * Sends a small copy of the photo to be checked. With `identify` the AI also says which panel it sees, so the screen can
+ * ask when that isn't the one the customer chose. A failure never gets in the customer's way.
+ */
+export async function checkPhoto(file: File, panel: string, identify = false): Promise<PhotoCheckState> {
   try {
     const photo = await preparePhoto(file, "photo.jpg");
-    const response = await fetch(`/api/v1/quoting/photo-scans?panel=${encodeURIComponent(panel)}`, {
+    const response = await fetch(`/api/v1/quoting/photo-scans?${new URLSearchParams(identify ? { panel: "auto", chosen: panel } : { panel })}`, {
       method: "POST", cache: "no-store", credentials: "same-origin", headers: { "Content-Type": "image/jpeg" }, body: photo,
       signal: AbortSignal.timeout(58_000),
     });
