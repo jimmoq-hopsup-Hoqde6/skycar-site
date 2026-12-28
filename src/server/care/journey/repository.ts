@@ -6,6 +6,7 @@ import {aftercareCover,readAftercare,warrantyOffered} from '@/domain/care/afterc
 import { createHash } from 'node:crypto';
 import { createSupabaseServerClient,createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import { featureEnabled,requireSupabaseSecretConfig } from '@/server/env';
+import { staffStepMissing } from '@/server/auth/staff-step';
 import { verifyGuestCookie } from './access.mjs';
 import { JourneyError,identifier } from './http';
 import {referralsOn} from '@/server/referrals/settings.mjs';
@@ -33,6 +34,7 @@ export async function operationsAccess() {
  if(error || !data.user)throw new JourneyError('UNAUTHENTICATED');
  const roles=await session.from('user_roles').select('role').eq('user_id',data.user.id).eq('role','admin');
  if(roles.error || !roles.data?.length)throw new JourneyError('FORBIDDEN');
+ if(await staffStepMissing(session))throw new JourneyError('TWO_STEP_REQUIRED');
  return {db:createSupabaseTrustedServerClient(),actor:data.user.id};
 }
 export async function journeyAccess(request:Request,idValue:string,adminOnly=false) {
@@ -48,6 +50,7 @@ export async function journeyAccess(request:Request,idValue:string,adminOnly=fal
    const roles=await session.from('user_roles').select('role').eq('user_id',actor);
    if(roles.error)throw new JourneyError('UNAVAILABLE');
    admin=roles.data.some(role=>role.role==='admin');
+   if(admin && await staffStepMissing(session))throw new JourneyError('TWO_STEP_REQUIRED');
    privilegedReviewer=admin||roles.data.some(role=>role.role==='technician');
    if(account.data && !admin && (account.data.customer_id!==actor || !roles.data.some(role=>role.role==='customer')))throw new JourneyError('NOT_FOUND');
  }

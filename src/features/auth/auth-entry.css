@@ -3,3 +3,4 @@
 .auth-form .auth-secondary{background:transparent;color:var(--text);border-color:var(--line)}.auth-form h2,.auth-form>p{margin:0}.auth-form>p{line-height:1.6;overflow-wrap:anywhere}
 .auth-shell .auth-card{background:none;border:0;box-shadow:none;padding:8px 0}.auth-shell .auth-card h1{font-weight:400}
 .auth-shell .auth-form input{background:#101214;border-color:#ffffff24}.auth-shell .auth-form button{border-radius:28px;min-height:54px;font-weight:500}
+.auth-code-picture{background:#fff;border-radius:12px;padding:12px;box-sizing:content-box}

@@ -651,3 +651,10 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
   a price far above the estimate (D-021).
 - The chat still opens with the first quote. Marcel was asked whether it should wait until the customer has chosen.
 - See `docs/QUICK_QUOTES.md`.
+
+## D-035 — Staff sign in with a phone code
+Date: 2026-12-28
+Status: Claude's suggestion after the security check. Off until `FEATURE_STAFF_TWO_STEP=true`, which waits for Marcel to set up a phone.
+
+- Staff pages need a code from an authenticator app as well as the password. Customers and technicians are never asked.
+- Connecting a phone needs a fresh emailed link. See `docs/STAFF_SIGN_IN.md`.

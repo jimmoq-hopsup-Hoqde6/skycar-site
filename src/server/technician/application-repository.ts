@@ -1,4 +1,5 @@
 import 'server-only';
+import { requireStaffStep } from '@/server/auth/staff-step';
 import { featureEnabled } from '@/server/env';
 import { createSupabaseServerClient, createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import type { TechnicianApplicationInput } from '@/features/technician/application-api';
@@ -13,11 +14,12 @@ async function account() {
   if (error || !data.user) throw applicationFault('UNAUTHENTICATED');
   const roles = await session.from('user_roles').select('role').eq('user_id', data.user.id);
   if (roles.error) throw applicationFault('UNAVAILABLE');
-  return { actor: data.user.id, email: data.user.email ?? null, roles: new Set(roles.data.map(row => row.role as Role)), db: createSupabaseTrustedServerClient() };
+  return { session, actor: data.user.id, email: data.user.email ?? null, roles: new Set(roles.data.map(row => row.role as Role)), db: createSupabaseTrustedServerClient() };
 }
 async function staff() {
   const access = await account();
   if (!access.roles.has('admin')) throw applicationFault('FORBIDDEN');
+  await requireStaffStep(access.session);
   return access;
 }
 function result<T>({ data, error }: { data: T; error: { code?: string; message: string } | null }): T {

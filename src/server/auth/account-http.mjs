@@ -2,7 +2,7 @@
 // Sign-up asks for an email only. The password is chosen after the emailed link proves who owns the
 // address, so nobody can pre-register someone else's email with a password they know.
 import { API_ROUTE_TEMPLATES, apiResult, withApiBoundary } from '../http/api-boundary.mjs';
-import { defaultWorkspace, fault, normalizedEmail, readJson, safeReturnPath, strictObject } from './http.mjs';
+import { defaultWorkspace, fault, normalizedEmail, readJson, safeReturnPath, strictObject, twoStepPath, verifiedFactor } from './http.mjs';
 
 export const PASSWORD_MIN_LENGTH = 10;
 const PASSWORD_MAX_BYTES = 72; // bcrypt ignores anything longer; Supabase rejects it.
@@ -28,7 +28,7 @@ function emailLink(request, flow, next, token) {
   return url.href;
 }
 
-function passwordPath(flow, next) {
+export function passwordPath(flow, next) {
   const query = new URLSearchParams({ flow });
   if (next) query.set('next', next);
   return `/auth/update-password?${query}`;
@@ -38,7 +38,7 @@ function unavailable() {
   fault('AUTH_UNAVAILABLE', 503, 'We couldn’t send your email just now. Please try again shortly.', { retryable: true });
 }
 
-function recentlyProvedEmail(claims, nowSeconds) {
+export function recentlyProvedEmail(claims, nowSeconds) {
   return Array.isArray(claims?.amr) && claims.amr.some(entry => EMAIL_PROOF_METHODS.has(entry?.method)
     && Number.isFinite(entry.timestamp) && nowSeconds - entry.timestamp <= EMAIL_PROOF_MAX_AGE_SECONDS);
 }
@@ -120,7 +120,9 @@ export function createAccountHandlers(dependencies, boundaryOptions = {}) {
         if (error || !data?.session) {
           fault('LINK_INVALID', 410, 'This link has expired or was already used. Request a new one.');
         }
-        return apiResult({ redirectTo: passwordPath(input.flow, next) }, privateHeaders);
+        // Supabase refuses a new password until the phone code is in, so ask for it first.
+        const codeFirst = verifiedFactor(data.session.user ?? data.user);
+        return apiResult({ redirectTo: codeFirst ? twoStepPath(next, input.flow) : passwordPath(input.flow, next) }, privateHeaders);
       }, boundaryOptions);
     },
 
@@ -143,6 +145,7 @@ export function createAccountHandlers(dependencies, boundaryOptions = {}) {
         const { data, error } = await client.auth.updateUser({ password });
         if (error?.code === 'weak_password') fault('WEAK_PASSWORD', 400, 'That password is too easy to guess. Try a longer or less common one.');
         if (error?.code === 'same_password') fault('SAME_PASSWORD', 400, 'That’s already your password. Choose a new one, or sign in.');
+        if (error?.code === 'insufficient_aal') fault('TWO_STEP_REQUIRED', 403, 'Open a fresh link from your email and enter the code from your phone first.');
         if (error) fault('AUTH_UNAVAILABLE', 503, 'We couldn’t save your password. Please try again.', { retryable: true });
         // The password is saved from here on, so later problems must not be reported as a failure.
         try { await client.auth.signOut({ scope: 'others' }); } catch { /* Other devices stay signed in until they expire. */ }

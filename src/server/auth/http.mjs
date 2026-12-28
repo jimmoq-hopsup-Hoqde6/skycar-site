@@ -10,7 +10,7 @@ const MAX_BODY_BYTES = 8192;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const JOURNEY_RETURN_PATH = /^\/care\/journey\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OPERATIONS_RETURN_PATHS = ['/operations/care', '/operations/dashboard', '/operations/technicians', '/operations/vouchers'];
-const SAFE_RETURN_ROOTS = ['/garage', '/care/request', '/care/requests', '/care/technicians', '/technician'];
+const SAFE_RETURN_ROOTS = ['/auth/two-step', '/garage', '/care/request', '/care/requests', '/care/technicians', '/technician'];
 
 export function fault(code, status, message, options = {}) {
   throw new ApiFault(code, status, message, options);
@@ -121,6 +121,18 @@ export async function defaultWorkspace(client, signedInUser) {
   }
 }
 
+// The authenticator app this person has finished setting up, if any.
+export function verifiedFactor(user) {
+  return Array.isArray(user?.factors) ? user.factors.find(factor => factor?.factor_type === 'totp' && factor.status === 'verified') : undefined;
+}
+
+export function twoStepPath(next, flow) {
+  const query = new URLSearchParams();
+  if (flow) query.set('flow', flow);
+  if (next) query.set('next', next);
+  return query.size ? `/auth/two-step?${query}` : '/auth/two-step';
+}
+
 export function createAuthHandlers(dependencies, boundaryOptions = {}) {
   return {
     signIn(request) {
@@ -134,6 +146,12 @@ export function createAuthHandlers(dependencies, boundaryOptions = {}) {
         }
         if (error) fault('INVALID_CREDENTIALS', 401, 'Email or password is incorrect.');
         const destination = redirectTo ?? await defaultWorkspace(client, data?.user);
+        // Whoever has set up a phone enters its code. Once the setting is on, staff without one are taken to set it up.
+        const second = verifiedFactor(data?.user)
+          || (dependencies.staffStepRequired?.() && await defaultWorkspace(client, data?.user) === '/operations/care');
+        if (second && !destination.startsWith('/auth/two-step')) {
+          return apiResult({ redirectTo: twoStepPath(destination) }, { headers: { Vary: 'Cookie' } });
+        }
         return apiResult({ redirectTo: destination }, { headers: { Vary: 'Cookie' } });
       }, boundaryOptions);
     },

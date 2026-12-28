@@ -1,14 +1,18 @@
 import 'server-only';
+import { requireStaffStep } from '@/server/auth/staff-step';
 import { reserveOn } from '@/domain/technician/reserve.mjs';
 import { featureEnabled } from '@/server/env';
 import { createSupabaseServerClient, createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import { createReserveHandlers, reserveFault } from './reserve-http.mjs';
 
+const STAFF_CALLS = new Set(['care_list_reserves', 'care_reserve_move']);
 // The database checks the role for every call, and a technician can only reach their own reserve.
 async function call(name: string, args: Record<string, unknown> = {}, expectedAccount?: string) {
   if (!featureEnabled('CARE')) throw reserveFault('UNAVAILABLE');
-  const auth = await (await createSupabaseServerClient()).auth.getUser();
+  const session = await createSupabaseServerClient();
+  const auth = await session.auth.getUser();
   if (auth.error || !auth.data.user) throw reserveFault('UNAUTHENTICATED');
+  if (STAFF_CALLS.has(name)) await requireStaffStep(session);
   const account = auth.data.user.id;
   if (expectedAccount !== undefined && account !== expectedAccount) throw reserveFault('FORBIDDEN');
   const { data, error } = await createSupabaseTrustedServerClient().rpc(name, { p_actor: account, ...args });

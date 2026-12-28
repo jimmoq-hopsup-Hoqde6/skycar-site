@@ -1,10 +1,12 @@
 import { isTrustedWriteOrigin } from '../../http/request-origin.mjs';
 import { PERSONAL_DETAILS_MESSAGE } from '../../../domain/care/personal-details.mjs';
+import { STAFF_STEP_MESSAGE } from '../../auth/two-step-http.mjs';
 import { PhotoError } from './photo-service.mjs';
 export class JourneyError extends Error { code: string; retryAfter?: number; constructor(code: string, retryAfter?: number) {super(code);this.code=code;this.retryAfter=retryAfter;} }
 const errors: Record<string,[number,string]> = {
  UNAUTHENTICATED:[401,'Sign in, or open your guest request in the browser used to submit it.'],
  FORBIDDEN:[403,'An authorised Skycar operations account is required.'],
+ TWO_STEP_REQUIRED:[403,STAFF_STEP_MESSAGE],
  NOT_FOUND:[404,'This request is unavailable in this browser or account.'],
  VALIDATION_FAILED:[400,'Check the details, price and appointment times.'],
  CSRF_FAILED:[403,'Submit this action from Skycar.'],

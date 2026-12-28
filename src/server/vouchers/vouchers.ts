@@ -1,4 +1,5 @@
 import 'server-only';
+import { requireStaffStep } from '@/server/auth/staff-step';
 // Gift vouchers (docs/GIFT_VOUCHERS.md): Stripe and database wiring for the voucher pages and the webhook.
 import { after } from 'next/server';
 import { readStaffVouchers, readVoucher, readVoucherOrder } from '@/domain/vouchers/voucher.mjs';
@@ -31,6 +32,7 @@ async function staff() {
   const session = await createSupabaseServerClient();
   const auth = await session.auth.getUser();
   if (auth.error || !auth.data.user) throw voucherFault('UNAUTHENTICATED');
+  await requireStaffStep(session);
   return auth.data.user.id;
 }
 

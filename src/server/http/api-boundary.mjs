@@ -16,6 +16,7 @@ export const API_ROUTE_TEMPLATES = Object.freeze({
   authPasswordReset: '/api/v1/auth/password-reset',
   authConfirm: '/api/v1/auth/confirm',
   authPassword: '/api/v1/auth/password',
+  authTwoStep: '/api/v1/auth/two-step',
   businessAccount: '/api/v1/business/account',
   operationsBusinessAccounts: '/api/v1/operations/business-accounts',
   operationsTechnicianApplications: '/api/v1/operations/technician-applications',

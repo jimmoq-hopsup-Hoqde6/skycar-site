@@ -82,6 +82,7 @@ jobs:
           node tests/ui/technician-calendar.mjs
           node tests/ui/care-connected-customer.mjs
           node tests/ui/accounts.mjs
+          node tests/ui/staff-two-step.mjs
           node tests/ui/business-accounts.mjs
           node tests/ui/technician-profiles.mjs
           node tests/ui/technician-id-card.mjs
