@@ -91,21 +91,22 @@ function PhotoCheckNote({check}:{check:JobPhotoCheck}){
   return <figcaption><strong>AI photo check · {check.label}</strong><ol>{check.marks.map((mark,index)=><li key={index}>{markDetails(mark)}{mark.similar.low_cents!==null&&`. ${mark.similar.jobs} similar past repairs: ${estimateRange(mark.similar.low_cents,mark.similar.high_cents)} before GST`}</li>)}</ol></figcaption>;
 }
 
-function PrivatePhoto({id,slot,account,set='request',check,onLoaded}:{onLoaded?:(slot:number)=>void;id:string;slot:number;account:string;set?:'request'|'arrival'|'completion';check?:JobPhotoCheck}){
-  const element=useRef<HTMLImageElement>(null);const[failed,setFailed]=useState(false);
+function PrivatePhoto({id,slot,account,set='request',check,onSettled}:{onSettled?:(slot:number,shown:boolean)=>void;id:string;slot:number;account:string;set?:'request'|'arrival'|'completion';check?:JobPhotoCheck}){
+  const element=useRef<HTMLImageElement>(null);const[failed,setFailed]=useState(false);const settle=useRef(onSettled);useEffect(()=>{settle.current=onSettled;});
+  const fail=()=>{setFailed(true);settle.current?.(slot,false);};
   useEffect(()=>{const controller=new AbortController();let url:string|undefined;const image=element.current;
     void fetch(`/api/v1/technician/jobs/${id}/${set==='request'?'photos':`${set}-photos`}/${slot}`,{cache:'no-store',credentials:'same-origin',signal:controller.signal}).then(async response=>{
       if(!response.ok||response.headers.get('X-Skycar-Account')!==account)throw new Error();
       const blob=await response.blob();if(controller.signal.aborted)return;url=URL.createObjectURL(blob);if(image)image.src=url;
-    }).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
+    }).catch(()=>{if(!controller.signal.aborted){setFailed(true);settle.current?.(slot,false);}});
     return()=>{controller.abort();if(image)image.removeAttribute('src');if(url)URL.revokeObjectURL(url);};
   },[id,slot,account,set]);
-  return <figure>{failed?<figcaption>Private photo unavailable. Refresh to retry.</figcaption>:check?<><div className="ringed"><img ref={element} onLoad={()=>onLoaded?.(slot)} onError={()=>setFailed(true)} alt={`Request photo ${slot} with the damage ringed`}/><Rings marks={check.marks} numbered/></div><PhotoCheckNote check={check}/></>:<img ref={element} onLoad={()=>onLoaded?.(slot)} onError={()=>setFailed(true)} alt={`${{request:'Request',arrival:'Before',completion:'Completion'}[set]} photo ${slot}`}/>}</figure>;
+  return <figure>{failed?<figcaption>Private photo unavailable. Refresh to retry.</figcaption>:check?<><div className="ringed"><img ref={element} onLoad={()=>settle.current?.(slot,true)} onError={fail} alt={`Request photo ${slot} with the damage ringed`}/><Rings marks={check.marks} numbered/></div><PhotoCheckNote check={check}/></>:<img ref={element} onLoad={()=>settle.current?.(slot,true)} onError={fail} alt={`${{request:'Request',arrival:'Before',completion:'Completion'}[set]} photo ${slot}`}/>}</figure>;
 }
 
-function RepairGallery({detail,account,onLoaded}:{detail:Detail;account:string;onLoaded?:(slot:number)=>void}) {
+function RepairGallery({detail,account,onSettled}:{detail:Detail;account:string;onSettled?:(slot:number,shown:boolean)=>void}) {
   const { job, photo_groups: groups = [], estimate } = detail;
-  const image = (slot:number) => <PrivatePhoto key={slot} account={account} id={job.id} slot={slot} onLoaded={onLoaded} check={detail.photo_checks?.find(check => check.slot === slot)}/>;
+  const image = (slot:number) => <PrivatePhoto key={slot} account={account} id={job.id} slot={slot} onSettled={onSettled} check={detail.photo_checks?.find(check => check.slot === slot)}/>;
   const guidance = !!detail.photo_checks?.length && <p>The AI ringed the damage it could see. It can miss marks or get them wrong, so check each photo yourself.</p>;
   if (!groups.length) return job.photos?.length ? <>{guidance}<div className="technician-photos">{job.photos.map(image)}</div></> : <p>The customer didn’t add any photos.</p>;
   const slots = photoSlots(groups);
@@ -118,8 +119,9 @@ function RepairGallery({detail,account,onLoaded}:{detail:Detail;account:string;o
 
 function InboxRepairQuote({request,account,vehicle,locked,onBusy,onDone}:{request:QuickRequest;account:string;vehicle:string;locked:boolean;onBusy:(busy:boolean)=>void;onDone:(result:QuickOutcome)=>Promise<void>}) {
   const [detail,setDetail] = useState<Detail|null>(null);
-  const [failed,setFailed] = useState(false);
-  const [loaded,setLoaded] = useState<Set<number>>(new Set());
+  const [failed,setFailed] = useState<false|'signal'|'other'>(false);
+  // Every photo that has loaded or failed: a photo that can't be shown never blocks the answer.
+  const [settled,setSettled] = useState<Record<number,boolean>>({});
   const [attempt,setAttempt] = useState(0);
   const section=useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -130,19 +132,24 @@ function InboxRepairQuote({request,account,vehicle,locked,onBusy,onDone}:{reques
       void api(`/api/v1/technician/jobs/${request.id}`,{signal:controller.signal}).then(result => {
         if (result.account !== account) throw new Error("Account changed");
         const next:Detail = readTechnicianDetail(result.data,request.id);
-        if (!controller.signal.aborted && next.job.access === "invited") setDetail(next);
-      }).catch(() => {if (!controller.signal.aborted) setFailed(true);});
+        if (!controller.signal.aborted && next.job.access === "invited") {setFailed(false);setDetail(next);}
+      }).catch(caught => {if (!controller.signal.aborted) setFailed(caught instanceof JourneyApiError && caught.retryable ? 'signal' : 'other');});
     },{rootMargin:"250px"});
     if(section.current) watcher.observe(section.current);
     return () => {watcher.disconnect(); controller.abort();};
   },[request.id,account,attempt]);
-  return <div ref={section}>{detail ? <RepairGallery key={attempt} detail={detail} account={account} onLoaded={slot => setLoaded(prev => prev.has(slot) ? prev : new Set([...prev,slot]))}/> : <p role="status">{failed ? "The repair photos could not be loaded." : "Loading repair photos…"}</p>}
-    {(failed || (detail && loaded.size < (detail.job.photos?.length ?? 0))) && <button type="button" onClick={() => {setFailed(false);setDetail(null);setLoaded(new Set());setAttempt(a=>a+1);}}>Reload photos</button>}
-    <QuickQuote request={request} vehicle={vehicle} account={account} locked={locked || !detail || loaded.size < (detail.job.photos?.length ?? 0)} onBusy={onBusy} onDone={onDone}/>
+  const reload = () => {setFailed(false);setDetail(null);setSettled({});setAttempt(a=>a+1);};
+  useKeepChecking(failed==='signal',() => setAttempt(a=>a+1));
+  const photos = detail?.job.photos?.length ?? 0, waiting = !detail || Object.keys(settled).length < photos;
+  return <div ref={section}>{detail ? <RepairGallery key={attempt} detail={detail} account={account} onSettled={(slot,shown) => setSettled(prev => ({...prev,[slot]:shown}))}/> : <p role="status">{failed ? `The repair photos couldn’t be loaded.${failed==='signal'?" We’ll keep trying.":""}` : "Loading repair photos…"}</p>}
+    {(failed || Object.values(settled).includes(false)) && <button type="button" onClick={reload}>Reload photos</button>}
+    {detail && waiting && <p role="status">Loading the photos. Then you can answer.</p>}
+    <QuickQuote request={request} vehicle={vehicle} account={account} locked={locked || waiting} onBusy={onBusy} onDone={onDone}/>
   </div>;
 }
 
 export function TechnicianInbox({id}:{id?:string}){
+  // Photos that have loaded or failed on this job. Kept through refreshes, so the price form doesn't lock again.
   const [readPhotos,setReadPhotos] = useState<Set<number>>(new Set());
   const[inbox,setInbox]=useState<Inbox|null>(null);const[detail,setDetail]=useState<Detail|null>(null);const[account,setAccount]=useState('');
   const[loading,setLoading]=useState(true);const[error,setError]=useState('');const[status,setStatus]=useState(0);
@@ -163,8 +170,8 @@ export function TechnicianInbox({id}:{id?:string}){
       if(!result.account||!/^[0-9a-f-]{36}$/i.test(result.account))throw new Error('The technician account could not be verified.');
       const next=id?readTechnicianDetail(result.data,id):readTechnicianInbox(result.data);
       const scope=`${id||'inbox'}:${result.account}:${next.profile.expert_id}`;
-      if(verifiedScope.current!==scope){authority.current++;attempt.current=null;setUncertain(false);setNotice('');setFiles([]);setPreparing(false);}
-      if(id){setReadPhotos(new Set());setInbox(null);setDetail(next);// Unsaved before photos must never carry over into the after photos.
+      if(verifiedScope.current!==scope){setReadPhotos(new Set());authority.current++;attempt.current=null;setUncertain(false);setNotice('');setFiles([]);setPreparing(false);}
+      if(id){setInbox(null);setDetail(next);// Unsaved before photos must never carry over into the after photos.
         if(photosFor.current!==next.job.state){photosFor.current=next.job.state;setFiles([]);setPreparing(false);}}else{setDetail(null);setInbox(next);}
       cancelling.current=!!id&&next.cancel_together?.offer?.status==='open';verifiedScope.current=scope;setPhotoRevision(value=>value+1);setError('');setStatus(0);setLost(false);setFresh({});setAccount(result.account);setCheckedAt(Date.now());canAct.current=true;setVerified(true);
     }catch(caught){if(version!==epoch.current||controller.signal.aborted)return;
@@ -259,11 +266,11 @@ export function TechnicianInbox({id}:{id?:string}){
       <section className="technician-panel"><p className="technician-eyebrow">{job.access==='invited'?'NEW REQUEST · NOT BOOKED YET':'YOUR SELECTED JOB'}</p><h2>{job.vehicle}</h2><h3>{states[job.state].title}</h3><p>{states[job.state].detail}</p><p className="technician-description">{job.description}</p><p>Service postcode {job.postcode}{typeof detail?.distance_km==='number'&&` · ${aboutKm(detail.distance_km)} from where you start`}</p>{job.appointment&&<p><strong>{dateRange(job.appointment.starts_at,job.appointment.ends_at)}</strong><br/>{['scheduled','in_progress','completed'].includes(job.state)?'Confirmed appointment':'Appointment requires confirmation'}</p>}</section>
       {job.access==='selected'&&<BookingWeather role="technician" forecast={readBookingForecast(detail?.weather)}/>}
       {!!detail?.own_quotes?.length&&<section className="technician-panel"><h2>Your quotes</h2><p>Only your own prices are shown.</p>{detail.own_quotes.map(quote=><article key={quote.id} className="technician-saved-quote"><strong>{quote.technician_price_cents?`Your price ${money(quote.technician_price_cents)} before GST`:money(quote.total_price_cents)} · {quote.status}</strong>{quote.technician_price_cents?<p>Customer total {money(quote.total_price_cents)}, including Skycar’s service fee and GST.</p>:null}<p>{quote.scope_summary}</p><p>{quote.starts_at&&quote.ends_at&&<>{dateRange(quote.starts_at,quote.ends_at)}<br/></>}Valid until {date(quote.expires_at)}</p></article>)}</section>}
-      {detail && <section className="technician-panel"><h2>Customer’s photos</h2><RepairGallery key={photoRevision} detail={detail} account={account} onLoaded={slot => setReadPhotos(previous => previous.has(slot) ? previous : new Set([...previous,slot]))}/></section>}
+      {detail && <section className="technician-panel"><h2>Customer’s photos</h2><RepairGallery key={photoRevision} detail={detail} account={account} onSettled={slot => setReadPhotos(previous => previous.has(slot) ? previous : new Set([...previous,slot]))}/></section>}
       {job.access==='invited'&&detail?.estimate&&<JobEstimatePanel estimate={detail.estimate}/>}
       {job.access==='invited'&&detail?.asked_first_until&&!detail.own_quotes?.some(quote=>quote.status==='issued')&&<section className="technician-panel"><h2>This customer asked for you</h2><p>You’ve worked for them before, so only you have this job until <strong>{date(detail.asked_first_until)}</strong>. After that, other technicians are asked too. If you can’t take it, please decline so they don’t have to wait.</p></section>}
       {job.access==='invited'&&!!detail?.own_quotes?.length&&<Messages key={`${account}:${id}:messages`} role="technician" id={job.id} account={account} name="the customer" revision={photoRevision} quoting/>}
-      {quick&&<section className="technician-panel"><h2>{quick.quote?'Your price is with the customer':'Send your price'}</h2>{!quick.quote&&<p>Approve the price, or change it and say why. Skycar adds its fee and GST. You agree on the day and time once they choose you.</p>}<QuickQuote key={`${account}:${id}:${current?.id??'new'}:quick`} request={quick} vehicle={job.vehicle} account={account} locked={busy||uncertain||loading||readPhotos.size < (job.photos?.length ?? 0)} onBusy={on=>setAnswering(on?job.id:'')} onDone={answered}/></section>}
+      {quick&&<section className="technician-panel"><h2>{quick.quote?'Your price is with the customer':'Send your price'}</h2>{!quick.quote&&<p>Approve the price, or change it and say why. Skycar adds its fee and GST. You agree on the day and time once they choose you.</p>}{readPhotos.size<(job.photos?.length??0)&&<p role="status">Loading the photos. Then you can answer.</p>}<QuickQuote key={`${account}:${id}:${current?.id??'new'}:quick`} request={quick} vehicle={job.vehicle} account={account} locked={busy||uncertain||loading||readPhotos.size < (job.photos?.length ?? 0)} onBusy={on=>setAnswering(on?job.id:'')} onDone={answered}/></section>}
       {job.access==='selected'&&job.state==='scheduled'&&job.appointment&&<TechnicianTripPanel key={`${account}:${id}:trip`} id={job.id} account={account} contact={job.contact} appointment={job.appointment} revision={photoRevision}/>}
       {agreeing&&<AgreeTime key={`${account}:${id}:time`} role="technician" id={job.id} account={account} name="the customer" revision={photoRevision} onAgreed={reload}><RainOutlookNote outlook={readRainOutlook(detail?.rain_outlook)} postcode={job.postcode}/></AgreeTime>}
       {job.access==='selected'&&<Messages key={`${account}:${id}:messages`} role="technician" id={job.id} account={account} name={job.contact?.name?.trim().split(/\s+/)[0]||'your customer'} revision={photoRevision} agreeing={agreeing}/>}

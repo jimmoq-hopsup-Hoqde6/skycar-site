@@ -25,7 +25,7 @@ try {
     [3, 'Hyundai i30 2019', 'Deep scratch over two doors', estimate(line('Left front door', 60000, 70000), line('Left rear door', 30000, 50000)), 18],
     [4, 'Ford Ranger 2022', 'Tailgate scraped on a post', null, 25],
   ];
-  let state = 'review', agreed = null, loseNext = false, listDown = false, listTries = 0; const quoted = {}, gone = new Set(), commands = [], times = [], stored = new Map();
+  let state = 'review', agreed = null, loseNext = false, listDown = false, listTries = 0, detailLost = true; const quoted = {}, gone = new Set(), commands = [], times = [], stored = new Map();
   const profile = { expert_id: expert, business_name: 'Coastline Paint Repair', description: 'Mobile paint repairs.', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' };
   const job = ([n, vehicle, description, , ago]) => { const chosen = n === 1 && !['review', 'quotes_ready'].includes(state);
     return { id: uuid(n), kind: 'guest', vehicle, service: 'repair', description, postcode: '5000', state: chosen ? state : quoted[n] ? 'quotes_ready' : 'review', access: chosen ? 'selected' : 'invited', created_at: iso(-60 + n), appointment: chosen ? agreed : null, contact: null, ago }; };
@@ -61,8 +61,10 @@ try {
       if (loseNext) { loseNext = false; return route.abort('failed'); }
       return route.fulfill({ headers, json: { data: { id: uuid(n), action: body.action, state: body.action === 'quote' ? 'quotes_ready' : 'review', quote_id: body.action === 'quote' ? uuid(9) : null, replayed: false } } });
     }
+    // The first card's details are lost once. The third customer has two photos, and neither can be shown.
+    if (found[0] === 1 && detailLost) { detailLost = false; return route.abort('failed'); }
     const { ago, ...rest } = job(found); void ago;
-    return route.fulfill({ headers, json: { data: { profile, job: { ...rest, photos: [] }, own_quotes: [], estimate: found[3] } } });
+    return route.fulfill({ headers, json: { data: { profile, job: { ...rest, photos: found[0] === 3 ? [1, 2] : [] }, own_quotes: [], estimate: found[3] } } });
   });
   await customer.route(/\/api\/v1\/care\/journey\//, route => {
     const path = new URL(route.request().url()).pathname, headers = theirs;
@@ -83,6 +85,8 @@ try {
   const card = n => tech.locator('.quick-card', { hasText: people[n - 1][1] });
   assert.deepEqual(await tech.locator('.quick-card h3').allInnerTexts(), people.map(person => person[1]));
   await fits(tech); await tech.screenshot({ path: '.garage-qa/quick-list.png' });
+  // Details that got lost are fetched again by themselves.
+  await card(1).getByText('We’ll keep trying.', { exact: false }).waitFor(); await card(1).getByText('The customer didn’t add any photos.').waitFor();
   // One tap approves. Nothing asks for a day or time.
   // The signal drops right after: the price shows as sent, isn't offered again, and the list catches up by itself.
   listDown = true;
@@ -105,6 +109,7 @@ try {
   await tech.getByRole('heading', { name: '2 customers are waiting for your price' }).waitFor();
   assert.deepEqual(commands[1].body.payload, { scope_summary: 'Repair: Left front guard.', total_price_cents: 75000, estimate_reason: 'Worse than selected', estimate_reason_code: 'more_damage' });
   // A lost answer: trying again never sends a second price.
+  await card(3).scrollIntoViewIfNeeded(); await card(3).getByText('Private photo unavailable.', { exact: false }).nth(1).waitFor(); // a photo that can't be shown never blocks the answer
   loseNext = true; await card(3).getByRole('button', { name: 'Approve $1,050' }).click();
   await card(3).getByRole('button', { name: 'Try now' }).click();
   await tech.getByRole('heading', { name: '1 customer is waiting for your price' }).waitFor();
