@@ -1,4 +1,5 @@
 import 'server-only';
+import { requireStaffStep } from '@/server/auth/staff-step';
 import { featureEnabled } from '@/server/env';
 import { createSupabaseServerClient, createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import { createDashboardHandler, dashboardFault } from './dashboard-http.mjs';
@@ -7,8 +8,10 @@ export const dashboard = createDashboardHandler({
   // The database checks the staff role on every read.
   read: async (period: string) => {
     if (!featureEnabled('CARE')) throw dashboardFault('UNAVAILABLE');
-    const auth = await (await createSupabaseServerClient()).auth.getUser();
+    const session = await createSupabaseServerClient();
+    const auth = await session.auth.getUser();
     if (auth.error || !auth.data.user) throw dashboardFault('UNAUTHENTICATED');
+    await requireStaffStep(session);
     const db = createSupabaseTrustedServerClient();
     const { data, error } = await db.rpc('care_owner_dashboard', { p_actor: auth.data.user.id, p_period: period });
     if (error) throw dashboardFault(error.code === 'P0001' ? error.message : 'UNAVAILABLE');

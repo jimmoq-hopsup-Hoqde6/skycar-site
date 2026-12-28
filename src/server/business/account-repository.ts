@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { featureEnabled } from '@/server/env';
 import { createSupabaseServerClient, createSupabaseTrustedServerClient } from '@/server/supabase/server';
+import { requireStaffStep } from '@/server/auth/staff-step';
 import { businessFault } from './account-http.mjs';
 
 const OWNER_FIELDS = 'status,kind,business_name,abn,contact_name,phone,revision,submitted_at,decision_note';
@@ -13,6 +14,7 @@ async function account(role: 'customer' | 'admin') {
   const roles = await session.from('user_roles').select('role').eq('user_id', data.user.id);
   if (roles.error) throw businessFault('UNAVAILABLE');
   if (!roles.data.some(row => row.role === role)) throw businessFault('FORBIDDEN');
+  if (role === 'admin') await requireStaffStep(session);
   return { actor: data.user.id, email: data.user.email ?? null, db: createSupabaseTrustedServerClient() };
 }
 function result<T>({ data, error }: { data: T; error: { code?: string; message: string } | null }): T {

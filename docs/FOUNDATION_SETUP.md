@@ -4,7 +4,7 @@ Tracks Issue #1.
 
 ## Runtime
 - Node.js 24.x
-- Next.js 16.3.5
+- Next.js 16.5.3
 - React 19.3.0
 - Supabase JS 2.116.0
 - @supabase/ssr 0.12.7

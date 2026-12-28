@@ -19,6 +19,7 @@ its own address, such as `app.skycar.au`.
 - [ ] **Email.** Sending domain verified in Resend, and `NOTIFICATIONS_*` set ([details](NOTIFICATIONS.md)).
 - [ ] **Accounts.** Resend key saved, then `FEATURE_ACCOUNTS=true` ([steps](ACCOUNTS.md)). Try one
       sign-up, one password reset and one technician application with real inboxes.
+- [ ] **Staff sign-in.** Every staff member has set up their phone, then `FEATURE_STAFF_TWO_STEP=true` ([steps](STAFF_SIGN_IN.md)).
 - [ ] **Technicians.** At least three with current insurance, postcodes, published hours and Stripe payouts ready. Each one has
       confirmed the jobs they can do in their job inbox: nothing is sent to them until then ([rules](JOB_DISPATCH.md)).
 - [ ] **Cleaning prices.** Cleaners have set theirs, then `FEATURE_CLEANING_PRICES=true` ([steps](CLEANING_PRICES.md)).

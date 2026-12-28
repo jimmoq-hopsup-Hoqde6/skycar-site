@@ -17,6 +17,7 @@ export function launchChecks(env) {
     check('FEATURE_CARE', env.FEATURE_CARE === 'true', 'Set to true.'),
     check('FEATURE_GARAGE', env.FEATURE_GARAGE === 'true', 'Set to true.'),
     check('FEATURE_ACCOUNTS', env.FEATURE_ACCOUNTS === 'true', 'Set to true, last of all, after the steps in docs/ACCOUNTS.md.'),
+    check('FEATURE_STAFF_TWO_STEP', env.FEATURE_STAFF_TWO_STEP === 'true', 'Set to true once every staff member has set up their phone (docs/STAFF_SIGN_IN.md).'),
     check('NEXT_PUBLIC_SUPABASE_URL', https(env.NEXT_PUBLIC_SUPABASE_URL) && !env.NEXT_PUBLIC_SUPABASE_URL.includes('oelorquxkddvilopmibh'), 'Use the live database, not the test one.'),
     check('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', has('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', /^\S{20,}$/), 'Copy from the live Supabase project.'),
     check('SUPABASE_SECRET_KEY', has('SUPABASE_SECRET_KEY', /^\S{20,}$/), 'Copy from the live Supabase project.'),

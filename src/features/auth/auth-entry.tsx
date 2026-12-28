@@ -6,38 +6,36 @@ import { openDoorThen } from "@/features/opening/door";
 import "./auth-entry.css";
 
 type AuthEnvelope = {
-  data?: { redirectTo?: unknown; emailSent?: unknown };
+  data?: Record<string, unknown>;
   error?: { message?: unknown };
 };
 
-async function postAuthData(path: string, body: object): Promise<NonNullable<AuthEnvelope["data"]>> {
+export async function authCall(path: string, method: "GET" | "POST" | "PUT", body?: object): Promise<Record<string, unknown>> {
   const response = await fetch(path, {
-    method: "POST",
+    method,
     cache: "no-store",
     credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(15000),
   });
   let envelope: AuthEnvelope;
   try { envelope = await response.json() as AuthEnvelope; }
   catch { throw new Error("Skycar returned an unreadable response. Please try again."); }
   if (!response.ok) {
-    throw new Error(typeof envelope.error?.message === "string"
-      ? envelope.error.message
-      : "Unable to complete this request. Please try again.");
+    const message = typeof envelope.error?.message === "string" ? envelope.error.message : "Unable to complete this request. Please try again.";
+    throw Object.assign(new Error(message), { status: response.status });
   }
   return envelope.data ?? {};
 }
 
 export async function postAuth(path: string, body: object): Promise<string> {
-  const { redirectTo } = await postAuthData(path, body);
+  const { redirectTo } = await authCall(path, "POST", body);
   if (typeof redirectTo !== "string") throw new Error("Skycar returned an unreadable response. Please try again.");
   return redirectTo;
 }
 
 export async function requestAuthEmail(path: string, body: object): Promise<void> {
-  if ((await postAuthData(path, body)).emailSent !== true) throw new Error("Skycar returned an unreadable response. Please try again.");
+  if ((await authCall(path, "POST", body)).emailSent !== true) throw new Error("Skycar returned an unreadable response. Please try again.");
 }
 
 // Keeps the page the person was heading for while they move between account screens.
