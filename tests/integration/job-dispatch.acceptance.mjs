@@ -115,6 +115,19 @@ export async function verifyJobDispatch({ sql, quote, result }) {
   reject(service(`select public.care_technician_job_types(${q(rims.user)},'{}'::text[])`), 'VALIDATION_FAILED');
   reject(service(`select public.care_technician_job_types(gen_random_uuid())`), 'FORBIDDEN');
 
+  // ---- Anything that isn't a car (20270202090000): only technicians who ticked it, however the job is run. ----
+  const signs = technician('dispatch-signs', { postcodes: [SKILL], types: ['other'] });
+  const allRound = technician('dispatch-all-round', { postcodes: [SKILL], types: ['paint', 'other'] });
+  const caravan = guest({ postcode: SKILL });
+  // Marked by the app before anything is sent out, so a later run without needs still knows.
+  assert.equal(last(`update public.care_job_dispatches set needs=array['other'] where request_id=${q(caravan)} returning 'marked'`).split('\n')[0], 'marked');
+  assert.equal(dispatch(caravan).asked, 2);
+  assert.deepEqual(invited(caravan), ids(signs, allRound));
+  assert.ok(!askedFor().includes(signs.expert), 'car repairs never go to someone who only does other things');
+  assert.ok(!askedFor(['paint']).includes(signs.expert));
+  assert.deepEqual(jobTypes(signs, ['pdr', 'other']).job_types, ['other', 'pdr']);
+  sql(`update public.care_experts set active=false where id in (${q(signs.expert)},${q(allRound.expert)})`);
+
   // ---- Too few: kept waiting, retried by the sweep, filled when someone becomes available. ----
   const thin = guest({ postcode: THIN });
   assert.deepEqual(dispatch(thin), { status: 'short', asked: 0, added: 0 });

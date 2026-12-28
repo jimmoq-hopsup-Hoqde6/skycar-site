@@ -8,3 +8,4 @@
 .start-tile strong{font-size:18px;font-weight:600;margin-top:26px}
 .start-tile span{font-size:13px;min-height:2.9em;color:var(--muted);line-height:1.45;margin-top:4px}
 @media(prefers-reduced-motion:reduce){.start-tile{transition:none}.start-tile:hover,.start-tile:focus-visible{transform:none}}
+.start-tile:last-child:nth-child(odd){grid-column:1/-1;min-height:140px}

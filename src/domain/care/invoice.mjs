@@ -30,7 +30,7 @@ export function invoiceView({ number, kind, issued_at, journey_id, document: d }
     || lines.reduce((sum, line) => sum + line.amount_cents, 0) - d.discount_cents !== d.total_cents
     || (adjustment ? !Number.isSafeInteger(d.invoice_number) || !validDate(d.invoice_issued_at) : d.voucher_cents + d.card_cents !== d.total_cents)) throw new Error('INVALID_INVOICE');
   const title = invoiceTitle(kind, d.gst);
-  const work = d.service === 'cleaning' ? 'Car care' : 'Car repair';
+  const work = d.service === 'cleaning' ? 'Car care' : 'Repair';
   return {
     title,
     seller: { name: d.seller, abn: d.abn },
@@ -39,7 +39,7 @@ export function invoiceView({ number, kind, issued_at, journey_id, document: d }
       ['Date issued', invoiceDate(issued_at)],
       ...(adjustment ? [[`For ${invoiceTitle('invoice', d.gst).toLowerCase()}`, `${d.invoice_number}, issued ${invoiceDate(d.invoice_issued_at)}`]] : []),
       ...(d.buyer ? [['Customer', d.buyer]] : []),
-      ...(d.vehicle ? [['Car', d.vehicle]] : []),
+      ...(d.vehicle ? [[d.service === 'cleaning' ? 'Car' : 'Car or item', d.vehicle]] : []),
       ...(validDate(d.completed_at) ? [['Work completed', invoiceDate(d.completed_at)]] : []),
       ['Booking reference', journey_id],
     ],

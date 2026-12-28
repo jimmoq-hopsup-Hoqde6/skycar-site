@@ -23,7 +23,7 @@ export const runtime = 'nodejs';
 export const POST = guestHandler({
   enabled: () => featureEnabled('CARE'),
   receiptHeaders: (key: string, receipt: {id:string}) => ({'Set-Cookie':guestCookie(requireSupabaseSecretConfig().secretKey,receipt.id,key,getPublicEnvironment()!=='demo')}),
-  save: async (key: string, payload: Record<string,unknown>, request: Request, photos: {bytes: Buffer; mimeType: string; hash: string}[], estimateAreas?: unknown, photoChecks?: unknown, savedTechnician?: unknown, cleaning?: unknown) => {
+  save: async (key: string, payload: Record<string,unknown>, request: Request, photos: {bytes: Buffer; mimeType: string; hash: string}[], estimateAreas?: unknown, photoChecks?: unknown, savedTechnician?: unknown, cleaning?: unknown, other = false) => {
     let secretKey:string;
     try { ({secretKey}=requireSupabaseSecretConfig()); }
     catch(error) {
@@ -35,7 +35,7 @@ export const POST = guestHandler({
     if (!address) throw new GuestError('UNAVAILABLE');
     const fingerprint = createHmac('sha256',secretKey).update(address).digest('hex');
     const client = createSupabaseTrustedServerClient();
-    const receipt = await saveGuestIntake({client,key,payload,fingerprint,photos});
+    const receipt = await saveGuestIntake({client,key,payload,fingerprint,photos,other});
     await askSavedTechnicianFirst(request, receipt.id, savedTechnician, client);
     // Listed prices should be there when the customer opens their booking, so they don't wait for the work below.
     if (cleaning !== undefined && payload.service === 'cleaning' && cleaningPricesOn()) {

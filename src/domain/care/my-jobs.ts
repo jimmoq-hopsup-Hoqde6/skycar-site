@@ -84,7 +84,7 @@ export function careJobSummary(item: CareRequestSummary) {
   if (journey === "cancelled") return { status: "Request cancelled", detail: "This job won’t go ahead.", tone: "delayed" as const };
   if (journey === "completed" && review === "issue_reported") return { status: "Problem reported", detail: "Your report is saved. Only you, your technician and Skycar can see it.", tone: "action" as const };
   if (journey === "completed" && review === "confirmed") return { status: "Service complete", detail: "You’ve signed off the work. The photos and details stay with the job.", tone: "received" as const };
-  if (journey === "completed") return { status: "Sign off needed", detail: "Your technician is done. Check your car, then sign off the work or tell us what isn’t right.", tone: "action" as const };
+  if (journey === "completed") return { status: "Sign off needed", detail: "Your technician is done. Check the work, then sign off the work or tell us what isn’t right.", tone: "action" as const };
   if (item.fulfilment_state === "paused") return { status: "Service paused", detail: "The work is paused. Skycar will update you here.", tone: "delayed" as const };
   if (journey === "in_progress") return { status: "Service in progress", detail: "Your technician has started.", tone: "received" as const };
   if (journey === "scheduled" && item.payment_due) return { status: "Payment needed", detail: "Your booking is confirmed. Pay before the work starts to secure it.", tone: "action" as const };

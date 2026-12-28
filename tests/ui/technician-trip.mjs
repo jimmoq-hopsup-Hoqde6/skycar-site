@@ -115,7 +115,7 @@ try {
   // Once work starts the trip is over and the page moves on.
   state = 'in_progress'; trip = null;
   await customer.clock.runFor(31000);
-  await customer.getByRole('heading', { name: 'Your car is being cared for' }).waitFor();
+  await customer.getByRole('heading', { name: 'Your technician is at work' }).waitFor();
   assert.equal(await seen.count(), 0);
 
   for (const page of [tech, customer]) for (const width of [320, 390, 1440]) {

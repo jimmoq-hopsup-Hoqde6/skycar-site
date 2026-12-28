@@ -24,7 +24,7 @@ export const states:Record<string,{title:string;detail:string;step:number}>={
  quotes_ready:{title:'Review your quotes',detail:'Compare the technicians and their prices, then choose who does it.',step:1},
  booking_requested:{title:'Your appointment is requested',detail:'Skycar checks your technician is free, then confirms the appointment here.',step:2},
  scheduled:{title:'Your appointment is confirmed',detail:'Your technician and time are below.',step:2},
- in_progress:{title:'Your car is being cared for',detail:'Work has started. After photos will be added when the job is finished.',step:3},
+ in_progress:{title:'Your technician is at work',detail:'Work has started. After photos will be added when the job is finished.',step:3},
  completed:{title:'Your service is complete',detail:'The photos and the record of the work are below.',step:4},
  cancellation_requested:{title:'Cancellation requested',detail:'Skycar will confirm your cancellation. Any appointment stays in place until then.',step:2},
  cancelled:{title:'Your request is cancelled',detail:'This service will not go ahead.',step:0},

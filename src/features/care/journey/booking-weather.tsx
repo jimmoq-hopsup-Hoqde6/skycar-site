@@ -32,9 +32,9 @@ export function BookingWeather({ role, forecast, supportEmail = null }: { role: 
   if (forecast.status === 'unavailable') return <section className="booking-weather" aria-label="Weather"><h2>Weather</h2><p>We can’t check the forecast right now. Please look again later.</p></section>;
   return <section className="booking-weather" data-rain={forecast.rain} aria-label="Weather">
     <h2>{headline(forecast)}</h2>
-    {forecast.rain === 'likely' && role === 'customer' && <p>If your car can be under cover, such as in a garage or carport, there may be nothing to change. If not, {supportEmail ? <a href={`mailto:${supportEmail}`}>email Skycar</a> : 'contact Skycar'} and we’ll help you find another day.</p>}
-    {forecast.rain === 'likely' && role === 'technician' && <p>Check with the customer that the car can be under cover. If it can’t, contact Skycar to arrange another day.</p>}
-    {forecast.rain === 'likely' && role === 'staff' && <p>Check that the car can be under cover, or agree on another day with the customer and technician.</p>}
+    {forecast.rain === 'likely' && role === 'customer' && <p>If the work can be done under cover, such as in a garage or carport, there may be nothing to change. If not, {supportEmail ? <a href={`mailto:${supportEmail}`}>email Skycar</a> : 'contact Skycar'} and we’ll help you find another day.</p>}
+    {forecast.rain === 'likely' && role === 'technician' && <p>Check with the customer that the work can be done under cover. If it can’t, contact Skycar to arrange another day.</p>}
+    {forecast.rain === 'likely' && role === 'staff' && <p>Check that the work can be done under cover, or agree on another day with the customer and technician.</p>}
     <p className="booking-weather-source">Around the appointment time. Checked {date(forecast.checked_at)}. <Credit source={forecast.source} /></p>
   </section>;
 }

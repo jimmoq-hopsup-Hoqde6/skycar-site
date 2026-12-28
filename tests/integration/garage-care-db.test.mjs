@@ -235,6 +235,7 @@ before(() => {
     '20270130090000_account_email_limits.sql',
     '20270131090000_care_price_first.sql',
     '20270201090000_paired_repair_photos.sql',
+    '20270202090000_care_other_jobs.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.

@@ -67,11 +67,12 @@ try {
   assert.ok(!await pdr.isChecked(), 'the choice is kept after a failed save');
   await tech.getByRole('button', { name: 'Confirm my jobs' }).click();
   await tech.getByRole('heading', { name: 'Jobs you can do' }).waitFor();
-  assert.deepEqual(saves, [['paint', 'wheels']]);
-  await tech.getByText('Scratch and paint repair · Wheel rim repair').waitFor();
+  assert.deepEqual(saves, [['paint', 'wheels', 'other']]);
+  await tech.getByText('Scratch and paint repair · Wheel rim repair · Anything that isn’t a car').waitFor();
   await tech.getByText('Change', { exact: true }).click();
   await tech.getByRole('checkbox', { name: /Scratch and paint/ }).uncheck();
   await tech.getByRole('checkbox', { name: /Wheel rim/ }).uncheck();
+  await tech.getByRole('checkbox', { name: /isn’t a car/ }).uncheck();
   await tech.getByRole('button', { name: 'Save changes' }).click();
   await tech.getByText('Choose at least one kind of job you can do.').waitFor();
   assert.equal(saves.length, 1);

@@ -5,6 +5,7 @@ export const JOB_TYPES = Object.freeze([
   { id: 'paint', service: 'repair', name: 'Scratch and paint repair', description: 'Scratches, scuffs, bumpers, and dents that need repainting.' },
   { id: 'pdr', service: 'repair', name: 'Paintless dent repair (PDR)', description: 'Dents pushed out without repainting, including bonnets and roofs.' },
   { id: 'wheels', service: 'repair', name: 'Wheel rim repair', description: 'Scraped or scuffed wheel rims.' },
+  { id: 'other', service: 'repair', name: 'Anything that isn’t a car', description: 'Caravans, boats, jet skis, signs, shelves and other things to repair or paint.' },
   { id: 'cleaning', service: 'cleaning', name: 'Car cleaning', description: 'Cleaning the inside and outside of the car.' },
 ]);
 
