@@ -234,7 +234,9 @@ try {
   await tap(mixed, 'right-front-door'); await mixed.getByLabel('Or use the list').selectOption('right-guard'); await toPhotos(mixed);
   await mixed.locator('.damage-row button', { hasText: 'Right front door' }).click(); await add(mixed, wide);
   await mixed.getByRole('button', { name: 'No, it’s the right front guard' }).click(); await mixed.getByText('Moved to your right front guard photos.').waitFor();
-  seenPanel = 'right-front-door'; await add(mixed, wide); await mixed.getByRole('button', { name: 'Yes, both are damaged' }).click(); await mixed.getByText('We ringed a scratch.').waitFor(); await shot(mixed, '12-mixed');
+  // The customer answers before the check does. Its answer still counts when it agrees on the panel.
+  slow = new Promise(resolve => { release = resolve; });
+  seenPanel = 'right-front-door'; await add(mixed, wide); await mixed.getByRole('button', { name: 'Yes, both are damaged' }).click(); release(); slow = undefined; await mixed.getByText('We ringed a scratch.').waitFor(); await shot(mixed, '12-mixed');
   await estimate(mixed); await mixed.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
   assert.deepEqual(prices.at(-1).map(area => [area.panel, area.photos]).sort(), [['right-front-door', 1], ['right-guard', 1]]);
   // Saying on the car that one repair is really the other joins them: one line, both photos.

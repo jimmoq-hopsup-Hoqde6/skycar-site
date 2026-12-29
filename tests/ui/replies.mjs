@@ -143,7 +143,10 @@ try {
     const { context, page, state, heard, pass, note } = await open([quoteReply(1, 'Paint Studio', 1)], { job: true, opening: '' });
     await page.goto(origin); await pass(3);
     assert.equal(await note.count(), 0); assert.deepEqual(await heard(), ['running:signature']);
-    await pass(6); await page.getByRole('button', { name: 'Get started' }).click(); await pass(3); await pass(3);
+    await pass(6); await page.getByRole('button', { name: 'Get started' }).click();
+    // A sound that loads for over a second is left out, so the clock takes small steps and then lets the file load.
+    for (let i = 0; i < 20 && !await note.count(); i++) await pass(.4);
+    await page.waitForTimeout(1000); await pass(.1);
     await note.waitFor(); assert.deepEqual(await heard(), ['running:signature', 'running:reply']); assert.ok(state.asked >= 1);
     await context.close();
   }
