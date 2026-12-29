@@ -13,7 +13,7 @@ import "./opening.css";
 // waiting: dark door, "Touch to start". playing: the light runs. ready: buttons. lifting: the door goes up.
 type Stage = "waiting" | "playing" | "ready" | "lifting" | "gone";
 const SIGN_IN = "/auth/sign-in", AUTO_START_MS = 4500, LIFT_MS = 2100;
-const settled = 5;
+const settled = BEATS.end;
 
 function markSeen() { try { sessionStorage.setItem(OPENING_SEEN, "1"); } catch { /* It may show again. */ } }
 
