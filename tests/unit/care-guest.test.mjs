@@ -69,3 +69,23 @@ test('photo slots reconcile exact retries without overwriting stored damage',asy
   await assert.rejects(readGuestPhotos(Array(4).fill(new File([bytes],'x.jpg',{type:'image/jpeg'}))));
   await assert.rejects(storeGuestPhotos({upload:async()=>({error:{}}),download:async()=>({error:{}})},key,photos),error=>error.code==='UNAVAILABLE');
 });
+
+test('unclear bonnet or bumper goes to technician intake with both views and no estimate', async () => {
+  const bytes = new Uint8Array(200);
+  bytes.set([255, 216, 255]);
+  const form = new FormData();
+  form.set('details', JSON.stringify({ ...input, review_only: true, photo_groups: [{ panel: 'unconfirmed', views: ['wide', 'close'] }] }));
+  for (const view of ['wide', 'close']) form.append('photos', new File([bytes], view+'.jpg', { type: 'image/jpeg' }));
+  let saved = false;
+  const handler = guestHandler({enabled: () => true, save: async (_key, _body, _request, photos, areas) => {
+    assert.deepEqual(photos.map(p => p.repair.view), ['wide', 'close']);
+    assert.equal(areas, undefined);
+    saved = true;
+    return {id:key,stage:'request_received',created_at:'2026-12-29T00:00:00Z'};
+  }});
+  const response = await handler(new Request('http://localhost:3000/api/v1/care/guest-requests', {
+    method:'POST', headers:{origin:'http://localhost:3000','idempotency-key':key}, body:form
+  }));
+  assert.equal(response.status,201);
+  assert.equal(saved,true);
+});

@@ -34,7 +34,7 @@ import "./demo-journey.css";
 import { SkycarLogo } from "@/components/skycar-logo";
 
 type Photo = { name: string; url: string; file?: File; check?: PhotoCheckState; spot?: Spot; /** The same picture, already used for another panel. */ twin?: string };
-type Area = { id: string; panel: string; parts: string[]; number: number; damage: Damage; photos: Record<string, Photo>; /** The customer said the panel is right although the photo looked like another. */ sure?: boolean; /** The customer carried on with the photo they had. */ enough?: boolean; /** The customer said a picture used for two panels shows damage on both. */ both?: boolean };
+type Area = { review?: boolean; id: string; panel: string; parts: string[]; number: number; damage: Damage; photos: Record<string, Photo>; /** The customer said the panel is right although the photo looked like another. */ sure?: boolean; /** The customer carried on with the photo they had. */ enough?: boolean; /** The customer said a picture used for two panels shows damage on both. */ both?: boolean };
 type Outcome = { kind: "estimate"; estimate: Estimate } | { kind: "unavailable"; message: string };
 
 const SAMPLE_PHOTO = "/images/quote-sample-scratch.webp";
@@ -45,7 +45,7 @@ const MAX_CHECK_WAIT_MS = 20_000;
 
 /** The panel the whole-panel photo seems to show, when that isn't the one the customer chose and they haven't answered yet. */
 const otherPanel = (area: Area, check = area.photos.wide?.check) =>
-  !area.sure && typeof check === "object" && check.detected_panel && photoDisagrees(area.panel, check.detected_panel) ? check.detected_panel : null;
+  !area.review && !area.sure && typeof check === "object" && check.detected_panel && photoDisagrees(area.panel, check.detected_panel) ? check.detected_panel : null;
 
 async function sameFile(a: File, b: File) {
   if (a.size !== b.size) return false;
@@ -119,7 +119,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
   const missing = selected.filter(area => !photoCount(area));
   const wideTip = (area: Area) => photoSteps(area.panel, "scratch")[0].tip;
   /** Which other photo would help, when the one there is isn't enough. */
-  const wantedPhoto = (area: Area) => !photoScan || area.enough ? null : photoRequest(area.photos, vehicleWording(vehicle, partLabel(area.panel)).toLowerCase(), wideTip(area));
+  const wantedPhoto = (area: Area) => !photoScan || area.panel === "unconfirmed" || area.review || area.enough ? null : photoRequest(area.photos, vehicleWording(vehicle, partLabel(area.panel)).toLowerCase(), wideTip(area));
   /** The other repair that already uses this picture. The same scratch would be charged on both, so the customer is asked. */
   const sharedWith = (area: Area) => area.both ? undefined : selected.find(other => other.id !== area.id && Object.values(area.photos).some(photo => photo.twin && Object.values(other.photos).some(item => item.url === photo.twin)));
   const open = (area: Area) => !photoCount(area) || Boolean(sharedWith(area) || otherPanel(area) || wantedPhoto(area));
@@ -149,8 +149,43 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     setZoom(1); setFocus([SCENE_W / 2, SCENE_H / 2]); setView(next);
   }
 
+  const [draftPhotos, setDraftPhotos] = useState<Record<string, Photo>>({});
+  const [choosingPanel, setChoosingPanel] = useState(false);
+  const captureFirst = photoScan && !moving && !takingPhotos && !choosingPanel;
+
+  async function addEvidence(input: HTMLInputElement, view: "close" | "wide") {
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    if (!await isPhoto(file).catch(() => false)) { setHelp("Choose a readable damage photo."); return; }
+    if (view === "wide" && draftPhotos.close?.file && await sameFile(file, draftPhotos.close.file)) {
+      setHelp("Choose a different angle, or continue with the photo you have."); return;
+    }
+    const url = URL.createObjectURL(file);
+    urls.current.add(url);
+    setDraftPhotos(current => ({ ...current, [view]: { file, url, name: file.name } }));
+    setHelp("");
+  }
+
+  function attachEvidence(panel: string) {
+    const existing = panel === "unconfirmed" ? undefined : selected.find(item => item.panel === panel);
+    if (!existing && selected.length >= MAX_AREAS) { setHelp("You can include up to 12 repairs."); return; }
+    if (existing && photoCount(existing) + Object.keys(draftPhotos).length > 3) {
+      setHelp("This panel already has photos. Return to its photos to replace a view."); return;
+    }
+    const id = existing?.id ?? String(++serial.current);
+    const photos = addPhotos(existing?.photos ?? {}, Object.entries(draftPhotos)).photos;
+    const entry: Area = existing ? { ...existing, photos, enough: false } :
+      { id, panel, parts: [panel], number: 1, damage: PDR_ONLY.has(panel) ? "dent" : wanted, photos };
+    setAreas(current => existing ? current.map(item => item.id === id ? entry : item) : [...current, entry]);
+    setActiveId(id);
+    if (panel !== "unconfirmed") for (const [view, photo] of Object.entries(draftPhotos)) startCheck(photo, panel, view === "wide" || !draftPhotos.wide);
+    setDraftPhotos({}); setChoosingPanel(false); setHelp(""); go("photos");
+  }
+
   function choose(key: string, { toggle = false, newMark = false, move = false } = {}) {
     if (!isPart(key)) return;
+    if (photoScan && choosingPanel && Object.keys(draftPhotos).length) { attachEvidence(parentPart(key)); return; }
     if (moving && active) { if (parentPart(key) !== active.panel) movePanel(active.id, key); go("photos"); return; }
     const panel = parentPart(key);
     let record = newMark ? undefined : (active?.panel === panel ? active : areas.find(area => area.panel === panel && area.parts.length) ?? areas.find(area => area.panel === panel));
@@ -308,7 +343,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
   }
 
   function skipPhoto(area: Area) {
-    const closeUp = wantedPhoto(area)?.view === "wide" && !wantedPhoto(area)?.replaces;
+    const closeUp = !area.photos.close && wantedPhoto(area)?.view === "wide" && !wantedPhoto(area)?.replaces;
     setAreas(current => current.map(item => item.id !== area.id ? item : { ...item, enough: true, photos: closeUp && item.photos.wide ? { close: item.photos.wide } : item.photos }));
   }
 
@@ -344,6 +379,15 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     const unsure = settled.find(open);
     if (unsure) { resume.current = true; setScanning(false); go("photos"); askAbout(unsure); return; }
     resume.current = false;
+    if (photoScan && settled.some(item => {
+      const check = (item.photos.wide ?? item.photos.close)?.check;
+      return item.review || item.panel === "unconfirmed" || typeof check !== "object" || !check.detected_panel ||
+        photoDisagrees(item.panel, check.detected_panel) ||
+        !Object.values(item.photos).some(photo => typeof photo.check === "object" && photo.check.status === "found" && photo.check.marks.some(mark => mark.sure));
+    })) {
+      setOutcome({ kind: "unavailable", message: "A technician needs to confirm the panel and damage. Send your photos for an itemised quote." });
+      setScanning(false); go("estimate"); return;
+    }
     let result: Outcome;
     try {
       const areas = await estimateAreas(wait);
@@ -369,7 +413,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
   function startAgain() {
     for (const url of urls.current) URL.revokeObjectURL(url);
     urls.current.clear();
-    setAreas([]); setActiveId(""); setOutcome(null); setHelp(""); setCar(null); setArea(null); setFindingCar(carScan !== "off");
+    setDraftPhotos({}); setChoosingPanel(false); setAreas([]); setActiveId(""); setOutcome(null); setHelp(""); setCar(null); setArea(null); setFindingCar(carScan !== "off");
     go("");
   }
 
@@ -411,8 +455,8 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     const lines = selected.map(area => `${displayName(area, selected)} (${area.damage === "unsure" ? "damage type not sure" : area.damage})`);
     const estimate = outcome?.kind === "estimate" ? outcome.estimate : null;
     const range = estimate && estimate.low_cents !== null && estimate.high_cents !== null ? formatRange(estimate.low_cents, estimate.high_cents) : null;
-    const description = `Damage selected on the quote screen: ${lines.join("; ")}.${range ? ` Preliminary estimate ${range}, all fees and GST included.` : ""}`;
-    try { sessionStorage.setItem(QUOTE_HANDOFF_KEY, JSON.stringify({ description: description.slice(0, 2000), areas: await estimateAreas(Promise.resolve(null)), photos: chosen.length, photo_groups: groups, checks: seals, ...(car?.label ? { vehicle: carText(car) } : {}), ...(area ?? {}) })); } catch { sending.current = false; setHelp("Your browser could not carry the repair details. Try again."); go(""); return; }
+    const description = `${outcome?.kind === "unavailable" ? "Technician quote required. Confirm panel and scope from photos. Customer selections" : "Damage selected on the quote screen"}: ${lines.join("; ")}.${range ? ` Preliminary estimate ${range}, all fees and GST included.` : ""}`;
+    try { sessionStorage.setItem(QUOTE_HANDOFF_KEY, JSON.stringify({ description: description.slice(0, 2000), ...(outcome?.kind === "estimate" ? { areas: await estimateAreas(Promise.resolve(null)) } : {}), photos: chosen.length, photo_groups: groups, checks: seals, ...(car?.label ? { vehicle: carText(car) } : {}), ...(area ?? {}) })); } catch { sending.current = false; setHelp("Your browser could not carry the repair details. Try again."); go(""); return; }
     holdPhotos(await Promise.all(chosen.flatMap(photo => photo.file ? withRing(photo.file, photo.spot) : [])), groups);
     router.push("/care/request?service=repair&from=quote");
   }
@@ -482,16 +526,24 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
       {stage === "place" && <QuoteArea place={area} contact={supportContact} onBack={() => { if (photoScan) go("photos"); else setAskingPlace(false); }} onDone={found => { setArea(found); setAskingPlace(false); void analyse(); }}/>}
 
       {stage === "capture" && <section aria-labelledby="quote-title">
-        <div className="cam-title">{photoScan && <ol className="quote-steps" aria-label="Steps">{["Panel", "Photos", "Estimate"].map((name, index) => {
-          const at = takingPhotos ? 1 : 0;
+        <div className="cam-title">{photoScan && <ol className="quote-steps" aria-label="Steps">{["Photos", "Panel", "Estimate"].map((name, index) => {
+          const at = captureFirst ? 0 : 1;
           return <li key={name} aria-current={index === at ? "step" : undefined} data-done={index < at ? "yes" : undefined}><span aria-hidden="true">{index < at ? "✓" : index + 1}</span>{name}</li>;
         })}</ol>}
-        <h1 id="quote-title">{takingPhotos ? "Your damage photos" : "Where’s the damage?"}</h1>{takingPhotos ? <p>One clear photo of each panel is enough.</p> : <p>{photoScan ? "Choose the panel first, then photograph it." : "Add one clear photo of each repair."}</p>}</div>
+        <h1 id="quote-title">{captureFirst ? "Photograph one damaged area" : takingPhotos ? "Your damage photos" : "Where’s the damage?"}</h1>{takingPhotos ? <p>Keep the views of this repair together.</p> : <p>{photoScan ? "Tap the panel shown in your photos, or ask a technician to identify it." : "Add one clear photo of each repair."}</p>}</div>
         {carScan !== "off" && <div className="car-known"><span>{car?.label ?? carText(car) ?? "Choose your style of car"}</span><button type="button" className="car-link" onClick={() => setFindingCar(true)}>{car ? "Change car" : "Scan my car"}</button></div>}
-        {takingPhotos ? <main className="panel-photos">
+        {captureFirst ? <main className="panel-photos">
+          <h2>{draftPhotos.close ? "Step back for the wider photo" : "Take a close-up of the damage"}</h2>
+          <p>Include the whole damaged panel in the wider view. Both photos belong to one repair.</p>
+          <p>Your photos go to the AI for assessment after you select the panel. <Link href="/privacy">Privacy</Link></p>
+          {Object.entries(draftPhotos).map(([view, photo]) => <p key={view}>{view === "close" ? "Close-up" : "Whole panel"} · {photo.name}</p>)}
+          {!draftPhotos.wide && <label className="cam-file">Take or upload photo<input type="file" accept="image/*" onChange={event => void addEvidence(event.currentTarget, draftPhotos.close ? "wide" : "close")}/></label>}
+          {draftPhotos.close && <button type="button" className="primary" onClick={() => setChoosingPanel(true)}>{draftPhotos.wide ? "Select the panel" : "Select panel with the photo I have"}</button>}
+          <p role="status">{help}</p>
+        </main> : takingPhotos ? <main className="panel-photos">
           {active && active.parts.length > 0 && <PanelPhotos key={active.id} vehicle={vehicle} colour={car?.colour ?? null} panel={active.panel} title={displayName(active, selected)} photos={active.photos}
             shared={activeTwin && displayName(activeTwin, selected).toLowerCase()} onBoth={() => keepBoth(active)} onOnlyOther={() => { removeArea(active.id); if (activeTwin) setActiveId(activeTwin.id); }}
-            seenPanel={otherPanel(active)} request={wantedPhoto(active)} tip={wideTip(active)} questionRef={question} help={help} onPhoto={(input, view) => void addPanelPhoto(input, view)} onRetake={removePhoto}
+            onReview={() => updateActive(item => ({ ...item, review: true }))} seenPanel={otherPanel(active)} request={wantedPhoto(active)} tip={wideTip(active)} questionRef={question} help={help} onPhoto={(input, view) => void addPanelPhoto(input, view)} onRetake={removePhoto}
             onChangePanel={() => { turn(homeView(active.panel)); go("change"); }} onSkip={() => skipPhoto(active)} onKeep={() => keepPanel(active)} onUseSeen={panel => acceptSeenPanel(active, panel)}/>}
           {selected.length > 1 && <section className="damage-list" aria-labelledby="quote-selected"><h2 id="quote-selected">Your panels</h2>
             {selected.map(area => {
@@ -538,8 +590,9 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
         <div className="ev-rotate-cue"><button type="button" onClick={() => turn(VIEWS[(VIEWS.indexOf(view) + 1) % 4])} aria-label="Rotate to the next vehicle view"><span aria-hidden="true">⟳</span><b>360°</b>{!swiped && <span>Swipe to rotate</span>}</button></div>
         <nav aria-label="Vehicle view">{VIEWS.map(v => <button key={v} type="button" aria-pressed={v === view} onClick={() => turn(v)}>{VIEW_NAMES[v]}</button>)}</nav>
         {photoScan ? <main className="panel-choice">
+          {choosingPanel && <button type="button" className="secondary" onClick={() => attachEvidence("unconfirmed")}>I’m not sure which panel</button>}
           <div className="panel-buttons">{moving ? <button type="button" className="secondary" onClick={() => go("photos")}>Keep {active ? displayName(active, selected).toLowerCase() : "this panel"}</button>
-            : <button type="button" className="primary" disabled={!selected.length} onClick={takePhotos}>{!selected.length || nextOpen ? "Continue to photos" : "Back to my photos"}</button>}</div>
+            : <button type="button" className="primary" disabled={!selected.length || choosingPanel} onClick={takePhotos}>{!selected.length || nextOpen ? "Continue to photos" : "Back to my photos"}</button>}</div>
           <p className="ev-sidehelp">Turn the car to see its other sides. Tap a panel again to deselect it. Left and right are from the driver’s seat.</p>
           {!moving && active && related && <div className="related" role="group" aria-label="Parts of this panel">{related.map(key => <button key={key} type="button" aria-pressed={active.parts.includes(key)} onClick={() => choose(key, { toggle: true })}>{vehicleWording(vehicle, shortName(key))}</button>)}</div>}
           <label className="cam-select">Or use the list{panelList}</label>
@@ -608,11 +661,11 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
           <div className="scan-view">{featured && <img src={featured.url} alt={`Repair photo for ${displayName(selected[0], selected)}`}/>}<span className="scan-corners" aria-hidden="true"/><span className="scan-light" aria-hidden="true"/></div>
           <figcaption><span>{selected[0] ? vehicleWording(vehicle, partLabel(selected[0].panel)) : ""}</span><span>{totalPhotos === 1 ? "1 photo" : `${totalPhotos} photos`}</span></figcaption>
         </figure>
-        <div className="scan-footer"><span className="scan-mark" aria-hidden="true"/><span>{photoScan ? "If the AI can’t see the damage clearly, the price comes from the parts you selected." : "Example of the AI photo scan. The price doesn’t use your photos yet."}</span></div>
+        <div className="scan-footer"><span className="scan-mark" aria-hidden="true"/><span>{photoScan ? "If the panel or damage is unclear, a technician will quote from your photos." : "Example of the AI photo scan. The price doesn’t use your photos yet."}</span></div>
       </section>}
 
       {stage === "estimate" && <section className="assessment" aria-labelledby="estimate-title">
-        <div className="cam-title"><p className="preliminary-badge">Preliminary estimate</p><h1 id="estimate-title" tabIndex={-1}>Your repair estimate</h1><p>For the damage you selected.</p></div>
+        <div className="cam-title"><p className="preliminary-badge">Preliminary estimate</p><h1 id="estimate-title" tabIndex={-1}>{outcome?.kind === "unavailable" ? "Request a technician’s quote" : "Your repair estimate"}</h1><p>For the damage you selected.</p></div>
         <div className="estimate-content">
           {outcome?.kind === "estimate" ? <EstimateLines estimate={outcome.estimate} vehicle={vehicle} areas={selected}/> : <p className="estimate-unavailable" role="status">{outcome?.message}</p>}
           {ringed.length > 0 && <section className="ringed-photos" aria-labelledby="ringed-title"><h2 id="ringed-title">Damage we found in your photos</h2>

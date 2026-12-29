@@ -201,7 +201,7 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
       if (!decided.current.has(areaKey())) { moveTo(1); return; }
       const fields = Object.fromEntries(new FormData(event.currentTarget));
       delete fields.saved_choice; // sent as saved_technician below
-      attempt.current = { key: crypto.randomUUID(), body: JSON.stringify({ ...fields, ...(paired.length ? { photo_groups: paired } : {}), consent: fields.consent === 'on', ...(estimateAreas.current && fields.service === 'repair' ? { estimate_areas: estimateAreas.current } : {}), ...(photoChecks.current.length && photos.length && fields.service === 'repair' ? { photo_checks: photoChecks.current } : {}), ...(cleaning && fields.service === 'cleaning' ? { cleaning } : {}), ...(savedTechnician ? { saved_technician: savedTechnician } : {}) }), photos: [...photos] };
+      attempt.current = { key: crypto.randomUUID(), body: JSON.stringify({ ...fields, ...(paired.length ? { photo_groups: paired, ...(!estimateAreas.current && { review_only: true }) } : {}), consent: fields.consent === 'on', ...(estimateAreas.current && fields.service === 'repair' ? { estimate_areas: estimateAreas.current } : {}), ...(photoChecks.current.length && photos.length && fields.service === 'repair' ? { photo_checks: photoChecks.current } : {}), ...(cleaning && fields.service === 'cleaning' ? { cleaning } : {}), ...(savedTechnician ? { saved_technician: savedTechnician } : {}) }), photos: [...photos] };
     }
     await deliver();
   }

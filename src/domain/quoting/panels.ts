@@ -100,7 +100,7 @@ for (const side of ["right", "left"]) {
 }
 
 export const isPart = (key: string) => labels.has(key);
-export const partLabel = (key: string) => labels.get(key) ?? key;
+export const partLabel = (key: string) => key === "unconfirmed" ? "Panel to be confirmed" : labels.get(key) ?? key;
 export const parentPart = (key: string) => parentOf.get(key) ?? key;
 export const shapesFor = (view: View): readonly Shape[] => shapes.get(view)!;
 export const groupMembers = (group: string): readonly string[] | undefined => groups.get(group);

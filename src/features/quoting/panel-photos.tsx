@@ -46,10 +46,10 @@ function PhotoButtons({ onPhoto }: { onPhoto: (input: HTMLInputElement) => void 
  * Step 2: a photo of the panel the customer chose on the car. One clear photo is enough. The scan asks when it sees
  * another panel, and says which other view would help when it can't tell enough from the first.
  */
-export function PanelPhotos({ vehicle, colour, panel, title, photos, shared, seenPanel, request, tip, questionRef, help, onPhoto, onRetake, onSkip, onBoth, onOnlyOther, onChangePanel, onKeep, onUseSeen }: {
+export function PanelPhotos({ vehicle, colour, panel, title, photos, shared, seenPanel, request, tip, questionRef, help, onPhoto, onRetake, onReview, onSkip, onBoth, onOnlyOther, onChangePanel, onKeep, onUseSeen }: {
   vehicle: Vehicle; colour: Colour | null; panel: string; title: string; photos: Partial<Record<PhotoView, Shown>>;
   /** The other chosen panel that already has this same picture. */ shared: string | undefined; seenPanel: string | null; request: PhotoRequest | null; tip: string; questionRef: RefObject<HTMLElement | null>; help: string;
-  onPhoto: (input: HTMLInputElement, view: PhotoView) => void; onRetake: (view: PhotoView) => void; onSkip: () => void; onBoth: () => void; onOnlyOther: () => void;
+  onPhoto: (input: HTMLInputElement, view: PhotoView) => void; onRetake: (view: PhotoView) => void; onReview: () => void; onSkip: () => void; onBoth: () => void; onOnlyOther: () => void;
   onChangePanel: () => void; onKeep: () => void; onUseSeen: (panel: string) => void;
 }) {
   const held = PHOTO_VIEWS.filter(view => photos[view]), free = PHOTO_VIEWS.find(view => !photos[view]);
@@ -72,6 +72,7 @@ export function PanelPhotos({ vehicle, colour, panel, title, photos, shared, see
       <p>You chose the {name(panel)}, but the photo looks like the {name(seenPanel)}. Left and right are from the driver’s seat.</p>
       <button type="button" className="primary" onClick={onKeep}>Yes, it’s the {name(panel)}</button>
       <button type="button" className="secondary" onClick={() => onUseSeen(seenPanel)}>No, it’s the {name(seenPanel)}</button>
+      <button type="button" className="secondary" onClick={onReview}>I’m not sure. Ask a technician</button>
     </section>}
 
     {!shared && !seenPanel && request && <section ref={questionRef} tabIndex={-1} className="panel-question" role="alert">
