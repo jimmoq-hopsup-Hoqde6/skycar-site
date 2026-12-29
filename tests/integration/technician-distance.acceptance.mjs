@@ -115,5 +115,6 @@ export function verifyTechnicianDistance({ sql, quote }) {
   reject(service(`select public.care_technician_location(${q(unset.user)},-35,null)`), 'VALIDATION_FAILED');
   reject(service(`select public.care_technician_location(${q(unset.user)},'NaN',138)`), 'VALIDATION_FAILED');
   reject(service(`select public.care_technician_location(${q(randomUUID())},-35,138)`), 'FORBIDDEN');
-  assert.equal(sql("select count(*) from public.audit_events where metadata::text ~ '35\\.28'"), '0', 'no location in the history');
+  // With its minus sign, so a time such as 11:07:35.28 isn't taken for a place.
+  assert.equal(sql("select count(*) from public.audit_events where metadata::text ~ '-35\\.28'"), '0', 'no location in the history');
 }
