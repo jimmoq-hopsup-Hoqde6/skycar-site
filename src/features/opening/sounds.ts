@@ -60,7 +60,7 @@ export async function playSound(name: SoundName): Promise<void> {
   if (!ctx || !soundOn()) return;
   const asked = performance.now();
   if (ctx.state !== "running") void ctx.resume().catch(() => {});
-  const buffer = await prepareSound(name), late = (performance.now() - asked) / 1000;
+  const buffer = await prepareSound(name), late = Math.max(0, performance.now() - asked) / 1000;
   if (!buffer || late > 1 || !soundOn()) return;
   stopSound();
   const source = ctx.createBufferSource(), gain = ctx.createGain();
