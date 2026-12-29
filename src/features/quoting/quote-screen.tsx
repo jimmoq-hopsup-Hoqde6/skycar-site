@@ -304,7 +304,8 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
   /** Both panels are damaged in the one picture, so it is checked as this panel too. */
   function keepBoth(area: Area) {
     setAreas(current => current.map(item => item.id === area.id ? { ...item, both: true } : item));
-    if (otherPanel(area)) { setAreas(current => current.map(item => item.id === area.id ? { ...item, sure: true } : item)); startCheck(area.photos.wide, area.panel); }
+    // The customer has answered for this photo, so an answer still on its way mustn't ask about the panel again.
+    if (otherPanel(area) || area.photos.wide?.check === "checking") { setAreas(current => current.map(item => item.id === area.id ? { ...item, sure: true } : item)); startCheck(area.photos.wide, area.panel); }
   }
 
   function skipPhoto(area: Area) {

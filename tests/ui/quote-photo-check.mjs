@@ -225,10 +225,16 @@ try {
   const twin = await open(on.origin); seenPanel = 'right-rear-door';
   for (const panel of ['right-rear-door', 'right-quarter']) await twin.getByLabel('Or use the list').selectOption(panel);
   await toPhotos(twin); await twin.locator('.damage-row button', { hasText: 'Right rear door' }).click(); await add(twin, wide);
+  // On a slow signal the photo's answer comes after the customer's: it must not ask about the panel a second time.
+  let letGo; const held = new Promise(resolve => { letGo = resolve; }), scan = url => url.pathname === '/api/v1/quoting/photo-scans' && url.searchParams.get('chosen') === 'right-quarter';
+  await twin.route(scan, async route => { await held; await route.continue().catch(() => {}); });
   await twin.getByRole('button', { name: 'Next: right rear quarter panel' }).click(); await add(twin, wide);
   await twin.getByRole('heading', { name: 'Are both panels damaged?' }).waitFor(); await shot(twin, '13-both');
   assert.equal(await twin.getByRole('button', { name: 'See my estimate' }).count(), 0);
-  await twin.getByRole('button', { name: 'Yes, both are damaged' }).click(); await estimate(twin); await twin.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
+  await twin.getByRole('button', { name: 'Yes, both are damaged' }).click();
+  const late = twin.waitForResponse(response => scan(new URL(response.url()))); letGo(); await late; await twin.waitForTimeout(300);
+  assert.equal(await twin.locator('.panel-question').count(), 0); await twin.unroute(scan);
+  await estimate(twin); await twin.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
   assert.equal(prices.at(-1).length, 2); await twin.goBack();
   await twin.locator('.damage-row button', { hasText: 'Right rear quarter panel' }).first().click();
   await twin.getByRole('button', { name: 'Retake your photo' }).click(); await add(twin, wide);
