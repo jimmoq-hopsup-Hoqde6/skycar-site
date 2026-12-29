@@ -301,6 +301,15 @@ try {
   await unsure.getByRole('heading', { name: 'Your request is in.', exact: true }).waitFor();
   assert.equal(job.areas, undefined); assert.deepEqual(groupsFromManifest(job.manifest), [{ panel: 'not-sure', views: ['wide', 'close'] }]);
 
+  // Asked for the area on the way: no estimate is promised, because a technician sets the price.
+  const lookup = await start(3231, { ...scanning, VEHICLE_LOOKUP: 'practice' }); servers.push(lookup.server);
+  const located = await open(lookup.origin); seenPanel = null; await located.route(coverage.pattern, coverage.handler);
+  await located.getByRole('button', { name: 'Choose my car by hand' }).click(); await located.getByRole('button', { name: 'I’m not sure which panel' }).click();
+  await add(located, wide); await located.getByRole('button', { name: 'Continue with the photo I have' }).click(); await located.getByRole('button', { name: 'Continue', exact: true }).click();
+  await located.getByText('We’ll check we cover your area.', { exact: true }).waitFor(); assert.equal(await located.getByRole('button', { name: 'See my estimate' }).count(), 0);
+  await located.getByLabel('Suburb', { exact: true }).fill('Adelaide'); await located.getByLabel('Postcode', { exact: true }).fill('5000'); await located.getByRole('button', { name: 'Continue', exact: true }).click();
+  await located.getByRole('heading', { name: 'A technician will price this' }).waitFor();
+
   // The technician sees both photos under one repair and sets the price.
   const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', account = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   const profile = { expert_id: account, business_name: 'Test repairer', description: 'Repair shop', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' };

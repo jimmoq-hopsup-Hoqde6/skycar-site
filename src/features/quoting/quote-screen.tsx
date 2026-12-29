@@ -525,7 +525,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
 
       {stage === "car" && <CarScan practice={carScan === "practice"} onDone={onCar}/>}
 
-      {stage === "place" && <QuoteArea place={area} contact={supportContact} onBack={() => { if (photoScan) go("photos"); else setAskingPlace(false); }} onDone={found => { setArea(found); setAskingPlace(false); void analyse(); }}/>}
+      {stage === "place" && <QuoteArea priced={!unsurePanel} place={area} contact={supportContact} onBack={() => { if (photoScan) go("photos"); else setAskingPlace(false); }} onDone={found => { setArea(found); setAskingPlace(false); void analyse(); }}/>}
 
       {stage === "capture" && <section aria-labelledby="quote-title">
         <div className="cam-title">{photoScan && <ol className="quote-steps" aria-label="Steps">{["Panel", "Photos", "Estimate"].map((name, index) => {
