@@ -1,4 +1,4 @@
-export type AppIconName = "home" | "garage" | "care" | "jobs" | "arrow" | "shield" | "plus" | "check" | "scratch" | "dent" | "polish";
+export type AppIconName = "home" | "garage" | "care" | "jobs" | "arrow" | "shield" | "plus" | "check" | "scratch" | "dent" | "polish" | "brush";
 const paths: Record<AppIconName, React.ReactNode> = {
   home: <><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></>,
   garage: <><path d="M3 21V8l9-5 9 5v13M7 21v-9h10v9M7 16h10M7 19h10"/></>,
@@ -11,6 +11,7 @@ const paths: Record<AppIconName, React.ReactNode> = {
   scratch: <><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m7 14 4-5 1.500 4L17 9"/></>,
   dent: <><path d="M3 7h5c1.500 0 1.500 5 4 5s2.500-5 4-5h5M3 17h18"/><path d="M12 2v5m-2-2 2 2 2-2"/></>,
   polish: <><circle cx="10" cy="14" r="7"/><path d="M6.500 14A3.500 3.500 0 0 1 10 10.500M19 2l.9 2.600 2.600.9-2.600.9L19 9l-.9-2.600-2.600-.9 2.600-.9Z"/></>,
+  brush: <><path d="M14 13 20.500 4.500a1.400 1.400 0 0 0-2-2L10 9"/><path d="M10 9c-3 0-4 2-4.500 4.500C5.200 16 4 17.500 2.500 18.500 7 21.500 13.500 20 14 13c-1-2-2-3.500-4-4Z"/></>,
   check: <><path d="m5 12 4 4L19 6"/></>,
 };
 export function AppIcon({ name, className }: { name: AppIconName; className?: string }) {

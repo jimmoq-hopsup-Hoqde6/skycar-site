@@ -119,6 +119,21 @@ export function homeView(key: string): View {
   return key.startsWith("left") ? "left" : "right";
 }
 
+const bumperEnd = (key: string) => /^(front|rear)-(?:whole|(?:left|right)-bumper)$/.exec(key)?.[1];
+const sideOf = (key: string) => /^(?:front-|rear-)?(left|right)-/.exec(key)?.[1];
+
+/**
+ * Whether a photo that looks like one panel is worth a question when the customer chose another. A full bumper and its
+ * corner are the same place. A sill or roof pillar is always photographed with its neighbours, so only the side counts.
+ */
+export function photoDisagrees(chosen: string, seen: string) {
+  if (chosen === seen) return false;
+  const end = bumperEnd(chosen);
+  if (end && end === bumperEnd(seen) && (chosen.endsWith("-whole") || seen.endsWith("-whole"))) return false;
+  if (/-(sill|pillar)$/.test(chosen)) return Boolean(sideOf(seen)) && sideOf(seen) !== sideOf(chosen);
+  return true;
+}
+
 /** Short name of a part inside its family, e.g. "Mirror cap". */
 export function shortName(key: string) {
   if (key.endsWith("-door")) return "Door";

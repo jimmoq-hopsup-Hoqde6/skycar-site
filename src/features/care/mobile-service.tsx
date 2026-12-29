@@ -6,7 +6,7 @@ import './mobile-service.css';
 export function MobileService({ service, booked = false }: { service?: string; booked?: boolean }) {
   return <section className="mobile-service" aria-label="Where we work">
     <h2>{booked ? 'Before your technician arrives' : 'We come to you'}</h2>
-    <p>{booked ? 'Please have these ready where the car will be:' : 'At home, at work or somewhere else that suits you. All we need there is:'}</p>
+    <p>{booked ? 'Please have these ready where the work will be done:' : 'At home, at work or somewhere else that suits you. All we need there is:'}</p>
     <ul>{(service ? siteNeeds(service) : ALL_SITE_NEEDS).map(need => <li key={need}><AppIcon name="check"/>{need}</li>)}</ul>
   </section>;
 }

@@ -10,7 +10,7 @@ export function PaymentProtection({ warranty, autoFinish, agreedRefunds }: { war
       <li><strong>No extra costs.</strong> The price you accepted is the full price. GST and all fees are already in it.</li>
       <li><strong>Nothing is added without your OK.</strong> If your technician finds more to do, you see the work and its price first. Say no, and your original job stays at the same price.</li>
       <li><strong>Skycar holds your payment.</strong> {autoFinish
-        ? `When your technician is done, you check the car and sign off the work, and then they’re paid. If you do nothing by the end of that day, the job finishes by itself and they’re paid. Your ${GUARANTEE_DAYS}-day guarantee still covers you.`
+        ? `When your technician is done, you check the work and sign it off, and then they’re paid. If you do nothing by the end of that day, the job finishes by itself and they’re paid. Your ${GUARANTEE_DAYS}-day guarantee still covers you.`
         : 'Your technician is paid only after they’re done and you’ve signed off the work.'}</li>
       <li><strong>If something isn’t right, tell us before you sign off.</strong> Your technician comes back to fix it, and isn’t paid while we sort it out.</li>
       {agreedRefunds && <li><strong>Cancel together, get it all back.</strong> If you and your technician agree to cancel, the job stops and we refund everything you paid straight away.</li>}

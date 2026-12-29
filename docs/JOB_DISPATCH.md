@@ -28,6 +28,7 @@ to them automatically.
 | Scratch and paint repair | scratches; dents, except on the bonnet and roof |
 | Paintless dent repair (PDR) | dents, including the bonnet and roof |
 | Wheel rim repair | wheel rims |
+| Anything that isn’t a car | requests from "Something else" ([OTHER_JOBS.md](OTHER_JOBS.md)) |
 | Car cleaning | cleaning requests |
 
 One technician does the whole job, so they need every kind it calls for. This uses the parts the customer

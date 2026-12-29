@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
 import { AppIcon } from "@/components/app-icon";
-import { SERVICE_CHOICES } from "@/domain/care/service-choices";
+import { OTHER_CHOICE, SERVICE_CHOICES } from "@/domain/care/service-choices";
 import { readSupportContact, telHref } from "@/domain/care/support-contact";
 import { MobileService } from "@/features/care/mobile-service";
 import { featureEnabled, getPublicEnvironment } from "@/server/env";
@@ -36,7 +36,7 @@ export default async function Home() {
   const demo = getPublicEnvironment() === "demo", contact = readSupportContact(process.env);
   const scan = carScanMode() !== "off";
   const priced = scan || demo;
-  const cards = scan ? SERVICE_CHOICES.map(item => ({ ...item, label: item.title })) : services.map(item => ({ ...item, href: `/care/request?service=${item.service}` }));
+  const cards = scan ? SERVICE_CHOICES.map(item => ({ ...item, label: item.title })) : [...services.map(item => ({ ...item, href: `/care/request?service=${item.service}` })), { ...OTHER_CHOICE, label: "Get a price" }];
   return <main className="home-shell" id="main-content">
     <nav className="home-nav" aria-label="Main navigation"><SkycarHome/><div><Link href="/garage">Your Garage</Link><Link href="/garage/jobs">My Jobs</Link><Link className="home-signin" href="/auth/sign-in">Sign in <span aria-hidden="true">↗</span></Link></div></nav>
     <YourRequest/>

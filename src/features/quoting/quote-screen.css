@@ -19,7 +19,7 @@
 @media(hover:hover){.quote-screen .ev-hit:hover{fill:#63cdef42;stroke:#1788a9;stroke-width:1;vector-effect:non-scaling-stroke}}
 .quote-screen .ev-hit[data-picked="true"]{fill:#228bff66;stroke:#0069ba;stroke-width:1.7;vector-effect:non-scaling-stroke}
 .quote-screen .ev-hit[data-picked="true"]:hover{fill:#228bff80;stroke:#0069ba}
-.quote-screen .ev-hit[data-teaching="yes"]{fill:#4bbce34d;stroke:#10758f;stroke-width:1.6;vector-effect:non-scaling-stroke}
+.quote-screen .ev-hit[data-teaching="yes"]{fill:#228bff4d;stroke:#0069ba;stroke-width:1.6;vector-effect:non-scaling-stroke}
 .quote-screen .ev-zoom{position:absolute;right:8px;bottom:7px;border:1px solid #fff8;background:#fffefc;color:#191a1b;border-radius:18px;min-height:36px;padding:4px 13px;font:550 12px system-ui}
 .quote-screen .ev-rotate-cue{display:flex;justify-content:center;background:#eef1f3;color:#303132}
 .quote-screen .ev-rotate-cue button{display:inline-flex;align-items:center;gap:7px;min-height:44px;background:transparent;border:0;color:inherit;font:500 13px system-ui}
@@ -28,14 +28,58 @@
 .quote-screen nav button[aria-pressed="true"]{background:#e5e6e7;color:#202122}
 @media(pointer:coarse){.quote-screen nav button,.quote-screen .ev-zoom{min-height:44px}}
 
-/* Tap hint */
-.quote-screen .tap-lesson{position:absolute;left:59%;top:55%;width:0;height:0;z-index:2;pointer-events:none;animation:quote-tap-lesson 3.5s ease both}
-.quote-screen .tap-finger{position:absolute;left:-13px;top:-3px;font-size:30px;line-height:1;filter:drop-shadow(0 2px 3px #23242550);animation:quote-tap-finger 3.5s ease both}
-.quote-screen .tap-caption{position:absolute;left:7px;top:35px;transform:translateX(-50%);padding:4px 9px;border-radius:6px;color:#fff;background:#242526;font:600 12px/1.4 system-ui;white-space:nowrap}
-.quote-screen .tap-ripple{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border:2px solid #0782aa;background:#d5f7ff88;border-radius:50%;opacity:0;animation:quote-tap-ripple 3.5s ease-out both}
-@keyframes quote-tap-lesson{0%{opacity:0}12%,84%{opacity:1}100%{opacity:0}}
-@keyframes quote-tap-finger{0%,18%{transform:translate(6px,5px) scale(1.08)}39%,48%{transform:translate(0,-1px) scale(.9)}65%,100%{transform:translate(4px,4px) scale(1)}}
-@keyframes quote-tap-ripple{0%,36%{opacity:0;transform:scale(.25)}43%{opacity:.95;transform:scale(.44)}70%,100%{opacity:0;transform:scale(1.6)}}
+/* The finger that shows what to do, and the sign that answers each tap */
+.quote-screen .tap-lesson{position:absolute;left:59%;top:54%;width:0;height:0;z-index:2;pointer-events:none}
+.quote-screen .tap-lesson[data-view=left]{left:41%}
+.quote-screen .tap-lesson:is([data-view=front],[data-view=rear]){left:50%;top:66%}
+.quote-screen .tap-lesson[data-vehicle=van][data-view=right]{left:66%}
+.quote-screen .tap-lesson[data-vehicle=van][data-view=left]{left:34%}
+.quote-screen .tap-lesson[data-vehicle=van]:is([data-view=front],[data-view=rear]){top:76%}
+.quote-screen .tap-finger{position:absolute;left:-18px;top:0;width:42px;height:auto;filter:drop-shadow(0 3px 5px #15181b66);transform-origin:20px 0;animation:quote-tap-finger 1.9s ease-in-out infinite}
+.quote-screen .tap-ripple{position:absolute;left:-23px;top:-20px;width:46px;height:46px;border:3px solid #fff;background:#ffffff59;border-radius:50%;opacity:0;animation:quote-tap-ripple 1.9s ease-out infinite}
+@keyframes quote-tap-finger{0%,100%{transform:translate(7px,11px)}38%,50%{transform:translate(0,0) scale(.92)}}
+@keyframes quote-tap-ripple{0%,38%{opacity:0;transform:scale(.3)}46%{opacity:1;transform:scale(.5)}85%,100%{opacity:0;transform:scale(1.5)}}
+.quote-screen .panel-sign{position:absolute;z-index:2;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 24px);margin:0;padding:8px 18px;border-radius:24px;background:#15181b;color:#fff;box-shadow:0 4px 14px #15181b47;font:600 16px/1.3 system-ui;pointer-events:none;animation:quote-sign .32s ease-out}
+.quote-screen .panel-sign[data-chosen]{background:#fff;color:#15181b}
+.quote-screen .panel-sign span{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:#15181b;color:#fff;font-size:12px}
+@keyframes quote-sign{0%{transform:translateX(-50%) scale(.86);opacity:.3}60%{transform:translateX(-50%) scale(1.05)}100%{transform:translateX(-50%)}}
+.quote-screen .ev-loading{position:absolute;inset:56px 24px 20px;display:grid;place-items:center;margin:0;text-align:center;color:#303132;font-size:14px;pointer-events:none}
+
+/* Panel first, then its photos */
+.quote-screen .panel-choice .panel-buttons{margin:0 0 14px}
+.quote-screen .repair-card{background:light-dark(#f4f5f6,#1d1e1f);color:inherit;border-color:light-dark(#dedfe0,#3a3b3c)}
+.quote-screen .repair-card :is(figcaption,.estimate-row small){color:light-dark(#5c5d5e,#c5c6c7)}
+.quote-screen .repair-card .repair-pair img{background:light-dark(#e5e6e7,#2a2b2c)}
+.quote-screen .repair-card .estimate-row{border-bottom:0}
+.quote-screen .quote-steps{display:flex;gap:16px;list-style:none;margin:0 0 14px;padding:0;color:#a7adb2;font-size:13px}
+.quote-screen .quote-steps li{display:flex;align-items:center;gap:6px}
+.quote-screen .quote-steps span{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid currentColor;font-size:12px}
+.quote-screen .quote-steps :is([aria-current],[data-done]){color:#fff}
+.quote-screen .quote-steps [aria-current] span{background:#fff;color:#15181b}
+.quote-screen .panel-buttons{display:grid;gap:10px;margin-top:14px}
+.quote-screen .panel-buttons button{min-height:52px;font-size:16px}
+.quote-screen .chosen-panel{display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);align-items:center;gap:14px;margin-bottom:18px}
+.quote-screen .chosen-car{display:block;width:100%;height:auto;border-radius:12px;background:#c7c8ca}
+.quote-screen .chosen-shape{fill:#228bff73;stroke:#0069ba;stroke-width:5}
+.quote-screen .chosen-panel strong{display:block;font-size:16px;line-height:1.3}
+.quote-screen .chosen-panel .car-link,.quote-screen .panel-photo .car-link{padding:0;font-size:14px}
+.quote-screen .panel-next small{font-size:13px;color:light-dark(#5c5d5e,#c5c6c7)}
+.quote-screen .panel-next h2{font-size:20px;margin:2px 0 6px}
+.quote-screen .panel-actions{display:grid;gap:10px;margin:14px 0 10px}
+.quote-screen .panel-actions .cam-file{min-height:52px;font-size:16px}
+.quote-screen .panel-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+.quote-screen .panel-photo{margin:0;min-width:0}
+.quote-screen .panel-photo-frame{display:grid;place-items:center;aspect-ratio:1;border-radius:12px;overflow:hidden;background:light-dark(#eceded,#1d1e1f)}
+.quote-screen .panel-photo-frame .ringed{border-radius:0;max-width:100%}
+.quote-screen .panel-photo-frame img{width:auto;height:auto;max-width:100%;max-height:min(200px,46vw)}
+.quote-screen .panel-photo figcaption{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.quote-screen .panel-photo p{font-size:13px;margin:0}
+.quote-screen .panel-question{margin:0 0 18px;padding:16px;border:2px solid light-dark(#15181b,#f2f4f5);border-radius:14px;display:grid;gap:10px}
+.quote-screen .panel-question:focus{outline:none}
+.quote-screen .panel-question p{margin:0}
+.quote-screen .panel-question button{min-height:48px}
+.quote-screen .panel-photos .damage-list{margin-top:18px}
+.quote-screen .damage-row [aria-current] span{font-weight:650}
 
 /* Selection and photos */
 .quote-screen .ev-sidehelp,.quote-screen .cam-help{font-size:12px;margin:0 0 10px;color:light-dark(#636465,#c7c8c9)}
@@ -117,5 +161,5 @@
 .quote-screen .estimate-foot{margin-top:12px;font-size:12px}
 .quote-screen .estimate-foot a{display:inline-block;min-height:44px;line-height:44px;color:light-dark(#15181b,#dcddde)}
 
-@media(prefers-reduced-motion:reduce){.quote-screen .ev-scene,.quote-screen .tap-lesson,.quote-screen .tap-finger,.quote-screen .tap-ripple{animation:none}.quote-screen .scan-light{animation:none;top:40%}}
+@media(prefers-reduced-motion:reduce){.quote-screen .ev-scene,.quote-screen .panel-sign,.quote-screen .tap-finger{animation:none}.quote-screen .tap-ripple{animation:none;opacity:1}.quote-screen .scan-light{animation:none;top:40%}}
 .quote-screen .estimate-fees{margin:4px 0 0;text-align:right}

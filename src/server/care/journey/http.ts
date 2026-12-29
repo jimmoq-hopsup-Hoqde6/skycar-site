@@ -1,10 +1,12 @@
 import { isTrustedWriteOrigin } from '../../http/request-origin.mjs';
 import { PERSONAL_DETAILS_MESSAGE } from '../../../domain/care/personal-details.mjs';
+import { STAFF_STEP_MESSAGE } from '../../auth/two-step-http.mjs';
 import { PhotoError } from './photo-service.mjs';
 export class JourneyError extends Error { code: string; retryAfter?: number; constructor(code: string, retryAfter?: number) {super(code);this.code=code;this.retryAfter=retryAfter;} }
 const errors: Record<string,[number,string]> = {
  UNAUTHENTICATED:[401,'Sign in, or open your guest request in the browser used to submit it.'],
  FORBIDDEN:[403,'An authorised Skycar operations account is required.'],
+ TWO_STEP_REQUIRED:[403,STAFF_STEP_MESSAGE],
  NOT_FOUND:[404,'This request is unavailable in this browser or account.'],
  VALIDATION_FAILED:[400,'Check the details, price and appointment times.'],
  CSRF_FAILED:[403,'Submit this action from Skycar.'],
@@ -20,7 +22,7 @@ const errors: Record<string,[number,string]> = {
  EXPERT_ACCOUNT_REQUIRED:[409,'This expert has no technician login yet. Link a technician account before booking with them.'],
  AVAILABILITY_REQUIRED:[409,'This expert has not published availability yet. Choose another quote or ask operations.'],
  AVAILABILITY_SLOT_UNAVAILABLE:[409,'That appointment is outside the expert’s published availability. Choose another time.'],
- ARRIVAL_PHOTOS_REQUIRED:[409,'Save photos of the car before recording work as started.'],
+ ARRIVAL_PHOTOS_REQUIRED:[409,'Save your before photos before recording work as started.'],
  EVIDENCE_REQUIRED:[409,'Upload completion evidence before marking the work complete.'],
  TECHNICIAN_PAID:[409,'The technician has already been paid. Reverse their transfer in Stripe before refunding the customer.'],
  // A definite answer, not an uncertain one: retrying would approve another refund, so it is not a 5xx.
