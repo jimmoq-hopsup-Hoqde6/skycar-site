@@ -78,7 +78,7 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
       try { expected = Number(JSON.parse(sessionStorage.getItem(QUOTE_HANDOFF_KEY) ?? 'null')?.photos) || 0; } catch { /* no handoff */ }
       if (!current) return;
       if (!held.length || (expected && held.length !== expected)) {
-        setMissingPair(true); setPhotoNote('Your repair photos are missing. Return to the camera to add both photos of each panel.'); return;
+        setMissingPair(true); setPhotoNote('Your repair photos are missing. Return to the camera to add a photo of each panel.'); return;
       }
       setPreparing(true);
       try {

@@ -107,3 +107,32 @@ export function markDetails({ kind, size, paint, place, sure }: JobMark): string
   const name = KIND_WORDS[kind];
   return [sure ? name[0].toUpperCase() + name.slice(1) : `Possible ${name}`, `${SIZE_WORDS[size]}`, PAINT_WORDS[paint], ...(place === "edge_or_crease" ? ["on an edge or crease"] : [])].join(", ");
 }
+
+/** A photo's check as the quote screen holds it: unfinished and failed checks are words. */
+type HeldCheck = "checking" | "failed" | (PhotoScan & { detected_panel?: string | null }) | undefined;
+export type PhotoRequest = Readonly<{ view: "wide" | "close"; /** The new photo takes the place of the one that can't be used. */ replaces: boolean; title: string; why: string; how: string }>;
+
+const CLOSER = "Move in until the scratch or dent fills about half the picture, with both ends of it in the frame.";
+
+/**
+ * One clear photo of a panel is enough. Says which other view would help when it isn't, or null. Only one extra photo is
+ * ever asked for, and a check that failed or is still running never holds the customer up: a technician looks at every photo.
+ */
+export function photoRequest(photos: Readonly<Record<string, { check?: HeldCheck } | undefined>>, panelName: string, wholePanelTip: string): PhotoRequest | null {
+  const held = Object.entries(photos).filter(([, photo]) => photo);
+  if (held.length !== 1) return null;
+  const [view, photo] = held[0], check = photo!.check, current = view === "wide" ? "wide" : "close";
+  if (typeof check !== "object") return null;
+  const again = (why: string, how: string): PhotoRequest => ({ view: current, replaces: true, title: "Please take this photo again", why, how });
+  const closer = (why: string): PhotoRequest => ({ view: "close", replaces: current === "close", title: "Add a close-up of the damage", why, how: CLOSER });
+  if (check.status === "retake") switch (check.retake_reason) {
+    case "too_blurry": return again("This photo is blurry.", "Hold the phone still and tap the damage on the screen to focus.");
+    case "too_dark": return again("This photo is too dark.", "Take it in daylight, with the light behind you.");
+    case "too_far": return closer("The damage is too small to see from this far away.");
+    default: return again(`We can’t see the ${panelName} in this photo.`, wholePanelTip);
+  }
+  if (check.status === "none_found") return closer("We can’t see the damage in this photo.");
+  // Null means the AI looked for the panel and couldn't tell. A photo that was never asked about its panel has no answer at all.
+  if (check.detected_panel === null) return { view: "wide", replaces: false, title: "Step back for one more photo", why: "We can see the damage, but not which part of the car it’s on.", how: wholePanelTip };
+  return check.marks.some(mark => mark.sure) ? null : closer("We can see a mark, but not clearly enough to say what it is.");
+}

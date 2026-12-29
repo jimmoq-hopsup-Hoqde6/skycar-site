@@ -4,6 +4,7 @@
 .repair-card {background:#101e33;color:#f3f7fc;border:1px solid #334760;border-radius:16px;padding:clamp(12px,3vw,22px);margin-block:12px}
 .repair-card h2,.repair-card h3 {margin:0 0 12px;letter-spacing:-.025em}
 .repair-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.repair-pair > :only-child {grid-column:1/-1}
 .repair-pair figure {margin:0;min-width:0}
 .repair-pair img {display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#081322;border-radius:9px}
 .repair-pair small,.repair-pair figcaption {display:block;margin:6px 0 12px;color:#c6d4e6;font-size:.875rem}

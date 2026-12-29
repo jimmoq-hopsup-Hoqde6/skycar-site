@@ -97,6 +97,12 @@ straight away and the damage is ringed on it. The customer can carry on. The est
 The chosen panel is the one used. Only when the photo clearly shows another panel does the screen ask the customer, and no price
 is shown until they answer (`photoDisagrees` in `src/domain/quoting/panels.ts`). The close-up is always checked as the chosen panel.
 
+**One clear photo of a panel is enough.** The app asks for a second only when the first can't be used, and says which view helps:
+a step back when the service sees damage but answers `detected_panel: null`, a close-up when the damage is missing, too far away or
+only "might be" there, or the same photo again when it is blurry, dark or shows something else (`photoRequest` in
+`src/domain/quoting/photo-scan.ts`). The customer can always carry on with what they have, and a failed check never asks. All
+photos of a panel stay with one repair, so extra photos never add a line to the price.
+
 **The damage in the photo sets the estimate.** The check comes back with a second sealed value (`damage`) that holds the panel and
 the sure marks' kind, size and paint. The browser sends it back as `checks` with that area, for the estimate and again with the
 request, so the technician's range matches the customer's. Only the app's server can open it, and it then passes the marks on as
