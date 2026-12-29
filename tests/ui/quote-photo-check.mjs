@@ -108,6 +108,7 @@ try {
   await sign(page, '2 panels selected'); await toPhotos(page);
   // A close-up on its own: the app says which view is missing, and the close-up stays with the same repair.
   seenPanel = null; await add(page, close);
+  await page.getByRole('button', { name: 'Yes, both are damaged' }).click(); // the same picture was used for the bumper
   await page.getByRole('heading', { name: 'Step back for one more photo' }).waitFor();
   await page.getByText('Show the whole left front door and its surrounding panel gaps.', { exact: false }).waitFor(); await shot(page, '5-step-back');
   assert.equal(await page.getByRole('button', { name: 'See my estimate' }).count(), 0);
@@ -211,7 +212,7 @@ try {
   await tap(mixed, 'right-front-door'); await mixed.getByLabel('Or use the list').selectOption('right-guard'); await toPhotos(mixed);
   await mixed.locator('.damage-row button', { hasText: 'Right front door' }).click(); await add(mixed, wide);
   await mixed.getByRole('button', { name: 'No, it’s the right front guard' }).click(); await mixed.getByText('Moved to your right front guard photos.').waitFor();
-  seenPanel = 'right-front-door'; await add(mixed, wide); await mixed.getByText('We ringed a scratch.').waitFor(); await shot(mixed, '12-mixed');
+  seenPanel = 'right-front-door'; await add(mixed, wide); await mixed.getByRole('button', { name: 'Yes, both are damaged' }).click(); await mixed.getByText('We ringed a scratch.').waitFor(); await shot(mixed, '12-mixed');
   await estimate(mixed); await mixed.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
   assert.deepEqual(prices.at(-1).map(area => [area.panel, area.photos]).sort(), [['right-front-door', 1], ['right-guard', 1]]);
   // Saying on the car that one repair is really the other joins them: one line, both photos.
@@ -219,6 +220,20 @@ try {
   await mixed.getByRole('button', { name: 'Change panel' }).click(); await sign(mixed, 'Select the correct panel'); await mixed.waitForTimeout(300); await tap(mixed, 'right-front-door');
   await mixed.locator('.panel-photo').nth(1).waitFor(); await estimate(mixed); await mixed.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
   assert.deepEqual(prices.at(-1).map(area => [area.panel, area.photos]), [['right-front-door', 2]]);
+
+  // The same picture for two panels that touch: one scratch isn't charged twice unless both are damaged.
+  const twin = await open(on.origin); seenPanel = 'right-rear-door';
+  for (const panel of ['right-rear-door', 'right-quarter']) await twin.getByLabel('Or use the list').selectOption(panel);
+  await toPhotos(twin); await twin.locator('.damage-row button', { hasText: 'Right rear door' }).click(); await add(twin, wide);
+  await twin.getByRole('button', { name: 'Next: right rear quarter panel' }).click(); await add(twin, wide);
+  await twin.getByRole('heading', { name: 'Are both panels damaged?' }).waitFor(); await shot(twin, '13-both');
+  assert.equal(await twin.getByRole('button', { name: 'See my estimate' }).count(), 0);
+  await twin.getByRole('button', { name: 'Yes, both are damaged' }).click(); await estimate(twin); await twin.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
+  assert.equal(prices.at(-1).length, 2); await twin.goBack();
+  await twin.locator('.damage-row button', { hasText: 'Right rear quarter panel' }).first().click();
+  await twin.getByRole('button', { name: 'Retake your photo' }).click(); await add(twin, wide);
+  await twin.getByRole('button', { name: 'No, only the right rear door' }).click(); await estimate(twin); await twin.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
+  assert.deepEqual(prices.at(-1).map(area => area.panel), ['right-rear-door']);
 
   // A phone with a weak signal: it says the car is loading, and the list works meanwhile.
   const weak = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });

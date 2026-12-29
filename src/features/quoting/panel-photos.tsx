@@ -46,10 +46,10 @@ function PhotoButtons({ onPhoto }: { onPhoto: (input: HTMLInputElement) => void 
  * Step 2: a photo of the panel the customer chose on the car. One clear photo is enough. The scan asks when it sees
  * another panel, and says which other view would help when it can't tell enough from the first.
  */
-export function PanelPhotos({ vehicle, colour, panel, title, photos, seenPanel, request, tip, questionRef, help, onPhoto, onRetake, onSkip, onChangePanel, onKeep, onUseSeen }: {
+export function PanelPhotos({ vehicle, colour, panel, title, photos, shared, seenPanel, request, tip, questionRef, help, onPhoto, onRetake, onSkip, onBoth, onOnlyOther, onChangePanel, onKeep, onUseSeen }: {
   vehicle: Vehicle; colour: Colour | null; panel: string; title: string; photos: Partial<Record<PhotoView, Shown>>;
-  seenPanel: string | null; request: PhotoRequest | null; tip: string; questionRef: RefObject<HTMLElement | null>; help: string;
-  onPhoto: (input: HTMLInputElement, view: PhotoView) => void; onRetake: (view: PhotoView) => void; onSkip: () => void;
+  /** The other chosen panel that already has this same picture. */ shared: string | undefined; seenPanel: string | null; request: PhotoRequest | null; tip: string; questionRef: RefObject<HTMLElement | null>; help: string;
+  onPhoto: (input: HTMLInputElement, view: PhotoView) => void; onRetake: (view: PhotoView) => void; onSkip: () => void; onBoth: () => void; onOnlyOther: () => void;
   onChangePanel: () => void; onKeep: () => void; onUseSeen: (panel: string) => void;
 }) {
   const held = PHOTO_VIEWS.filter(view => photos[view]), free = PHOTO_VIEWS.find(view => !photos[view]);
@@ -60,14 +60,21 @@ export function PanelPhotos({ vehicle, colour, panel, title, photos, seenPanel, 
       <div><strong><span aria-hidden="true">✓ </span>{title}</strong><button type="button" className="car-link" onClick={onChangePanel}>Change panel</button></div>
     </div>
 
-    {seenPanel && <section ref={questionRef} tabIndex={-1} className="panel-question" role="alert">
+    {shared && <section ref={questionRef} tabIndex={-1} className="panel-question" role="alert">
+      <h2>Are both panels damaged?</h2>
+      <p>You already used this photo for the {shared}. If the damage is only on one of them, you don’t pay for both.</p>
+      <button type="button" className="primary" onClick={onBoth}>Yes, both are damaged</button>
+      <button type="button" className="secondary" onClick={onOnlyOther}>No, only the {shared}</button>
+    </section>}
+
+    {!shared && seenPanel && <section ref={questionRef} tabIndex={-1} className="panel-question" role="alert">
       <h2>Is this the {name(panel)}?</h2>
       <p>You chose the {name(panel)}, but the photo looks like the {name(seenPanel)}. Left and right are from the driver’s seat.</p>
       <button type="button" className="primary" onClick={onKeep}>Yes, it’s the {name(panel)}</button>
       <button type="button" className="secondary" onClick={() => onUseSeen(seenPanel)}>No, it’s the {name(seenPanel)}</button>
     </section>}
 
-    {!seenPanel && request && <section ref={questionRef} tabIndex={-1} className="panel-question" role="alert">
+    {!shared && !seenPanel && request && <section ref={questionRef} tabIndex={-1} className="panel-question" role="alert">
       <h2>{request.title}</h2>
       <p>{request.why} {request.how}</p>
       <PhotoButtons onPhoto={input => onPhoto(input, request.view)}/>
@@ -84,7 +91,7 @@ export function PanelPhotos({ vehicle, colour, panel, title, photos, seenPanel, 
 
     {held.length > 0 && <div className="panel-pair" data-single={held.length === 1 ? "yes" : undefined}>{held.map(view =>
       <CheckedPhoto key={view} view={view} photo={photos[view]!} asked={Boolean(request)} alone={held.length === 1} onRetake={() => onRetake(view)}/>)}</div>}
-    {held.length > 0 && free && !request && !seenPanel && <label className="cam-file cam-library panel-extra">Add another photo of this panel (optional)
+    {held.length > 0 && free && !request && !seenPanel && !shared && <label className="cam-file cam-library panel-extra">Add another photo of this panel (optional)
       <input type="file" accept="image/*" onChange={event => onPhoto(event.currentTarget, free)}/></label>}
   </>;
 }
