@@ -67,6 +67,14 @@ async function isPhoto(file: File) {
   return false;
 }
 
+/** Every photo is shown to the customer before it can be sent, so one this phone can't show isn't added. */
+async function canShow(file: File) {
+  if (!await isPhoto(file)) return false;
+  (await createImageBitmap(file)).close();
+  return true;
+}
+const NOT_SHOWN = "This photo can’t be shown, so it wasn’t added. Try again or choose another one.";
+
 function areaTitle(vehicle: Vehicle, area: Area, all: Area[]) {
   const base = vehicleWording(vehicle, areaName(area.panel, area.parts));
   return all.some(other => other.panel === area.panel && other.id !== area.id && other.parts.length) ? `${base} · mark ${area.number}` : base;
@@ -87,6 +95,8 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
   const [activeId, setActiveId] = useState("");
   const [sourceOpen, setSourceOpen] = useState(false);
   const [help, setHelp] = useState("");
+  /** A photo is still being read, so it isn't on the screen yet. */
+  const [adding, setAdding] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   // The address holds the step, so the phone's Back button moves one step back. Without a result to
@@ -220,8 +230,10 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     if (!step) return;
     setHelp("Adding photo…");
     let ok = false;
-    try { ok = await isPhoto(file); } catch { ok = false; }
-    if (!ok) { setHelp("That file could not be read as a photo. Select another picture or take one with the camera."); return; }
+    setAdding(true);
+    try { ok = await canShow(file); } catch { ok = false; }
+    setAdding(false);
+    if (!ok) { setHelp(NOT_SHOWN); return; }
     const url = URL.createObjectURL(file);
     urls.current.add(url);
     const photo: Photo = { name: file.name, url, file };
@@ -297,7 +309,10 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     if (!file || !active) return;
     const { id, panel } = active;
     setHelp("Adding photo…");
-    if (!await isPhoto(file).catch(() => false)) { setHelp("That file could not be read as a photo. Select another picture or take one with the camera."); return; }
+    setAdding(true);
+    const ok = await canShow(file).catch(() => false);
+    setAdding(false);
+    if (!ok) { setHelp(NOT_SHOWN); return; }
     let twin: string | undefined;
     for (const other of selected) for (const item of other.id === id ? [] : Object.values(other.photos))
       if (!twin && item.file && await sameFile(file, item.file).catch(() => false)) twin = item.url;
@@ -526,7 +541,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
             })}
           </section>}
           <div className="panel-buttons">
-            {!nextOpen ? <button type="button" className="primary" onClick={onContinue}>{unsurePanel ? "Continue" : "See my estimate"}</button>
+            {!nextOpen ? <button type="button" className="primary" disabled={adding} onClick={onContinue}>{unsurePanel ? "Continue" : "See my estimate"}</button>
               : active && !open(active) && <button type="button" className="primary" onClick={() => { setHelp(""); setActiveId(nextOpen.id); window.scrollTo({ top: 0 }); }}>Next: {displayName(nextOpen, selected).toLowerCase()}</button>}
             {active && !open(active) && selected.length < MAX_AREAS && <button type="button" className="secondary" onClick={() => { setHelp(""); go(""); }}>Add another panel</button>}
           </div>
@@ -622,7 +637,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
             })}
           </section>}
 
-          <div className="capture-next"><p id="quote-status" aria-live="polite">{status}</p><button type="button" className="primary" onClick={onContinue} aria-describedby="quote-status">Continue</button></div>
+          <div className="capture-next"><p id="quote-status" aria-live="polite">{status}</p><button type="button" className="primary" disabled={adding} onClick={onContinue} aria-describedby="quote-status">Continue</button></div>
           <p className="cam-help">Your photos stay on this device for the estimate. Only the parts you select and the damage type are sent.</p>
         </main>}</>}
       </section>}

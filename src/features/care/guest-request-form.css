@@ -548,3 +548,18 @@ body .guest-secondary-link {
     padding: 13px;
   }
 }
+
+/* The photos as they will be sent, above the contact details */
+body .booking-summary .sending-photos > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+}
+body .booking-summary .sending-photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 10px;
+}

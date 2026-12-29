@@ -69,6 +69,11 @@ try {
   await page.getByLabel('Email', { exact: true }).fill('photo-handoff@example.com');
   await page.getByLabel('Phone', { exact: true }).fill('0400000000');
   await page.getByRole('checkbox').check();
+  // Every photo is on the screen before the request can be sent.
+  const summary = page.getByRole('region', { name: 'Request summary' });
+  await summary.getByText('✓ 6 photos are ready to send').waitFor();
+  assert.equal(await summary.locator('img').evaluateAll(images => images.filter(image => image.naturalWidth > 0).length), 6);
+  if (process.env.EVIDENCE) await summary.screenshot({ path: `${process.env.EVIDENCE}-ready-to-send.png` });
   await page.getByRole('button', { name: 'Send my request', exact: true }).click();
   await page.getByRole('heading', { name: 'Your request is in.', exact: true }).waitFor();
 

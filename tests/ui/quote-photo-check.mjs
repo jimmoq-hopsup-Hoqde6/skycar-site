@@ -97,6 +97,10 @@ try {
   await page.getByText('We ringed a scratch. It’s similar to 4 past repairs.').waitFor();
   assert.equal(await page.locator('.panel-question').count(), 0, 'a full bumper and its corner are the same place');
   await page.getByRole('button', { name: 'See my estimate' }).waitFor(); await shot(page, '4-one-photo'); // one clear photo is enough
+  // A photo this phone can't show is never added, and the one already there stays.
+  await more(page, { name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.concat([Buffer.from([255, 216, 255]), Buffer.alloc(500)]) });
+  await page.getByText('This photo can’t be shown, so it wasn’t added. Try again or choose another one.').waitFor();
+  assert.equal(await page.locator('.panel-photo').count(), 1);
   await more(page, close); await page.getByText('We ringed a scratch. It’s similar to 4 past repairs.').nth(1).waitFor();
   const [photo, ring] = await Promise.all(['.ringed img', '.ringed .ring'].map(part => page.locator(part).first().boundingBox()));
   const near = (actual, wanted) => assert.ok(Math.abs(actual - wanted) < 5, `${actual} should be near ${wanted}`);
