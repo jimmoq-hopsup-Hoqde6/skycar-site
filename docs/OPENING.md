@@ -36,4 +36,6 @@ The whole app is black, silver and white. Use the variables in `src/app/globals.
 
 `src/app/finish.css` gives every page the same details: light headings on dark pages, pill buttons with one solid main action, and room to tap. New pages get it by using the existing class names. Writing is never smaller than 12px.
 
+Dark pages use four greys so areas stand apart (the owner's choice, 29 December 2026): the page `--bg`, a card `--panel`, a box inside a card `--inset`, and the most important box, such as the price or the booked time, `--raised`. Use the variables, not new greys.
+
 Times are written by `src/domain/care/when.mjs`: "Mon 28 Dec, 9:39 pm", always in Adelaide. Don't format dates in a page.
