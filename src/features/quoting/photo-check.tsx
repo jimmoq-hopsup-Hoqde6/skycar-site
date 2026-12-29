@@ -1,3 +1,4 @@
+import { UNSURE_PANEL } from "@/domain/quoting/panels";
 import { scanSummary, type PhotoScan } from "@/domain/quoting/photo-scan";
 import { preparePhoto } from "@/features/care/prepare-photo";
 import { Rings } from "./rings";
@@ -7,12 +8,12 @@ export type PhotoCheckState = "checking" | "failed" | (PhotoScan & { detected_pa
 
 /**
  * Sends a small copy of the photo to be checked. With `identify` the AI also says which panel it sees, so the screen can
- * ask when that isn't the one the customer chose. A failure never gets in the customer's way.
+ * ask when that isn't the one the customer chose. When the customer isn't sure, the AI is always asked. A failure never gets in the customer's way.
  */
 export async function checkPhoto(file: File, panel: string, identify = false): Promise<PhotoCheckState> {
   try {
     const photo = await preparePhoto(file, "photo.jpg");
-    const response = await fetch(`/api/v1/quoting/photo-scans?${new URLSearchParams(identify ? { panel: "auto", chosen: panel } : { panel })}`, {
+    const response = await fetch(`/api/v1/quoting/photo-scans?${new URLSearchParams(panel === UNSURE_PANEL ? { panel: "auto" } : identify ? { panel: "auto", chosen: panel } : { panel })}`, {
       method: "POST", cache: "no-store", credentials: "same-origin", headers: { "Content-Type": "image/jpeg" }, body: photo,
       signal: AbortSignal.timeout(58_000),
     });

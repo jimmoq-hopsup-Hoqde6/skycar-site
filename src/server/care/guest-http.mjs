@@ -1,6 +1,7 @@
 import { GuestError, guestInput, guestKey, guestReceipt } from '../../domain/care/guest.mjs';
 import { readGuestPhotos } from './guest-photos.mjs';
 import { isTrustedWriteOrigin } from '../http/request-origin.mjs';
+import { UNSURE_PANEL } from '../../domain/quoting/panels.ts';
 import { MAX_REPAIR_PHOTOS, readPhotoGroups, photoSlots } from '../../domain/quoting/repair-photos.ts';
 const replies = {
   VALIDATION_FAILED: [400,'Check your contact, vehicle and service details.'],
@@ -67,7 +68,8 @@ export function guestHandler({enabled, save, receiptHeaders = (key,receipt) => {
           if (input && Object.hasOwn(input, 'photo_groups')) {
             if (input.service !== 'repair') throw new GuestError('VALIDATION_FAILED');
             const groups = readPhotoGroups(input.photo_groups, files.length);
-            if (!Array.isArray(input.estimate_areas) || groups.length !== input.estimate_areas.length ||
+            // With a panel the customer isn't sure of, a technician prices the whole job, so there is nothing to estimate.
+            if (groups.some(g => g.panel === UNSURE_PANEL) ? input.estimate_areas !== undefined : !Array.isArray(input.estimate_areas) || groups.length !== input.estimate_areas.length ||
               groups.some((g,i) => g.panel !== input.estimate_areas[i]?.panel || g.views.length !== input.estimate_areas[i]?.photos))
               throw new GuestError('VALIDATION_FAILED');
             const layout = photoSlots(groups);

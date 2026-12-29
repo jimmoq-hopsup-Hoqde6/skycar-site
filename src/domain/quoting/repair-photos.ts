@@ -1,4 +1,4 @@
-import { isPart, parentPart, partLabel } from "./panels.ts";
+import { UNSURE_PANEL, isPart, parentPart, partLabel } from "./panels.ts";
 import { MAX_AREAS, MAX_PHOTOS_PER_AREA } from "./estimate.ts";
 
 export const MAX_REPAIR_PHOTOS = MAX_AREAS * MAX_PHOTOS_PER_AREA;
@@ -12,7 +12,7 @@ export type PhotoGroup = { panel: string; views: PhotoView[] };
 export function readPhotoGroups(value: unknown, count: number): PhotoGroup[] {
   if (!Array.isArray(value) || !value.length || value.length > MAX_AREAS) throw new Error("Invalid repair panels");
   const groups = value.map(group => {
-    if (!group || typeof group.panel !== "string" || !isPart(group.panel) || parentPart(group.panel) !== group.panel ||
+    if (!group || typeof group.panel !== "string" || (group.panel !== UNSURE_PANEL && !isPart(group.panel)) || parentPart(group.panel) !== group.panel ||
       !Array.isArray(group.views) || !group.views.length ||
       // One clear photo is enough. Any others keep the usual order, each once.
       !group.views.every((view: unknown, index: number) => PHOTO_VIEWS.indexOf(view as PhotoView) > (index ? PHOTO_VIEWS.indexOf(group.views[index - 1]) : -1))) throw new Error("Each panel needs a photo");
