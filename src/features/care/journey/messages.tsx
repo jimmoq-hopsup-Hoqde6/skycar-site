@@ -4,6 +4,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { PERSONAL_DETAILS_MESSAGE, personalDetails } from '@/domain/care/personal-details.mjs';
 import { MAX_MESSAGE, readMessagesView } from '@/domain/care/messages.mjs';
+import { messageReply } from '@/domain/care/replies.mjs';
+import { announce, repliesChanged, REPLY_ARRIVED, REPLY_OPENED } from '@/features/care/replies/signals';
 import { api, JourneyApiError } from './types';
 import './messages.css';
 
@@ -57,6 +59,26 @@ export function Messages({ role, id, account, name, revision, expert, quoteId, o
     return () => clearInterval(timer);
   }, [live, shown, refresh]);
 
+  // For the customer, an answer comes with the Skycar reply sound (docs/REPLIES.md). In an open chat the message itself is the
+  // sign, so only the sound plays; otherwise the note at the top of the page says it.
+  const customer = role === 'customer', answer = view?.enabled ? view.messages.findLast(item => item.sender === 'technician')?.id ?? 0 : null, known = useRef<number | null>(null);
+  useEffect(() => {
+    if (!customer || answer === null) return;
+    if (known.current !== null && answer > known.current) { if (shown) announce([messageReply(id, answer)]); else repliesChanged(); }
+    known.current = answer;
+  }, [customer, answer, shown, id]);
+  const unreadNow = view?.unread ?? 0;
+  useEffect(() => {
+    if (!customer) return;
+    const arrived = () => void refresh();
+    const opened = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== 'messages' || (expert && !unreadNow)) return;
+      setShown(true); section.current?.scrollIntoView({ block: 'start' });
+    };
+    window.addEventListener(REPLY_ARRIVED, arrived); window.addEventListener(REPLY_OPENED, opened);
+    return () => { window.removeEventListener(REPLY_ARRIVED, arrived); window.removeEventListener(REPLY_OPENED, opened); };
+  }, [customer, expert, unreadNow, refresh]);
+
   // The technician changed the price or time while this page was open. Reload it once for each change.
   const latest = view?.enabled ? view.quote_id : undefined, reported = useRef<string | null | undefined>(quoteId);
   useEffect(() => {
@@ -88,11 +110,11 @@ export function Messages({ role, id, account, name, revision, expert, quoteId, o
     const element = section.current;
     if (!shown || !unread || !last || !element) return;
     let sent = false;
-    const mark = () => { if (!sent && document.visibilityState === 'visible') { sent = true; call({ action: 'read', up_to: last }).catch(() => { /* tried again with the next message or visit */ }); } };
+    const mark = () => { if (!sent && document.visibilityState === 'visible') { sent = true; call({ action: 'read', up_to: last }).then(() => { if (customer) repliesChanged(); }).catch(() => { /* tried again with the next message or visit */ }); } };
     const watcher = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) mark(); });
     watcher.observe(element);
     return () => watcher.disconnect();
-  }, [shown, unread, last, call]);
+  }, [shown, unread, last, call, customer]);
 
   async function send(event: FormEvent) {
     event.preventDefault();

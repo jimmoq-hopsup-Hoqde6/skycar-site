@@ -33,6 +33,7 @@ import '../request-form.css';
 import '../guest-request-form.css';
 import {useKeepChecking,useSlow} from '@/features/care/keep-checking';
 import {SignalNote} from '@/features/care/signal-note';
+import {repliesChanged,REPLY_ARRIVED,REPLY_OPENED} from '@/features/care/replies/signals';
 import './journey.css';
 import { SkycarHome } from '@/components/skycar-logo';
 type Attempt={key:string;account:string;action?:string;body?:string;photos?:File[]};
@@ -56,7 +57,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  const[files,setFiles]=useState<File[]>([]);const[preparing,setPreparing]=useState(false);const[chosen,setChosen]=useState<Quote|null>(null);
  const[quoteTime,setQuoteTime]=useState(0);
  const[issueDetails,setIssueDetails]=useState('');const[verified,setVerified]=useState(false);const[justConfirmed,setJustConfirmed]=useState(false);
- const canAct=useRef(false);const[photoRevision,setPhotoRevision]=useState(0);
+ const canAct=useRef(false);const followed=useRef(false);const[photoRevision,setPhotoRevision]=useState(0);
  const verifiedScope=useRef('');const attempt=useRef<Attempt|null>(null);const epoch=useRef(0);const authority=useRef(0);const locked=useRef(false);const read=useRef<AbortController|null>(null);
  const clearPrivate=useCallback((cancelRead=false)=>{
   if(cancelRead){epoch.current++;read.current?.abort();setLoading(false);}
@@ -87,7 +88,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  useEffect(()=>{
   if(!waiting||!account)return;
   let over=false;
-  const timer=window.setInterval(()=>{
+  const look=()=>{
    if(document.visibilityState!=='visible'||locked.current||!canAct.current)return;
    const version=epoch.current,from=authority.current;
    api(`/api/v1/care/journey/${id}`).then(result=>{
@@ -97,9 +98,21 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
     setData(next);setQuoteTime(now);
     setChosen(current=>next.state==='quotes_ready'?next.quotes.find(quote=>quote.id===current?.id&&canSelectQuote(quote,now))||null:null);
    }).catch(()=>{/* asked again shortly */});
-  },connecting?4000:15000);
-  return()=>{over=true;window.clearInterval(timer);};
+  };
+  const timer=window.setInterval(look,connecting?4000:15000);window.addEventListener(REPLY_ARRIVED,look);
+  return()=>{over=true;window.clearInterval(timer);window.removeEventListener(REPLY_ARRIVED,look);};
  },[waiting,connecting,account,id,load]);
+ // Something new on this page is news for the reply note too, so its sound comes with it (docs/REPLIES.md).
+ const news=data&&!data.staff_view?`${data.state}:${data.quotes.map(quote=>quote.id).sort().join()}`:'',lastNews=useRef('');
+ useEffect(()=>{if(news&&lastNews.current&&news!==lastNews.current)repliesChanged();lastNews.current=news||lastNews.current;},[news]);
+ // The note's button leads to the answer: from another page through the address, on this page by moving to it.
+ useEffect(()=>{
+  if(!news)return;
+  const go=(place:string)=>{if(place==='quotes'||place==='time')document.getElementById(place)?.scrollIntoView({block:'start'});};
+  if(!followed.current){followed.current=true;go(window.location.hash.slice(1));}
+  const opened=(event:Event)=>go((event as CustomEvent<string>).detail);
+  window.addEventListener(REPLY_OPENED,opened);return()=>window.removeEventListener(REPLY_OPENED,opened);
+ },[news]);
  const availableQuotes=data?.state==='quotes_ready'?data.quotes.filter(quote=>canSelectQuote(quote,quoteTime)):[];
  const nextExpiry=availableQuotes.reduce((first,quote)=>Math.min(first,Date.parse(quote.expires_at)),Infinity);
  const updateQuoteTime=useCallback((now:number)=>{
@@ -205,7 +218,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    {rate&&<RateTechnician id={id} focus={justConfirmed&&!data.invoices?.length}/>}
    {data.asked_first&&account&&['review','quotes_ready'].includes(data.state)&&<AskedFirstPanel id={id} account={account} asked={data.asked_first} quoted={availableQuotes.length>0} onChanged={load}/>}
    {data.cleaning&&account&&!data.staff_view&&['review','quotes_ready'].includes(data.state)&&<ChooseCleaning id={id} account={account} cleaning={data.cleaning} onChanged={load}/>}
-   {data.state==='quotes_ready'&&<section className="journey-section"><div className="journey-section-title"><div><p className="eyebrow">YOUR OPTIONS</p><h2>Choose your technician</h2><QuotesAnswered data={data} quotes={availableQuotes.length}/></div></div>{!availableQuotes.length?<p role="status">There are no quotes to choose from right now. Refresh to check again.</p>:quoteGroups.members.length?<>
+   {data.state==='quotes_ready'&&<section id="quotes" className="journey-section"><div className="journey-section-title"><div><p className="eyebrow">YOUR OPTIONS</p><h2>Choose your technician</h2><QuotesAnswered data={data} quotes={availableQuotes.length}/></div></div>{!availableQuotes.length?<p role="status">There are no quotes to choose from right now. Refresh to check again.</p>:quoteGroups.members.length?<>
     <section className="journey-quote-group" aria-labelledby="member-quotes"><h3 id="member-quotes">Preferred technicians</h3><p className="care-help">Selected by Skycar from its exclusive members.</p><div className="journey-quote-grid">{quoteGroups.members.map(quoteCard)}</div></section>
     {!!quoteGroups.others.length&&<details className="journey-quote-group"><summary>Further technicians ({quoteGroups.others.length})</summary><div className="journey-quote-grid">{quoteGroups.others.map(quoteCard)}</div></details>}
    </>:<div className="journey-quote-grid">{availableQuotes.map(quoteCard)}</div>}

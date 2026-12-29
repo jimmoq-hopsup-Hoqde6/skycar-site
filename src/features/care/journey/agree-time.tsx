@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { adelaideInstant, adelaideWall, JOB_LENGTHS, LAST_DAY_MS, readTimeView, slot } from '@/domain/care/agree-time.mjs';
 import { waitTime, type Wait } from '@/domain/care/wait.mjs';
 import { useKeepChecking } from '@/features/care/keep-checking';
+import { repliesChanged } from '@/features/care/replies/signals';
 import { api, clock, dateRange, JourneyApiError } from './types';
 import './agree-time.css';
 
@@ -98,6 +99,9 @@ export function AgreeTime({ role, id, account, name, revision, wait, onAgreed, c
   const offerTime = (from: number, minutes: number) => void send({ action: 'offer', id: crypto.randomUUID(), ...slot(from, minutes) });
 
   const offer = view?.offer && Date.parse(view.offer.starts_at) > now ? view.offer : null, mine = offer?.by === role;
+  // A new time from the technician comes with the reply note and its sound (docs/REPLIES.md).
+  const answer = !technician && offer && !mine ? offer.id : '';
+  useEffect(() => { if (answer) repliesChanged(); }, [answer]);
   if (view && !view.open) return null;
   return <section id="time" className={`${technician ? 'technician-panel' : 'journey-panel'} agree-time`} data-answer={(offer && !mine) || undefined} aria-labelledby="agree-title">
     <h2 id="agree-title">Agree on a day and time</h2>
