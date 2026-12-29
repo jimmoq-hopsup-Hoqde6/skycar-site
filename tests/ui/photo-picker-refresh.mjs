@@ -51,6 +51,8 @@ async function fixture(role) {
   // Never let a missed synthetic API route silently reach the real demo endpoint.
   await page.route(url => url.origin === origin && url.pathname.startsWith('/api/'),
     route => failRoute(route, new Error('Unexpected API request outside the photo fixture')));
+  // Every customer page asks once whether a technician has answered (docs/REPLIES.md).
+  await page.route(origin + '/api/v1/care/replies', route => route.fulfill({json:{data:{signed_in:false, waiting:false, replies:[]}}}));
   await page.route(photoApiRoute(origin, path), async route => {
     try {
       if (route.request().method() === 'POST') {
