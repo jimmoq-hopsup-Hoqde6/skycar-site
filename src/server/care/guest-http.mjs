@@ -67,7 +67,10 @@ export function guestHandler({enabled, save, receiptHeaders = (key,receipt) => {
           if (input && Object.hasOwn(input, 'photo_groups')) {
             if (input.service !== 'repair') throw new GuestError('VALIDATION_FAILED');
             const groups = readPhotoGroups(input.photo_groups, files.length);
-            if (!Array.isArray(input.estimate_areas) || groups.length !== input.estimate_areas.length ||
+            if (input.review_only === true) {
+              if (input.estimate_areas !== undefined) throw new GuestError('VALIDATION_FAILED');
+              delete input.review_only;
+            } else if (groups.some(group => group.panel === 'unconfirmed') || !Array.isArray(input.estimate_areas) || groups.length !== input.estimate_areas.length ||
               groups.some((g,i) => g.panel !== input.estimate_areas[i]?.panel || g.views.length !== input.estimate_areas[i]?.photos))
               throw new GuestError('VALIDATION_FAILED');
             const layout = photoSlots(groups);
