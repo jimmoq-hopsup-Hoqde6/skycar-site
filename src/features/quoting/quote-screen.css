@@ -68,6 +68,11 @@
 .quote-screen .panel-actions{display:grid;gap:10px;margin:14px 0 10px}
 .quote-screen .panel-actions .cam-file{min-height:52px;font-size:16px}
 .quote-screen .panel-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+.quote-screen .panel-pair[data-single]{grid-template-columns:minmax(0,1fr)}
+.quote-screen .panel-pair[data-single] .panel-photo-frame{aspect-ratio:auto}
+.quote-screen .panel-pair[data-single] .panel-photo-frame img{max-height:min(330px,68vw)}
+.quote-screen .panel-extra{width:100%;min-height:48px;margin-top:14px;text-align:center}
+.quote-screen .panel-question .panel-actions{margin:0}
 .quote-screen .panel-photo{margin:0;min-width:0}
 .quote-screen .panel-photo-frame{display:grid;place-items:center;aspect-ratio:1;border-radius:12px;overflow:hidden;background:light-dark(#eceded,#1d1e1f)}
 .quote-screen .panel-photo-frame .ringed{border-radius:0;max-width:100%}

@@ -15,6 +15,7 @@ const answers = {
   'left-front-door': { status: 'retake', retake_reason: 'too_dark', marks: [] },
 };
 let seenPanel = null; // what the stand-in AI says a whole-panel photo shows
+let autoAnswer = {}; // changes to the stand-in's answer for a panel's first photo
 let slow; // set to hold a photo check back
 const scans = [], prices = [];
 const service = createServer(async (request, response) => {
@@ -28,8 +29,8 @@ const service = createServer(async (request, response) => {
   if (request.url !== '/v1/photos/scan') return response.writeHead(503).end();
   await slow;
   scans.push({ ...body, key: request.headers.authorization });
-  // A whole-panel photo is sent as "auto"; the close-up is checked as the chosen panel.
-  const answer = body.panel === 'auto' ? { ...answers['front-right-bumper'], detected_panel: seenPanel } : answers[body.panel];
+  // A panel's first photo is sent as "auto"; a close-up is checked as the chosen panel.
+  const answer = body.panel === 'auto' ? { ...answers['front-right-bumper'], detected_panel: seenPanel, ...autoAnswer } : answers[body.panel];
   if (!answer) return response.writeHead(503).end();
   response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ...answer, scan_version: 'test', library_version: 'test', scan_id: 'scan_test' }));
 }).listen(0, '127.0.0.1');
@@ -71,6 +72,7 @@ try {
   const sign = (page, text) => page.locator('.panel-sign', { hasText: text }).waitFor();
   const wide = 'public/images/quote-car-front.webp', close = 'public/images/quote-sample-scratch.webp';
   const add = (page, file) => page.getByLabel('Use existing photo').setInputFiles(file);
+  const more = (page, file) => page.getByLabel('Add another photo of this panel (optional)').setInputFiles(file);
   const toPhotos = page => page.getByRole('button', { name: 'Continue to photos' }).click();
   const estimate = page => page.getByRole('button', { name: 'See my estimate' }).click();
 
@@ -90,7 +92,8 @@ try {
   seenPanel = 'front-whole'; await add(page, wide);
   await page.getByText('We ringed a scratch. It’s similar to 4 past repairs.').waitFor();
   assert.equal(await page.locator('.panel-question').count(), 0, 'a full bumper and its corner are the same place');
-  await add(page, close); await page.getByText('We ringed a scratch. It’s similar to 4 past repairs.').nth(1).waitFor();
+  await page.getByRole('button', { name: 'See my estimate' }).waitFor(); await shot(page, '4-one-photo'); // one clear photo is enough
+  await more(page, close); await page.getByText('We ringed a scratch. It’s similar to 4 past repairs.').nth(1).waitFor();
   const [photo, ring] = await Promise.all(['.ringed img', '.ringed .ring'].map(part => page.locator(part).first().boundingBox()));
   const near = (actual, wanted) => assert.ok(Math.abs(actual - wanted) < 5, `${actual} should be near ${wanted}`);
   near(ring.x + ring.width / 2, photo.x + photo.width * 0.18); near(ring.y + ring.height / 2, photo.y + photo.height * 0.16);
@@ -103,15 +106,23 @@ try {
   await page.getByRole('button', { name: 'Add another panel' }).click(); await sign(page, 'Front right bumper corner selected');
   await page.getByRole('button', { name: 'Left side', exact: true }).click(); await page.waitForTimeout(300); await tap(page, 'left-front-door');
   await sign(page, '2 panels selected'); await toPhotos(page);
-  seenPanel = null; await add(page, wide); await page.getByText('We ringed a scratch.').waitFor();
+  // A close-up on its own: the app says which view is missing, and the close-up stays with the same repair.
+  seenPanel = null; await add(page, close);
+  await page.getByRole('button', { name: 'Yes, both are damaged' }).click(); // the same picture was used for the bumper
+  await page.getByRole('heading', { name: 'Step back for one more photo' }).waitFor();
+  await page.getByText('Show the whole left front door and its surrounding panel gaps.', { exact: false }).waitFor(); await shot(page, '5-step-back');
+  assert.equal(await page.getByRole('button', { name: 'See my estimate' }).count(), 0);
   await page.goBack(); await sign(page, '2 panels selected'); await page.goForward();
-  await add(page, close); await page.getByText('This photo looks dark.').waitFor(); await shot(page, '5-two-panels');
+  const closeUp = await page.locator('.panel-photo img').getAttribute('src');
+  seenPanel = 'left-front-door'; await add(page, wide); await page.getByRole('img', { name: 'Close-up', exact: true }).waitFor();
+  assert.equal(await page.getByRole('img', { name: 'Close-up', exact: true }).getAttribute('src'), closeUp);
+  await page.getByText('We ringed a scratch.').nth(1).waitFor(); await shot(page, '5-two-panels');
   await estimate(page);
   await page.getByRole('heading', { name: 'Damage we found in your photos' }).waitFor();
-  assert.equal(await page.locator('.ringed').count(), 3, 'only photos with damage found are shown again');
+  assert.equal(await page.locator('.ringed').count(), 4, 'only photos with damage found are shown again');
   await page.getByText('Priced from the damage in the photo.').waitFor();
   const mark1 = { kind: 'scratch', size: '5_to_15cm', paint: 'surface_only' };
-  assert.deepEqual(prices[0].map(area => [area.panel, area.photos, area.seen]), [['front-right-bumper', 2, [mark1, mark1]], ['left-front-door', 2, [mark1]]], 'the chosen panel is the one priced');
+  assert.deepEqual(prices[0].map(area => [area.panel, area.photos, area.seen]), [['front-right-bumper', 2, [mark1, mark1]], ['left-front-door', 2, [mark1, mark1]]], 'the chosen panel is the one priced');
   assert.ok(!JSON.stringify(prices).includes('checks'), 'the sealed value stays inside Skycar');
   await shot(page, '6-estimate');
 
@@ -142,7 +153,7 @@ try {
     db: { from: () => ({ upsert: async rows => { saved.push(...rows); return { error: null }; } }) }, requestId: 'synthetic', secret: 'test-key', seals: sent.details.photo_checks,
     photos: sent.photos.map(bytes => ({ hash: createHash('sha256').update(bytes).digest('hex') })),
   });
-  assert.equal(sent.details.photo_checks.length, 3);
+  assert.equal(sent.details.photo_checks.length, 4);
   assert.equal(saved.length > 0 && saved[0].slot, 1); assert.equal(saved[0].panel, 'front-right-bumper'); assert.equal(saved[0].marks[0].similar.high_cents, 50000);
   assert.deepEqual(errors, []);
   assert.match(await (await fetch(`${on.origin}/privacy`)).text(), /Anthropic/);
@@ -151,8 +162,8 @@ try {
   const asked = await open(on.origin);
   await tap(asked, 'right-front-door'); await toPhotos(asked);
   seenPanel = 'left-front-door'; await add(asked, wide);
-  await asked.getByRole('heading', { name: 'Is this the right front door?' }).waitFor(); await add(asked, close); await shot(asked, '7-question');
-  let count = prices.length; await estimate(asked); await asked.waitForTimeout(400); assert.equal(prices.length, count, 'no price until the customer answers');
+  await asked.getByRole('heading', { name: 'Is this the right front door?' }).waitFor(); await shot(asked, '7-question');
+  assert.equal(await asked.getByRole('button', { name: 'See my estimate' }).count(), 0, 'no price until the customer answers');
   answers['right-front-door'] = answers['front-right-bumper'];
   await asked.getByRole('button', { name: 'Yes, it’s the right front door' }).click();
   assert.equal(await asked.locator('.panel-question').count(), 0);
@@ -163,7 +174,7 @@ try {
   // The other answer, then a change on the car itself: the photos stay.
   const changed = await open(on.origin);
   await tap(changed, 'right-front-door'); await toPhotos(changed); await add(changed, wide);
-  await changed.getByRole('button', { name: 'No, it’s the left front door' }).click(); await add(changed, close);
+  await changed.getByRole('button', { name: 'No, it’s the left front door' }).click(); await more(changed, close);
   await changed.getByRole('img', { name: 'Left front door highlighted on your car' }).waitFor();
   await changed.locator('.panel-photo img').nth(1).waitFor();
   const pictures = () => changed.locator('.panel-photo img').evaluateAll(images => images.map(image => image.src)), before = await pictures();
@@ -177,12 +188,52 @@ try {
   const early = await open(on.origin);
   let release; slow = new Promise(resolve => { release = resolve; });
   await tap(early, 'right-front-door'); await toPhotos(early); await add(early, wide);
-  await early.getByText('Scanning your photo…').waitFor(); await add(early, close); await shot(early, '9-scanning'); await estimate(early);
-  count = prices.length; await early.waitForTimeout(1500); assert.equal(prices.length, count, 'the price waits for the photo check');
+  await early.getByText('Scanning your photo…').waitFor(); await more(early, close); await shot(early, '9-scanning'); await estimate(early);
+  let count = prices.length; await early.waitForTimeout(1500); assert.equal(prices.length, count, 'the price waits for the photo check');
   release(); await early.getByRole('button', { name: 'No, it’s the left front door' }).click();
   assert.equal(prices.length, count, 'no price for a panel in doubt');
   await estimate(early); await early.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
   assert.equal(prices.at(-1)[0].panel, 'left-front-door');
+
+  // What isn't clear is asked for in plain words, once, and never blocks the customer.
+  const unclear = await open(on.origin); seenPanel = 'right-front-door';
+  await tap(unclear, 'right-front-door'); await toPhotos(unclear);
+  autoAnswer = { status: 'retake', retake_reason: 'too_blurry', marks: [] }; await add(unclear, wide);
+  await unclear.getByText('This photo is blurry. Hold the phone still', { exact: false }).waitFor();
+  autoAnswer = { status: 'none_found', marks: [] }; await add(unclear, wide);
+  await unclear.getByText('We can’t see the damage in this photo. Move in until', { exact: false }).waitFor(); await shot(unclear, '11-close-up');
+  assert.equal(await unclear.locator('.panel-photo').count(), 1, 'a new photo replaces the blurry one');
+  await unclear.getByRole('button', { name: 'Continue with the photo I have' }).click(); await estimate(unclear);
+  await unclear.getByRole('heading', { name: 'Your repair estimate' }).waitFor(); assert.equal(prices.at(-1)[0].photos, 1);
+  autoAnswer = {};
+
+  // Two panels, with a photo of the second added to the first: it moves, and each panel stays one repair.
+  const mixed = await open(on.origin); seenPanel = 'right-guard';
+  await tap(mixed, 'right-front-door'); await mixed.getByLabel('Or use the list').selectOption('right-guard'); await toPhotos(mixed);
+  await mixed.locator('.damage-row button', { hasText: 'Right front door' }).click(); await add(mixed, wide);
+  await mixed.getByRole('button', { name: 'No, it’s the right front guard' }).click(); await mixed.getByText('Moved to your right front guard photos.').waitFor();
+  seenPanel = 'right-front-door'; await add(mixed, wide); await mixed.getByRole('button', { name: 'Yes, both are damaged' }).click(); await mixed.getByText('We ringed a scratch.').waitFor(); await shot(mixed, '12-mixed');
+  await estimate(mixed); await mixed.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
+  assert.deepEqual(prices.at(-1).map(area => [area.panel, area.photos]).sort(), [['right-front-door', 1], ['right-guard', 1]]);
+  // Saying on the car that one repair is really the other joins them: one line, both photos.
+  await mixed.goBack(); await mixed.locator('.damage-row button', { hasText: 'Right front guard' }).first().click();
+  await mixed.getByRole('button', { name: 'Change panel' }).click(); await sign(mixed, 'Select the correct panel'); await mixed.waitForTimeout(300); await tap(mixed, 'right-front-door');
+  await mixed.locator('.panel-photo').nth(1).waitFor(); await estimate(mixed); await mixed.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
+  assert.deepEqual(prices.at(-1).map(area => [area.panel, area.photos]), [['right-front-door', 2]]);
+
+  // The same picture for two panels that touch: one scratch isn't charged twice unless both are damaged.
+  const twin = await open(on.origin); seenPanel = 'right-rear-door';
+  for (const panel of ['right-rear-door', 'right-quarter']) await twin.getByLabel('Or use the list').selectOption(panel);
+  await toPhotos(twin); await twin.locator('.damage-row button', { hasText: 'Right rear door' }).click(); await add(twin, wide);
+  await twin.getByRole('button', { name: 'Next: right rear quarter panel' }).click(); await add(twin, wide);
+  await twin.getByRole('heading', { name: 'Are both panels damaged?' }).waitFor(); await shot(twin, '13-both');
+  assert.equal(await twin.getByRole('button', { name: 'See my estimate' }).count(), 0);
+  await twin.getByRole('button', { name: 'Yes, both are damaged' }).click(); await estimate(twin); await twin.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
+  assert.equal(prices.at(-1).length, 2); await twin.goBack();
+  await twin.locator('.damage-row button', { hasText: 'Right rear quarter panel' }).first().click();
+  await twin.getByRole('button', { name: 'Retake your photo' }).click(); await add(twin, wide);
+  await twin.getByRole('button', { name: 'No, only the right rear door' }).click(); await estimate(twin); await twin.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
+  assert.deepEqual(prices.at(-1).map(area => area.panel), ['right-rear-door']);
 
   // A phone with a weak signal: it says the car is loading, and the list works meanwhile.
   const weak = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });

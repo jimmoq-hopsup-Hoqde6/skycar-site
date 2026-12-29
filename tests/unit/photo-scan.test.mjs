@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { customerScan, readServiceScan, scanSummary } from "../../src/domain/quoting/photo-scan.ts";
+import { customerScan, photoRequest, readServiceScan, scanSummary } from "../../src/domain/quoting/photo-scan.ts";
 import { photoDisagrees } from "../../src/domain/quoting/panels.ts";
 import { areaForPricing } from "../../src/server/quoting/photo-checks.ts";
 import { createSharedLimit, visitorOf } from "../../src/server/quoting/photo-check-limit.ts";
@@ -153,4 +153,19 @@ test("the panel the customer chose is used unless the photo clearly shows anothe
 test("only a real difference between the chosen and the photographed panel is worth a question", () => {
   for (const [chosen, seen] of [["left-guard", "right-guard"], ["front-whole", "rear-whole"], ["front-left-bumper", "front-right-bumper"], ["left-front-door", "left-rear-door"], ["left-sill", "right-front-door"]]) assert.equal(photoDisagrees(chosen, seen), true, `${chosen} ${seen}`);
   for (const [chosen, seen] of [["left-guard", "left-guard"], ["front-whole", "front-left-bumper"], ["rear-right-bumper", "rear-whole"], ["left-sill", "left-front-door"], ["right-a-pillar", "right-guard"]]) assert.equal(photoDisagrees(chosen, seen), false, `${chosen} ${seen}`);
+});
+
+test("a second photo is only asked for when the first isn't enough, with the view that helps", () => {
+  const found = { ...customerScan(readServiceScan(answer())), detected_panel: "left-guard" }, unsure = customerScan(readServiceScan(answer({ marks: [mark({ sure: false })] })));
+  const ask = (check, view = "wide") => { const wanted = photoRequest({ [view]: { check } }, "left front guard", "Show all of it."); return wanted && [wanted.view, wanted.replaces]; };
+  const retake = retake_reason => ({ status: "retake", retake_reason, marks: [], detected_panel: null });
+  for (const enough of [found, { ...found, detected_panel: undefined }, "checking", "failed", undefined]) assert.equal(ask(enough), null);
+  assert.deepEqual(ask({ ...found, detected_panel: null }), ["wide", false]);
+  assert.deepEqual(ask({ ...unsure, detected_panel: "left-guard" }), ["close", false]);
+  assert.deepEqual(ask({ status: "none_found", retake_reason: null, marks: [] }), ["close", false]);
+  assert.deepEqual(ask({ status: "none_found", retake_reason: null, marks: [] }, "close"), ["close", true]);
+  assert.deepEqual(["too_blurry", "too_dark", "wrong_subject", "too_far"].map(reason => ask(retake(reason))), [["wide", true], ["wide", true], ["wide", true], ["close", false]]);
+  assert.match(photoRequest({ wide: { check: retake("wrong_subject") } }, "left front guard", "Show all of it.").why, /left front guard/);
+  assert.equal(photoRequest({ wide: { check: retake("too_far") }, close: { check: "failed" } }, "x", "y"), null, "never more than one extra photo");
+  assert.equal(photoRequest({}, "x", "y"), null);
 });

@@ -52,16 +52,14 @@ try {
     await page.waitForFunction(count => document.querySelectorAll('[aria-label^="Remove photo:"]').length > count, before);
   };
   await panel.selectOption('right-front-door'); await add('red');
-  await page.getByRole('button', {name:'Continue',exact:true}).click();
-  await page.getByText('Add the close-up', {exact:false}).waitFor();
-  await add('yellow');
+  await page.getByText('Your photo is ready.').waitFor(); // one clear photo is enough
   await panel.selectOption('left-front-door'); await add('lime'); await add('cyan');
-  await panel.selectOption('bonnet'); await add('blue'); await add('magenta');
+  await panel.selectOption('bonnet'); await add('blue');
   await panel.selectOption('rear-whole'); await add('black'); await add('white');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('button', { name: 'Send to technicians' }).click();
 
-  await page.getByRole('region', {name:'Your repair photos'}).getByRole('img').nth(7).waitFor();
+  await page.getByRole('region', {name:'Your repair photos'}).getByRole('img').nth(5).waitFor();
   await page.getByLabel('Your car', { exact: true }).fill('Synthetic Mazda 3 2020');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByLabel('Suburb', { exact: true }).fill('Adelaide');
@@ -85,7 +83,7 @@ try {
       return [bitmap.width, ...[...context.getImageData(5, 5, 1, 1).data].slice(0, 3).map(value => (value > 127 ? 1 : 0))].join();
     }, Buffer.from(await file.arrayBuffer()).toString('base64')));
   }
-  assert.deepEqual(colours, ['1200,1,0,0','1200,1,1,0','1200,0,1,0','1200,0,1,1','1200,0,0,1','1200,1,0,1','1200,0,0,0','1200,1,1,1'], 'every wide and close-up photo, in panel order');
+  assert.deepEqual(colours, ['1200,1,0,0','1200,0,1,0','1200,0,1,1','1200,0,0,1','1200,0,0,0','1200,1,1,1'], 'one or two photos of each panel, in panel order');
 
   const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',account='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   const profile={expert_id:account,business_name:'Test repairer',description:'Repair shop',services:['repair'],postcodes:['5000'],insurance_valid_until:'2030-12-31'};
@@ -105,14 +103,14 @@ try {
   const card = tech.locator('.quick-card').filter({hasText:'Synthetic Mazda 3'});
   await card.scrollIntoViewIfNeeded();
   const pictures = card.locator('.repair-pair img');
-  await pictures.nth(7).waitFor({state:'attached'});
-  await tech.waitForFunction(()=>[...document.querySelectorAll('.repair-pair img')].filter(image=>image.naturalWidth>0).length===8);
+  await pictures.nth(5).waitFor({state:'attached'});
+  await tech.waitForFunction(()=>[...document.querySelectorAll('.repair-pair img')].filter(image=>image.naturalWidth>0).length===6);
   assert.equal(await tech.locator('.quick-card .repair-card').count(),4);
-  assert.equal(await tech.getByText('Close-up',{exact:true}).count(),4);
+  assert.equal(await tech.getByText('Close-up',{exact:true}).count(),2);
   await tech.close();
   // A reload loses the photos held in memory: the form says so instead of sending none silently.
   await page.goto(`${origin}/care/request?service=repair&from=quote`);
   await page.getByText('Your repair photos are missing.', {exact:false}).waitFor();
   assert.deepEqual(pageErrors, []);
-  console.log('PASS: four paired repairs reach guest intake intact; missing photos require recovery');
+  console.log('PASS: four repairs with one or two photos reach guest intake intact; missing photos require recovery');
 } finally { if (browser) await browser.close(); server.kill('SIGTERM'); }

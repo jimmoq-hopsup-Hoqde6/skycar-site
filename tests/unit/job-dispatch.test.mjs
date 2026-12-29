@@ -38,6 +38,9 @@ test('four repairs retain their eight photo slots in order', () => {
   assert.deepEqual(groupsFromManifest(slots.map(repair => ({repair}))), groups);
   assert.throws(() => readPhotoGroups(groups, 7));
   assert.throws(() => readPhotoGroups([{panel:'rear-whole',views:['close','wide']}], 2));
+  // One clear photo of a panel is enough, whichever view it is.
+  for (const views of [['wide'],['close'],['wide','angle'],['wide','close','angle']]) assert.deepEqual(readPhotoGroups([{panel:'boot',views}], views.length), [{panel:'boot',views}]);
+  for (const views of [[],['wide','wide'],['side']]) assert.throws(() => readPhotoGroups([{panel:'boot',views}], views.length));
 });
 
 test('what the damage needs decides who is asked', async () => {

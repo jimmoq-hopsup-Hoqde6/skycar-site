@@ -11,8 +11,9 @@ export function readPhotoGroups(value: unknown, count: number): PhotoGroup[] {
   if (!Array.isArray(value) || !value.length || value.length > MAX_AREAS) throw new Error("Invalid repair panels");
   const groups = value.map(group => {
     if (!group || typeof group.panel !== "string" || !isPart(group.panel) || parentPart(group.panel) !== group.panel ||
-      !Array.isArray(group.views) || group.views.length < 2 || group.views.length > 3 ||
-      !group.views.every((view: unknown, index: number) => view === PHOTO_VIEWS[index])) throw new Error("Each panel needs a whole-panel photo and a close-up");
+      !Array.isArray(group.views) || !group.views.length ||
+      // One clear photo is enough. Any others keep the usual order, each once.
+      !group.views.every((view: unknown, index: number) => PHOTO_VIEWS.indexOf(view as PhotoView) > (index ? PHOTO_VIEWS.indexOf(group.views[index - 1]) : -1))) throw new Error("Each panel needs a photo");
     return {panel: group.panel as string, views: [...group.views] as PhotoView[]};
   });
   if (count !== groups.reduce((n, group) => n + group.views.length, 0)) throw new Error("Missing repair photos");
