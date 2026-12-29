@@ -37,7 +37,7 @@ requests sent from this phone without an account. The answers are tiny and never
 
 ## The sound
 
-`scripts/sounds/make-reply.py` calculates `public/sounds/reply.mp3`: three rising notes in the key and voice of the opening signature, under two
-seconds. There are no recordings or samples from anyone else.
+`scripts/sounds/make-reply.py` calculates `public/sounds/reply.mp3`: three rising notes in the key and voice of the opening signature, about one
+second, so it doesn't drag. There are no recordings or samples from anyone else.
 
 No database script or setting is needed. `tests/ui/replies.mjs` walks all of this.

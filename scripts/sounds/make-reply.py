@@ -25,7 +25,7 @@ def note(pitch, seconds, warm=1.):
     """A soft hammer on glass, as in the signature."""
     t = times(seconds)
     x = np.zeros_like(t)
-    for ratio, level, decay in [(1, 1, .75), (2.002, .30, .5), (3.01, .12, .3), (4.03, .05, .2), (5.42, .03, .12)]:
+    for ratio, level, decay in [(1, 1, .26), (2.002, .30, .20), (3.01, .12, .15), (4.03, .05, .12), (5.42, .03, .08)]:
         for detune in (-.0011, .0011):
             x += .5 * level * np.sin(2 * np.pi * pitch * ratio * (1 + detune) * t + ratio) * np.exp(-t / decay / warm)
     x *= np.clip((seconds - t) / .25, 0, 1)  # ends without a click
@@ -40,7 +40,7 @@ def add(mix, sound, at, pan, level):
     mix[1, start:start + n] += sound[:n] * np.sin(angle) * level
 
 
-def room(mix, decay=1.1, wet=.32):
+def room(mix, decay=.5, wet=.24):
     t = times(decay * 1.3)
     out = mix.copy()
     for side in (0, 1):
@@ -49,7 +49,7 @@ def room(mix, decay=1.1, wet=.32):
     return out
 
 
-mix = np.zeros((2, int(1.9 * SR)))
+mix = np.zeros((2, int(1.05 * SR)))
 t = times(.16)
 add(mix, band(rng.standard_normal(len(t)), 1500, 7000) * (t / .16) ** 3 * np.clip((.16 - t) / .02, 0, 1), 0, 0, .10)
 # Three rising steps, the last one held back a little: a question answered.
@@ -59,7 +59,8 @@ for pitch, at, pan, level in [(B4, .13, -.35, .42), (E5, .24, .0, .46), (B5, .43
 add(mix, note(E4, 1.4, 1.2), .43, 0, .22)
 add(mix, note(FS6, 1.0, .6), .50, -.4, .10)
 mix = room(mix)
-fade = int(.7 * SR)
+# It ends soon after the third note: the owner found a longer tail dragging (29 December 2026).
+fade = int(.4 * SR)
 mix[:, -fade:] *= np.cos(np.linspace(0, np.pi / 2, fade)) ** 2
 mix = np.tanh(mix / np.abs(mix).max() * 1.1) / np.tanh(1.1) * .5
 with wave.open('reply.wav', 'wb') as out:
