@@ -35,7 +35,7 @@ try {
  await refresh(account);assert.equal(await hasPhoto().count(),1,'same verified account keeps selected photo');
  account='account-b';await refresh(account);
  assert.equal(await hasPhoto().count(),0,'different account must not inherit selected photos');
- assert.equal(await page.getByRole('button',{name:'Save photos with request'}).isDisabled(),true);
+ assert.equal(await page.getByRole('button',{name:'Save photos'}).isDisabled(),true);
  // A late decoder from an unmounted picker must not repopulate the next account.
  await page.evaluate(()=>{const original=window.createImageBitmap.bind(window);window.createImageBitmap=(...args)=>new Promise((resolve,reject)=>{window.releasePhoto=()=>original(...args).then(resolve,reject);});});
  await choose();await page.getByText('Preparing photos…',{exact:true}).waitFor();
@@ -48,7 +48,7 @@ try {
  await page.getByRole('button',{name:'Refresh',exact:true}).click();await page.getByText('Access denied',{exact:true}).waitFor();
  assert.equal(await hasPhoto().count(),0);deny=false;await refresh(account);assert.equal(await hasPhoto().count(),0);
  // Ambiguous commands retain exactly one payload/key for retries, then disappear on account change.
- postFails=true;await page.getByRole('button',{name:'Save service details',exact:true}).click();
+ postFails=true;await page.getByRole('button',{name:'Save your details',exact:true}).click();
  await page.getByRole('button',{name:'Check again'}).click();
  await page.waitForFunction(()=>document.querySelector('[role="status"] button')?.disabled===false);
  assert.equal(posts.length,2);assert.deepEqual(posts[0],posts[1]);
@@ -61,7 +61,7 @@ try {
   await page.getByRole('heading',{name:`Synthetic vehicle ${account}`}).waitFor();
   await choose();await hasPhoto().waitFor();
   await page.getByLabel('Contact name').fill('Private unsaved name');
-  postFails=true;await page.getByRole('button',{name:'Save service details',exact:true}).click();
+  postFails=true;await page.getByRole('button',{name:'Save your details',exact:true}).click();
   await page.getByRole('button',{name:'Check again'}).waitFor();
   postFails=false;if(denial==='changed-account')responseAccount='different-account';else postDenial=denial;
   const before=posts.length;await page.getByRole('button',{name:'Check again'}).click();

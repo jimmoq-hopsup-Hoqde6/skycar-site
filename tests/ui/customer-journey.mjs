@@ -49,10 +49,10 @@ try {
   const coverage = coverageRoute(); await page.route(coverage.pattern, coverage.handler);
   await page.goto(`${origin}/garage`);
   await page.getByRole('link', { name: 'Request car care', exact: true }).click();
-  await page.getByLabel('Active Garage vehicle').selectOption(vehicle.id);
+  await page.getByLabel('Your car').selectOption(vehicle.id);
   await page.getByLabel('Describe the damage or cleaning work').fill('Scratch on the left rear door');
-  await page.getByLabel('Where will the work happen? Postcode').fill('5000');
-  await page.getByRole('button', { name: 'Submit for review' }).click();
+  await page.getByLabel('Postcode').fill('5000');
+  await page.getByRole('button', { name: 'Send my request' }).click();
   await page.waitForURL(`**/care/requests/11111111-1111-4111-8111-111111111111`);
   try { await page.getByText('Scratch on the left rear door', { exact: true }).waitFor(); } catch (error) { console.error('Fixture receipt:', JSON.stringify(receipt)); console.error('Rendered receipt page:', await page.locator('body').innerText()); throw error; }
   await page.getByRole('navigation', {name:'App navigation'}).getByRole('link', { name: 'My Jobs', exact: true }).click();

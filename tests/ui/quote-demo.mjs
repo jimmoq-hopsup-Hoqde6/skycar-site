@@ -81,7 +81,7 @@ try {
     await page.goto(`${demo.origin}/care/example`); await heading("A real repair, start to finish");
     await page.getByRole("button", { name: /Repaint the guard/ }).click(); await page.waitForTimeout(300); await shot("example");
     await page.getByRole("button", { name: "See sample technician offers" }).click();
-    assert.equal(await page.getByText("A$750", { exact: true }).count(), 4);
+    assert.equal(await page.getByText("$750", { exact: true }).count(), 4);
     assert.deepEqual(errors, []);
     await context.close();
   }

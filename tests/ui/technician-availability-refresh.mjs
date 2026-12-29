@@ -1,7 +1,7 @@
 // Mocked transport isolates interrupted edits; API/DB authority is covered separately.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {availabilityOffsetLabels, availabilityReadSettled} from './support/availability-browser.mjs';
+import {availabilityReadSettled} from './support/availability-browser.mjs';
 
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const origin = 'http://127.0.0.1:3206';
@@ -115,13 +115,10 @@ try {
   const exception = page.locator('.availability-day').filter({has: page.getByLabel('Date', {exact: true})});
   await exception.getByLabel('Starts', {exact: true}).fill('11:30');
   await exception.getByLabel('Ends', {exact: true}).fill('15:45');
-  await exception.getByLabel(availabilityOffsetLabels.start).selectOption('+09:30');
-  await exception.getByLabel(availabilityOffsetLabels.end).selectOption('+09:30');
+  assert.equal(await exception.locator('select').count(), 0, 'the date decides daylight saving, so nothing is asked');
   await trigger('pageshow');
   assert.equal(await exception.getByLabel('Starts', {exact: true}).inputValue(), '11:30');
   assert.equal(await exception.getByLabel('Ends', {exact: true}).inputValue(), '15:45');
-  assert.equal(await exception.getByLabel(availabilityOffsetLabels.start).inputValue(), '+09:30');
-  assert.equal(await exception.getByLabel(availabilityOffsetLabels.end).inputValue(), '+09:30');
   await page.getByRole('button', {name: 'Remove date', exact: true}).click();
   await monday.getByRole('button', {name: 'Remove', exact: true}).click();
   await trigger();
@@ -155,7 +152,7 @@ try {
   schedule = freshSchedule(5, '07:00');
   await trigger();
   assert.equal(await starts().inputValue(), '10:00');
-  await page.getByText(/Your edits are kept with revision 4/).waitFor();
+  await page.getByText(/Your hours were changed somewhere else/).waitFor();
   assert.equal(await save().isDisabled(), true);
   assert.equal(writes.length, 0);
   await refresh();

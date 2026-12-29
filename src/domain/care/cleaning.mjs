@@ -99,6 +99,6 @@ export function readCustomerOffers(value) {
 export function timesByDay(times) {
   const day = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Adelaide', weekday: 'short', day: 'numeric', month: 'short' });
   const days = new Map();
-  for (const time of times) { const key = day.format(new Date(time)); days.set(key, [...(days.get(key) ?? []), time]); }
+  for (const time of times) { const key = day.format(new Date(time)).replace(',', ''); days.set(key, [...(days.get(key) ?? []), time]); }
   return [...days].map(([name, list]) => ({ name, times: list }));
 }

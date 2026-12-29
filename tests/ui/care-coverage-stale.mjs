@@ -50,12 +50,12 @@ async function signedIn(decide) {
   await page.route('**/api/v1/garage/vehicles/*/photo', route => route.fulfill({ status: 204, headers: { 'X-Skycar-Account': vehicle.id } }));
   await page.route('**/api/v1/care/requests', route => { state.creates.push(route.request().postData()); return route.fulfill({ status: 422, json: { error: { code: 'VALIDATION_FAILED', message: 'Nothing was saved.', retryable: false } } }); });
   await page.goto(`${origin}/care/request/garage`);
-  await page.getByLabel('Active Garage vehicle').selectOption(vehicle.id);
+  await page.getByLabel('Your car').selectOption(vehicle.id);
   await page.getByLabel('Describe the damage or cleaning work').fill('Synthetic scratch repair test.');
   return { page, coverage, state };
 }
-const postcodeField = page => page.getByLabel('Where will the work happen? Postcode');
-const submitButton = page => page.getByRole('button', { name: 'Submit for review' });
+const postcodeField = page => page.getByLabel('Postcode');
+const submitButton = page => page.getByRole('button', { name: 'Send my request' });
 
 try {
   for (let i = 0; i < 300; i++) {
@@ -214,7 +214,7 @@ try {
       return route.fulfill({ json: { data: snapshot() }, headers: { 'X-Skycar-Account': account } });
     });
     await page.goto(`${origin}/care/request/garage`);
-    await page.getByLabel('Active Garage vehicle').selectOption(vehicle.id);
+    await page.getByLabel('Your car').selectOption(vehicle.id);
     await page.getByLabel('Describe the damage or cleaning work').fill('Synthetic scratch repair test.');
     await postcodeField(page).fill('5000');
     await submitButton(page).click();
@@ -228,7 +228,7 @@ try {
     await page.getByTestId('postcode-prefill').waitFor();
     assert.equal(updates.length, 0, 'nothing is saved until the customer submits the form');
     await page.getByLabel('Suburb', { exact: true }).fill('Adelaide');
-    await page.getByRole('button', { name: 'Save service details' }).click();
+    await page.getByRole('button', { name: 'Save your details' }).click();
     await page.waitForFunction(() => !document.querySelector('[data-testid=postcode-prefill]'));
     assert.deepEqual(updates.map(update => [update.action, update.payload.postcode]), [['update_details', '5000']], 'the existing update_details action saves it');
     assert.equal(await page.evaluate(id => sessionStorage.getItem(`skycar:checked-postcode:${id}`), id), null, 'the hand-off value is dropped once saved');

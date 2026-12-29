@@ -298,17 +298,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.journey-review-note {
-  border-left: 2px solid var(--accent);
-  padding-left: 16px;
-  margin: 24px 0 0;
-}
-.journey-review-note strong {
-  font-size: 13px;
-}
-.journey-review-note p {
-  font-size: 12px;
-}
 .journey-events {
   padding: 0;
   list-style: none;

@@ -92,13 +92,13 @@ try {
   await page.getByLabel('Find a car').fill('test04'); assert.equal(await page.locator('.business-cars li').count(), 1);
   await page.getByRole('link', { name: 'Book a job for Mazda CX-5, TEST04' }).click();
   await page.waitForURL(`${origin}/care/request/garage?vehicle=${vehicles[3].id}`);
-  await page.getByLabel('Active Garage vehicle').waitFor(); assert.equal(await page.getByLabel('Active Garage vehicle').inputValue(), vehicles[3].id, 'the chosen car is already selected');
-  await page.getByLabel('Active Garage vehicle').selectOption(vehicles[2].id);
+  await page.getByLabel('Your car').waitFor(); assert.equal(await page.getByLabel('Your car').inputValue(), vehicles[3].id, 'the chosen car is already selected');
+  await page.getByLabel('Your car').selectOption(vehicles[2].id);
   await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(500);
-  assert.equal(await page.getByLabel('Active Garage vehicle').inputValue(), vehicles[2].id, 'changing the car sticks');
+  assert.equal(await page.getByLabel('Your car').inputValue(), vehicles[2].id, 'changing the car sticks');
   // Someone else's car, or an old link, falls back to the first car.
-  await page.goto(`${origin}/care/request/garage?vehicle=${uuid('e', 1)}`); await page.getByLabel('Active Garage vehicle').waitFor();
-  assert.equal(await page.getByLabel('Active Garage vehicle').inputValue(), vehicles[0].id);
+  await page.goto(`${origin}/care/request/garage?vehicle=${uuid('e', 1)}`); await page.getByLabel('Your car').waitFor();
+  assert.equal(await page.getByLabel('Your car').inputValue(), vehicles[0].id);
 
   // A failed job list never reads as "no jobs", and signing out hides the cars.
   jobsFail = true; await page.goto(`${origin}/business`); await page.getByRole('heading', { name: 'We couldn’t load your cars' }).waitFor();
