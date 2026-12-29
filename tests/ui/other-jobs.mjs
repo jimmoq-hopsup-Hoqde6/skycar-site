@@ -91,7 +91,9 @@ try {
   await page.getByRole('button', { name: 'Remove photo 10' }).waitFor({ timeout: 60000 });
   assert.equal(await page.getByLabel('Add photos', { exact: true }).isDisabled(), true);
   await page.waitForFunction(() => [...document.querySelectorAll('button')].some(button => button.textContent.startsWith('Continue') && !button.disabled), null, { timeout: 60000 });
-  assert.equal(await page.getByText('✓ Added', { exact: true }).count(), 10, 'every photo is shown before going on');
+  // The last picture is drawn a moment after it is made smaller. The last step checks again that all of them show.
+  await page.getByText('✓ Added', { exact: true }).nth(9).waitFor();
+  assert.equal(await page.getByText('✓ Added', { exact: true }).count(), 10, 'every photo is shown');
   await shot(page, '2-photo-and-description');
   await next.click();
   await page.getByRole('heading', { name: 'Where is it?' }).waitFor();
