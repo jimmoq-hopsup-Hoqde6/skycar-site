@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- Private images are fetched after access verification and use local object URLs. */
 import Link from 'next/link';
-import { panelHeading, photoSlots, viewLabel, type PhotoGroup } from "@/domain/quoting/repair-photos";
+import { panelHeading, photoLabel, photoSlots, type PhotoGroup } from "@/domain/quoting/repair-photos";
 import {DamagePhotos} from '@/features/care/damage-photos';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {readTechnicianInbox,readTechnicianDetail} from '@/domain/technician/inbox.mjs';
@@ -112,7 +112,7 @@ function RepairGallery({detail,account,onSettled}:{detail:Detail;account:string;
   const slots = photoSlots(groups);
   return <div>{guidance}{groups.map((group,index) => <article key={index} className="repair-card">
     <h3>{panelHeading(group, groups, index)}</h3>
-    <div className="repair-pair">{slots.filter(photo => photo.area === index).map(photo => <div key={photo.slot}>{image(photo.slot)}<small>{viewLabel[photo.view]}</small></div>)}</div>
+    <div className="repair-pair">{slots.filter(photo => photo.area === index).map(photo => <div key={photo.slot}>{image(photo.slot)}<small>{photoLabel(photo.view, group.views.length)}</small></div>)}</div>
     {!groups.slice(index + 1).some(item => item.panel === group.panel) && estimate?.lines.filter(line => line.panel === group.panel).map((line,i) => <p key={i}><strong>{estimateRange(line.low_cents,line.high_cents)}</strong> · {line.label}{line.low_cents !== null && " · before GST"}</p>)}
   </article>)}</div>;
 }

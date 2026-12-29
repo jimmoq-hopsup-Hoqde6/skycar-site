@@ -103,6 +103,17 @@ only "might be" there, or the same photo again when it is blurry, dark or shows 
 `src/domain/quoting/photo-scan.ts`). The customer can always carry on with what they have, and a failed check never asks. All
 photos of a panel stay with one repair, so extra photos never add a line to the price.
 
+**The customer can say they aren't sure of the panel**, on the car or when the photo looks like another panel. The repair is then
+stored as `not-sure` ("Panel to be confirmed"). Its photos are checked with `panel=auto` only; when the service recognises the panel
+the customer is asked, and a yes makes it a normal repair with a price. Otherwise no estimate is requested for any repair on that
+job, because a price for only the other panels would be too low: a technician prices it all from the photos. `not-sure` is never
+sent to the service.
+
+**No guessed price on an unclear panel.** When the checks worked but no photo shows the chosen panel (`detected_panel: null`, or
+refused as the wrong subject) and the customer carries on, the area goes with `"unclear": true` (`panelUnclear` in the same file).
+The app then leaves that panel out of the request to the service and answers "A technician will price it"; the other panels are priced
+as usual. A check that failed or timed out says nothing about the panel and changes nothing.
+
 **The damage in the photo sets the estimate.** The check comes back with a second sealed value (`damage`) that holds the panel and
 the sure marks' kind, size and paint. The browser sends it back as `checks` with that area, for the estimate and again with the
 request, so the technician's range matches the customer's. Only the app's server can open it, and it then passes the marks on as

@@ -69,6 +69,11 @@ try {
   await page.getByLabel('Email', { exact: true }).fill('photo-handoff@example.com');
   await page.getByLabel('Phone', { exact: true }).fill('0400000000');
   await page.getByRole('checkbox').check();
+  // Every photo is on the screen before the request can be sent.
+  const summary = page.getByRole('region', { name: 'Request summary' });
+  await summary.getByText('✓ 6 photos are ready to send').waitFor();
+  assert.equal(await summary.locator('img').evaluateAll(images => images.filter(image => image.naturalWidth > 0).length), 6);
+  if (process.env.EVIDENCE) await summary.screenshot({ path: `${process.env.EVIDENCE}-ready-to-send.png` });
   await page.getByRole('button', { name: 'Send my request', exact: true }).click();
   await page.getByRole('heading', { name: 'Your request is in.', exact: true }).waitFor();
 
@@ -107,6 +112,7 @@ try {
   await tech.waitForFunction(()=>[...document.querySelectorAll('.repair-pair img')].filter(image=>image.naturalWidth>0).length===6);
   assert.equal(await tech.locator('.quick-card .repair-card').count(),4);
   assert.equal(await tech.getByText('Close-up',{exact:true}).count(),2);
+  assert.equal(await tech.getByText('Damage photo',{exact:true}).count(),2,'a single photo is not called a whole panel');
   await tech.close();
   // A reload loses the photos held in memory: the form says so instead of sending none silently.
   await page.goto(`${origin}/care/request?service=repair&from=quote`);

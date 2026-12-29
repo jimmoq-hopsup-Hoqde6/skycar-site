@@ -1,10 +1,15 @@
 # Opening screen
 
-The first screen is a closed garage door with the Skycar logo on it as a metal sign, lit from behind. Light travels once
-around the logo, the sign lights up, and "Smart. Simple. Shine." arrives with the notes of the signature sound.
+The first screen is a closed garage door with the Skycar logo on it as a metal sign. After a touch it plays like a 1990s
+games console starting up, which is what the owner asked for: darkness, a deep sound that swells while light builds behind
+the sign and circles it faster and faster, a held breath, then one warm chord as the sign lights up. "Smart. Simple. Shine."
+arrives note by note. The mood is borrowed; the sound, the animation and the logo are Skycar's own. Never copy a console's
+sound, melody or logo.
+
 "Get started" and "Sign in" roll the door up, silently: a garage motor and a car starting were both tried and the owner
 preferred no sound there. The door also rolls up after a successful sign-in.
 
+- It takes 3.6 seconds until the buttons are there. Another tap skips straight to them. The first version took 4.9 and the owner asked for it to be quicker.
 - Shown once per visit, on `/`, and on `/garage` when Skycar is opened from the phone's home screen. Links to other pages open straight away.
 - Browsers block sound until the person touches the screen, so the door waits for a touch. After 4.5 seconds it starts without sound. Where sound is already allowed it starts by itself. A phone on silent stays silent.
 - The speaker button turns sound off and is remembered on that device.

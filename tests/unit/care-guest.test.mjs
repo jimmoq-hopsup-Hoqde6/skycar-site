@@ -51,6 +51,25 @@ test('valid photo multipart keeps contacts private and passes validated binary s
   const response=await handler(new Request('http://localhost:3000/api/v1/care/guest-requests',{method:'POST',headers:{origin:'http://localhost:3000','idempotency-key':key},body:form}));
   assert.equal(response.status,201);assert.equal(JSON.stringify(await response.json()).includes('owner@'),false);
 });
+test('a panel the customer is not sure of reaches technicians with its photos and never with an estimate',async()=>{
+  const {groupsFromManifest,panelHeading}=await import('../../src/domain/quoting/repair-photos.ts');
+  const {manifestBytes}=await import('../../src/server/care/guest-photos.mjs');
+  const bytes=new Uint8Array(200);bytes.set([255,216,255]);
+  let saved;const handler=guestHandler({enabled:()=>true,save:async(_key,_body,_request,photos,areas)=>{saved={groups:groupsFromManifest(JSON.parse(manifestBytes(photos))),areas};return {id:key,stage:'request_received',created_at:'2026-12-29T00:00:00Z'};}});
+  const send=async(photo_groups,estimate_areas)=>{
+    const form=new FormData();form.set('details',JSON.stringify({...input,photo_groups,...(estimate_areas?{estimate_areas}:{})}));
+    for(let i=0;i<photo_groups.flatMap(g=>g.views).length;i++) form.append('photos',new File([bytes],'x.jpg',{type:'image/jpeg'}));
+    return (await handler(new Request('http://localhost:3000/api/v1/care/guest-requests',{method:'POST',headers:{origin:'http://localhost:3000','idempotency-key':key},body:form}))).status;
+  };
+  const unsure={panel:'not-sure',views:['wide','close']},door={panel:'left-front-door',views:['wide']};
+  assert.equal(await send([door,unsure]),201);
+  assert.deepEqual(saved,{groups:[door,unsure],areas:undefined});
+  assert.equal(panelHeading(unsure,saved.groups,1),'Panel to be confirmed');
+  const area=(panel,photos)=>({panel,parts:[panel],damage:'scratch',photos});
+  assert.equal(await send([door,unsure],[area('left-front-door',1),area('not-sure',2)]),400,'no price for a panel in doubt');
+  assert.equal(await send([door]),400,'a chosen panel still comes with its estimate');
+  assert.equal(await send([{panel:'something',views:['wide']}]),400);
+});
 test('photo slots reconcile exact retries without overwriting stored damage',async()=>{
   const {storeGuestPhotos,readGuestPhotos}=await import('../../src/server/care/guest-photos.mjs');
   const bytes=new Uint8Array(200);bytes.set([255,216,255]);

@@ -6,6 +6,7 @@ import {
 import {
   EstimateInputError, PREVIEW_PRICING_VERSION, customerEstimate, formatRange, previewEstimate, readEstimateRequest, readServiceEstimate,
 } from "../../src/domain/quoting/estimate.ts";
+import { readJobEstimate } from "../../src/domain/quoting/job-estimate.mjs";
 import { createEstimateProvider, estimateHandlers } from "../../src/server/quoting/estimate-http.ts";
 
 const area = (panel, extra = {}) => ({ panel, parts: [panel], damage: "scratch", photos: 1, ...extra });
@@ -182,4 +183,30 @@ test("without the service, preview pricing is used outside production and nothin
   await assert.rejects(createEstimateProvider({ serviceUrl: "http://quoting.example", environment: "production" })(input));
   await assert.rejects(createEstimateProvider({ serviceUrl: "https://quoting.example", environment: "production",
     fetch: async () => new Response("oops", { status: 500 }) })(input));
+});
+
+test("a panel the photos don't show never gets a price, and the other panels keep theirs", async () => {
+  const sent = [];
+  const requestEstimate = createEstimateProvider({ serviceUrl: "https://quotes.example", serviceKey: "k".repeat(24), environment: "production", fetch: async (_url, { body }) => {
+    const { areas } = JSON.parse(body); sent.push(areas);
+    return Response.json({ status: "estimated", currency: "AUD", low_cents: 45000, high_cents: 52000, pricing_version: "v1",
+      lines: areas.map(({ panel }) => ({ panel, label: panel, low_cents: 45000, high_cents: 52000 })) });
+  } });
+  const ask = areas => requestEstimate(readEstimateRequest({ areas }));
+
+  const alone = await ask([area("boot", { unclear: true })]);
+  assert.deepEqual([alone.status, alone.low_cents, alone.high_cents, sent.length], ["needs_review", null, null, 0]);
+  assert.deepEqual([alone.lines[0].panel, alone.lines[0].low_cents], ["boot", null]);
+  assert.match(alone.lines[0].note, /technician will price it/);
+  assert.equal(customerEstimate(alone).low_cents, null);
+  assert.equal(readJobEstimate(alone).status, "needs_review");
+
+  const mixed = await ask([area("boot", { unclear: true }), area("right-guard")]);
+  assert.deepEqual([mixed.status, mixed.low_cents, mixed.high_cents], ["needs_review", 45000, 52000]);
+  assert.deepEqual(mixed.lines.map(line => [line.panel, line.low_cents]), [["right-guard", 45000], ["boot", null]]);
+  assert.deepEqual(sent[0].map(({ panel }) => panel), ["right-guard"]);
+
+  const usual = await ask([area("right-guard")]);
+  assert.equal(usual.status, "estimated");
+  assert.ok(!("unclear" in readEstimateRequest({ areas: [area("boot", { unclear: "yes" })] }).areas[0]));
 });

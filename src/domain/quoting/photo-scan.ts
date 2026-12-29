@@ -109,7 +109,7 @@ export function markDetails({ kind, size, paint, place, sure }: JobMark): string
 }
 
 /** A photo's check as the quote screen holds it: unfinished and failed checks are words. */
-type HeldCheck = "checking" | "failed" | (PhotoScan & { detected_panel?: string | null }) | undefined;
+export type HeldCheck = "checking" | "failed" | (PhotoScan & { detected_panel?: string | null }) | undefined;
 export type PhotoRequest = Readonly<{ view: "wide" | "close"; /** The new photo takes the place of the one that can't be used. */ replaces: boolean; title: string; why: string; how: string }>;
 
 const CLOSER = "Move in until the scratch or dent fills about half the picture, with both ends of it in the frame.";
@@ -135,4 +135,16 @@ export function photoRequest(photos: Readonly<Record<string, { check?: HeldCheck
   // Null means the AI looked for the panel and couldn't tell. A photo that was never asked about its panel has no answer at all.
   if (check.detected_panel === null) return { view: "wide", replaces: false, title: "Step back for one more photo", why: "We can see the damage, but not which part of the car it’s on.", how: wholePanelTip };
   return check.marks.some(mark => mark.sure) ? null : closer("We can see a mark, but not clearly enough to say what it is.");
+}
+
+/**
+ * True when the photo checks worked but none of them shows the chosen panel: the AI couldn't tell the panel, or saw
+ * another part of the car. A price would then be a guess, so a technician prices the panel. A check that failed or never
+ * finished says nothing about the panel, so it doesn't count.
+ */
+export function panelUnclear(checks: readonly HeldCheck[]): boolean {
+  const finished = checks.filter(check => typeof check === "object");
+  // A photo that wasn't asked about its panel was checked as the chosen one, and is refused when it shows something else.
+  const shows = (check: Exclude<HeldCheck, string | undefined>) => check.status !== "retake" && check.detected_panel !== null;
+  return finished.length > 0 && !finished.some(shows);
 }
