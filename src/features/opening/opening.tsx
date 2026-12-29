@@ -52,7 +52,7 @@ export function Opening() {
     const setup = requestAnimationFrame(() => {
       setSound(soundOn());
       if (document.documentElement.dataset.opening !== "on") { go("gone"); return; }
-      setShown(true); void prepareSound("signature");
+      document.documentElement.dataset.openingReady = "1"; setShown(true); void prepareSound("signature");
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) finish(); else void begin();
     });
     return () => { live = false; cancelAnimationFrame(setup); window.clearTimeout(timer); };
