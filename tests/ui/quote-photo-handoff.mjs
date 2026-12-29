@@ -107,6 +107,7 @@ try {
   await tech.waitForFunction(()=>[...document.querySelectorAll('.repair-pair img')].filter(image=>image.naturalWidth>0).length===6);
   assert.equal(await tech.locator('.quick-card .repair-card').count(),4);
   assert.equal(await tech.getByText('Close-up',{exact:true}).count(),2);
+  assert.equal(await tech.getByText('Damage photo',{exact:true}).count(),2,'a single photo is not called a whole panel');
   await tech.close();
   // A reload loses the photos held in memory: the form says so instead of sending none silently.
   await page.goto(`${origin}/care/request?service=repair&from=quote`);

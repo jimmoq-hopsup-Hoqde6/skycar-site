@@ -27,7 +27,7 @@ import { photoRequest } from "@/domain/quoting/photo-scan";
 import { PanelPhotos } from "./panel-photos";
 import { useCarPicture } from "./use-car-picture";
 import { holdPhotos } from "./photo-handoff";
-import { PHOTO_VIEWS, viewLabel, type PhotoView } from "@/domain/quoting/repair-photos";
+import { PHOTO_VIEWS, photoLabel, type PhotoView } from "@/domain/quoting/repair-photos";
 import { MAX_AREAS } from "@/domain/quoting/estimate";
 import "./quote-screen.css";
 import "./demo-journey.css";
@@ -643,7 +643,7 @@ function EstimateLines({ estimate, vehicle, areas }: { estimate: Estimate; vehic
       <h2>{vehicleWording(vehicle,partLabel(panel))}</h2>
       {areas.filter(area => area.panel === panel).map(area => <div className="repair-pair" key={area.id}>{PHOTO_VIEWS.filter(view => area.photos[view]).map(view => <figure key={view}>
         {/* eslint-disable-next-line @next/next/no-img-element -- customer's local photos */}
-        <img src={area.photos[view].url} alt={viewLabel[view] + " of " + partLabel(panel)}/><figcaption>{viewLabel[view]}</figcaption>
+        <img src={area.photos[view].url} alt={photoLabel(view, photoCount(area)) + " of " + partLabel(panel)}/><figcaption>{photoLabel(view, photoCount(area))}</figcaption>
       </figure>)}</div>)}
       {estimate.lines.filter(line => line.panel === panel).map((line, index) => <div className="estimate-row" key={`${line.panel}-${index}`}>
       <span>{line.note && <small>{line.note}</small>}<strong>{vehicleWording(vehicle, line.label)}</strong></span>

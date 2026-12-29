@@ -23,7 +23,7 @@ const service = createServer(async (request, response) => {
   const body = JSON.parse(Buffer.concat(chunks).toString());
   if (request.url === '/v1/estimates') {
     prices.push(body.areas);
-    const line = { panel: 'front-right-bumper', label: 'Front right bumper corner', low_cents: 38200, high_cents: 43200, note: 'Priced from the damage in the photo.' };
+    const line = { panel: body.areas[0].panel, label: 'Front right bumper corner', low_cents: 38200, high_cents: 43200, note: 'Priced from the damage in the photo.' };
     return response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ status: 'estimated', currency: 'AUD', low_cents: 38200, high_cents: 43200, pricing_version: 'test', lines: [line] }));
   }
   if (request.url !== '/v1/photos/scan') return response.writeHead(503).end();
@@ -205,6 +205,7 @@ try {
   assert.equal(await unclear.locator('.panel-photo').count(), 1, 'a new photo replaces the blurry one');
   await unclear.getByRole('button', { name: 'Continue with the photo I have' }).click(); await estimate(unclear);
   await unclear.getByRole('heading', { name: 'Your repair estimate' }).waitFor(); assert.equal(prices.at(-1)[0].photos, 1);
+  await unclear.locator('.repair-card figcaption', { hasText: 'Damage photo' }).waitFor(); assert.equal(await unclear.getByText('Whole panel', { exact: true }).count(), 0);
   autoAnswer = {};
 
   // Two panels, with a photo of the second added to the first: it moves, and each panel stays one repair.

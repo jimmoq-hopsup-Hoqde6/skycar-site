@@ -4,7 +4,7 @@ import type { Colour } from "@/domain/vehicle/identify";
 import { homeView, partLabel } from "@/domain/quoting/panels";
 import { shapePlacement, vehicleShapes, vehicleWording, type Vehicle } from "@/domain/quoting/vehicles";
 import { scanSummary, type PhotoRequest } from "@/domain/quoting/photo-scan";
-import { PHOTO_VIEWS, viewLabel, type PhotoView } from "@/domain/quoting/repair-photos";
+import { PHOTO_VIEWS, photoLabel, viewLabel, type PhotoView } from "@/domain/quoting/repair-photos";
 import { CarPicture } from "./car-paint";
 import type { PhotoCheckState } from "./photo-check";
 import { Rings } from "./rings";
@@ -28,11 +28,11 @@ function CheckedPhoto({ view, photo, asked, alone, onRetake }: { view: PhotoView
   return <figure className="panel-photo">
     <div className="panel-photo-frame"><div className="ringed" data-checking={checking ? "yes" : undefined}>
       {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the customer's own photo */}
-      <img src={photo.url} alt={viewLabel[view]}/>
+      <img src={photo.url} alt={photoLabel(view, alone ? 1 : 2)}/>
       {scan?.status === "found" && <Rings marks={scan.marks}/>}
       {checking && <span className="scan-light" aria-hidden="true"/>}
     </div></div>
-    <figcaption><strong>{alone ? "Your photo" : viewLabel[view]}</strong><button type="button" className="car-link" onClick={onRetake} aria-label={alone ? "Retake your photo" : `Retake ${viewLabel[view].toLowerCase()}`}>Retake</button></figcaption>
+    <figcaption><strong>{photoLabel(view, alone ? 1 : 2)}</strong><button type="button" className="car-link" onClick={onRetake} aria-label={alone ? "Retake your photo" : `Retake ${viewLabel[view].toLowerCase()}`}>Retake</button></figcaption>
     <p role="status">{asked ? "" : checking ? "Scanning your photo…" : scan ? scanSummary(scan) : photo.check === "failed" ? "We couldn’t check this photo. That’s fine, a technician will look at it." : ""}</p>
   </figure>;
 }

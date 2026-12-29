@@ -5,6 +5,8 @@ export const MAX_REPAIR_PHOTOS = MAX_AREAS * MAX_PHOTOS_PER_AREA;
 export const PHOTO_VIEWS = ["wide", "close", "angle"] as const;
 export type PhotoView = typeof PHOTO_VIEWS[number];
 export const viewLabel = { wide: "Whole panel", close: "Close-up", angle: "Side angle" };
+/** One photo of a panel can be of any kind, so only several photos of it are told apart. */
+export const photoLabel = (view: PhotoView, count: number) => count === 1 ? "Damage photo" : viewLabel[view];
 export type PhotoGroup = { panel: string; views: PhotoView[] };
 
 export function readPhotoGroups(value: unknown, count: number): PhotoGroup[] {
