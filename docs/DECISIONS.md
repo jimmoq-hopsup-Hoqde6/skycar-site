@@ -666,6 +666,16 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
 - **Customers can get a quote for anything, not only a car: they upload a picture, describe it and get prices from technicians
   directly.** It is a separate path that skips the car scan.
 - **It sits with the other services** on "How can we help?", as "Something else".
-- At least one photo is required, because technicians price from it. The AI gives no estimate.
+- One to ten photos (it was three until 29 December 2026), because technicians price from them. The AI gives no estimate.
+- **Every photo is shown to the customer before the request can be sent.** One that fails can be tried again or removed.
 - Only technicians who ticked "Anything that isn't a car" are asked. Those who confirmed their jobs earlier must tick it.
 - See `docs/OTHER_JOBS.md`.
+
+## D-037 — The customer sees every photo before sending, and may be unsure of the panel
+Date: 2026-12-29
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **Every photo is shown to the customer before the request can be sent.** A photo the phone can't show isn't added, and the last
+  step shows all of them again. "Send my request" stays off until each one is on the screen.
+- A customer who can't tell the panel taps "I'm not sure which panel". A technician confirms it from the photos and prices the whole
+  job, without an AI price. Customers who choose a panel still get their price as before.

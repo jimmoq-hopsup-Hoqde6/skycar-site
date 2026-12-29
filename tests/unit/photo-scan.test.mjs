@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { customerScan, photoRequest, readServiceScan, scanSummary } from "../../src/domain/quoting/photo-scan.ts";
+import { customerScan, panelUnclear, photoRequest, readServiceScan, scanSummary } from "../../src/domain/quoting/photo-scan.ts";
 import { photoDisagrees } from "../../src/domain/quoting/panels.ts";
 import { areaForPricing } from "../../src/server/quoting/photo-checks.ts";
 import { createSharedLimit, visitorOf } from "../../src/server/quoting/photo-check-limit.ts";
@@ -168,4 +168,12 @@ test("a second photo is only asked for when the first isn't enough, with the vie
   assert.match(photoRequest({ wide: { check: retake("wrong_subject") } }, "left front guard", "Show all of it.").why, /left front guard/);
   assert.equal(photoRequest({ wide: { check: retake("too_far") }, close: { check: "failed" } }, "x", "y"), null, "never more than one extra photo");
   assert.equal(photoRequest({}, "x", "y"), null);
+});
+
+test("a panel no photo shows is left for a technician, but a check that failed changes nothing", () => {
+  const found = { status: "found", retake_reason: null, marks: [] }, wrong = { status: "retake", retake_reason: "wrong_subject", marks: [] };
+  const lost = { ...found, detected_panel: null }, named = { ...found, detected_panel: "left-guard" };
+  // A close-up nobody can place; the customer insists and the photo is refused as that panel; a second photo that doesn't help either.
+  for (const unclear of [[lost], [wrong], [{ ...wrong, detected_panel: null }], [lost, wrong], [lost, "failed"], [lost, undefined]]) assert.equal(panelUnclear(unclear), true, JSON.stringify(unclear));
+  for (const clear of [[], ["failed"], ["checking"], [undefined], [named], [found], [lost, named], [wrong, found]]) assert.equal(panelUnclear(clear), false, JSON.stringify(clear));
 });

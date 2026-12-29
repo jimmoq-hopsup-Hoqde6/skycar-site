@@ -10,7 +10,7 @@ import { careJobPrice } from "../care/pricing.mjs";
 
 export const DAMAGE_TYPES = ["scratch", "dent", "unsure"] as const;
 export type Damage = (typeof DAMAGE_TYPES)[number];
-export type QuoteArea = Readonly<{ panel: string; parts: readonly string[]; damage: Damage; photos: number; /** What the AI saw in the photos, sealed by the server (photo-checks.ts). */ checks?: readonly string[] }>;
+export type QuoteArea = Readonly<{ panel: string; parts: readonly string[]; damage: Damage; photos: number; /** What the AI saw in the photos, sealed by the server (photo-checks.ts). */ checks?: readonly string[]; /** No photo shows this panel clearly, so a technician prices it (panelUnclear in photo-scan.ts). */ unclear?: true }>;
 export type EstimateRequest = Readonly<{ areas: readonly QuoteArea[] }>;
 
 export type EstimateLine = Readonly<{ panel: string; label: string; low_cents: number | null; high_cents: number | null; note: string | null }>;
@@ -59,7 +59,7 @@ export function readEstimateRequest(body: unknown): EstimateRequest {
     if (!Number.isSafeInteger(area.photos) || (area.photos as number) < 1 || (area.photos as number) > MAX_PHOTOS_PER_AREA) throw new EstimateInputError();
     const checks = area.checks ?? [];
     if (!Array.isArray(checks) || checks.length > MAX_PHOTOS_PER_AREA || !checks.every(check => typeof check === "string" && check.length <= MAX_CHECK)) throw new EstimateInputError();
-    return { panel: area.panel, parts: parts as string[], damage: area.damage as Damage, photos: area.photos as number, ...(checks.length ? { checks } : {}) };
+    return { panel: area.panel, parts: parts as string[], damage: area.damage as Damage, photos: area.photos as number, ...(checks.length ? { checks } : {}), ...(area.unclear === true ? { unclear: true as const } : {}) };
   });
   return { areas };
 }
@@ -92,6 +92,24 @@ export function readServiceEstimate(body: unknown, request: EstimateRequest): Es
     low_cents: priced ? body.low_cents as number : null, high_cents: priced ? body.high_cents as number : null,
     lines, pricing_version: body.pricing_version, estimate_id: (body.estimate_id as string | undefined) ?? null,
     source: "service", preliminary: true, basis: "technician",
+  };
+}
+
+/**
+ * Prices only the panels a photo shows. A panel nobody can recognise in the photos gets no figure, because a guess on the
+ * wrong panel looks like a real price: a technician prices it instead.
+ */
+export async function estimateClearPanels(request: EstimateRequest, price: (request: EstimateRequest) => Promise<Estimate>): Promise<Estimate> {
+  const clear = request.areas.filter(area => !area.unclear), unclear = request.areas.filter(area => area.unclear && !clear.some(other => other.panel === area.panel));
+  if (!unclear.length) return price({ areas: clear });
+  const priced = clear.length ? await price({ areas: clear }) : null;
+  const lines = [...new Map(unclear.map(area => [area.panel, area])).values()].map(area => ({
+    panel: area.panel, label: areaName(area.panel, area.parts), low_cents: null, high_cents: null, note: "The photos don’t show this panel clearly. A technician will price it.",
+  }));
+  return {
+    status: "needs_review", currency: "AUD", low_cents: priced?.low_cents ?? null, high_cents: priced?.high_cents ?? null,
+    lines: [...(priced?.lines ?? []), ...lines], pricing_version: priced?.pricing_version ?? "not-priced", estimate_id: priced?.estimate_id ?? null,
+    source: priced?.source ?? "service", preliminary: true, basis: "technician",
   };
 }
 

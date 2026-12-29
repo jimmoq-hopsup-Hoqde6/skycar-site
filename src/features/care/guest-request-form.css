@@ -422,6 +422,36 @@ body .damage-photo-card button {
   min-width: 28px;
   cursor: pointer;
 }
+body .damage-photo-added {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+body .damage-photo-card.damage-photo-waiting {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+body .damage-photo-waiting > p {
+  margin: 0;
+  padding: 10px 9px 4px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+body .damage-photo-waiting[data-failed] {
+  border-color: #a7adb2;
+}
+body .damage-photo-waiting > div {
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+body .damage-photo-waiting button {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 44px;
+  text-decoration: underline;
+}
 body .damage-upload {
   position: relative;
   display: grid;
@@ -547,4 +577,19 @@ body .guest-secondary-link {
   body .booking-vehicle-choice > a {
     padding: 13px;
   }
+}
+
+/* The photos as they will be sent, above the contact details */
+body .booking-summary .sending-photos > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+}
+body .booking-summary .sending-photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 10px;
 }
