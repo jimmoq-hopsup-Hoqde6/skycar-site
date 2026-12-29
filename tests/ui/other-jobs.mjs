@@ -1,6 +1,7 @@
 // "Something else": a customer without a car sends a photo and a description, and a technician sets a price (mock API).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
 import { coverageRoute } from './support/coverage-fixture.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -44,6 +45,53 @@ try {
   await page.getByLabel('Add photos', { exact: true }).setInputFiles(photo);
   await page.getByRole('button', { name: 'Remove photo 1' }).waitFor();
   assert.equal(await page.getByText('Please add at least one photo', { exact: false }).count(), 0);
+  await page.getByText('✓ Added', { exact: true }).waitFor();
+  // One photo can't be read: the good one chosen with it stays, and nothing goes on until the bad one is dealt with.
+  const add = page.getByLabel('Add photos', { exact: true });
+  await add.setInputFiles([{ name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a picture') }, { ...photo, name: 'second.png' }]);
+  await page.getByText('This photo can’t be shown, so it wasn’t added.').waitFor();
+  await page.getByRole('button', { name: 'Remove photo 2' }).waitFor();
+  assert.equal(await page.getByText('✓ Added', { exact: true }).count(), 2);
+  assert.equal(await next.isDisabled(), true, 'a failed photo holds the request');
+  await shot(page, '2a-photo-failed');
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await page.getByText('This photo can’t be shown, so it wasn’t added.').waitFor();
+  // The same photo works on a second try.
+  await page.evaluate(() => { const real = window.createImageBitmap; window.createImageBitmap = async () => { window.createImageBitmap = real; const canvas = document.createElement('canvas'); canvas.width = canvas.height = 400; canvas.getContext('2d').fillRect(0, 0, 200, 300); return real(canvas); }; });
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove photo 3' }).waitFor();
+  assert.equal(await next.isDisabled(), false);
+  // A photo that never finishes loading can be removed, and the next one still gets in.
+  await page.evaluate(() => { const real = window.createImageBitmap; window.createImageBitmap = () => { window.createImageBitmap = real; return new Promise(() => {}); }; });
+  await add.setInputFiles([{ ...photo, name: 'stuck.png' }, { ...photo, name: 'after.png' }]);
+  await page.getByText('Adding photo…', { exact: true }).first().waitFor();
+  assert.equal(await next.isDisabled(), true, 'nothing goes on while a photo is being added');
+  await page.getByRole('button', { name: 'Remove', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Remove photo 4' }).waitFor();
+  assert.equal(await page.getByText('Adding photo…', { exact: true }).count(), 0);
+  // A kind of file that can't be used says which kinds can.
+  await add.setInputFiles({ name: 'camera.heic', mimeType: 'image/heic', buffer: Buffer.alloc(300) });
+  await page.getByText('Export HEIC photos as JPEG first.', { exact: false }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Try again', exact: true }).count(), 0);
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  for (const n of [4, 3, 2]) await page.getByRole('button', { name: `Remove photo ${n}` }).click();
+  await page.getByRole('button', { name: 'Remove photo 2' }).waitFor({ state: 'detached' });
+  assert.equal(await next.isDisabled(), false);
+  // Large, detailed photos: ten of them have to be made smaller to fit in one upload.
+  const heavy = await page.evaluate(() => Array.from({ length: 9 }, (_, n) => {
+    const canvas = document.createElement('canvas'); canvas.width = 1200; canvas.height = 900;
+    const context = canvas.getContext('2d'), image = context.createImageData(1200, 900);
+    for (let i = 0; i < image.data.length; i++) image.data[i] = i % 4 === 3 ? 255 : Math.random() * 160 + n * 8;
+    context.putImageData(image, 0, 0); return canvas.toDataURL('image/jpeg', 0.9).split(',')[1];
+  }));
+  const files = heavy.map((data, n) => ({ name: `side-${n}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(data, 'base64') }));
+  await page.getByLabel('Add photos', { exact: true }).setInputFiles([...files, files[0]]);
+  await page.getByText('Choose up to ten photos.', { exact: false }).waitFor();
+  await page.getByLabel('Add photos', { exact: true }).setInputFiles(files);
+  await page.getByRole('button', { name: 'Remove photo 10' }).waitFor({ timeout: 60000 });
+  assert.equal(await page.getByLabel('Add photos', { exact: true }).isDisabled(), true);
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some(button => button.textContent.startsWith('Continue') && !button.disabled), null, { timeout: 60000 });
+  assert.equal(await page.getByText('✓ Added', { exact: true }).count(), 10, 'every photo is shown before going on');
   await shot(page, '2-photo-and-description');
   await next.click();
   await page.getByRole('heading', { name: 'Where is it?' }).waitFor();
@@ -53,7 +101,11 @@ try {
   await page.getByRole('button', { name: 'Send my request', exact: true }).click();
   await page.getByRole('heading', { name: 'Your request is in.' }).waitFor(); await shot(page, '4-sent');
   const body = JSON.parse(sent.get('details'));
-  assert.equal(body.other, 'yes'); assert.equal(body.service, 'repair'); assert.equal(body.vehicle, 'Caravan'); assert.equal(sent.getAll('photos').length, 1);
+  assert.equal(body.other, 'yes'); assert.equal(body.service, 'repair'); assert.equal(body.vehicle, 'Caravan'); 
+  const uploaded = sent.getAll('photos'), size = uploaded.reduce((sum, file) => sum + file.size, 0);
+  assert.equal(uploaded.length, 10); assert.ok(size <= 2_450_000, `all photos together: ${size}`);
+  const seen = await Promise.all(uploaded.map(async file => createHash('sha256').update(Buffer.from(await file.arrayBuffer())).digest('hex')));
+  assert.equal(new Set(seen).size, 10, 'ten different photos');
   // The car form points here too, and stays a car form.
   await page.goto(`${origin}/care/request`); await page.getByRole('link', { name: 'Get a price for anything else' }).click(); await page.getByLabel('What is it?', { exact: true }).waitFor();
 
@@ -66,9 +118,9 @@ try {
   await tech.route('**/api/v1/technician/jobs', route => route.fulfill({ headers, json: { data: { has_more: false, profile, jobs: [job], requests: [{ id, estimate: null, scope: `Work as requested: ${job.description}`, quote: null }] } } }));
   await tech.route(`**/api/v1/technician/jobs/${id}`, route => {
     if (route.request().method() === 'POST') { command = route.request().postDataJSON(); return route.fulfill({ headers, json: { data: { id, action: 'quote', status: 'recorded' } } }); }
-    return route.fulfill({ headers, json: { data: { profile, job: { ...job, photos: [1] }, own_quotes: [], estimate: null } } });
+    return route.fulfill({ headers, json: { data: { profile, job: { ...job, photos: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }, own_quotes: [], estimate: null } } });
   });
-  await tech.route(`**/api/v1/technician/jobs/${id}/photos/1`, route => route.fulfill({ headers, contentType: 'image/png', body: photo.buffer }));
+  await tech.route(`**/api/v1/technician/jobs/${id}/photos/*`, route => route.fulfill({ headers, contentType: 'image/png', body: photo.buffer }));
   await tech.goto(`${origin}/technician/filters`);
   await tech.getByText('Change', { exact: true }).first().click().catch(() => {});
   const box = tech.getByRole('checkbox', { name: /Anything that isn’t a car/ });
@@ -76,6 +128,8 @@ try {
   await tech.goto(`${origin}/technician/jobs`);
   await tech.getByRole('heading', { name: 'Caravan' }).waitFor();
   await tech.getByText('No AI estimate for this one, so you set the price.').waitFor();
+  await tech.getByRole('img', { name: 'Request photo 10' }).waitFor();
+  assert.equal(await tech.getByRole('img', { name: /^Request photo/ }).count(), 10, 'the technician sees every photo');
   const price = tech.getByRole('button', { name: 'Set your price' });
   await price.scrollIntoViewIfNeeded(); await price.click();
   await tech.getByLabel('Your price before GST, in dollars').fill('480'); await shot(tech, '6-technician-price');
