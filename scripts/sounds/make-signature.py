@@ -33,20 +33,43 @@ def note(f,d,g=1.,warm=1.):  # felt hammer on glass: soft attack, near-harmonic 
     for r,a,dec in [(1,1,1.5),(2.002,.34,1.0),(3.01,.13,.6),(4.03,.06,.38),(5.42,.035,.2)]:
         for det in (-.0011,.0011): x+=.5*a*np.sin(2*np.pi*f*r*(1+det)*t+r)*np.exp(-t/dec/warm)
     return x*(1-np.exp(-t/.007))*g+ .05*g*bp(rng.standard_normal(len(t)),900,2600)*np.exp(-t/.018)
-def pad(freqs,d,at,rel):
-    t=T(d); x=sum(np.sin(2*np.pi*f*t*(1+k))+.25*np.sin(4*np.pi*f*t*(1+k)) for f in freqs for k in (-.0014,.0014))
-    return x*np.clip(t/at,0,1)**1.5*np.clip((d-t)/rel,0,1)**1.5/len(freqs)/2
-E3,E4,Gs4,B4,Fs5=164.81,329.63,415.30,493.88,739.99
+def voice(f,d,seed,spread=.004,n=5):  # a warm early-digital string: slightly detuned rounded saws, slowly beating
+    t=T(d); r=np.random.default_rng(seed); x=np.zeros((2,len(t)))
+    for k in range(n):
+        ph=2*np.pi*(f*(1+spread*(k/(n-1)-.5)*2)*t+.0012*f*np.sin(2*np.pi*(.3+.17*k)*t+k)/(2*np.pi*(.3+.17*k)))+r.random()*6.28
+        s=sum(np.sin(ph*h)/h for h in range(1,1+min(24,int(9000/f)))); p=(k/(n-1)-.5)*1.7
+        a=(p+1)*np.pi/4; x[0]+=s*np.cos(a); x[1]+=s*np.sin(a)
+    return x/n
+def opening_filter(x,cut):  # crossfades between fixed filters, so the tone opens up smoothly like a curtain
+    steps=np.geomspace(140,7500,14); pos=np.interp(np.log(cut),np.log(steps),np.arange(14)); out=np.zeros_like(x)
+    for i,f in enumerate(steps):
+        w=np.clip(1-np.abs(pos-i),0,1)
+        if w.any(): out+=np.stack([lp(c,f) for c in x])*w
+    return out
+E1,E2,B2,E3,Gs3,B3,E4,Fs4,Gs4,B4,Fs5=41.20,82.41,123.47,164.81,207.65,246.94,329.63,369.99,415.30,493.88,739.99
+HIT=3.0
 def signature():
-    m=np.zeros((2,int(6.0*SR)))
-    t=T(.9); add(m,np.sin(2*np.pi*(52*t+10*(1-np.exp(-t/.05))*.05*2))*np.exp(-t/.16)*(1-np.exp(-t/.006)),0,0,.5)   # ignition, felt more than heard
-    d=1.55; t=T(d); u=t/d; pan=-.85*np.cos(2*np.pi*u)                                                      # the light: a silk shimmer that circles the listener
-    air=bp(rng.standard_normal(len(t)),1800,6500)*.10
-    sh=sum(np.sin(2*np.pi*f*t+3*np.sin(2*np.pi*.7*t+i))*(.6+.4*np.sin(2*np.pi*(5+i)*t+i*2)) for i,f in enumerate((1318.5,1975.5,2960)))*.045
-    add(m,(air+sh)*np.sin(np.pi*u**1.5)**1.6,.05,pan,2.1)
-    add(m,pad((E3/2,E3,246.94,Gs4/1),5.6,1.5,3.2),.15,0,.30)
-    for f,at,p,g,l in [(E4,1.60,-.25,.62,3.4),(B4,2.05,.0,.56,3.2),(Gs4,2.28,.12,.42,3.0),(Fs5,2.75,.22,.60,3.2)]:   # Smart. Sim-ple. Shine.
-        add(m,note(f,l),at,p,g); add(m,note(f/2,l,1,1.2),at,-p,g*.22)
-    for i,f in enumerate((1479.98,1975.53,2959.96,3951.07)): add(m,note(f,1.6,1,.5),2.80+i*.055,-.5+.35*i,.07)
-    save('signature.wav',room(m,2.6,.55),.72,1.2)
+    m=np.zeros((2,int(9.0*SR)))
+    # The swell: starts almost too low to hear, then opens until it fills the room.
+    d=HIT-.10; t=T(d); u=t/d; rise=u**1.9*np.clip((d-t)/.07,0,1)
+    low=sum(np.tanh(1.6*np.sin(2*np.pi*f*t+.6*np.sin(2*np.pi*.4*t))) *g for f,g in ((E1,.55),(E2,.42)))
+    # A phone speaker can't play the lowest notes, so the strings above them carry the same swell.
+    add(m,low*(.10*np.clip(t/.25,0,1)*(1-u)+rise),0,0,.50)
+    s=sum(voice(f,d,i)*g for i,(f,g) in enumerate(((E2,.8),(B2,.8),(E3,.8),(B3,.62),(E4,.45),(Fs4,.34))))
+    s=opening_filter(s,330*(15**(u**1.1)))*(.10*np.clip(t/.3,0,1)+.9*u**1.5)*np.clip((d-t)/.07,0,1)*.42; m[:,:s.shape[1]]+=s
+    air=bp(rng.standard_normal(len(t)),1500,8000)*u**5*np.clip((d-t)/.05,0,1); add(m,air,0,-.8*np.cos(2*np.pi*2*u**1.9),.16)  # circles with the light
+    for i in range(26):  # sparks of glass that gather as the light speeds up
+        at=.5+2.3*(i/26)**.62; f=[B4,Fs5,B4*2,Fs5*2,E4*4,Gs4*4][i%6]; add(m,note(f,.8,1,.35),at,rng.uniform(-.8,.8),.012+.030*(i/26)**2)
+    # The arrival: a soft, deep strike and one wide, warm chord.
+    t=T(3.2); add(m,np.sin(2*np.pi*(E1*t+.9*(1-np.exp(-t/.05))))*np.exp(-t/.75)*(1-np.exp(-t/.004)),HIT,0,.85)
+    t=T(1.6); add(m,np.sin(2*np.pi*(E2*t+.5*(1-np.exp(-t/.03))))*np.exp(-t/.42)*(1-np.exp(-t/.003)),HIT,0,.45)
+    d=5.9; t=T(d); s=sum(voice(f,d,20+i)*g for i,(f,g) in enumerate(((E2,.8),(B2,.7),(Gs3,.62),(B3,.55),(Fs4,.42),(B4,.22))))
+    s=opening_filter(s,260+3600*np.exp(-t/.85))*(1-np.exp(-t/.018))*(.35+.65*np.exp(-t/1.1))*np.clip((d-t)/3.6,0,1)**1.4*.40
+    i=int(HIT*SR); n=min(s.shape[1],m.shape[1]-i); m[:,i:i+n]+=s[:,:n]
+    for f,p,g in ((E4,-.3,.30),(B4,.3,.24),(E4*4,0,.05)): add(m,note(f,3.2),HIT,p,g)
+    add(m,bp(rng.standard_normal(int(1.8*SR)),3000,9000)*np.exp(-T(1.8)/.45),HIT,0,.035)
+    for f,at,p,g,l in [(E4*2,3.60,-.3,.40,3.4),(B4*2,4.10,.05,.38,3.4),(Gs4*2,4.36,.15,.24,3.0),(Fs5*2,4.70,.3,.40,3.8)]:   # Smart. Sim-ple. Shine.
+        add(m,note(f,l),at,p,g); add(m,note(f/2,l,1,1.2),at,-p,g*.55)
+    for i,f in enumerate((1479.98,1975.53,2959.96,3951.07)): add(m,note(f,1.6,1,.5),4.76+i*.06,-.5+.35*i,.06)
+    save('signature.wav',room(m,3.0,.50),.70,2.2)
 signature()

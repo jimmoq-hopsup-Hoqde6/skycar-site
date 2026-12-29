@@ -53,6 +53,11 @@ try {
   await calm.getByRole('button', { name: 'Get started' }).click(); await door(calm).waitFor({ state: 'detached' });
   await calm.getByRole('link', { name: 'Sign in' }).waitFor();
 
+  // A second tap skips the light and sound: the buttons are there long before the opening would have finished.
+  const hurried = await open('/');
+  await hurried.getByRole('button', { name: 'Touch to start' }).click(); await hurried.locator('.opening[data-stage=playing]').waitFor();
+  await hurried.mouse.click(195, 640); await hurried.locator('.opening[data-stage=ready]').waitFor({ timeout: 2500 });
+
   // Other pages open straight away, and nothing needs the sound or the 3D picture to work.
   const direct = await open('/care/request'); assert.equal(await door(direct).isVisible(), false);
   const basic = await browser.newContext(); await basic.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; delete window.AudioContext; });
