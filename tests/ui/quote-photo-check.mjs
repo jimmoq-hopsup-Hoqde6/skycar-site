@@ -234,7 +234,9 @@ try {
   await tap(mixed, 'right-front-door'); await mixed.getByLabel('Or use the list').selectOption('right-guard'); await toPhotos(mixed);
   await mixed.locator('.damage-row button', { hasText: 'Right front door' }).click(); await add(mixed, wide);
   await mixed.getByRole('button', { name: 'No, it’s the right front guard' }).click(); await mixed.getByText('Moved to your right front guard photos.').waitFor();
-  seenPanel = 'right-front-door'; await add(mixed, wide); await mixed.getByRole('button', { name: 'Yes, both are damaged' }).click(); await mixed.getByText('We ringed a scratch.').waitFor(); await shot(mixed, '12-mixed');
+  // The customer answers before the check does. Its answer still counts when it agrees on the panel.
+  slow = new Promise(resolve => { release = resolve; });
+  seenPanel = 'right-front-door'; await add(mixed, wide); await mixed.getByRole('button', { name: 'Yes, both are damaged' }).click(); release(); slow = undefined; await mixed.getByText('We ringed a scratch.').waitFor(); await shot(mixed, '12-mixed');
   await estimate(mixed); await mixed.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
   assert.deepEqual(prices.at(-1).map(area => [area.panel, area.photos]).sort(), [['right-front-door', 1], ['right-guard', 1]]);
   // Saying on the car that one repair is really the other joins them: one line, both photos.
@@ -247,10 +249,16 @@ try {
   const twin = await open(on.origin); seenPanel = 'right-rear-door';
   for (const panel of ['right-rear-door', 'right-quarter']) await twin.getByLabel('Or use the list').selectOption(panel);
   await toPhotos(twin); await twin.locator('.damage-row button', { hasText: 'Right rear door' }).click(); await add(twin, wide);
+  // On a slow signal the photo's answer comes after the customer's: it must not ask about the panel a second time.
+  let letGo; const held = new Promise(resolve => { letGo = resolve; }), scan = url => url.pathname === '/api/v1/quoting/photo-scans' && url.searchParams.get('chosen') === 'right-quarter';
+  await twin.route(scan, async route => { await held; await route.continue().catch(() => {}); });
   await twin.getByRole('button', { name: 'Next: right rear quarter panel' }).click(); await add(twin, wide);
   await twin.getByRole('heading', { name: 'Are both panels damaged?' }).waitFor(); await shot(twin, '13-both');
   assert.equal(await twin.getByRole('button', { name: 'See my estimate' }).count(), 0);
-  await twin.getByRole('button', { name: 'Yes, both are damaged' }).click(); await estimate(twin); await twin.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
+  await twin.getByRole('button', { name: 'Yes, both are damaged' }).click();
+  const late = twin.waitForResponse(response => scan(new URL(response.url()))); letGo(); await late; await twin.waitForTimeout(300);
+  assert.equal(await twin.locator('.panel-question').count(), 0); await twin.unroute(scan);
+  await estimate(twin); await twin.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
   assert.equal(prices.at(-1).length, 2); await twin.goBack();
   await twin.locator('.damage-row button', { hasText: 'Right rear quarter panel' }).first().click();
   await twin.getByRole('button', { name: 'Retake your photo' }).click(); await add(twin, wide);
@@ -292,6 +300,15 @@ try {
   await unsure.getByRole('checkbox').check(); await unsure.getByRole('button', { name: 'Send my request', exact: true }).click();
   await unsure.getByRole('heading', { name: 'Your request is in.', exact: true }).waitFor();
   assert.equal(job.areas, undefined); assert.deepEqual(groupsFromManifest(job.manifest), [{ panel: 'not-sure', views: ['wide', 'close'] }]);
+
+  // Asked for the area on the way: no estimate is promised, because a technician sets the price.
+  const lookup = await start(3231, { ...scanning, VEHICLE_LOOKUP: 'practice' }); servers.push(lookup.server);
+  const located = await open(lookup.origin); seenPanel = null; await located.route(coverage.pattern, coverage.handler);
+  await located.getByRole('button', { name: 'Choose my car by hand' }).click(); await located.getByRole('button', { name: 'I’m not sure which panel' }).click();
+  await add(located, wide); await located.getByRole('button', { name: 'Continue with the photo I have' }).click(); await located.getByRole('button', { name: 'Continue', exact: true }).click();
+  await located.getByText('We’ll check we cover your area.', { exact: true }).waitFor(); assert.equal(await located.getByRole('button', { name: 'See my estimate' }).count(), 0);
+  await located.getByLabel('Suburb', { exact: true }).fill('Adelaide'); await located.getByLabel('Postcode', { exact: true }).fill('5000'); await located.getByRole('button', { name: 'Continue', exact: true }).click();
+  await located.getByRole('heading', { name: 'A technician will price this' }).waitFor();
 
   // The technician sees both photos under one repair and sets the price.
   const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', account = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';

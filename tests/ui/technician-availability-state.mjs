@@ -120,13 +120,10 @@ try {
   const exception = host.querySelector('input[type=date]').closest('.availability-day');
   const exceptionTimes = exception.querySelectorAll('input[type=time]');
   await fill(exceptionTimes[0], '11:30'); await fill(exceptionTimes[1], '15:45');
-  for (const select of exception.querySelectorAll('select')) await flush(() => {
-    select.value = '+09:30'; select.dispatchEvent(new window.Event('change', {bubbles: true}));
-  });
   await trigger();
   assert.equal(exceptionTimes[0].value, '11:30'); assert.equal(exceptionTimes[1].value, '15:45');
   assert.equal(exception.querySelector('input[type=checkbox]').checked, false);
-  assert.deepEqual([...exception.querySelectorAll('select')].map(node => node.value), ['+09:30', '+09:30']);
+  assert.equal(exception.querySelectorAll('select').length, 0, 'the date decides daylight saving, so nothing is asked');
   await click('Remove date'); await click('Remove'); await trigger();
   assert.equal(starts(), null); assert.equal(host.querySelector('input[type=date]'), null);
   await click('Add hours'); await trigger(); assert.equal(starts().value, '09:00');
@@ -162,7 +159,7 @@ try {
   await fill(starts(), '10:00');
   schedule = fresh(5, '07:00'); await trigger();
   assert.equal(starts().value, '10:00');
-  assert.match(text(), /Your edits are kept with revision 4/);
+  assert.match(text(), /Your hours were changed somewhere else/);
   assert.equal(button('Save hours').disabled, true);
   assert.equal(writes.length, 0);
   await refresh();
@@ -176,7 +173,7 @@ try {
 
   await fill(starts(), '11:00'); writeMode = 'lost';
   await click('Save hours');
-  assert.match(text(), /last save has not been confirmed/);
+  assert.match(text(), /We’re not sure your hours were saved/);
   assert.equal(host.querySelector('fieldset').disabled, true);
   const lost = writes.at(-1);
   await trigger(); assert.equal(starts().value, '11:00');
@@ -213,7 +210,7 @@ try {
     await mount(); await fill(starts(), '13:15'); await click('Add a date');
     readStatus = denial; await trigger();
     assert.equal(host.querySelector('form'), null, `${denial} revalidation erases private editor`);
-    assert.doesNotMatch(text(), /last save has not been confirmed|unsaved hours/);
+    assert.doesNotMatch(text(), /We’re not sure your hours were saved|unsaved hours/);
   }
   for (const denial of [401, 403, 404, 'changed']) {
     await mount(); await fill(starts(), '13:15'); writeMode = denial;
@@ -238,6 +235,17 @@ try {
   assert.equal(host.querySelector('form'), null, 'unverified account header erases private editor');
   await mount(); await fill(starts(), '13:15'); account = accountB; schedule = {}; await trigger();
   assert.equal(host.querySelector('form'), null, 'account switch clears old draft even if new schedule is malformed');
+
+  // Summer and winter dates are both saved with the right offset without asking.
+  for (const wanted of ['+10:30', '+09:30']) {
+    let day = 1; while (!availabilityDomain.adelaideBoundaryOk(availabilityDomain.adelaideToday(new Date(Date.now() + day * 86400000)), '09:00', wanted)) day++;
+    await mount(); await click('Add a date');
+    await fill(host.querySelector('input[type=date]'), availabilityDomain.adelaideToday(new Date(Date.now() + day * 86400000)));
+    await flush(() => host.querySelector('input[type=checkbox]').click());
+    await click('Save hours');
+    const [saved] = writes.at(-1).body.exceptions[0].windows;
+    assert.deepEqual([saved.starts_at_offset, saved.ends_at_offset], [wanted, wanted]);
+  }
 
   // A mistaken fall-back offset is a correctable edit, never an uncertain write.
   await mount(); await click('Add a date');

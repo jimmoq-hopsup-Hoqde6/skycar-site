@@ -185,6 +185,6 @@ export function previewEstimate(request: EstimateRequest): Estimate {
 }
 
 export function formatRange(lowCents: number, highCents: number) {
-  const dollarsText = (value: number) => `A$${Math.round(value / 100).toLocaleString("en-AU")}`;
+  const dollarsText = (value: number) => `$${Math.round(value / 100).toLocaleString("en-AU")}`;
   return lowCents === highCents ? dollarsText(lowCents) : `${dollarsText(lowCents)}–${Math.round(highCents / 100).toLocaleString("en-AU")}`;
 }

@@ -58,6 +58,18 @@ try {
   await hurried.getByRole('button', { name: 'Touch to start' }).click(); await hurried.locator('.opening[data-stage=playing]').waitFor();
   await hurried.mouse.click(195, 640); await hurried.locator('.opening[data-stage=ready]').waitFor({ timeout: 2500 });
 
+  // A weak signal can lose the app's scripts. The opening then takes itself away, and the first page still works.
+  for (const lost of ['fail', 'hang']) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } }), weak = await context.newPage(); weak.setDefaultTimeout(20000);
+    await weak.route('**/_next/static/**/*.js*', route => lost === 'fail' ? route.fulfill({ status: 403, body: '' }) : new Promise(() => {}));
+    await weak.goto(origin, { waitUntil: 'commit' }); const cover = weak.locator('.opening'); await cover.waitFor({ state: 'attached' });
+    if (lost === 'hang') { await weak.getByRole('button', { name: 'Touch to start' }).click(); assert.equal(await cover.isVisible(), true, 'slow scripts still get a moment'); }
+    await cover.waitFor({ state: 'hidden', timeout: lost === 'fail' ? 4000 : 6000 });
+    if (lost === 'hang') { await weak.reload({ waitUntil: 'commit' }); await cover.waitFor({ state: 'visible' }); await cover.waitFor({ state: 'hidden', timeout: 12000 }); }
+    await weak.locator('.home-actions a').first().click({ noWaitAfter: true }); await weak.waitForURL(url => url.pathname !== '/', { waitUntil: 'commit' });
+    await weak.unrouteAll({ behavior: 'ignoreErrors' }); await context.close();
+  }
+
   // Other pages open straight away, and nothing needs the sound or the 3D picture to work.
   const direct = await open('/care/request'); assert.equal(await door(direct).isVisible(), false);
   const basic = await browser.newContext(); await basic.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; delete window.AudioContext; });

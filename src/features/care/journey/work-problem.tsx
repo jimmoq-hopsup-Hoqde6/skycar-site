@@ -56,7 +56,7 @@ export function WorkProblem({ role, id, account, revision, onChanged }: Props) {
     {role !== 'technician' && <p className="eyebrow">PUTTING IT RIGHT</p>}<h2>{title}</h2>
     {children}
     {error && <p role="alert">{error}</p>}
-    {uncertain && <button type="button" className={main} disabled={busy} onClick={() => void send()}>Try the same action again</button>}
+    {uncertain && <button type="button" className={main} disabled={busy} onClick={() => void send()}>Try again</button>}
   </section>;
 
   if (failed) return box('Reported problem', <p role="status">We couldn’t check the reported problem. Refresh to try again.</p>);

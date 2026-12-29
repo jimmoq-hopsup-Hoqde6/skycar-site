@@ -26,7 +26,7 @@ const WORDS = {
   damage: { title: 'Show us what needs attention', help: 'Clear photos help explain the work. Include a wide view, the affected area and a close-up.', labels: ['Whole car','Affected area','Close-up'], add: 'Add damage photos' },
   other: { title: 'Show us what needs doing', help: 'Add at least one clear photo. A photo of the whole thing and a close-up help technicians give you the right price. Add more sides or spots if there are any, up to ten photos.', labels: ['The whole thing','Where the work is','Close-up'], add: 'Add photos' },
   arrival: { title: 'Show what you’ll work on before you start', help: 'Take a wide view and a close-up of the area you’ll work on, before you touch anything.', labels: ['Wide view','Area to work on','Close-up'], add: 'Add before photos' },
-  completion: { title: 'Show the completed work', help: 'Include a clear view of the finished work and a close-up. These photos support the completion record.', labels: ['Wide view','Affected area','Close-up'], add: 'Add completion photos' },
+  completion: { title: 'Show the completed work', help: 'Include a clear view of the finished work and a close-up.', labels: ['Wide view','Affected area','Close-up'], add: 'Add completion photos' },
   interior: { title: 'Show us the inside', help: 'Open the doors and take two or three photos, so technicians can see how much cleaning it needs.', labels: ['Front seats','Back seats','Boot'], add: 'Add photos of the inside' },
 } as const;
 type Props = { purpose?: keyof typeof WORDS; files: File[]; disabled: boolean; onChange: (files: File[]) => void; onProcessing: (value: boolean) => void };
@@ -127,7 +127,7 @@ export function DamagePhotos({purpose='damage',files,disabled,onChange,onProcess
       <div><span>{names[index]}</span></div>
     </div>; })}</div>
     <label className="damage-upload"><span>{processing ? 'Preparing photos…' : '＋ Add photos or take a picture'}</span><input ref={input} type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={locked || processing || files.length + waiting.length >= max} aria-label={words.add} onChange={event => add(Array.from(event.target.files || []))}/></label>
-    <p className="care-help">JPEG, PNG or WebP. Photos are resized before upload and saved privately with your request.</p>
+    <p className="care-help">Your photos stay private with this job.</p>
     {failed.length > 0 && <p className="care-entry-warning" role="alert">{failed.length === 1 ? `One photo wasn’t added. ${failed[0].retry ? 'Try it again or remove it' : 'Remove it'}` : `${failed.length} photos weren’t added. Try them again or remove them`}, then you can go on.{failed.some(item => !item.retry) && ' Use a JPEG, PNG or WebP photo under 15 MB. Export HEIC photos as JPEG first.'}</p>}
     {error && <p className="care-entry-warning" role="alert">{error}</p>}
   </section>;

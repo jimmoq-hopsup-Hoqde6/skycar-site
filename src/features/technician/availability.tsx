@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AvailabilityError, readAvailabilityCommand, readAvailabilityResult, readAvailabilitySchedule } from "@/domain/technician/availability.mjs";
+import { AvailabilityError, adelaideBoundaryOk, readAvailabilityCommand, readAvailabilityResult, readAvailabilitySchedule } from "@/domain/technician/availability.mjs";
 import { api, JourneyApiError } from "@/features/care/journey/types";
 import { TechnicianNav } from "./nav";
 import "./inbox.css";
@@ -14,6 +14,14 @@ type WindowDraft = { starts_at: string; ends_at: string };
 type SavedWindow = { starts_at: string; ends_at: string; starts_at_offset: Offset; ends_at_offset: Offset };
 type ExceptionDraft = { date: string; closed: boolean; starts_at: string; ends_at: string; starts_at_offset: Offset; ends_at_offset: Offset; preserved: SavedWindow[] };
 type Schedule = ReturnType<typeof readAvailabilitySchedule>;
+
+const validOffsets = (date: string, time: string) => (["+09:30", "+10:30"] as const).filter(offset => adelaideBoundaryOk(date, time, offset));
+/** The date decides daylight saving. Only the hour that happens twice when it ends leaves something to choose. */
+function withOffsets(item: ExceptionDraft): ExceptionDraft {
+  const pick = (time: string, offset: Offset) => { const valid = validOffsets(item.date, time); return valid.includes(offset) ? offset : valid[0] ?? offset; };
+  return { ...item, starts_at_offset: pick(item.starts_at, item.starts_at_offset), ends_at_offset: pick(item.ends_at, item.ends_at_offset) };
+}
+const summerTime = { "+10:30": "Before the clocks go back", "+09:30": "After the clocks go back" };
 
 function blankException(): ExceptionDraft {
   return { date: "", closed: true, starts_at: "09:00", ends_at: "17:00", starts_at_offset: "+10:30", ends_at_offset: "+10:30", preserved: [] };
@@ -136,7 +144,7 @@ export function TechnicianAvailability({ children, onSaved }: { children?: React
         setWeek(draft.week);
         setExceptions(draft.exceptions);
         setRevision(schedule.revision);
-        setSaved(schedule.revision === 0 ? "" : "Showing the hours saved for your linked profile.");
+        setSaved("");
       }
       verifiedRef.current = true;
       setVerified(true);
@@ -261,13 +269,13 @@ export function TechnicianAvailability({ children, onSaved }: { children?: React
     <TechnicianNav current="/technician/availability" />
     <header><p className="technician-eyebrow">TECHNICIAN AVAILABILITY</p><h1>When you can work</h1><p>Skycar only sends you jobs and offers your time inside your usual hours, minus anything you block. Jobs already booked stay booked. All times are Adelaide time.</p></header>
     {children}
-    <div className="technician-toolbar"><span role="status">{loading ? "Checking your saved hours…" : verified ? `Saved revision ${revision}` : "Access not verified"}</span><button type="button" disabled={loading || busy} onClick={refresh}>Refresh</button></div>
-    {message && <section className="technician-error" role="alert"><h2>{status === 401 ? "Sign in required" : status === 403 ? "Technician access required" : status === 404 ? "No linked profile" : "Hours not saved"}</h2><p>{message}</p>{[401, 403].includes(status) && <Link href="/auth/sign-in?next=%2Ftechnician%2Favailability">Sign in as a technician</Link>}</section>}
-    {uncertain && <section className="technician-panel" role="status"><p>The last save has not been confirmed. Its original hours are kept for a safe retry.</p></section>}
-    {conflict && verified && !uncertain && <section className="technician-panel" role="status"><p>The saved hours changed elsewhere. Your edits are kept with revision {revision}. Refresh to discard them and load the latest schedule before saving.</p></section>}
-    {dirty && verified && !conflict && !uncertain && <p className="technician-note">You have unsaved hours. Returning to this tab keeps your edits.</p>}
+    <div className="technician-toolbar"><span role="status">{loading ? "Checking your saved hours…" : verified ? "Up to date" : ""}</span><button type="button" disabled={loading || busy} onClick={refresh}>Refresh</button></div>
+    {message && <section className="technician-error" role="alert"><h2>{status === 401 ? "Sign in required" : status === 403 ? "Technician access required" : status === 404 ? "Technician profile not found" : "Hours not saved"}</h2><p>{message}</p>{[401, 403].includes(status) && <Link href="/auth/sign-in?next=%2Ftechnician%2Favailability">Sign in as a technician</Link>}</section>}
+    {uncertain && <section className="technician-panel" role="status"><p>We’re not sure your hours were saved. Try again below. Nothing is saved twice.</p></section>}
+    {conflict && verified && !uncertain && <section className="technician-panel" role="status"><p>Your hours were changed somewhere else, so your edits aren’t saved. Refresh to load the latest hours, then make your changes again.</p></section>}
+    {dirty && verified && !conflict && !uncertain && <p className="technician-note">You have changes that aren’t saved yet.</p>}
     {saved && verified && <section className="technician-panel" role="status"><p>{saved}</p></section>}
-    {!loading && account && !verified && <section className="technician-panel"><p>Your edits are kept privately while access is unverified. Refresh to check access again before continuing.</p></section>}
+    {!loading && account && !verified && <section className="technician-panel"><p>Your changes are still here. Refresh to carry on.</p></section>}
     {account && <form onSubmit={save} hidden={loading || !verified}>
       <fieldset disabled={!verified || busy || uncertain}>
       <section className="technician-panel"><h2>Your usual hours</h2><p className="technician-note">Leave a day empty if you don’t work it. With no hours at all, you won’t be sent any jobs.</p>
@@ -277,10 +285,10 @@ export function TechnicianAvailability({ children, onSaved }: { children?: React
           <button type="button" disabled={week[day].length >= 4} onClick={() => { changed(); setWeek(current => current.map((windows, dayIndex) => dayIndex === day ? [...windows, { starts_at: "09:00", ends_at: "17:00" }] : windows)); }}>Add hours</button>
         </div>)}
       </section>
-      <section className="technician-panel"><h2>Different hours on one date</h2><p className="technician-note">For a day you start earlier or finish later than usual. To take time off, use your calendar above. The offset is +10:30 during daylight saving and +09:30 otherwise.</p>
-        {exceptions.map((exception, index) => <div className="availability-day" key={index}><label>Date<input type="date" required value={exception.date} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, date: event.target.value } : item)); }} /></label><label className="technician-check"><input type="checkbox" checked={exception.closed} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, closed: event.target.checked } : item)); }} /> Closed that day</label>
-          {exception.preserved.length > 1 && <p className="technician-note">This date already has {exception.preserved.length} windows. Saving without edits keeps them. Changing the first window replaces the date with that one window.</p>}
-          {!exception.closed && <div className="availability-window"><label>Starts<input type="time" required step={60} value={exception.starts_at} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, starts_at: event.target.value.slice(0, 5) } : item)); }} /></label><label>Start offset<select value={exception.starts_at_offset} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, starts_at_offset: event.target.value as Offset } : item)); }}><option value="+09:30">+09:30</option><option value="+10:30">+10:30</option></select></label><label>Ends<input type="time" required step={60} value={exception.ends_at} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, ends_at: event.target.value.slice(0, 5) } : item)); }} /></label><label>End offset<select value={exception.ends_at_offset} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, ends_at_offset: event.target.value as Offset } : item)); }}><option value="+09:30">+09:30</option><option value="+10:30">+10:30</option></select></label></div>}
+      <section className="technician-panel"><h2>Different hours on one date</h2><p className="technician-note">For a day you start earlier or finish later than usual. To take time off, use your calendar above.</p>
+        {exceptions.map((exception, index) => <div className="availability-day" key={index}><label>Date<input type="date" required value={exception.date} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? withOffsets({ ...item, date: event.target.value }) : item)); }} /></label><label className="technician-check"><input type="checkbox" checked={exception.closed} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, closed: event.target.checked } : item)); }} /> Closed that day</label>
+          {exception.preserved.length > 1 && <p className="technician-note">This date has {exception.preserved.length} separate times. They stay as they are unless you change the time below, which replaces them all.</p>}
+          {!exception.closed && <div className="availability-window"><label>Starts<input type="time" required step={60} value={exception.starts_at} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? withOffsets({ ...item, starts_at: event.target.value.slice(0, 5) }) : item)); }} /></label>{validOffsets(exception.date, exception.starts_at).length > 1 && <label>Which {exception.starts_at}?<select value={exception.starts_at_offset} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, starts_at_offset: event.target.value as Offset } : item)); }}><option value="+10:30">{summerTime["+10:30"]}</option><option value="+09:30">{summerTime["+09:30"]}</option></select></label>}<label>Ends<input type="time" required step={60} value={exception.ends_at} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? withOffsets({ ...item, ends_at: event.target.value.slice(0, 5) }) : item)); }} /></label>{validOffsets(exception.date, exception.ends_at).length > 1 && <label>Which {exception.ends_at}?<select value={exception.ends_at_offset} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, ends_at_offset: event.target.value as Offset } : item)); }}><option value="+10:30">{summerTime["+10:30"]}</option><option value="+09:30">{summerTime["+09:30"]}</option></select></label>}</div>}
           <button type="button" onClick={() => { changed(); setExceptions(current => current.filter((_, itemIndex) => itemIndex !== index)); }}>Remove date</button>
         </div>)}
         <button type="button" disabled={exceptions.length >= 8} onClick={() => { changed(); setExceptions(current => [...current, blankException()]); }}>Add a date</button>
@@ -288,6 +296,6 @@ export function TechnicianAvailability({ children, onSaved }: { children?: React
       </fieldset>
       <button type="submit" disabled={!verified || busy || loading || (conflict && !uncertain)}>{busy ? "Saving…" : uncertain ? "Retry the same hours" : "Save hours"}</button>
     </form>}
-    {!loading && !account && status === 0 && <section className="technician-panel"><h2>Availability is unavailable</h2><p>Refresh after signing in with the linked technician account.</p></section>}
+    {!loading && !account && status === 0 && <section className="technician-panel"><h2>We couldn’t load your hours</h2><p>Sign in with your technician account, then refresh.</p></section>}
   </main>;
 }

@@ -13,6 +13,7 @@ preferred no sound there. The door also rolls up after a successful sign-in.
 - Shown once per visit, on `/`, and on `/garage` when Skycar is opened from the phone's home screen. Links to other pages open straight away.
 - Browsers block sound until the person touches the screen, so the door waits for a touch. After 4.5 seconds it starts without sound. Where sound is already allowed it starts by itself. A phone on silent stays silent.
 - The speaker button turns sound off and is remembered on that device.
+- If the app's scripts don't arrive, for example on a weak signal, the small script in the page takes the opening away by itself: at once when a script fails, 1.5 seconds after an unanswered touch, or after 8 seconds. The links behind it work without scripts.
 - With "reduce motion" on, there is no light show or lift. Without WebGL the plain logo artwork is shown. Neither delays anyone.
 - The pictures in `public/images/opening` are renders of one 3D scene, one light per picture, made by `scripts/opening/render-door.py`. The app mixes them live, which is how the light moves. The layout they assume is `STACK` in `src/components/skycar-logo.tsx`; if the logo changes, render them again.
 - `src/features/opening/timeline.ts` holds the timing; `scripts/sounds/make-signature.py` makes the sound. Change them together.
@@ -34,5 +35,7 @@ The whole app is black, silver and white. Use the variables in `src/app/globals.
 ## The shared finish
 
 `src/app/finish.css` gives every page the same details: light headings on dark pages, pill buttons with one solid main action, and room to tap. New pages get it by using the existing class names. Writing is never smaller than 12px.
+
+Dark pages use four greys so areas stand apart (the owner's choice, 29 December 2026): the page `--bg`, a card `--panel`, a box inside a card `--inset`, and the most important box, such as the price or the booked time, `--raised`. Use the variables, not new greys.
 
 Times are written by `src/domain/care/when.mjs`: "Mon 28 Dec, 9:39 pm", always in Adelaide. Don't format dates in a page.

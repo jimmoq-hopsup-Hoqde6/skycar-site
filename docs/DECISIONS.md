@@ -679,3 +679,13 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
   step shows all of them again. "Send my request" stays off until each one is on the screen.
 - A customer who can't tell the panel taps "I'm not sure which panel". A technician confirms it from the photos and prices the whole
   job, without an AI price. Customers who choose a panel still get their price as before.
+
+## D-038 — A sound and a note when a technician answers
+Date: 2026-12-29
+Status: The rule in bold is Marcel's decision. The details are defaults Marcel can change.
+
+- **A unique sound tells the customer that a technician has replied.**
+- It plays while Skycar is open, together with a note that opens the reply. A closed web app can't play its own sound; Marcel was asked
+  about text messages for that.
+- It plays once for each reply, and only when the phone allows it. The note always shows.
+- See `docs/REPLIES.md`.

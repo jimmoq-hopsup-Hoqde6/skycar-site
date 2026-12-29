@@ -51,6 +51,7 @@ try {
   await add.setInputFiles([{ name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a picture') }, { ...photo, name: 'second.png' }]);
   await page.getByText('This photo can’t be shown, so it wasn’t added.').waitFor();
   await page.getByRole('button', { name: 'Remove photo 2' }).waitFor();
+  await page.getByText('✓ Added', { exact: true }).nth(1).waitFor(); // Shown once the picture itself is drawn.
   assert.equal(await page.getByText('✓ Added', { exact: true }).count(), 2);
   assert.equal(await next.isDisabled(), true, 'a failed photo holds the request');
   await shot(page, '2a-photo-failed');
