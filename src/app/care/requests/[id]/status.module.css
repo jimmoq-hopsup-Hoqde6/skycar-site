@@ -76,10 +76,13 @@
   outline-offset: 4px;
 }
 .summary {
-  background: linear-gradient(120deg, #222324, #0f1011);
-  border: 1px solid #15181b;
+  background: var(--raised);
+  border: 1px solid #5b6168;
   border-radius: 20px;
   padding: 28px;
+}
+.summary button {
+  margin-top: 12px;
 }
 .shell h2 {
   font-weight: 400;

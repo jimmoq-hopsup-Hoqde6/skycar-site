@@ -53,3 +53,16 @@ html body .availability-window > button { margin: 4px 0 12px; }
 @media (max-width: 720px) {
   html body :is(input, select, textarea):not([type=checkbox], [type=radio], [type=range], [type=file]) { font-size: 16px; }
 }
+
+/* Depth on dark pages, chosen by the owner: page, card (--panel), box inside a card (--inset) and what matters most (--raised) each have their own grey.
+   Boxes to type in stay as dark as the page. White pages (Garage, technician, staff menus) keep their own colours. */
+html body :is(.start-tile, .home-service-card, .home-garage-section, .care-entry-form:not(.guest-form) fieldset, .care-entry-state, .auth-card, .business-shell .garage-editor, .business-shell .garage-empty, .jobs-empty, .job-card, .booking-summary, .rating-form, .operations-queue button) { background: var(--panel); }
+html body :is(.journey-shell, .guest-form) :is(.journey-quote, .journey-panel) { background: var(--panel); border-color: var(--line); }
+html body :is(.home-service-icon, .home-garage-mark, .job-next-action, .jobs-archive-note, .guest-reference, .guest-success-icon, .guest-form .damage-photos, .care-entry-form .damage-photos, .journey-shell .damage-photos, .journey-shell .technician-facts, .journey-private-photos figure, .booking-vehicle-choice > div) { background: var(--inset); }
+html body :is(.guest-form, .care-entry-form, .journey-shell) .damage-photo-card { background: var(--panel); }
+html body :is(.guest-service-choice:has(input:checked), .service-options label:has(input:checked), .voucher-amounts input:checked + span, .operations-queue button[aria-pressed=true], .app-dock a[aria-current=page]) { background: var(--raised); }
+html body .care-entry-form:not(.guest-form) fieldset .mobile-service { background: var(--inset); }
+html body .journey-status { background: var(--raised); border-color: #5b6168; }
+html body .journey-status > p:last-child { color: var(--text); }
+html body .journey-appointment { padding: 16px 18px; border: 0; border-radius: 14px; background: var(--panel); }
+html body .journey-shell .journey-booking-total { padding: 14px 18px; border: 0; border-radius: 14px; background: var(--raised); }
