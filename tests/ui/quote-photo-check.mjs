@@ -216,6 +216,19 @@ try {
   await unclear.locator('.repair-card figcaption', { hasText: 'Damage photo' }).waitFor(); assert.equal(await unclear.getByText('Whole panel', { exact: true }).count(), 0);
   autoAnswer = {};
 
+  // A close-up nobody can place, and a photo of the bumper the customer insists is the boot: no guessed price, a technician looks.
+  answers.boot = { status: 'retake', retake_reason: 'wrong_subject', marks: [] };
+  for (const [name, seen] of [['close-up', null], ['insisted', 'front-right-bumper']]) {
+    const lost = await open(on.origin); seenPanel = seen; count = prices.length;
+    await lost.getByLabel('Or use the list').selectOption('boot'); await toPhotos(lost); await add(lost, close);
+    if (seen) await lost.getByRole('button', { name: 'Yes, it’s the boot lid' }).click();
+    await lost.getByText('Without it we won’t guess a price.', { exact: false }).waitFor(); await shot(lost, `14-${name}`);
+    await lost.getByRole('button', { name: 'Continue with the photo I have' }).click(); await estimate(lost);
+    await lost.getByText('The photos don’t show this panel clearly. A technician will price it.').waitFor(); await shot(lost, `15-${name}-estimate`);
+    assert.equal(await lost.locator('.estimate-sum strong').innerText(), 'Technician to price'); assert.equal(prices.length, count, 'the service is not asked for a price');
+    assert.ok(await lost.getByRole('button', { name: 'Send to technicians' }).isEnabled());
+  }
+
   // Two panels, with a photo of the second added to the first: it moves, and each panel stays one repair.
   const mixed = await open(on.origin); seenPanel = 'right-guard';
   await tap(mixed, 'right-front-door'); await mixed.getByLabel('Or use the list').selectOption('right-guard'); await toPhotos(mixed);

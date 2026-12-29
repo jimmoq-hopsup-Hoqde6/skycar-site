@@ -109,6 +109,11 @@ the customer is asked, and a yes makes it a normal repair with a price. Otherwis
 job, because a price for only the other panels would be too low: a technician prices it all from the photos. `not-sure` is never
 sent to the service.
 
+**No guessed price on an unclear panel.** When the checks worked but no photo shows the chosen panel (`detected_panel: null`, or
+refused as the wrong subject) and the customer carries on, the area goes with `"unclear": true` (`panelUnclear` in the same file).
+The app then leaves that panel out of the request to the service and answers "A technician will price it"; the other panels are priced
+as usual. A check that failed or timed out says nothing about the panel and changes nothing.
+
 **The damage in the photo sets the estimate.** The check comes back with a second sealed value (`damage`) that holds the panel and
 the sure marks' kind, size and paint. The browser sends it back as `checks` with that area, for the estimate and again with the
 request, so the technician's range matches the customer's. Only the app's server can open it, and it then passes the marks on as

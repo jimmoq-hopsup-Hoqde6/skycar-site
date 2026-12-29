@@ -46,9 +46,9 @@ function PhotoButtons({ onPhoto }: { onPhoto: (input: HTMLInputElement) => void 
  * Step 2: a photo of the panel the customer chose on the car. One clear photo is enough. The scan asks when it sees
  * another panel, and says which other view would help when it can't tell enough from the first.
  */
-export function PanelPhotos({ vehicle, colour, panel, title, photos, shared, seenPanel, request, tip, questionRef, help, onPhoto, onRetake, onSkip, onBoth, onOnlyOther, onChangePanel, onKeep, onUseSeen, onUnsure }: {
+export function PanelPhotos({ vehicle, colour, panel, title, photos, shared, seenPanel, request, unpriced, tip, questionRef, help, onPhoto, onRetake, onSkip, onBoth, onOnlyOther, onChangePanel, onKeep, onUseSeen, onUnsure }: {
   vehicle: Vehicle; colour: Colour | null; panel: string; title: string; photos: Partial<Record<PhotoView, Shown>>;
-  /** The other chosen panel that already has this same picture. */ shared: string | undefined; seenPanel: string | null; request: PhotoRequest | null; tip: string; questionRef: RefObject<HTMLElement | null>; help: string;
+  /** The other chosen panel that already has this same picture. */ shared: string | undefined; seenPanel: string | null; request: PhotoRequest | null; /** The photos don’t show this panel yet, so there is no price without another one. */ unpriced: boolean; tip: string; questionRef: RefObject<HTMLElement | null>; help: string;
   onPhoto: (input: HTMLInputElement, view: PhotoView) => void; onRetake: (view: PhotoView) => void; onSkip: () => void; onBoth: () => void; onOnlyOther: () => void;
   onChangePanel: () => void; onKeep: () => void; onUseSeen: (panel: string) => void; onUnsure: () => void;
 }) {
@@ -82,6 +82,7 @@ export function PanelPhotos({ vehicle, colour, panel, title, photos, shared, see
       <p>{request.why} {request.how}</p>
       <PhotoButtons onPhoto={input => onPhoto(input, request.view)}/>
       <button type="button" className="car-link" onClick={onSkip}>Continue with the photo I have</button>
+      {unpriced && <p>Without it we won’t guess a price. A technician will price this panel for you.</p>}
     </section>}
 
     {!held.length && <section className="panel-next" aria-labelledby="panel-next-title">

@@ -7,6 +7,7 @@ import { serviceEndpoint } from "./service-endpoint.ts";
 import {
   EstimateInputError,
   customerEstimate,
+  estimateClearPanels,
   previewEstimate,
   readEstimateRequest,
   readServiceEstimate,
@@ -73,12 +74,12 @@ type ProviderConfig = {
 export function createEstimateProvider({ serviceUrl, serviceKey, environment = "demo", fetch: fetcher = fetch, timeoutMs = 10_000 }: ProviderConfig): EstimateProvider {
   if (!serviceUrl) {
     if (environment === "production") return async () => { throw new Error("AI quoting service is not configured"); };
-    return async input => previewEstimate(input);
+    return input => estimateClearPanels(input, async clear => previewEstimate(clear));
   }
   let endpoint: URL;
   // Fail closed per request rather than crash the app at start-up.
   try { endpoint = serviceEndpoint(serviceUrl, "v1/estimates", environment); } catch (error) { return async () => { throw error; }; }
-  return async input => {
+  return request => estimateClearPanels(request, async input => {
     const response = await fetcher(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json", ...(serviceKey ? { Authorization: `Bearer ${serviceKey}` } : {}) },
@@ -89,7 +90,7 @@ export function createEstimateProvider({ serviceUrl, serviceKey, environment = "
     });
     if (!response.ok) throw new Error(`AI quoting service answered ${response.status}`);
     return readServiceEstimate(await response.json(), input);
-  };
+  });
 }
 
 export function estimateHandlers({ requestEstimate }: { requestEstimate: EstimateProvider }) {

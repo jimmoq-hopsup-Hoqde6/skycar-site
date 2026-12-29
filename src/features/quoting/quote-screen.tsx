@@ -23,7 +23,7 @@ import { DemoJourney, isDemoStep } from "./demo-journey";
 import { QuoteArea, type Place } from "./quote-area";
 import { useStep } from "./use-step";
 import { PhotoCheck, checkPhoto, type PhotoCheckState } from "./photo-check";
-import { photoRequest } from "@/domain/quoting/photo-scan";
+import { panelUnclear, photoRequest } from "@/domain/quoting/photo-scan";
 import { PanelPhotos } from "./panel-photos";
 import { useCarPicture } from "./use-car-picture";
 import { holdPhotos } from "./photo-handoff";
@@ -432,7 +432,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     return Promise.all(selected.map(async area => {
       const seen = await Promise.all(Object.values(area.photos).map(photo => finishedCheck(photo, wait)));
       const sealed = seen.flatMap(check => (check && typeof check === "object" && check.damage) || []).slice(0, 3);
-      return { panel: area.panel, parts: area.parts, damage: area.damage, photos: Math.min(3, photoCount(area)), ...(sealed.length ? { checks: sealed } : {}) };
+      return { panel: area.panel, parts: area.parts, damage: area.damage, photos: Math.min(3, photoCount(area)), ...(sealed.length ? { checks: sealed } : {}), ...(panelUnclear(seen.map(check => check ?? undefined)) ? { unclear: true } : {}) };
     }));
   }
 
@@ -531,7 +531,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
         {takingPhotos ? <main className="panel-photos">
           {active && active.parts.length > 0 && <PanelPhotos key={active.id} vehicle={vehicle} colour={car?.colour ?? null} panel={active.panel} title={displayName(active, selected)} photos={active.photos}
             shared={activeTwin && displayName(activeTwin, selected).toLowerCase()} onBoth={() => keepBoth(active)} onOnlyOther={() => { removeArea(active.id); if (activeTwin) setActiveId(activeTwin.id); }}
-            seenPanel={otherPanel(active)} request={wantedPhoto(active)} tip={wideTip(active)} questionRef={question} help={help} onPhoto={(input, view) => void addPanelPhoto(input, view)} onRetake={removePhoto}
+            seenPanel={otherPanel(active)} request={wantedPhoto(active)} unpriced={panelUnclear(Object.values(active.photos).map(photo => photo.check))} tip={wideTip(active)} questionRef={question} help={help} onPhoto={(input, view) => void addPanelPhoto(input, view)} onRetake={removePhoto}
             onChangePanel={() => { turn(homeView(active.panel)); go("change"); }} onSkip={() => skipPhoto(active)} onKeep={() => keepPanel(active)} onUseSeen={panel => acceptSeenPanel(active, panel)} onUnsure={() => markUnsure(active)}/>}
           {selected.length > 1 && <section className="damage-list" aria-labelledby="quote-selected"><h2 id="quote-selected">Your panels</h2>
             {selected.map(area => {
