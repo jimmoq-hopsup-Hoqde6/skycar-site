@@ -2,6 +2,7 @@
 // The chat between the customer and a technician, from the technician's first quote. Skycar staff can read it on the
 // operations page. Before the customer chooses, each quote has its own chat.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { date } from '@/domain/care/when.mjs';
 import { PERSONAL_DETAILS_MESSAGE, personalDetails } from '@/domain/care/personal-details.mjs';
 import { MAX_MESSAGE, readMessagesView } from '@/domain/care/messages.mjs';
 import { api, JourneyApiError } from './types';
@@ -16,7 +17,7 @@ type Props = { role: Role; id: string; account: string; name: string; revision: 
   /** The two are choosing a day and time, so the chat starts open. */
   agreeing?: boolean };
 const OPEN_REFRESH_MS = 8000, CLOSED_REFRESH_MS = 30000;
-const time = (value: string) => new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Adelaide', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(value));
+const time = (value: string) => date(value);
 
 const staffLabel = (item: View['messages'][number]) => (item.sender === 'customer' ? `Customer${item.technician ? ` to ${item.technician}` : ''}` : item.technician ?? 'Technician');
 

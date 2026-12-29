@@ -196,7 +196,7 @@ try {
     await page.getByLabel('Email', { exact: true }).fill('fixture@example.com');
     await page.getByLabel('Phone', { exact: true }).fill('0400 000 000');
     await page.getByRole('checkbox').check();
-    await page.getByText('Skycar covers 5000.', { exact: false }).waitFor();
+    await page.getByText('We cover 5000.', { exact: false }).waitFor();
     assert.deepEqual(coverage.calls, [{ service: 'repair', postcode: '5000' }]);
     await page.close();
   }
@@ -231,13 +231,13 @@ try {
     const creates = [];
     await page.route('**/api/v1/care/requests', route => { creates.push(route.request().postData()); return route.fulfill({ status: 503, json: { error: { code: 'UNAVAILABLE', message: 'Nothing was saved.', retryable: true } } }); });
     await page.goto(`${plain}/care/request/garage`);
-    await page.getByLabel('Active Garage vehicle').selectOption(vehicle.id);
+    await page.getByLabel('Your car').selectOption(vehicle.id);
     await page.getByLabel('Describe the damage or cleaning work').fill('Synthetic scratch repair test.');
-    await page.getByRole('button', { name: 'Submit for review' }).click();
+    await page.getByRole('button', { name: 'Send my request' }).click();
     await page.getByText('Enter your 4-digit postcode, for example 5000.').waitFor();
     assert.equal(coverage.calls.length, 0);
-    await page.getByLabel('Where will the work happen? Postcode').fill('5999');
-    await page.getByRole('button', { name: 'Submit for review' }).click();
+    await page.getByLabel('Postcode').fill('5999');
+    await page.getByRole('button', { name: 'Send my request' }).click();
     const box = page.locator('.coverage-notice');
     await box.waitFor();
     assert.equal(await box.getAttribute('data-coverage'), 'out_of_area');
@@ -247,8 +247,8 @@ try {
     assert.equal(creates.length, 0, 'out of area creates nothing');
     await assertAccessible(page, '.coverage-notice', `signed-in out of area ${width}px`);
     mode = 'down';
-    await page.getByLabel('Where will the work happen? Postcode').fill('5000');
-    await page.getByRole('button', { name: 'Submit for review' }).click();
+    await page.getByLabel('Postcode').fill('5000');
+    await page.getByRole('button', { name: 'Send my request' }).click();
     await page.waitForFunction(() => document.querySelector('.coverage-notice')?.getAttribute('data-coverage') === 'unknown');
     await assertAlert(page, 'We can’t check your area right now', `signed-in unavailable ${width}px`);
     assert.equal(creates.length, 0, 'unknown never creates a request');
@@ -272,10 +272,10 @@ try {
     const creates = [];
     await page.route('**/api/v1/care/requests', route => { creates.push(route.request().postData()); return route.fulfill({ status: 503, json: { error: { code: 'UNAVAILABLE', message: 'Nothing was saved.', retryable: true } } }); });
     await page.goto(`${plain}/care/request/garage`);
-    await page.getByLabel('Active Garage vehicle').selectOption(vehicle.id);
+    await page.getByLabel('Your car').selectOption(vehicle.id);
     await page.getByLabel('Describe the damage or cleaning work').fill('Synthetic scratch repair test.');
-    await page.getByLabel('Where will the work happen? Postcode').fill('5000');
-    await page.getByRole('button', { name: 'Submit for review' }).click();
+    await page.getByLabel('Postcode').fill('5000');
+    await page.getByRole('button', { name: 'Send my request' }).click();
     await page.getByText('Still sending your request').waitFor();
     assert.equal(creates.length, 1);
     assert.deepEqual(coverage.calls, [{ service: 'repair', postcode: '5000' }]);

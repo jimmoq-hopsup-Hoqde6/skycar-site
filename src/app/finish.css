@@ -39,3 +39,17 @@ html body :is(.voucher-primary, .voucher-secondary, .invite-primary) { border-ra
 html body .garage-app .vehicle-actions .text-button { font-size: 14px; }
 html body .mobile-service p { margin: 6px 0 14px; }
 html body .voucher-view h1.voucher-screen { margin-bottom: 22px; }
+
+/* Small links and buttons get a finger's height without moving the text around them. */
+html body :is(.journey-nav > a:last-child, .jobs-shell .care-status-nav a, .guest-secondary-link, .technician-profile-link, .home-garage-section a, .home-signin) { display: inline-flex; align-items: center; min-height: 44px; }
+html body :is(.booking-explainer summary, .journey-missing-photo summary, .aftercare-terms summary) { padding: 12px 0; cursor: pointer; }
+html body .damage-photo-card button { min-width: 44px; min-height: 44px; }
+.journey-missing-photo { margin-top: 14px; font-size: 14px; color: var(--muted); }
+.journey-missing-photo .journey-text-button { margin-top: 12px; }
+html body .booking-vehicle-choice { margin-top: 18px; }
+html body .availability-window > button { margin: 4px 0 12px; }
+
+/* iPhones zoom the whole page in when a box with smaller writing is tapped. */
+@media (max-width: 720px) {
+  html body :is(input, select, textarea):not([type=checkbox], [type=radio], [type=range], [type=file]) { font-size: 16px; }
+}

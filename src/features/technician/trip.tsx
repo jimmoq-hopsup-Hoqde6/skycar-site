@@ -100,6 +100,6 @@ export function TechnicianTripPanel({ id, account, contact, appointment, revisio
   }
   return <section className="technician-panel technician-trip" aria-label="Drive to the customer"><h2>Drive to the customer</h2>{body}
     {error && <p role="alert">{error}</p>}
-    {uncertain && <button type="button" disabled={busy} onClick={() => void send()}>Try the same action again</button>}
+    {uncertain && <button type="button" disabled={busy} onClick={() => void send()}>Try again</button>}
   </section>;
 }

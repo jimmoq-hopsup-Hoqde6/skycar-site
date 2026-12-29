@@ -84,7 +84,7 @@ try {
   await (await popup).close();
   assert.equal(maps.length, 1);
   assert.equal(new URL(maps[0]).searchParams.get('destination'), '14 Example Street, Norwood 5067, Australia');
-  await panel.getByRole('button', { name: 'Try the same action again' }).click();
+  await panel.getByRole('button', { name: 'Try again' }).click();
   await panel.getByRole('button', { name: 'Pause' }).and(tech.locator(':enabled')).waitFor();
   assert.deepEqual(commands[0], commands[1]);
   assert.deepEqual(commands[0].command, { action: 'set_off', payload: { eta_minutes: 20 } });

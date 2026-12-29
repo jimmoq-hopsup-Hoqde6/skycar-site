@@ -35,5 +35,5 @@ export function CoveragePostcodeError({ id }: { id: string }) {
 }
 
 export function CoverageConfirmed({ postcode }: { postcode: string }) {
-  return <p className="coverage-confirmed" role="status">Skycar covers {postcode}. A quote, expert and appointment still need confirmation.</p>;
+  return <p className="coverage-confirmed" role="status">We cover {postcode}. No technician or time is confirmed yet.</p>;
 }

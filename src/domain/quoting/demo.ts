@@ -59,8 +59,8 @@ export const formatCents = (value: number) => formatRange(value, value);
 // The front-right Subaru repair from Marcel's demo: one bumper, and three choices for a small guard scratch.
 export const REPAIR_CHOICES = [
   { id: "bumper", name: "Bumper only", detail: "Leave the guard scratch as it is.", saving: null },
-  { id: "brush", name: "Add brush touch", detail: "Paint the small edge by hand. The mark can still show up close.", saving: "Save A$250 compared with repainting the guard" },
-  { id: "paint", name: "Repaint the guard", detail: "Prepare, mask and paint the whole guard for an even finish.", saving: "Includes A$50 off for doing both together" },
+  { id: "brush", name: "Add brush touch", detail: "Paint the small edge by hand. The mark can still show up close.", saving: "Save $250 compared with repainting the guard" },
+  { id: "paint", name: "Repaint the guard", detail: "Prepare, mask and paint the whole guard for an even finish.", saving: "Includes $50 off for doing both together" },
 ] as const;
 export type RepairChoice = (typeof REPAIR_CHOICES)[number]["id"];
 
