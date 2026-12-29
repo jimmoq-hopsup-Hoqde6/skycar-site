@@ -47,9 +47,9 @@ def opening_filter(x,cut):  # crossfades between fixed filters, so the tone open
         if w.any(): out+=np.stack([lp(c,f) for c in x])*w
     return out
 E1,E2,B2,E3,Gs3,B3,E4,Fs4,Gs4,B4,Fs5=41.20,82.41,123.47,164.81,207.65,246.94,329.63,369.99,415.30,493.88,739.99
-HIT=3.0
+HIT=2.1
 def signature():
-    m=np.zeros((2,int(9.0*SR)))
+    m=np.zeros((2,int(7.4*SR)))
     # The swell: starts almost too low to hear, then opens until it fills the room.
     d=HIT-.10; t=T(d); u=t/d; rise=u**1.9*np.clip((d-t)/.07,0,1)
     low=sum(np.tanh(1.6*np.sin(2*np.pi*f*t+.6*np.sin(2*np.pi*.4*t))) *g for f,g in ((E1,.55),(E2,.42)))
@@ -58,18 +58,18 @@ def signature():
     s=sum(voice(f,d,i)*g for i,(f,g) in enumerate(((E2,.8),(B2,.8),(E3,.8),(B3,.62),(E4,.45),(Fs4,.34))))
     s=opening_filter(s,330*(15**(u**1.1)))*(.10*np.clip(t/.3,0,1)+.9*u**1.5)*np.clip((d-t)/.07,0,1)*.42; m[:,:s.shape[1]]+=s
     air=bp(rng.standard_normal(len(t)),1500,8000)*u**5*np.clip((d-t)/.05,0,1); add(m,air,0,-.8*np.cos(2*np.pi*2*u**1.9),.16)  # circles with the light
-    for i in range(26):  # sparks of glass that gather as the light speeds up
-        at=.5+2.3*(i/26)**.62; f=[B4,Fs5,B4*2,Fs5*2,E4*4,Gs4*4][i%6]; add(m,note(f,.8,1,.35),at,rng.uniform(-.8,.8),.012+.030*(i/26)**2)
+    for i in range(20):  # sparks of glass that gather as the light speeds up
+        at=.3+1.65*(i/20)**.62; f=[B4,Fs5,B4*2,Fs5*2,E4*4,Gs4*4][i%6]; add(m,note(f,.8,1,.35),at,rng.uniform(-.8,.8),.012+.030*(i/20)**2)
     # The arrival: a soft, deep strike and one wide, warm chord.
     t=T(3.2); add(m,np.sin(2*np.pi*(E1*t+.9*(1-np.exp(-t/.05))))*np.exp(-t/.75)*(1-np.exp(-t/.004)),HIT,0,.85)
     t=T(1.6); add(m,np.sin(2*np.pi*(E2*t+.5*(1-np.exp(-t/.03))))*np.exp(-t/.42)*(1-np.exp(-t/.003)),HIT,0,.45)
-    d=5.9; t=T(d); s=sum(voice(f,d,20+i)*g for i,(f,g) in enumerate(((E2,.8),(B2,.7),(Gs3,.62),(B3,.55),(Fs4,.42),(B4,.22))))
+    d=5.2; t=T(d); s=sum(voice(f,d,20+i)*g for i,(f,g) in enumerate(((E2,.8),(B2,.7),(Gs3,.62),(B3,.55),(Fs4,.42),(B4,.22))))
     s=opening_filter(s,260+3600*np.exp(-t/.85))*(1-np.exp(-t/.018))*(.35+.65*np.exp(-t/1.1))*np.clip((d-t)/3.6,0,1)**1.4*.40
     i=int(HIT*SR); n=min(s.shape[1],m.shape[1]-i); m[:,i:i+n]+=s[:,:n]
     for f,p,g in ((E4,-.3,.30),(B4,.3,.24),(E4*4,0,.05)): add(m,note(f,3.2),HIT,p,g)
     add(m,bp(rng.standard_normal(int(1.8*SR)),3000,9000)*np.exp(-T(1.8)/.45),HIT,0,.035)
-    for f,at,p,g,l in [(E4*2,3.60,-.3,.40,3.4),(B4*2,4.10,.05,.38,3.4),(Gs4*2,4.36,.15,.24,3.0),(Fs5*2,4.70,.3,.40,3.8)]:   # Smart. Sim-ple. Shine.
+    for f,at,p,g,l in [(E4*2,2.50,-.3,.40,3.4),(B4*2,2.90,.05,.38,3.4),(Gs4*2,3.12,.15,.24,3.0),(Fs5*2,3.40,.3,.40,3.8)]:   # Smart. Sim-ple. Shine.
         add(m,note(f,l),at,p,g); add(m,note(f/2,l,1,1.2),at,-p,g*.55)
-    for i,f in enumerate((1479.98,1975.53,2959.96,3951.07)): add(m,note(f,1.6,1,.5),4.76+i*.06,-.5+.35*i,.06)
+    for i,f in enumerate((1479.98,1975.53,2959.96,3951.07)): add(m,note(f,1.6,1,.5),3.46+i*.06,-.5+.35*i,.06)
     save('signature.wav',room(m,3.0,.50),.70,2.2)
 signature()

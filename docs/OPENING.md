@@ -9,7 +9,7 @@ sound, melody or logo.
 "Get started" and "Sign in" roll the door up, silently: a garage motor and a car starting were both tried and the owner
 preferred no sound there. The door also rolls up after a successful sign-in.
 
-- It takes 5 seconds until the buttons are there. A tap skips straight to them.
+- It takes 3.6 seconds until the buttons are there. Another tap skips straight to them. The first version took 4.9 and the owner asked for it to be quicker.
 - Shown once per visit, on `/`, and on `/garage` when Skycar is opened from the phone's home screen. Links to other pages open straight away.
 - Browsers block sound until the person touches the screen, so the door waits for a touch. After 4.5 seconds it starts without sound. Where sound is already allowed it starts by itself. A phone on silent stays silent.
 - The speaker button turns sound off and is remembered on that device.
