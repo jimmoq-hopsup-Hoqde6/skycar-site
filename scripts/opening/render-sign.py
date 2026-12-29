@@ -1,16 +1,16 @@
-"""Renders the photographs of the opening door: the metal logo standing off a dark garage door.
+"""Renders the photographs of the opening screen: the metal logo standing off a smooth, black wall.
 
-Each photograph has one light switched on, so the app can move and mix the lights live (door-picture.ts).
+Each photograph has one light switched on, so the app can move and mix the lights live (sign-picture.ts).
 Needs Blender as a Python module: pip install bpy numpy pillow (tested with bpy 5.2.6 on Python 3.13).
-Run once for each layer (room, key, mark, word, outline) and shape (tall, wide); each takes a few minutes:
-  python scripts/opening/render-door.py mark tall public/images/opening
+Run once for each layer (key, mark, word, outline) and shape (tall, wide); each takes a few minutes:
+  python scripts/opening/render-sign.py mark tall public/images/opening
 """
 import bpy, sys, re, math, os
 import numpy as np
 from PIL import Image
 import pathlib
-LOGO=(pathlib.Path(__file__).resolve().parents[2]/"src/components/skycar-logo.tsx").read_text()
-layer, shape, out = sys.argv[1:4]   # room, key, mark, word or outline; tall or wide; output folder
+LOGO=(pathlib.Path(__file__).resolve().parents[2]/"src/domain/brand/logo.mjs").read_text()
+layer, shape, out = sys.argv[1:4]   # key, mark, word or outline; tall or wide; output folder
 scale, spp = (9.6, 48) if shape=="tall" else (7, 40)   # pixels per logo unit, light samples per pixel
 if layer=="key": spp=320   # the metal's fine edges are rendered clean instead of smoothed afterwards
 exr=f"/tmp/skycar-{shape}-{layer}.exr"
@@ -54,25 +54,14 @@ def pbr(name,col,rough,metal=1.,aniso=0.,emit=None):
 face,fb=pbr('face',(.80,.81,.82),.24); nt=face.node_tree   # satin steel with a very fine horizontal brush
 tc=nt.nodes.new('ShaderNodeTexCoord'); mp=nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value=(.05,9,1); nz=nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value=1.; nz.inputs['Detail'].default_value=3; bp=nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.05; bp.inputs['Distance'].default_value=.2
 nt.links.new(tc.outputs['Object'],mp.inputs[0]); nt.links.new(mp.outputs[0],nz.inputs['Vector']); nt.links.new(nz.outputs[0],bp.inputs['Height']); nt.links.new(bp.outputs[0],fb.inputs['Normal'])
-wallm,_=pbr('wall',(.055,.057,.060),.42,.75)
+wallm,_=pbr('wall',(.055,.057,.060),.5,.6)
 mark=outlines(MARK,MS,MX,MY,20); word=outlines(WORD,1,0,WY,8)
 solid('mark',mark,4.4,8.2,.40,face); solid('word',word,2.8,4.8,.18,face)
-# Door: rounded slats with a narrow shadow gap.
-pitch=62.; r=[]
-for k in range(161):
-    u=k/160; r.append((u*pitch*.994, .55*(min(1,math.sin(math.pi*u)*13)**.5)-.55))
-OFF=-30.8; prof=[]; n=int(H/pitch)+8
-for i in range(-n//2,n//2+1):
-    prof+= [(i*pitch+OFF+a, z) for a,z in r]+[(i*pitch+OFF+pitch*.9945,-1.6),(i*pitch+OFF+pitch*.9995,-1.5)]
-v=[(sx*W*.9,y+.0,z) for y,z in prof for sx in(-1,1)]; f=[(2*i,2*i+1,2*i+3,2*i+2) for i in range(len(prof)-1)]
-me=bpy.data.meshes.new('door'); me.from_pydata(v,[],f); me.materials.append(wallm); o=bpy.data.objects.new('door',me); C.objects.link(o)
-for p in me.polygons: p.use_smooth=True
-me.update(); bpy.context.view_layer.objects.active=o; o.select_set(True); bpy.ops.object.shade_auto_smooth(angle=math.radians(40))
+# A plain wall, so only the light gives it depth.
+me=bpy.data.meshes.new('wall'); me.from_pydata([(x*W,y*H,0) for x,y in ((-1,-1),(1,-1),(1,1),(-1,1))],[],[(0,1,2,3)]); me.materials.append(wallm); o=bpy.data.objects.new('wall',me); C.objects.link(o)
 def area(loc,rot,sx,sy,pw):
     l=bpy.data.lights.new('a','AREA'); l.shape='RECTANGLE'; l.size=sx; l.size_y=sy; l.energy=pw; ob=bpy.data.objects.new('a',l); ob.location=loc; ob.rotation_euler=rot; C.objects.link(ob); return ob
 w=bpy.data.worlds.new('w'); S.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(0,0,0,1)
-if layer=='room':      # what a dark studio gives: one long softbox above, a weaker one low on the right
-    area((-40,150,150),(math.radians(-46),math.radians(-10),0),260,50,170000)
 if layer=='key':      # softboxes for the metal only: a bright one high, a fainter wide one, and two edge strips
     o.hide_render=True
     area((-40,44,330),(0,0,math.radians(-14)),150,26,125000); area((0,-35,330),(0,0,0),260,11,88000); area((0,0,330),(0,0,0),330,150,16000)
@@ -88,7 +77,7 @@ S.render.image_settings.file_format='OPEN_EXR'; S.render.image_settings.color_de
 if layer=='outline':   # no light at all: only the exact shape of the metal, as transparency
     o.hide_render=True; S.render.film_transparent=True; cy.use_denoising=False; S.render.image_settings.color_mode='RGBA'
 bpy.ops.render.render(write_still=True)
-# Brightness is squeezed so dark tones keep their detail; the app undoes this (light() in door-picture.ts).
+# Brightness is squeezed so dark tones keep their detail; the app undoes this (light() in sign-picture.ts).
 i=bpy.data.images.load(exr); px=np.array(i.pixels[:],dtype=np.float32).reshape(i.size[1],i.size[0],4)[::-1]; a=px[:,:,:3].mean(2)
 s=(np.maximum(a,0)/(1+np.maximum(a,0)))**(1/2.4); s+=(np.random.default_rng(1).random(s.shape)-.5)/255*(s>.004)
 if layer=='outline': s=px[:,:,3]

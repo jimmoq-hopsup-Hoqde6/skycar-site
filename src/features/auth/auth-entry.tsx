@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { openDoorThen } from "@/features/opening/door";
+import { revealThen } from "@/features/opening/reveal";
 import "./auth-entry.css";
 
 type AuthEnvelope = {
@@ -56,7 +56,7 @@ export function SignInForm({ nextPath, accountsOpen = false }: { nextPath?: stri
     try {
       const redirectTo = await postAuth("/api/v1/auth/sign-in", { email, password, next: nextPath });
       setPassword("");
-      openDoorThen(() => window.location.assign(redirectTo));
+      revealThen(() => window.location.assign(redirectTo));
     } catch (error) {
       setPassword("");
       setMessage(error instanceof Error ? error.message : "Unable to sign in. Please try again.");
