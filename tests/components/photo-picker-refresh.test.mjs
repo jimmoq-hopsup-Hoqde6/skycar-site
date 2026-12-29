@@ -113,7 +113,7 @@ async function mount(role, initial = {}) {
   }
   function deferPost() { let release; current.postHold = new Promise(resolve => { release = resolve; }); return async () => { current.postHold = null; await act(async () => release()); await flush(); }; }
   function deferRead() { let release; const response = new Response(JSON.stringify({data:snapshot()}), {headers:{'X-Skycar-Account':current.account}}); const held = {response:new Promise(resolve => { release = () => resolve(response); }), signal:null}; current.nextRead = held; return {get aborted(){ return held.signal?.aborted; }, release:async () => { await act(async () => release()); await flush(); }}; }
-  return {current, refresh, choose, deferPost, deferRead, save:() => role === 'customer' ? button('Save photos with request') || button('Retry original photo upload') : button('Save completion photos'), rerender:async newId => { current.id = newId; await act(async () => root.render(React.createElement(Component, {id:newId}))); await flush(); }};
+  return {current, refresh, choose, deferPost, deferRead, save:() => role === 'customer' ? button('Save photos') || button('Send the same photos') : button('Save after photos'), rerender:async newId => { current.id = newId; await act(async () => root.render(React.createElement(Component, {id:newId}))); await flush(); }};
 }
 
 for (const role of ['customer', 'technician']) {
@@ -129,7 +129,7 @@ for (const role of ['customer', 'technician']) {
       else f.current.postStatus = denial;
       await releasePost();
       assert.ok(!privateArea(), 'definitive write denial removes the private view even during refresh');
-      assert.equal(button(role === 'customer' ? 'Check again' : 'Retry same action'), undefined, 'denied writes cannot leave retryable attempts');
+      assert.equal(button(role === 'customer' ? 'Check again' : 'Try again'), undefined, 'denied writes cannot leave retryable attempts');
       assert.equal(oldRead.aborted, true, 'denial cancels the pending read');
       await oldRead.release();
       assert.ok(!privateArea(), 'a late successful GET cannot restore access after denied POST');
@@ -151,7 +151,7 @@ for (const role of ['customer', 'technician']) {
     await releasePost();
     assert.ok(f.current.readCalls > reads, 'confirmed save requests a new authoritative snapshot');
     assert.equal(privateArea().textContent, 'Latest saved request');
-    assert.equal(button(role === 'customer' ? 'Check again' : 'Retry same action'), undefined);
+    assert.equal(button(role === 'customer' ? 'Check again' : 'Try again'), undefined);
     assert.equal(document.querySelectorAll('button[aria-label="Remove photo 1"]').length, 0);
     assert.equal(oldRead.aborted, true);
     await oldRead.release();
@@ -176,7 +176,7 @@ for (const role of ['customer', 'technician']) {
         assert.equal(privateArea()?.textContent, 'Replacement scope request');
         assert.equal(concealed(privateArea()), false);
         assert.equal(document.querySelector('[role=alert]'), null, 'stale save must not expose an error on the replacement scope');
-        assert.equal(button(role === 'customer' ? 'Check again' : 'Retry same action'), undefined);
+        assert.equal(button(role === 'customer' ? 'Check again' : 'Try again'), undefined);
         assert.equal(f.current.readCalls, reads, 'old write cannot trigger a read for its former request');
       });
     }
@@ -193,7 +193,7 @@ for (const role of ['customer', 'technician']) {
     await releasePost();
     assert.ok(!privateArea(), 'an old successful write cannot restore a revoked scope');
     assert.equal(f.current.readCalls, reads);
-    assert.equal(button(role === 'customer' ? 'Check again' : 'Retry same action'), undefined);
+    assert.equal(button(role === 'customer' ? 'Check again' : 'Try again'), undefined);
   });
 
   test(`${role}: a lost POST response after focus retains the original upload for exact retry`, async () => {
@@ -203,7 +203,7 @@ for (const role of ['customer', 'technician']) {
     await act(async () => f.save().click()); await flush();
     await f.refresh();
     f.current.postStatus = 0; await releasePost();
-    const retry = button(role === 'customer' ? 'Check again' : 'Retry same action');
+    const retry = button(role === 'customer' ? 'Check again' : 'Try again');
     assert.ok(retry && !retry.disabled);
     f.current.postStatus = 200;
     await act(async () => retry.click()); await flush();
@@ -216,7 +216,7 @@ for (const role of ['customer', 'technician']) {
     assert.deepEqual(await Promise.all(photos(first).map(file => file.arrayBuffer())), await Promise.all(photos(second).map(file => file.arrayBuffer())));
     if (role === 'customer') assert.ok(first.headers['Idempotency-Key']);
     else assert.equal(first.headers['Idempotency-Key'], undefined);
-    assert.equal(button(role === 'customer' ? 'Check again' : 'Retry same action'), undefined);
+    assert.equal(button(role === 'customer' ? 'Check again' : 'Try again'), undefined);
   });
 
   test(`${role}: refreshing retries failed saved request and completion image reads`, async () => {
@@ -385,7 +385,7 @@ test('customer: partial immutable photo upload can be recovered after a reload w
   assert.equal(objects.size, 2, 'only the manifest and first image survived');
   // A fresh mount has no previous in-memory files/attempt, only the server manifest slots.
   const f = await mount('customer', {requestPhotos:slots, photoStatus:503});
-  const recover = button('Retry an interrupted photo upload');
+  const recover = button('Send the photos again');
   assert.ok(recover, 'manifest slots alone must not remove the only route to repair a partial upload');
   await act(async () => recover.click()); await flush();
   await f.choose();
@@ -410,12 +410,12 @@ test('customer: partial immutable photo upload can be recovered after a reload w
 
 test('customer: recovery drafts are cleared on an account change', async () => {
   const f = await mount('customer', {requestPhotos:[1]});
-  assert.ok(button('Retry an interrupted photo upload'));
-  await act(async () => button('Retry an interrupted photo upload').click()); await flush();
+  assert.ok(button('Send the photos again'));
+  await act(async () => button('Send the photos again').click()); await flush();
   const release = await f.choose(true);
   f.current.account = accountB; await f.refresh(); await release();
   assert.equal(document.querySelectorAll('input[type=file]').length, 0, 'a new account must explicitly enter its own recovery flow');
-  await act(async () => button('Retry an interrupted photo upload').click()); await flush();
+  await act(async () => button('Send the photos again').click()); await flush();
   assert.equal(document.querySelectorAll('button[aria-label^="Remove photo"]').length, 0);
   assert.equal(f.current.posts.length, 0);
 });
@@ -423,17 +423,17 @@ test('customer: recovery drafts are cleared on an account change', async () => {
 for (const boundary of ['cancel', 'request', 'state']) {
   test(`customer: ${boundary} ends photo recovery without reviving a late decoder`, async () => {
     const f = await mount('customer', {requestPhotos:[1]});
-    await act(async () => button('Retry an interrupted photo upload').click()); await flush();
+    await act(async () => button('Send the photos again').click()); await flush();
     const release = await f.choose(true);
-    if (boundary === 'cancel') { await act(async () => button('Cancel photo retry').click()); await flush(); }
+    if (boundary === 'cancel') { await act(async () => button('Cancel').click()); await flush(); }
     else if (boundary === 'request') await f.rerender('dddddddd-dddd-4ddd-8ddd-dddddddddddd');
     else { f.current.state = 'scheduled'; await f.refresh(); }
     await release();
     assert.equal(document.querySelectorAll('input[type=file]').length, 0);
     assert.equal(document.querySelectorAll('button[aria-label^="Remove photo"]').length, 0);
-    if (boundary === 'state') assert.equal(button('Retry an interrupted photo upload'), undefined, 'closed journeys cannot offer unsupported partial repair');
+    if (boundary === 'state') assert.equal(button('Send the photos again'), undefined, 'closed journeys cannot offer unsupported partial repair');
     else {
-      await act(async () => button('Retry an interrupted photo upload').click()); await flush();
+      await act(async () => button('Send the photos again').click()); await flush();
       assert.equal(document.querySelector('input[type=file]').disabled, false);
       assert.equal(document.querySelectorAll('button[aria-label^="Remove photo"]').length, 0, 'reopening cannot revive the cancelled or previous-request decoder');
     }
@@ -461,7 +461,7 @@ test('customer: saving service details does not discard selected request photos'
 
 test('customer: a closed-state photo rejection does not trigger or offer an uncertain retry loop', async () => {
   const f = await mount('customer', {requestPhotos:[1]});
-  await act(async () => button('Retry an interrupted photo upload').click()); await flush();
+  await act(async () => button('Send the photos again').click()); await flush();
   await f.choose();
   f.current.postStatus = 409;
   await act(async () => f.save().click()); await flush();
@@ -469,7 +469,7 @@ test('customer: a closed-state photo rejection does not trigger or offer an unce
   assert.equal(button('Check again'), undefined);
   assert.equal(f.current.posts.length, 1);
   f.current.state = 'scheduled'; await f.refresh();
-  assert.equal(button('Retry an interrupted photo upload'), undefined);
+  assert.equal(button('Send the photos again'), undefined);
   assert.equal(document.querySelectorAll('input[type=file]').length, 0);
   assert.equal(f.current.posts.length, 1);
 });

@@ -64,7 +64,7 @@ try{
  problem={open:{status:'time_offered',details:'Paint edge needs a closer manual inspection.',...visit},last:null};await page.reload();
  await page.getByRole('heading',{name:'Your technician can come back to fix it'}).waitFor();
  if(process.env.SKYCAR_SHOTS)await page.screenshot({path:`${process.env.SKYCAR_SHOTS}/fix-offered.png`,fullPage:true});
- await page.getByRole('button',{name:'Accept this time'}).click();await page.getByRole('button',{name:'Try the same action again'}).click();await page.getByRole('heading',{name:'Your fix visit is booked'}).waitFor();
+ await page.getByRole('button',{name:'Accept this time'}).click();await page.getByRole('button',{name:'Try again'}).click();await page.getByRole('heading',{name:'Your fix visit is booked'}).waitFor();
  assert.equal(problemCommands.length,2);assert.deepEqual(problemCommands[0],problemCommands[1],'an unconfirmed acceptance repeats the exact key and body');assert.deepEqual(problemCommands[0].body,{action:'accept_time',payload:{starts_at:visit.starts_at}});
  assert.equal(await page.getByRole('button',{name:'Sign off the repair'}).count(),0,'an open problem can never be confirmed for payout');
  for(const width of [320,390,1440]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}

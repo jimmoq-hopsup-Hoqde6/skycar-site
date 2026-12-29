@@ -43,7 +43,7 @@ try {
     return route.fulfill({ json: { data: snapshot() }, headers: { 'X-Skycar-Account': account } });
   });
   const field = () => page.getByLabel('Postcode', { exact: true });
-  const save = () => page.getByRole('button', { name: 'Save service details' }).click();
+  const save = () => page.getByRole('button', { name: 'Save your details' }).click();
   const alert = () => page.locator('.care-entry-warning[role=alert]');
   const uncertain = () => page.getByText('Still checking your last step');
   await page.goto(`${origin}/care/journey/${id}`);

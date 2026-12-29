@@ -1,0 +1,11 @@
+.reply-place { position: fixed; z-index: 60; top: calc(12px + env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; justify-content: flex-end; pointer-events: none; }
+.reply-note { pointer-events: auto; width: min(100%, 400px); display: grid; grid-template-columns: 1fr auto auto; align-items: start; gap: 4px; padding: 16px; color: #f3f5f6;
+  background: linear-gradient(135deg, #1d2023, #0c0d0f 60%); border: 1px solid #54595d; border-radius: 20px; box-shadow: 0 18px 50px #000a, inset 0 1px 0 #ffffff24; animation: reply-in .45s cubic-bezier(.2, .8, .2, 1) both; }
+.reply-note p { margin: 0; font-size: 14px; line-height: 1.5; color: #b9bec2; }
+.reply-note .reply-title { padding-top: 8px; font-size: 16px; font-weight: 500; line-height: 1.4; color: #fff; overflow-wrap: anywhere; }
+html body .reply-note .reply-icon { display: grid; place-items: center; width: 40px; height: 40px; min-height: 40px; padding: 0; color: #d9dcde; background: none; border: 0; border-radius: 50%; cursor: pointer; }
+.reply-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+html body .reply-note .reply-open { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; min-height: 46px; margin-top: 10px; padding: 0 20px; color: #111315; background: linear-gradient(180deg, #fff, #d5d8da); border-radius: 28px; font-size: 16px; font-weight: 500; text-decoration: none; }
+.reply-note :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@keyframes reply-in { from { opacity: 0; transform: translateY(-16px); } }
+@media print { .reply-place { display: none; } }

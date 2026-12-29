@@ -1,6 +1,6 @@
-// Plays the Skycar signature sound. Phones only allow sound after the person touches the screen, and a phone
+// Plays the Skycar sounds: the opening signature, and the short one for a technician's reply. Phones only allow sound after the person touches the screen, and a phone
 // on silent stays silent.
-const FILES = { signature: "/sounds/signature.mp3" } as const;
+const FILES = { signature: "/sounds/signature.mp3", reply: "/sounds/reply.mp3" } as const;
 export type SoundName = keyof typeof FILES;
 const SETTING = "skycar-sound";
 
@@ -42,6 +42,12 @@ export async function soundAllowedNow(): Promise<boolean> {
   return ctx.state === "running";
 }
 
+/** Call it from a tap, so a sound that comes later by itself is allowed. */
+export function unlockSound() {
+  const ctx = audio();
+  if (ctx && ctx.state !== "running") void ctx.resume().catch(() => {});
+}
+
 export function stopSound() {
   if (!playing || !context) return;
   const { source, gain } = playing; playing = null;
@@ -54,7 +60,7 @@ export async function playSound(name: SoundName): Promise<void> {
   if (!ctx || !soundOn()) return;
   const asked = performance.now();
   if (ctx.state !== "running") void ctx.resume().catch(() => {});
-  const buffer = await prepareSound(name), late = (performance.now() - asked) / 1000;
+  const buffer = await prepareSound(name), late = Math.max(0, performance.now() - asked) / 1000;
   if (!buffer || late > 1 || !soundOn()) return;
   stopSound();
   const source = ctx.createBufferSource(), gain = ctx.createGain();

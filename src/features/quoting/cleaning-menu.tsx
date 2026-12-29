@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { CAR_SIZES, CLEANING_PACKAGES, carSize, durationText, readCustomerOffers } from "@/domain/care/cleaning.mjs";
 import { isPostcodeShape, normalisePostcode } from "@/domain/care/coverage";
 import { CLEANING_REQUESTS, type CleaningChoice } from "@/domain/care/service-choices";
+import { date } from "@/domain/care/when.mjs";
 import type { SupportContact } from "@/domain/care/support-contact";
 import { QUOTE_HANDOFF_KEY } from "@/domain/quoting/estimate";
 import { QuoteArea, type Place } from "./quote-area";
@@ -19,7 +20,6 @@ import { SkycarLogo } from "@/components/skycar-logo";
 
 type Offer = { expert_id: string; name: string; package: string; total_cents: number; minutes: number; next_start: string; rating_average: number | null; rating_count: number };
 const dollars = (cents: number) => new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(cents / 100);
-const when = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Adelaide", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 function handoff(): Record<string, unknown> {
   try { return JSON.parse(sessionStorage.getItem(QUOTE_HANDOFF_KEY) ?? "null") ?? {}; } catch { return {}; }
 }
@@ -82,7 +82,7 @@ export function CleaningMenu({ choice, supportContact }: { choice: CleaningChoic
               <div className="menu-head"><div><h2 id={`menu-${item.id}`}>{item.name}</h2><p>{item.detail}</p></div>
                 {offers.length > 0 && <p className="menu-price">{offers.length > 1 && <span>from</span>}<strong>{dollars(offers[0].total_cents)}</strong></p>}</div>
               <ul className="menu-includes">{item.includes.map(line => <li key={line}>{line}</li>)}</ul>
-              {offers.length > 0 && <details><summary>{offers.length === 1 ? "1 technician" : `${offers.length} technicians`} near you</summary><ul className="menu-offers">{offers.map(offer => <li key={offer.expert_id}><div><strong>{offer.name}</strong><span>{offer.rating_count ? `★ ${offer.rating_average} (${offer.rating_count})` : "New on Skycar"} · {durationText(offer.minutes)}</span><span>Next free {when.format(new Date(offer.next_start))}</span></div><b>{dollars(offer.total_cents)}</b></li>)}</ul></details>}
+              {offers.length > 0 && <details><summary>{offers.length === 1 ? "1 technician" : `${offers.length} technicians`} near you</summary><ul className="menu-offers">{offers.map(offer => <li key={offer.expert_id}><div><strong>{offer.name}</strong><span>{offer.rating_count ? `★ ${offer.rating_average} (${offer.rating_count})` : "New on Skycar"} · {durationText(offer.minutes)}</span><span>Next free {date(offer.next_start)}</span></div><b>{dollars(offer.total_cents)}</b></li>)}</ul></details>}
               {current && <button type="button" className={offers.length ? "primary" : "secondary"} onClick={() => choose(item.id)} aria-label={`${offers.length ? "Choose" : "Ask for a quote:"} ${item.name}`}>{offers.length ? "Choose" : "Ask for a quote"}</button>}
             </section>;
           })}

@@ -58,7 +58,7 @@ export default async function PrivacyPage() {
     <h2>Card details</h2>
     <p>Stripe collects your card details directly. Skycar never sees or stores your full card number.</p>
     <h2>Cookies</h2>
-    <p>We use cookies only to keep you signed in to let you reopen a request you sent without an account, and to remember technicians you keep without an account. If you send a request without an account, your phone also remembers it for 30 days so you can find it again: the car, when you sent it and a private code, never your contact details or photos. Stripe may set its own cookies to prevent fraud when you pay.</p>
+    <p>We use cookies only to keep you signed in to let you reopen a request you sent without an account, and to remember technicians you keep without an account. If you send a request without an account, your phone also remembers it for 30 days so you can find it again: the car, when you sent it and a private code, never your contact details or photos. Your phone also remembers which replies from technicians it has already told you about. Stripe may set its own cookies to prevent fraud when you pay.</p>
     <h2>Keeping it safe, and for how long</h2>
     <p>Photos and account details are private and need the right sign-in to open. We keep information for as long as we need it for your jobs, your Garage and our legal duties, including the five years tax law asks for business records. After that we delete it or remove what identifies you.</p>
     <h2>See, fix or delete your details</h2>

@@ -57,12 +57,12 @@ test("estimate requests accept only known panels, their own add-ons, a damage ty
   for (const body of bad) assert.throws(() => readEstimateRequest(body), EstimateInputError, JSON.stringify(body));
 });
 
-test("preview estimate uses Marcel's typical quotes and adds A$300–500 per extra panel", () => {
+test("preview estimate uses Marcel's typical quotes and adds $300–500 per extra panel", () => {
   const door = previewEstimate(readEstimateRequest({ areas: [area("right-front-door")] }));
   assert.equal(door.source, "preview");
   assert.equal(door.preliminary, true);
   assert.equal(door.pricing_version, PREVIEW_PRICING_VERSION);
-  assert.deepEqual([door.low_cents, door.high_cents], [54545, 63636]); // A$600–700 as quoted, incl. GST
+  assert.deepEqual([door.low_cents, door.high_cents], [54545, 63636]); // $600–700 as quoted, incl. GST
 
   const guardDent = previewEstimate(readEstimateRequest({ areas: [area("right-guard", { damage: "dent" })] }));
   assert.deepEqual([guardDent.low_cents, guardDent.high_cents], [54545, 63636]);
@@ -98,8 +98,8 @@ test("service answers are checked before customers see them", () => {
 });
 
 test("formatRange shows Australian dollars", () => {
-  assert.equal(formatRange(42000, 55000), "A$420–550");
-  assert.equal(formatRange(130000, 130000), "A$1,300");
+  assert.equal(formatRange(42000, 55000), "$420–550");
+  assert.equal(formatRange(130000, 130000), "$1,300");
 });
 
 const post = (body, headers = {}) => new Request("http://localhost:3000/api/v1/quoting/estimates", {
@@ -114,7 +114,7 @@ test("the estimate endpoint returns the provider's estimate", async () => {
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "no-store");
   const body = await response.json();
-  // Quoted A$600 incl. GST = A$545.45 technician price; + 15% fee + GST = A$690, as the booking card would show (D-011).
+  // Quoted $600 incl. GST = $545.45 technician price; + 15% fee + GST = $690, as the booking card would show (D-011).
   assert.equal(body.data.low_cents, 69000);
   assert.equal(body.data.high_cents, 80499);
   assert.equal(body.data.basis, "customer_total");

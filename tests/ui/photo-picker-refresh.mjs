@@ -51,6 +51,8 @@ async function fixture(role) {
   // Never let a missed synthetic API route silently reach the real demo endpoint.
   await page.route(url => url.origin === origin && url.pathname.startsWith('/api/'),
     route => failRoute(route, new Error('Unexpected API request outside the photo fixture')));
+  // Every customer page asks once whether a technician has answered (docs/REPLIES.md).
+  await page.route(origin + '/api/v1/care/replies', route => route.fulfill({json:{data:{signed_in:false, waiting:false, replies:[]}}}));
   await page.route(photoApiRoute(origin, path), async route => {
     try {
       if (route.request().method() === 'POST') {
@@ -87,7 +89,7 @@ async function fixture(role) {
     return canvas.toDataURL('image/png').split(',')[1];
   }));
   const choose = (index = 0) => page.getByLabel(role === 'customer' ? 'Add damage photos' : 'Add completion photos').setInputFiles({name:`camera-${index}.png`, mimeType:'image/png', buffer:Buffer.from(photos[index], 'base64')});
-  const save = page.getByRole('button', {name:role === 'customer' ? 'Save photos with request' : 'Save completion photos', exact:true});
+  const save = page.getByRole('button', {name:role === 'customer' ? 'Save photos' : 'Save after photos', exact:true});
   const refreshButton = page.getByRole('button', {name:role === 'customer' ? 'Refresh' : 'Refresh jobs', exact:true});
   async function submit(button = save) {
     await Promise.all([
@@ -262,12 +264,14 @@ test('customer: a reloaded partial set exposes original-file recovery without al
   try {
     f.current.uploaded = 2;
     await f.page.reload();
-    await f.page.getByRole('button', {name:'Retry an interrupted photo upload'}).click();
+    await f.page.getByText('Is a photo missing?').click();
+    await f.page.getByRole('button', {name:'Send the photos again'}).click();
     await f.choose(); await f.page.getByRole('button', {name:'Remove photo 1'}).waitFor();
     await f.deferPhoto(); await f.refresh(); await f.page.evaluate(() => window.releasePhoto());
     await f.page.getByRole('button', {name:'Remove photo 2'}).waitFor();
-    await f.submit(f.page.getByRole('button', {name:'Retry original photo upload', exact:true}));
-    await f.page.getByRole('button', {name:'Retry an interrupted photo upload'}).waitFor();
+    await f.submit(f.page.getByRole('button', {name:'Send the same photos', exact:true}));
+    await f.page.getByText('Is a photo missing?').click();
+    await f.page.getByRole('button', {name:'Send the photos again'}).waitFor();
     assert.equal(f.current.posts.length, 1);
     assert.equal(f.current.posts[0].photos.length, 2);
     assert.equal(await f.page.getByLabel('Add damage photos').count(), 0);
