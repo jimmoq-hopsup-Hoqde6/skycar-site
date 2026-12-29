@@ -99,8 +99,11 @@ for (const side of ["right", "left"]) {
   family("guard", ["guard", "front-arch", "front-flare"]);
 }
 
+/** The customer can't tell which panel it is. A technician finds out from the photos, so there is never an AI price for it. */
+export const UNSURE_PANEL = "not-sure";
+
 export const isPart = (key: string) => labels.has(key);
-export const partLabel = (key: string) => labels.get(key) ?? key;
+export const partLabel = (key: string) => labels.get(key) ?? (key === UNSURE_PANEL ? "Panel to be confirmed" : key);
 export const parentPart = (key: string) => parentOf.get(key) ?? key;
 export const shapesFor = (view: View): readonly Shape[] => shapes.get(view)!;
 export const groupMembers = (group: string): readonly string[] | undefined => groups.get(group);

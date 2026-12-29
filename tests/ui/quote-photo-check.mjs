@@ -6,6 +6,9 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { createHash } from 'node:crypto';
 import { coverageRoute } from './support/coverage-fixture.mjs';
+import { guestHandler } from '../../src/server/care/guest-http.mjs';
+import { manifestBytes } from '../../src/server/care/guest-photos.mjs';
+import { groupsFromManifest } from '../../src/domain/quoting/repair-photos.ts';
 import { savePhotoChecks } from '../../src/server/quoting/photo-checks.ts';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
@@ -23,7 +26,7 @@ const service = createServer(async (request, response) => {
   const body = JSON.parse(Buffer.concat(chunks).toString());
   if (request.url === '/v1/estimates') {
     prices.push(body.areas);
-    const line = { panel: 'front-right-bumper', label: 'Front right bumper corner', low_cents: 38200, high_cents: 43200, note: 'Priced from the damage in the photo.' };
+    const line = { panel: body.areas[0].panel, label: 'Front right bumper corner', low_cents: 38200, high_cents: 43200, note: 'Priced from the damage in the photo.' };
     return response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ status: 'estimated', currency: 'AUD', low_cents: 38200, high_cents: 43200, pricing_version: 'test', lines: [line] }));
   }
   if (request.url !== '/v1/photos/scan') return response.writeHead(503).end();
@@ -49,7 +52,8 @@ const start = async (port, extra) => {
 const servers = [];
 let browser;
 try {
-  const on = await start(3208, { QUOTING_SERVICE_URL: `http://127.0.0.1:${service.address().port}`, QUOTING_SERVICE_KEY: 'test-key', QUOTING_PHOTO_SCAN: 'on' }); servers.push(on.server);
+  const scanning = { QUOTING_SERVICE_URL: `http://127.0.0.1:${service.address().port}`, QUOTING_SERVICE_KEY: 'test-key', QUOTING_PHOTO_SCAN: 'on' };
+  const on = await start(3208, scanning); servers.push(on.server);
   const off = await start(3209, { QUOTING_PHOTO_SCAN: '' }); servers.push(off.server);
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   const open = async (origin, path = '/care/quote') => {
@@ -93,6 +97,10 @@ try {
   await page.getByText('We ringed a scratch. It’s similar to 4 past repairs.').waitFor();
   assert.equal(await page.locator('.panel-question').count(), 0, 'a full bumper and its corner are the same place');
   await page.getByRole('button', { name: 'See my estimate' }).waitFor(); await shot(page, '4-one-photo'); // one clear photo is enough
+  // A photo this phone can't show is never added, and the one already there stays.
+  await more(page, { name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.concat([Buffer.from([255, 216, 255]), Buffer.alloc(500)]) });
+  await page.getByText('This photo can’t be shown, so it wasn’t added. Try again or choose another one.').waitFor();
+  assert.equal(await page.locator('.panel-photo').count(), 1);
   await more(page, close); await page.getByText('We ringed a scratch. It’s similar to 4 past repairs.').nth(1).waitFor();
   const [photo, ring] = await Promise.all(['.ringed img', '.ringed .ring'].map(part => page.locator(part).first().boundingBox()));
   const near = (actual, wanted) => assert.ok(Math.abs(actual - wanted) < 5, `${actual} should be near ${wanted}`);
@@ -205,7 +213,21 @@ try {
   assert.equal(await unclear.locator('.panel-photo').count(), 1, 'a new photo replaces the blurry one');
   await unclear.getByRole('button', { name: 'Continue with the photo I have' }).click(); await estimate(unclear);
   await unclear.getByRole('heading', { name: 'Your repair estimate' }).waitFor(); assert.equal(prices.at(-1)[0].photos, 1);
+  await unclear.locator('.repair-card figcaption', { hasText: 'Damage photo' }).waitFor(); assert.equal(await unclear.getByText('Whole panel', { exact: true }).count(), 0);
   autoAnswer = {};
+
+  // A close-up nobody can place, and a photo of the bumper the customer insists is the boot: no guessed price, a technician looks.
+  answers.boot = { status: 'retake', retake_reason: 'wrong_subject', marks: [] };
+  for (const [name, seen] of [['close-up', null], ['insisted', 'front-right-bumper']]) {
+    const lost = await open(on.origin); seenPanel = seen; count = prices.length;
+    await lost.getByLabel('Or use the list').selectOption('boot'); await toPhotos(lost); await add(lost, close);
+    if (seen) await lost.getByRole('button', { name: 'Yes, it’s the boot lid' }).click();
+    await lost.getByText('Without it we won’t guess a price.', { exact: false }).waitFor(); await shot(lost, `14-${name}`);
+    await lost.getByRole('button', { name: 'Continue with the photo I have' }).click(); await estimate(lost);
+    await lost.getByText('The photos don’t show this panel clearly. A technician will price it.').waitFor(); await shot(lost, `15-${name}-estimate`);
+    assert.equal(await lost.locator('.estimate-sum strong').innerText(), 'Technician to price'); assert.equal(prices.length, count, 'the service is not asked for a price');
+    assert.ok(await lost.getByRole('button', { name: 'Send to technicians' }).isEnabled());
+  }
 
   // Two panels, with a photo of the second added to the first: it moves, and each panel stays one repair.
   const mixed = await open(on.origin); seenPanel = 'right-guard';
@@ -234,6 +256,74 @@ try {
   await twin.getByRole('button', { name: 'Retake your photo' }).click(); await add(twin, wide);
   await twin.getByRole('button', { name: 'No, only the right rear door' }).click(); await estimate(twin); await twin.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
   assert.deepEqual(prices.at(-1).map(area => area.panel), ['right-rear-door']);
+
+  // Not sure of the panel: the photos go to a technician, without an AI price.
+  // On a server of its own: each allows one visitor 20 photo checks in ten minutes, and the flows above use them.
+  const second = await start(3210, scanning); servers.push(second.server);
+  const unsure = await open(second.origin); seenPanel = null; count = prices.length;
+  await unsure.getByRole('button', { name: 'I’m not sure which panel' }).click();
+  await unsure.getByText('A technician will work it out from your photos.').waitFor(); await shot(unsure, '14-unsure');
+  await unsure.goBack(); await sign(unsure, 'A technician will find the panel'); await tap(unsure, 'right-front-door');
+  await sign(unsure, 'Right front door selected'); // found it after all, so nothing is left in doubt
+  await tap(unsure, 'right-front-door'); await unsure.getByRole('button', { name: 'I’m not sure which panel' }).click();
+  await add(unsure, close); await unsure.getByRole('heading', { name: 'Step back for one more photo' }).waitFor();
+  assert.equal(scans.at(-1).panel, 'auto');
+  // The AI recognises the wider photo: it only asks, and "not sure" stays an answer.
+  seenPanel = 'front-whole'; await add(unsure, wide); await unsure.getByRole('heading', { name: 'Is this the front bumper?' }).waitFor(); await shot(unsure, '15-unsure-question');
+  assert.equal(await unsure.getByRole('button', { name: 'Continue', exact: true }).count(), 0);
+  await unsure.getByRole('button', { name: 'I’m not sure, ask a technician' }).click();
+  await unsure.getByRole('button', { name: 'Continue', exact: true }).click();
+  await unsure.getByRole('heading', { name: 'A technician will price this' }).waitFor(); await shot(unsure, '16-unsure-result');
+  assert.equal(prices.length, count, 'no AI price for a panel in doubt'); assert.equal(await unsure.getByText('$').count(), 0);
+  await unsure.route(coverage.pattern, coverage.handler);
+  let job, pictures2;
+  await unsure.route('**/api/v1/care/guest-requests', async route => {
+    const request = route.request(), body = request.postDataBuffer(), headers = { ...request.headers(), origin: second.origin };
+    const handle = guestHandler({ enabled: () => true, save: async (_key, payload, _request, photos, areas) => { job = { payload, areas, manifest: JSON.parse(manifestBytes(photos)) }; pictures2 = photos.map(item => item.bytes);
+      return { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', stage: 'request_received', created_at: new Date().toISOString() }; } });
+    const result = await handle(new Request(request.url(), { method: 'POST', headers, body }));
+    return route.fulfill({ status: result.status, json: await result.json() });
+  });
+  await unsure.getByRole('button', { name: 'Send to technicians' }).click();
+  await unsure.getByRole('heading', { name: 'Panel to be confirmed' }).waitFor();
+  await unsure.getByLabel('Your car', { exact: true }).fill('Synthetic Mazda 3 2020'); await unsure.getByRole('button', { name: 'Continue', exact: true }).click();
+  await unsure.getByLabel('Suburb', { exact: true }).fill('Adelaide'); await unsure.getByLabel('Postcode', { exact: true }).fill('5000'); await unsure.getByRole('button', { name: 'Continue', exact: true }).click();
+  await unsure.getByLabel('Name', { exact: true }).fill('Synthetic Tester'); await unsure.getByLabel('Email', { exact: true }).fill('photo-check@example.com'); await unsure.getByLabel('Phone', { exact: true }).fill('0400000000');
+  await unsure.getByRole('checkbox').check(); await unsure.getByRole('button', { name: 'Send my request', exact: true }).click();
+  await unsure.getByRole('heading', { name: 'Your request is in.', exact: true }).waitFor();
+  assert.equal(job.areas, undefined); assert.deepEqual(groupsFromManifest(job.manifest), [{ panel: 'not-sure', views: ['wide', 'close'] }]);
+
+  // The technician sees both photos under one repair and sets the price.
+  const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', account = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const profile = { expert_id: account, business_name: 'Test repairer', description: 'Repair shop', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' };
+  const invited = { id, kind: 'guest', vehicle: 'Synthetic Mazda 3', service: 'repair', description: job.payload.description, postcode: '5000', state: 'review', access: 'invited', created_at: new Date().toISOString(), appointment: null, contact: null };
+  const technician = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  technician.setDefaultTimeout(10000);
+  await technician.route(/\/api\/v1\/technician\/jobs(?:\/|$)/, route => {
+    const path = new URL(route.request().url()).pathname, headers = { 'X-Skycar-Account': account };
+    if (path.endsWith('/jobs')) return route.fulfill({ headers, json: { data: { profile, jobs: [invited], has_more: false, requests: [{ id, scope: `Work as requested: ${invited.description}`, quote: null, estimate: null }] } } });
+    if (path.endsWith(id)) return route.fulfill({ headers, json: { data: { profile, job: { ...invited, photos: [1, 2] }, photo_groups: groupsFromManifest(job.manifest) } } });
+    return route.fulfill({ headers, contentType: 'image/jpeg', body: Buffer.from(pictures2[Number(path.split('/').at(-1)) - 1]) });
+  });
+  await technician.goto(`${second.origin}/technician/jobs`);
+  const card = technician.locator('.quick-card'); await card.scrollIntoViewIfNeeded();
+  await card.getByRole('heading', { name: 'Panel to be confirmed' }).waitFor();
+  await technician.waitForFunction(() => [...document.querySelectorAll('.repair-pair img')].filter(image => image.naturalWidth > 0).length === 2); await shot(technician, '17-technician');
+  assert.equal(await card.getByRole('button', { name: /^Approve/ }).count(), 0, 'nothing to approve: the technician sets the price');
+
+  // Saying yes to what the AI recognised brings the price back, and so does choosing the panel on the car.
+  const found = await open(second.origin); seenPanel = 'right-front-door';
+  await found.getByRole('button', { name: 'I’m not sure which panel' }).click(); await add(found, wide);
+  await found.getByRole('button', { name: 'Yes, it’s the right front door' }).click(); await estimate(found);
+  await found.getByRole('heading', { name: 'Your repair estimate' }).waitFor(); assert.equal(prices.at(-1)[0].panel, 'right-front-door'); assert.ok(prices.at(-1)[0].seen.length);
+  // With one panel in doubt the other one isn't priced alone either.
+  await found.goBack(); await found.getByRole('button', { name: 'Change panel' }).click(); await found.getByRole('button', { name: 'I’m not sure which panel' }).click();
+  await found.getByRole('button', { name: 'Add another panel' }).click(); await found.getByLabel('Or use the list').selectOption('left-rear-door'); await toPhotos(found);
+  seenPanel = 'left-rear-door'; await add(found, close); count = prices.length; await found.getByRole('button', { name: 'Continue', exact: true }).click();
+  await found.getByRole('heading', { name: 'A technician will price this' }).waitFor(); assert.equal(prices.length, count); await shot(found, '18-two');
+  await found.goBack(); await found.locator('.damage-row button', { hasText: 'Panel to be confirmed' }).first().click(); await found.getByRole('button', { name: 'Choose the panel' }).click();
+  await found.waitForTimeout(300); await tap(found, 'right-front-door'); await estimate(found); await found.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
+  assert.deepEqual(prices.at(-1).map(area => area.panel).sort(), ['left-rear-door', 'right-front-door']);
 
   // A phone with a weak signal: it says the car is loading, and the list works meanwhile.
   const weak = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
