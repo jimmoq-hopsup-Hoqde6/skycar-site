@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { GuestError } from '../../domain/care/guest.mjs';
 
 export const PHOTO_MAX_BYTES = 900_000;
+/** For a job that isn't a car (docs/OTHER_JOBS.md). The phone keeps all photos together under one upload's size. */
+export const MAX_OTHER_PHOTOS = 10;
 export async function readGuestPhotos(files, limit = 3) {
   if (files.length > limit) throw new GuestError('VALIDATION_FAILED');
   return Promise.all(files.map(async file => {

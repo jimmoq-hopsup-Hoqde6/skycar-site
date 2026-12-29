@@ -27,6 +27,11 @@ test('it needs a photo, is always a repair and never comes with marked car damag
     assert.equal(status, 400); assert.equal(calls.length, 0);
   }
 });
+test('it takes up to ten photos, and every other request without marked panels still takes three', async () => {
+  const ten = await send({ other: 'yes' }, 10); assert.equal(ten.status, 201); assert.equal(ten.calls[0][3].length, 10);
+  assert.equal((await send({ other: 'yes' }, 11)).status, 400);
+  assert.equal((await send({}, 3)).status, 201); assert.equal((await send({}, 4)).status, 400);
+});
 test('the mark is saved before the photos, and without it the request does not count as received', async () => {
   const run = async (marked, other = true) => {
     const steps = [];

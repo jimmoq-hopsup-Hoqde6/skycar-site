@@ -1,5 +1,5 @@
 import { GuestError, guestInput, guestKey, guestReceipt } from '../../domain/care/guest.mjs';
-import { readGuestPhotos } from './guest-photos.mjs';
+import { MAX_OTHER_PHOTOS, readGuestPhotos } from './guest-photos.mjs';
 import { isTrustedWriteOrigin } from '../http/request-origin.mjs';
 import { MAX_REPAIR_PHOTOS, readPhotoGroups, photoSlots } from '../../domain/quoting/repair-photos.ts';
 const replies = {
@@ -73,7 +73,7 @@ export function guestHandler({enabled, save, receiptHeaders = (key,receipt) => {
             const layout = photoSlots(groups);
             photos = (await readGuestPhotos(files, MAX_REPAIR_PHOTOS)).map((photo, i) => ({ ...photo, repair: layout[i] }));
             delete input.photo_groups;
-          } else photos = await readGuestPhotos(files);
+          } else photos = await readGuestPhotos(files, input?.other === 'yes' ? MAX_OTHER_PHOTOS : undefined);
         } else input = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
       }
       catch { throw new GuestError('VALIDATION_FAILED'); }
