@@ -26,6 +26,11 @@ migration `20270114090000` has run.
 
 A quote never draws a car whose style or colour is a guess: when either is unknown (typed plate, chosen by hand, or an older Garage
 car), one short step asks for it. PlateAPI also limits lookups per minute (one on the free plan). Then the customer is asked to wait a minute and try again, or carry on by hand.
+A typed plate gives no colour. "Get the colour from a photo" fills it in: the same photo reader is asked with `?only=looks`, which
+never looks the plate up again, and the customer can change the answer. A repair photo isn't used for this: it is taken after the car
+is drawn, and a close-up of one scratched panel is a poor guide. A type or colour found or chosen in a quote is saved to the customer's
+Garage car when that was missing there; one that is already saved is never changed.
+
 If the plate can't be read or looked up, the style and colour are still used. The photo and the readable plate are never
 saved or logged by the lookup. Each lookup logs `vehicle_lookup` with its real waiting times (`photo_ms`, `lookup_ms`) and whether
 the answer was a saved one.

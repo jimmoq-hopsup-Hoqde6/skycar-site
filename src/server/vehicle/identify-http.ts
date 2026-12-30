@@ -117,6 +117,8 @@ export function identifyHandlers({ enabled, readPhoto, lookup, allow = createLoo
         const type = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
         if (type !== "image/jpeg" && type !== "application/json") throw new LookupHttpError("UNSUPPORTED_MEDIA_TYPE");
         const bytes = await readBytes(request, type === "image/jpeg" ? MAX_PHOTO_BYTES : 1024);
+        // A car already found by its plate only needs its colour, so its photo doesn't cost a second lookup.
+        const looksOnly = type === "image/jpeg" && new URL(request.url).searchParams.get("only") === "looks";
         let plate: Plate | null = null;
         if (type === "application/json") {
           try { plate = readPlateRequest(JSON.parse(bytes.toString("utf8"))); } catch { /* answered below */ }
@@ -144,7 +146,7 @@ export function identifyHandlers({ enabled, readPhoto, lookup, allow = createLoo
           try { reading = await readPhoto(bytes); } catch { throw new LookupHttpError("LOOKUP_UNAVAILABLE"); }
           photoMs = now() - started;
           looks = { style: reading.style, colour: reading.colour };
-          plate = reading.plate && { text: reading.plate.text, state: reading.plate.state ?? HOME_STATE };
+          plate = looksOnly ? null : reading.plate && { text: reading.plate.text, state: reading.plate.state ?? HOME_STATE };
           known = await recall(plate);
         }
         let result: Identified, lookupMs: number | null = null;

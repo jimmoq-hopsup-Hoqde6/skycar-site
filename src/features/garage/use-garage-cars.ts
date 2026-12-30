@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { GarageCar } from "@/domain/garage/car-looks";
+import { garageColour, garageStyle, type GarageCar } from "@/domain/garage/car-looks";
 import { ApiError, garageAccountPage, garageApi, type Vehicle } from "./types";
 
 /** signed_out also covers a Garage that can't be reached: the customer carries on without it. */
@@ -25,6 +25,17 @@ export function useGarageCars(enabled: boolean) {
     return saved;
   }, []);
   return { garage, add };
+}
+
+/** Saves a type or colour the Garage didn't have yet. It never changes one that is there, and the customer carries on if it fails. */
+export async function fillGarageLooks(car: Vehicle, looks: { style: string | null; colour: string | null }, accountId: string) {
+  const body_style = garageStyle(car) ?? looks.style, colour = garageColour(car) ?? looks.colour;
+  if (body_style === garageStyle(car) && colour === garageColour(car)) return;
+  const { id, make, model, variant, year, year_to, registration, registration_state, revision } = car;
+  try {
+    await garageApi(`/${id}`, { method: "PATCH", keepalive: true, headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID(), "X-Skycar-Account": accountId },
+      body: JSON.stringify({ make, model, variant, year, year_to, registration, registration_state, body_style, colour, expected_revision: revision }) });
+  } catch { /* they can still add it in the Garage */ }
 }
 
 // The car just scanned waits in this browser tab until it is added, so it is still there after signing in.

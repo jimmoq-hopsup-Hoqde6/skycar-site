@@ -161,6 +161,10 @@ try {
   await typed.getByRole('button', { name: 'Type my number plate' }).click(); await typed.getByRole('textbox', { name: 'Number plate' }).fill('TEST123'); await typed.getByRole('button', { name: 'Find my car' }).click();
   await heading(typed, 'Toyota Kluger, 2018 onwards'); assert.equal(await typed.locator('.car-stage').count(), 0, 'no car in a made-up colour');
   await typed.getByRole('button', { name: 'Yes, choose the damage' }).click(); await heading(typed, 'What colour is your car?'); assert.equal(await typed.locator('.vehicle-types').count(), 0);
+  // The colour can come from a photo, without looking the plate up again. A photo that doesn't show it says so.
+  const photos = []; let seen = null; await typed.route('**/api/v1/vehicles/identify?only=looks', route => { photos.push(route.request().headers()['content-type']); return route.fulfill({ json: { data: { status: 'unreadable', plate: null, cars: [], style: 'suv', colour: seen } } }); });
+  await typed.getByLabel('Photo for the colour').setInputFiles(photo); await typed.getByText('We couldn’t tell the colour from that photo.', { exact: false }).waitFor(); assert.equal(await typed.getByLabel(/^Colour/).inputValue(), '');
+  seen = 'blue'; await typed.getByLabel('Photo for the colour').setInputFiles(photo); await typed.getByText('Colour taken from your photo.', { exact: false }).waitFor(); assert.equal(await typed.getByLabel(/^Colour/).inputValue(), 'blue'); assert.deepEqual(photos, ['image/jpeg', 'image/jpeg']); await shot(typed, '7-colour-photo');
   await typed.getByLabel(/^Colour/).selectOption('white'); await typed.getByRole('img', { name: 'Example white SUV' }).waitFor(); await shot(typed, '7-colour'); await typed.getByRole('button', { name: 'Choose the damage' }).click();
   await typed.locator('.car-known', { hasText: 'Toyota Kluger, 2018 onwards, white' }).waitFor(); assert.equal(await typed.locator('.ev-scene [data-colour="white"]').count(), 1);
   // A slow phone: until its paint arrives there is no car at all, never one in the photographed colour, and the damage can be tapped meanwhile.

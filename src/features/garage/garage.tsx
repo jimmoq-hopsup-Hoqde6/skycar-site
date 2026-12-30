@@ -152,7 +152,7 @@ export function Garage({ plateLookup = 'off' }: { plateLookup?: CarScanMode }) {
     </header>
     {accountId && !loading && !error && !archived && !editor && <AddScannedCar key={accountId} className="primary-button" onAdded={() => refresh()}/>}
     {notice && <p className="garage-notice" role="status">{notice}</p>}
-    {ownPhoto.field}{ownPhoto.status}
+    {ownPhoto.field}{plateLookup === 'on' && plate.photo.field}{ownPhoto.status}
     {open && accountId && !loading && !error && (byPlate
       ? <PlateStep lookup={plate} mode={plateLookup} saved={page.items} saving={saving} first={first} onSave={save} onByHand={setByHand} onClose={closeEditor}/>
       : <VehicleEditor vehicle={open === 'new' ? null : open} start={byHand?.car} note={byHand?.note} attempt={visibleMutation?.command} saving={saving} error={visibleMutation?.error ?? null} onClose={closeEditor} onSave={save}/>)}
