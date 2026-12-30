@@ -57,6 +57,7 @@ async function scenario(kind, phase, event, boundary, outcome = 'success') {
     if (kind === 'create') {
       await page.getByRole('button', { name: 'Add a vehicle', exact: true }).click();
       await page.getByLabel('Make', { exact: true }).fill('PRIVATE_A');
+      await page.getByLabel(/^Type of car/).selectOption('suv'); await page.getByLabel(/^Colour/).selectOption('white');
       await page.getByLabel('Model', { exact: true }).fill('Unresolved change');
     } else if (kind === 'edit') {
       await page.getByRole('button', { name: 'Edit details', exact: true }).click();
