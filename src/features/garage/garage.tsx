@@ -6,6 +6,7 @@ import { AppIcon } from '@/components/app-icon';
 import { ApiError, garageApi, garageAccountPage, type Vehicle, type Page } from './types';
 import { SamplePicture } from './sample-picture';
 import { GarageFrame } from './garage-frame';
+import { YourRequest } from '@/features/care/your-request';
 import { VehicleEditor } from './vehicle-editor';
 import { PlateStep, usePlateLookup, type ByHand } from './plate-step';
 import { AddScannedCar } from './add-scanned-car';
@@ -150,6 +151,8 @@ export function Garage({ plateLookup = 'off' }: { plateLookup?: CarScanMode }) {
     <header className="garage-header"><div><h1>Your Garage</h1><p>Your cars, their dates and their story.</p></div>
       {!error && !loading && !archived && !open && <button className="primary-button" disabled={locked} onClick={() => { setNotice(''); setMutation(null); setByHand(null); setEditor('new'); }}><AppIcon name="plus"/><span>Add a vehicle</span></button>}
     </header>
+    {/* A request sent from this phone shows here even when nobody is signed in. */}
+    {!editor && <YourRequest/>}
     {accountId && !loading && !error && !archived && !editor && <AddScannedCar key={accountId} className="primary-button" onAdded={() => refresh()}/>}
     {notice && <p className="garage-notice" role="status">{notice}</p>}
     {ownPhoto.field}{plateLookup === 'on' && plate.photo.field}{ownPhoto.status}

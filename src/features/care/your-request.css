@@ -5,6 +5,7 @@
 .your-request > span:first-child { display: grid; gap: 2px; min-width: 0; }
 .your-request strong { overflow-wrap: anywhere; font-size: 15px; }
 .your-request small { color: var(--muted); font-size: 13px; }
+.your-request-status { font-size: 14px; }
 .your-request-open, .your-request-again { display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--text); font-size: 15px; font-weight: 700; }
 .your-request-again { min-height: 44px; }
 .your-request-open svg, .your-request-again svg { width: 16px; height: 16px; }

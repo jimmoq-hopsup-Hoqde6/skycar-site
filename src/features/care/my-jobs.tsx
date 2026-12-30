@@ -82,6 +82,7 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
   const [message, setMessage] = useState("");
   const [checked, setChecked] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
+  const [sentHere, setSentHere] = useState(false);
   const controller = useRef<AbortController | null>(null);
 
   const clearPrivateState = useCallback(() => {
@@ -156,6 +157,8 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
     </nav>
     <header className="jobs-header"><h1>My Jobs</h1><Link href="/care/technicians">Your saved technicians</Link></header>
 
+    {/* Requests sent from this phone without an account belong here too, signed in or not. */}
+    <YourRequest listed={items.map(item => item.id)} hold={loading && access === "ready" && !items.length} onShown={setSentHere}/>
     <section className="jobs-controls" aria-label="Request controls">
       <label className="sr-only" htmlFor="vehicle-filter">Vehicle</label>
       <select id="vehicle-filter" value={vehicleId} disabled={loading || access === "session"} onChange={event => setVehicleId(event.target.value)}>
@@ -167,12 +170,11 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
 
     {filteredVehicle?.archived_at && <p className="jobs-archive-note" role="status">Showing saved history for archived vehicle: {vehicleName(filteredVehicle)}. New requests need an active vehicle.</p>}
     {stale && <div className="jobs-warning" role="alert"><strong>Last checked information{checked && `: ${displayDate(checked)}`}</strong><p>{message}</p><button type="button" onClick={() => void load()}>Try again</button></div>}
-    {access === "session" && <YourRequest/>}
-    {access === "session" && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">↗</div><h2>Sign in to see My Jobs</h2><p>Your requests are private. Sign in to Skycar, then try again.</p><Link className="jobs-link-button" href="/auth/sign-in?next=%2Fgarage%2Fjobs">Sign in</Link></section>}
+    {access === "session" && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">↗</div><h2>{sentHere ? "Have an account?" : "Sign in to see My Jobs"}</h2><p>{sentHere ? "Sign in to see the jobs saved in it." : "Your requests are private. Sign in to Skycar, then try again."}</p><Link className="jobs-link-button" href="/auth/sign-in?next=%2Fgarage%2Fjobs">Sign in</Link></section>}
     {access === "access" && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">!</div><h2>These requests are unavailable</h2><p>Check the selected vehicle and signed-in account. No saved request details are being shown.</p><button type="button" onClick={() => { setVehicleId(""); void load({ discard: true }); }}>Reset and try again</button></section>}
     {access === "error" && !items.length && !loading && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">…</div><h2>We couldn’t load My Jobs</h2><p>{message}</p><button type="button" onClick={() => void load({ discard: true })}>Try again</button></section>}
     {loading && !items.length && access === "ready" && <div className="jobs-loading" role="status"><span>Loading your requests…</span><div /><div /></div>}
-    {!loading && access === "ready" && !items.length && <section className="jobs-empty"><div className="jobs-empty-icon" aria-hidden="true">+</div><h2>{vehicleId ? "No requests for this vehicle" : "No requests yet"}</h2><p>{vehicleId ? "Choose All vehicles to see other saved requests." : "Repair and cleaning requests you submit will appear here."}</p><Link className="jobs-link-button" href="/care/request/garage">Start a repair or cleaning request</Link></section>}
+    {!loading && access === "ready" && !items.length && !(sentHere && !vehicleId) && <section className="jobs-empty"><div className="jobs-empty-icon" aria-hidden="true">+</div><h2>{vehicleId ? "No requests for this vehicle" : "No requests yet"}</h2><p>{vehicleId ? "Choose All vehicles to see other saved requests." : "Repair and cleaning requests you submit will appear here."}</p><Link className="jobs-link-button" href="/care/request/garage">Start a repair or cleaning request</Link></section>}
 
     {groups.map(([group, title]) => {
       const jobs = items.filter(item => careJobGroup(item) === group);
