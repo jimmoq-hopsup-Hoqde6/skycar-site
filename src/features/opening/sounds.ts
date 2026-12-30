@@ -1,16 +1,17 @@
+import { SOUND_SETTING as SETTING } from "./launch";
+
 // Plays the Skycar sounds: the opening signature, and the short one for a technician's reply. Phones only allow sound after the person touches the screen, and a phone
 // on silent stays silent.
 const FILES = { signature: "/sounds/signature.mp3", reply: "/sounds/reply.mp3" } as const;
 export type SoundName = keyof typeof FILES;
-// Until 30 December 2026 the choice was kept as "skycar-sound". One stray tap then left the opening silent for good, with
-// only a small cross to show it. So everyone starts with sound once more, and "Sound off" is now written out.
-const SETTING = "skycar-sound-2";
 // How much of the start may be missed while the file is still arriving. The rest then plays in step with the light.
 const MISSED: Record<SoundName, number> = { signature: 3, reply: 1 };
 
 let context: AudioContext | null = null;
 const loaded = new Map<SoundName, Promise<AudioBuffer | null>>();
-let playing: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+// The same files, for a player like a video's.
+const clips = new Map<SoundName, string>();
+let playing: { stop: () => void } | null = null;
 
 export function soundOn(): boolean {
   try { return localStorage.getItem(SETTING) !== "off"; } catch { return true; }
@@ -31,8 +32,12 @@ export function prepareSound(name: SoundName): Promise<AudioBuffer | null> {
   const loading = (async () => {
     try {
       const response = await fetch(FILES[name]);
-      // Unpacked apart from the audio that plays it, because that may be replaced in between.
-      if (response.ok && typeof OfflineAudioContext !== "undefined") return await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await response.arrayBuffer());
+      if (response.ok) {
+        const bytes = await response.arrayBuffer();
+        clips.set(name, URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" })));
+        // Unpacked apart from the audio that plays it, because that may be replaced in between.
+        if (typeof OfflineAudioContext !== "undefined") return await new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes);
+      }
     } catch { /* Tried again next time. */ }
     loaded.delete(name); return null;
   })();
@@ -55,9 +60,29 @@ export function unlockSound() {
 }
 
 export function stopSound() {
-  if (!playing || !context) return;
-  const { source, gain } = playing; playing = null;
-  gain.gain.setTargetAtTime(0, context.currentTime, .06); source.stop(context.currentTime + .4);
+  const last = playing; playing = null; last?.stop();
+}
+
+/** Plays a sound the way a video plays, for a touch. An iPhone then lets it be heard where it mutes a page's own sounds. */
+export function playTouched(name: SoundName) {
+  if (!soundOn()) return;
+  stopSound();
+  const asked = performance.now(), clip = new Audio(clips.get(name) ?? FILES[name]), mine = { stop: () => clip.pause() };
+  playing = mine;
+  clip.addEventListener("playing", () => {
+    const late = (performance.now() - asked) / 1000;
+    if (late > MISSED[name]) clip.pause(); else if (late > .25) clip.currentTime = late;
+  }, { once: true });
+  clip.addEventListener("ended", () => { if (playing === mine) playing = null; });
+  clip.play().catch(() => { if (playing === mine) { playing = null; void playSound(name); } });
+}
+
+/** A touch before the app had loaded: the small script in the page (launch.ts) has started the sound. Returns how far it is, in seconds. */
+export function soundFromFirstTouch(): number | null {
+  const clip = (window as { skycarFirstSound?: HTMLAudioElement }).skycarFirstSound;
+  if (!clip || clip.error || clip.ended) return null;
+  playing = { stop: () => clip.pause() };
+  return clip.currentTime;
 }
 
 /** Starts a sound. Call it straight from a tap; it never delays or stops what the tap does. */
@@ -65,7 +90,7 @@ export async function playSound(name: SoundName): Promise<void> {
   if (!soundOn()) return;
   const asked = performance.now();
   // An iPhone can leave audio that was set up before the touch stuck, for example after a call. Set up in the touch, it plays.
-  if (context && context.state !== "running") { const old = context; context = null; playing = null; void old.close().catch(() => {}); }
+  if (context && context.state !== "running") { const old = context; context = null; void old.close().catch(() => {}); }
   const ctx = audio();
   if (!ctx) return;
   if (ctx.state !== "running") void ctx.resume().catch(() => {});
@@ -74,5 +99,5 @@ export async function playSound(name: SoundName): Promise<void> {
   stopSound();
   const source = ctx.createBufferSource(), gain = ctx.createGain();
   source.buffer = buffer; source.connect(gain).connect(ctx.destination);
-  source.start(0, late); playing = { source, gain };
+  source.start(0, late); playing = { stop: () => { gain.gain.setTargetAtTime(0, ctx.currentTime, .06); source.stop(ctx.currentTime + .4); } };
 }

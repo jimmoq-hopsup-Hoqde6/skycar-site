@@ -6,7 +6,7 @@ import { SkycarLogo } from "@/components/skycar-logo";
 import { createSignPicture, type SignPicture } from "./sign-picture";
 import { OPENING_SEEN } from "./launch";
 import { REVEAL_EVENT } from "./reveal";
-import { playSound, prepareSound, setSoundOn, soundAllowedNow, soundOn } from "./sounds";
+import { playSound, playTouched, prepareSound, setSoundOn, soundAllowedNow, soundFromFirstTouch, soundOn } from "./sounds";
 import { BEATS, openingFrame, restingFrame } from "./timeline";
 import "./opening.css";
 
@@ -29,9 +29,9 @@ export function Opening() {
   const started = useRef<number | null>(null), now = useRef<Stage>("waiting"), heard = useRef(false), target = useRef<string | null>(null);
   const go = useCallback((next: Stage) => { now.current = next; setStage(next); }, []);
 
-  const start = useCallback((withSound: boolean) => {
+  const start = useCallback((withSound: boolean, touched = true) => {
     started.current = performance.now(); setWords(0); go("playing");
-    if (withSound) { heard.current = true; void playSound("signature"); }
+    if (withSound) { heard.current = true; if (touched) playTouched("signature"); else void playSound("signature"); }
   }, [go]);
   const finish = useCallback(() => { started.current = performance.now() - settled * 1000; setWords(3); go("ready"); }, [go]);
 
@@ -44,9 +44,11 @@ export function Opening() {
   useEffect(() => {
     let live = true, timer: number | undefined;
     async function begin() {
+      const sofar = soundFromFirstTouch();
+      if (sofar !== null) { start(false); heard.current = true; started.current = performance.now() - sofar * 1000; return; }
       const allowed = await soundAllowedNow();
       if (!live || now.current !== "waiting") return;
-      if (allowed && soundOn()) start(true);
+      if (allowed && soundOn()) start(true, false);
       else timer = window.setTimeout(() => { if (now.current === "waiting") start(false); }, soundOn() ? AUTO_START_MS : 300);
     }
     const setup = requestAnimationFrame(() => {
@@ -125,7 +127,7 @@ export function Opening() {
     if ((event.target as HTMLElement).closest("button")) return;
     if (stage === "waiting") start(true);
     else if (stage === "playing") { if (!heard.current && soundOn()) start(true); else finish(); }
-    else if (stage === "ready" && !leaving && (event.target as HTMLElement).closest("[data-logo-place]")) start(true);
+    else if (stage === "ready" && !leaving && (!heard.current && soundOn() || (event.target as HTMLElement).closest("[data-logo-place]"))) start(true);
   }
   function toggleSound() { const next = !sound; setSound(next); setSoundOn(next); if (next && stage !== "revealing") start(true); }
 
