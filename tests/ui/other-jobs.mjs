@@ -109,8 +109,8 @@ try {
   assert.equal(uploaded.length, 10); assert.ok(size <= 2_450_000, `all photos together: ${size}`);
   const seen = await Promise.all(uploaded.map(async file => createHash('sha256').update(Buffer.from(await file.arrayBuffer())).digest('hex')));
   assert.equal(new Set(seen).size, 10, 'ten different photos');
-  // The car form points here too, and stays a car form.
-  await page.goto(`${origin}/care/request`); await page.getByRole('link', { name: 'Get a price for anything else' }).click(); await page.getByLabel('What is it?', { exact: true }).waitFor();
+  // An old address of the car form opens "How can we help?", which points here too.
+  await page.goto(`${origin}/care/request`); await page.waitForURL('**/care/start'); await page.getByRole('link', { name: 'Something else' }).click(); await page.getByLabel('What is it?', { exact: true }).waitFor();
 
   // ---- Technician ----
   const tech = await open(), headers = { 'X-Skycar-Account': account }; let types = ['paint'], command;

@@ -17,7 +17,7 @@ test('technician inbox/detail decode only reviewed scoped fields',()=>{
   for(const change of [{contact:{name:'Private customer'}},{state:'scheduled'},{customer_id:account},{kind:'unknown'},{postcode:'x'},{appointment:{starts_at:'2026-10-04T00:00:00Z',ends_at:'2026-10-03T00:00:00Z'}}]){
     assert.throws(()=>readTechnicianInbox({...inbox,jobs:[{...job,...change}]}));
   }
-  for(const change of [{photos:[1,1]},{photos:[4]},{photos:[1,2,3,4]},{id:account},{contact:{name:'Premature'}},{object_path:'private/path'}])assert.throws(()=>readTechnicianDetail({...detail,job:{...detail.job,...change}},id));
+  for(const change of [{photos:[1,1]},{photos:[37]},{photos:[1,2,3,4,4]},{id:account},{contact:{name:'Premature'}},{object_path:'private/path'}])assert.throws(()=>readTechnicianDetail({...detail,job:{...detail.job,...change}},id));
   assert.throws(()=>readTechnicianInbox({...inbox,jobs:[job,job]}));
   assert.throws(()=>readTechnicianInbox({...inbox,profile:{...profile,user_id:account}}));
 });

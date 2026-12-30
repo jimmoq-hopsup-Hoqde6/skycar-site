@@ -548,7 +548,7 @@ test('the recorded-set lookup filters by kind, maps both states and treats error
   assert.deepEqual(await recordedPhotoSet(lookup({ manifest_sha256: hash, photo_count: 2, marker_state: 'recorded' }), id, 'guest'), { state: 'recorded', manifestSha256: hash, count: 2 });
   assert.deepEqual(seen, [['manifest_sha256,photo_count,marker_state', 'request_id', id, 'request_kind', 'guest']]);
   assert.deepEqual(await recordedPhotoSet(lookup({ manifest_sha256: null, photo_count: 2, marker_state: 'legacy_unknown' }), id), { state: 'legacy_unknown', manifestSha256: null, count: 2 });
-  for (const bad of [{ manifest_sha256: null, photo_count: 2, marker_state: 'recorded' }, { manifest_sha256: hash, photo_count: 2, marker_state: 'legacy_unknown' }, { manifest_sha256: hash, photo_count: 4, marker_state: 'recorded' }, { manifest_sha256: hash, photo_count: 2, marker_state: 'x' }, null]) {
+  for (const bad of [{ manifest_sha256: null, photo_count: 2, marker_state: 'recorded' }, { manifest_sha256: hash, photo_count: 2, marker_state: 'legacy_unknown' }, { manifest_sha256: hash, photo_count: 37, marker_state: 'recorded' }, { manifest_sha256: hash, photo_count: 2, marker_state: 'x' }, null]) {
     assert.equal(await recordedPhotoSet(lookup(bad), id), null, JSON.stringify(bad));
   }
   assert.equal(await recordedPhotoSet({ from() { throw new Error(SECRET); } }, id), null);

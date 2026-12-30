@@ -6,6 +6,10 @@ import { MAX_REPAIR_PHOTOS, readPhotoGroups, photoSlots } from '../../domain/quo
 const replies = {
   VALIDATION_FAILED: [400,'Check your contact, vehicle and service details.'],
   CSRF_FAILED: [403,'Submit this request from Skycar.'],
+  // Only a booking for a Garage car. The form then offers to send it without the account.
+  UNAUTHENTICATED: [401,'You’ve been signed out, so we can’t save this to your Garage. Add your email and send it without signing in.'],
+  FORBIDDEN: [403,'This login can’t book with a Garage car. Add your email and send it without your Garage.'],
+  NOT_FOUND: [404,'This car isn’t in your Garage any more. Add your email and send it without your Garage.'],
   PAYLOAD_TOO_LARGE: [413,'Your photos and details are too large. Try smaller images.'],
   UNSUPPORTED_MEDIA_TYPE: [415,'Use JSON or a photo upload.'],
   OUT_OF_AREA: [422,'Skycar does not cover that postcode yet. Nothing was submitted.'],
@@ -15,6 +19,7 @@ const replies = {
   UNAVAILABLE: [503,'Guest requests are temporarily unavailable. Your request has not been confirmed.'],
   CONFIGURATION_UNAVAILABLE: [503,'Service requests are unavailable right now. Nothing was saved. Please try again later.'],
 };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const json = (body,status) => Response.json(body,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
 function failure(error,event) {
   const code = error instanceof GuestError && error.code in replies ? error.code : 'UNAVAILABLE';
@@ -27,8 +32,11 @@ function receiptReply(receipt,status,headers) {
   for(const [name,value] of Object.entries(headers)) response.headers.set(name,String(value));
   return response;
 }
-/** Tells a phone that lost the answer whether its request was saved: the receipt, or null when it wasn't. */
-export function guestStatusHandler({enabled, find, receiptHeaders}) {
+/**
+ * Tells a phone that lost the answer whether its request was saved: the receipt, or null when it wasn't.
+ * @param {{enabled:()=>boolean,find:(key:string,photos:number)=>Promise<any>,findAccount?:(key:string,photos:number)=>Promise<any>,receiptHeaders:(key:string,receipt:any)=>Record<string,string>}} deps
+ */
+export function guestStatusHandler({enabled, find, findAccount, receiptHeaders}) {
   return async request => {
     try {
       if (!enabled()) throw new GuestError('UNAVAILABLE');
@@ -36,7 +44,8 @@ export function guestStatusHandler({enabled, find, receiptHeaders}) {
       const key = guestKey(request.headers.get('idempotency-key')), photos = Number(new URL(request.url).searchParams.get('photos') ?? 0);
       if (!Number.isInteger(photos) || photos < 0 || photos > MAX_REPAIR_PHOTOS) throw new GuestError('VALIDATION_FAILED');
       const receipt = await find(key,photos);
-      return receipt ? receiptReply(receipt,200,receiptHeaders(key,receipt)) : json({data:null},200);
+      if (receipt) return receiptReply(receipt,200,receiptHeaders(key,receipt));
+      return json({data:await findAccount?.(key,photos) ?? null},200);
     } catch(error) { return failure(error,'guest_status_failed'); }
   };
 }
@@ -81,12 +90,14 @@ export function guestHandler({enabled, save, receiptHeaders = (key,receipt) => {
       catch { throw new GuestError('VALIDATION_FAILED'); }
       const key = guestKey(request.headers.get('idempotency-key'));
       // Damage selected on the quote screen, the check of its photos and the cleaning package travel beside the request details and are checked where they are used (#203).
-      let estimateAreas, photoChecks, savedTechnician, cleaning, other;
-      if (input && typeof input === 'object' && !Array.isArray(input)) ({ estimate_areas: estimateAreas, photo_checks: photoChecks, saved_technician: savedTechnician, cleaning, other, ...input } = input);
+      let estimateAreas, photoChecks, savedTechnician, cleaning, other, vehicleId;
+      if (input && typeof input === 'object' && !Array.isArray(input)) ({ estimate_areas: estimateAreas, photo_checks: photoChecks, saved_technician: savedTechnician, cleaning, other, vehicle_id: vehicleId, ...input } = input);
+      // A car from the customer's Garage: the booking is saved to their account (docs/ONE_BOOKING_FLOW.md).
+      if (vehicleId !== undefined && (other !== undefined || typeof vehicleId !== 'string' || !UUID.test(vehicleId))) throw new GuestError('VALIDATION_FAILED');
       // Anything that isn't a car (docs/OTHER_JOBS.md): technicians price it from the photos, so at least one is needed.
       if (other !== undefined && (other !== 'yes' || input.service !== 'repair' || !photos.length || estimateAreas !== undefined)) throw new GuestError('VALIDATION_FAILED');
-      const receipt = guestReceipt(await save(key,guestInput(input),request,photos,estimateAreas,photoChecks,savedTechnician,cleaning,other === 'yes'));
-      return receiptReply(receipt,201,receiptHeaders(key,receipt));
+      const receipt = guestReceipt(await save(key,guestInput(input,{account:vehicleId !== undefined}),request,photos,estimateAreas,photoChecks,savedTechnician,cleaning,other === 'yes',...(vehicleId === undefined ? [] : [vehicleId.toLowerCase()])));
+      return receiptReply(receipt,201,vehicleId === undefined ? receiptHeaders(key,receipt) : {});
     } catch(error) { return failure(error,'guest_request_failed'); }
   };
 }

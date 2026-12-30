@@ -30,7 +30,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     <main className="journey-shell technician-review-page">
       <nav className="journey-nav">
         <SkycarHome/>
-        <Link href="/care/request">Request a quote</Link>
+        <Link href="/care/start">Request a quote</Link>
       </nav>
       <header className="journey-header">
         <p className="eyebrow">TECHNICIAN PROFILE</p>

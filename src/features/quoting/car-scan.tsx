@@ -17,7 +17,7 @@ import { identifyCar, Refused } from "./identify-car";
 import "./car-scan.css";
 
 /** What the rest of the quote uses. `label` is null when only the look of the car is known. */
-export type ChosenCar = Readonly<{ label: string | null; style: Vehicle | null; colour: Colour | null }>;
+export type ChosenCar = Readonly<{ label: string | null; style: Vehicle | null; colour: Colour | null; /** Set for a car in the customer's Garage: the booking is saved to it. */ vehicleId?: string }>;
 /** The car in words for the request, with its style because a technician prices by size: "2015–2019 Mercedes-Benz GLC, white (SUV)". */
 export function carText(car: ChosenCar | null): string | null {
   if (!car) return null;
@@ -28,14 +28,17 @@ export function carText(car: ChosenCar | null): string | null {
 type Step = { at: "ask" } | { at: "type"; note?: string } | { at: "working"; photo: string | null } | { at: "answer"; result: Identified; photo: File | null } | { at: "looks"; car: ChosenCar; scanned: GarageCar | null; savedId?: string };
 
 /** `drawn` is for a quote, where the damage is tapped on the customer's car: a type or colour nobody knows is asked for, never guessed. */
-export function CarScan({ practice, drawn = false, next = "Yes, choose the damage", onDone }: { practice: boolean; drawn?: boolean; next?: string; onDone: (car: ChosenCar | null) => void }) {
+export function CarScan({ practice, drawn = false, next = "Yes, choose the damage", carId, onDone }: { practice: boolean; /** The Garage car the customer came from: used without asking. */ carId?: string; drawn?: boolean; next?: string; onDone: (car: ChosenCar | null, automatic?: boolean) => void }) {
   const { garage, add } = useGarageCars(true);
   const saved = garage.status === "ready" ? garage.cars : [];
   /** Every way of choosing ends here, so the car offered to the Garage is always the one just scanned. */
-  const finish = (car: ChosenCar | null, scanned: GarageCar | null = null, savedId?: string) => {
+  const finish = (car: ChosenCar | null, scanned: GarageCar | null = null, savedId?: string, automatic = false) => {
+    savedId ??= scanned ? saved.find(item => sameGarageCar(item, scanned))?.id : undefined;
+    if (car && savedId) car = { ...car, vehicleId: savedId };
     if (drawn && !(car?.style && car.colour)) return setStep({ at: "looks", car: car ?? { label: null, style: null, colour: null }, scanned, savedId });
-    rememberScannedCar(scanned); onDone(car);
+    rememberScannedCar(scanned); onDone(car, automatic);
   };
+  const pick = (car: (typeof saved)[number], automatic = false) => finish({ label: garageLabel(car), style: garageStyle(car), colour: garageColour(car) }, null, car.id, automatic);
   const [step, setStep] = useState<Step>({ at: "ask" });
   const [plate, setPlate] = useState("");
   const [state, setState] = useState<State>(HOME_STATE);
@@ -49,6 +52,17 @@ export function CarScan({ practice, drawn = false, next = "Yes, choose the damag
   useEffect(() => () => { attempt.current++; if (preview.current) URL.revokeObjectURL(preview.current); }, []);
   const first = useRef(true);
   useEffect(() => { if (first.current) { first.current = false; return; } heading.current?.focus({ preventScroll: true }); }, [step.at]);
+
+  // Coming from a Garage car. If it can't be found (signed out, or no longer there), the customer picks or scans as usual.
+  const came = useRef(carId);
+  const waiting = !!carId && step.at === "ask" && garage.status === "loading";
+  useEffect(() => {
+    if (!came.current || garage.status === "loading") return;
+    const own = saved.find(car => car.id === came.current);
+    came.current = undefined;
+    if (own) pick(own, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the Garage has answered
+  }, [garage.status]);
 
   async function find(input: File | Plate) {
     const mine = ++attempt.current;
@@ -84,6 +98,8 @@ export function CarScan({ practice, drawn = false, next = "Yes, choose the damag
     <label className="cam-file">Take photo<input type="file" accept="image/*" capture="environment" onChange={event => file(event.currentTarget)}/></label>
     <label className="cam-file cam-library">Use existing photo<input type="file" accept="image/*" onChange={event => file(event.currentTarget)}/></label>
   </div>;
+
+  if (waiting) return <section className="car-scan"><div className="cam-title"><h1 ref={heading} tabIndex={-1}>Getting your car…</h1><p role="status">From your Garage.</p></div></section>;
 
   if (step.at === "working") return <section className="car-scan" aria-label="Finding your car">
     <div className="cam-title"><h1 ref={heading} tabIndex={-1}>Finding your car…</h1><p role="status">{step.photo ? "Reading the front of your car." : "Looking up your number plate."}</p></div>
@@ -123,7 +139,7 @@ export function CarScan({ practice, drawn = false, next = "Yes, choose the damag
       <span className="scan-corners" aria-hidden="true"/>
     </div>}
     <main>
-      {saved.length > 0 && <div className="car-saved" role="group" aria-label="Your Garage">{saved.map(car => <button key={car.id} type="button" onClick={() => finish({ label: garageLabel(car), style: garageStyle(car), colour: garageColour(car) }, null, car.id)}>
+      {saved.length > 0 && <div className="car-saved" role="group" aria-label="Your Garage">{saved.map(car => <button key={car.id} type="button" onClick={() => pick(car)}>
         <strong>{garageLabel(car)}</strong>{car.registration && <span>{car.registration}{car.registration_state && ` · ${car.registration_state}`}</span>}</button>)}</div>}
       {saved.length > 0 && <h2>Scan another car</h2>}
       <p>Stand in front of the car and fit the whole front in, with the number plate easy to read.</p>
