@@ -18,7 +18,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
     page.setDefaultTimeout(10000); page.on('pageerror', error => errors.push(error.message));
     const garage = { cars, added: [], filled: [], failNext: false };
-    await page.route('**/api/v1/garage/vehicles**', async route => {
+    await page.route('**/api/v1/garage/**', async route => {
       const request = route.request();
       if (!garage.cars) return route.fulfill({ status: 401, json: { error: { code: 'UNAUTHENTICATED', message: 'Sign in.' } } });
       if (request.url().includes('/photo') || request.url().includes('/history')) return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'None.' } } });
@@ -58,6 +58,7 @@ try {
   await page.getByRole('button', { name: 'Hatchback', exact: true }).click(); await page.getByLabel('Colour').selectOption('red'); await page.getByRole('button', { name: 'Choose the damage' }).click();
   await page.locator('.car-known', { hasText: '2014 Mazda 3, red' }).waitFor(); assert.equal(await page.locator('.ev-scene [data-colour="red"]').count(), 1); assert.equal(garage.added.length, 0);
   // What was missing is kept on the Garage car. The car that already had a type and colour wasn't touched.
+  for (let wait = 0; !garage.filled.length && wait < 50; wait++) await page.waitForTimeout(100);
   assert.equal(garage.filled.length, 1); assert.match(garage.filled[0].url, /000000000002$/); assert.equal(garage.filled[0].account, accountId);
   assert.deepEqual(garage.filled[0].car, { ...byHand, variant: null, year_to: null, body_style: 'hatch', colour: 'red', expected_revision: 1 });
 
