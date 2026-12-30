@@ -29,4 +29,5 @@
 .quote-screen .car-saved button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:56px;padding:10px 14px;border:1px solid light-dark(#c9cacb,#626364);border-radius:11px;background:light-dark(#f4f5f6,#252627);color:inherit;font:15px system-ui;text-align:left;cursor:pointer}
 .quote-screen .car-saved span{font-size:13px;opacity:.8}
 .quote-screen .garage-add button{width:100%}
-.quote-screen .garage-add p{margin:6px 0 0;color:light-dark(#8a2c12,#ffc2ae)}
+.quote-screen .garage-add p.garage-private{color:inherit;font-size:13px}
+.quote-screen .garage-add p:not(.garage-private){margin:6px 0 0;color:light-dark(#8a2c12,#ffc2ae)}

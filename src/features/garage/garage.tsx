@@ -11,6 +11,7 @@ import { PlateStep, usePlateLookup, type ByHand } from './plate-step';
 import { AddScannedCar } from './add-scanned-car';
 import { garageYears } from '@/domain/garage/car-looks';
 import { PhotoPreview } from './photo-preview';
+import { useOwnPhoto } from './own-photo';
 import type { CarScanMode } from '@/server/vehicle/identify-http';
 import { GarageInvoices } from '@/features/invoices/invoices';
 
@@ -29,6 +30,7 @@ export function Garage({ plateLookup = 'off' }: { plateLookup?: CarScanMode }) {
   const plate = usePlateLookup(plateLookup, setByHand), { reset: resetPlate } = plate;
   const [notice, setNotice] = useState('');
   const [accountId, setAccountId] = useState<string | null>(null);
+  const ownPhoto = useOwnPhoto(accountId);
   const [mutation, setMutation] = useState<Mutation | null>(null);
   // The immutable command outlives the editor. No payload is persisted to disk.
   const pending = useRef<Command | null>(null);
@@ -150,6 +152,7 @@ export function Garage({ plateLookup = 'off' }: { plateLookup?: CarScanMode }) {
     </header>
     {accountId && !loading && !error && !archived && !editor && <AddScannedCar key={accountId} className="primary-button" onAdded={() => refresh()}/>}
     {notice && <p className="garage-notice" role="status">{notice}</p>}
+    {ownPhoto.field}{ownPhoto.status}
     {open && accountId && !loading && !error && (byPlate
       ? <PlateStep lookup={plate} mode={plateLookup} saved={page.items} saving={saving} first={first} onSave={save} onByHand={setByHand} onClose={closeEditor}/>
       : <VehicleEditor vehicle={open === 'new' ? null : open} start={byHand?.car} note={byHand?.note} attempt={visibleMutation?.command} saving={saving} error={visibleMutation?.error ?? null} onClose={closeEditor} onSave={save}/>)}
@@ -163,7 +166,8 @@ export function Garage({ plateLookup = 'off' }: { plateLookup?: CarScanMode }) {
       {loading && !page.items.length && <div className="garage-loading" role="status">Loading your vehicles…<div className="vehicle-skeleton" /></div>}
       {!loading && !error && !page.items.length && !first && <section className="garage-empty"><div className="empty-symbol" aria-hidden="true">{archived ? '↗' : '+'}</div><h2>{archived ? 'No archived vehicles' : 'Every car has a story'}</h2><p>{archived ? 'Cars you archive will appear here with their saved history.' : 'Start yours by adding a vehicle to your Garage.'}</p>{!archived && <button className="primary-button" disabled={locked} onClick={() => { setMutation(null); setEditor('new'); }}>Add your first vehicle</button>}</section>}
       {!error && <div className="vehicles-grid">{page.items.map(vehicle => <article className="vehicle-card" key={vehicle.id}>
-        {accountId && !loading && <PhotoPreview key={accountId} vehicleId={vehicle.id} accountId={accountId} empty={<SamplePicture vehicle={vehicle} id={vehicle.id}/>}/>}
+        {accountId && !loading && <PhotoPreview key={accountId} vehicleId={vehicle.id} accountId={accountId} version={ownPhoto.version(vehicle.id)} empty={<div className="own-photo"><SamplePicture vehicle={vehicle} id={vehicle.id}/>
+          {!vehicle.archived_at && <button type="button" className="secondary-button" aria-label={`Add your own photo of the ${vehicle.make} ${vehicle.model}`} disabled={ownPhoto.busy} onClick={() => ownPhoto.choose(vehicle)}>Add your own photo</button>}</div>}/>}
         <div className="vehicle-identity"><p>{vehicle.make}</p><h2>{vehicle.model}</h2><p className="muted">{[garageYears(vehicle), vehicle.variant].filter(Boolean).join(' · ') || 'Year not added'}</p>
           {vehicle.registration && <span className="vehicle-plate">{vehicle.registration}{vehicle.registration_state && <small>{vehicle.registration_state}</small>}</span>}</div>
         <Link className="primary-button vehicle-open" href={`/garage/vehicles/${vehicle.id}`} aria-label={`Open ${vehicle.make} ${vehicle.model}`}>Open <AppIcon name="arrow"/></Link>

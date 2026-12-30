@@ -24,7 +24,7 @@ export function carText(car: ChosenCar | null): string | null {
   if (car.label) return style ? `${car.label} (${style})` : car.label;
   return style && (car.colour ? `${car.colour[0].toUpperCase()}${car.colour.slice(1)} ${style === "SUV" ? style : style.toLowerCase()}` : style);
 }
-type Step = { at: "ask" } | { at: "type"; note?: string } | { at: "working"; photo: string | null } | { at: "answer"; result: Identified } | { at: "looks"; car: ChosenCar; scanned: GarageCar | null };
+type Step = { at: "ask" } | { at: "type"; note?: string } | { at: "working"; photo: string | null } | { at: "answer"; result: Identified; photo: File | null } | { at: "looks"; car: ChosenCar; scanned: GarageCar | null };
 
 /** `drawn` is for a quote, where the damage is tapped on the customer's car: a type or colour nobody knows is asked for, never guessed. */
 export function CarScan({ practice, drawn = false, next = "Yes, choose the damage", onDone }: { practice: boolean; drawn?: boolean; next?: string; onDone: (car: ChosenCar | null) => void }) {
@@ -62,7 +62,7 @@ export function CarScan({ practice, drawn = false, next = "Yes, choose the damag
       const result = { ...answer, style: answer.style ?? looks.current.style, colour: answer.colour ?? looks.current.colour };
       looks.current = { style: result.style, colour: result.colour };
       if (result.plate) { setPlate(result.plate.text); setState(result.plate.state); }
-      setStep({ at: "answer", result });
+      setStep({ at: "answer", result, photo: input instanceof File ? input : null });
     } catch (error) {
       if (mine !== attempt.current) return;
       const note = error instanceof Refused ? error.message : input instanceof File ? "We couldn’t use that photo. Try again, or type your number plate." : "We can’t look up your car right now. You can choose it by hand.";
@@ -107,7 +107,7 @@ export function CarScan({ practice, drawn = false, next = "Yes, choose the damag
     rememberScannedCar(step.scanned && { ...step.scanned, body_style: car.style, colour: car.colour }); onDone(car);
   }}/>;
 
-  if (step.at === "answer") return <Answer result={step.result} practice={practice} next={next} heading={heading} onDone={finish} onAgain={again => void find(again)} addToGarage={car => <AddToGarage car={car} garage={garage} add={add} className="secondary"/>} photoButtons={photoButtons} typeInstead={typeInstead} byHand={byHand}/>;
+  if (step.at === "answer") return <Answer result={step.result} practice={practice} next={next} heading={heading} onDone={finish} onAgain={again => void find(again)} addToGarage={car => <AddToGarage car={car} photo={practice ? null : step.photo} garage={garage} add={add} className="secondary"/>} photoButtons={photoButtons} typeInstead={typeInstead} byHand={byHand}/>;
 
   return <section className="car-scan" aria-labelledby="car-title">
     <div className="cam-title"><h1 id="car-title" ref={heading} tabIndex={-1}>{saved.length ? "Which car is it?" : "Scan the front of your car"}</h1><p>{saved.length ? "Pick one from your Garage, or scan another." : "One photo, and we’ll find your make and model."}</p></div>

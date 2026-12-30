@@ -67,6 +67,7 @@ try {
   await scan(first.page); await heading(first.page, '2015–2019 Mercedes-Benz GLC, white'); await shot(first.page, '9-garage-add');
   first.garage.failNext = true; await add(first.page).click(); await first.page.getByRole('alert').filter({ hasText: 'We couldn’t add your car' }).waitFor();
   await add(first.page).click(); await first.page.getByText('Added to your Garage').waitFor();
+  assert.equal(await first.page.getByRole('button', { name: 'Use this photo in your Garage' }).count(), 0, 'practice mode never sends the photo');
   const [failed, saved] = first.garage.added;
   assert.equal(failed.key, saved.key); assert.equal(saved.account, accountId); assert.deepEqual(saved.car, { ...glc, variant: null });
   await first.page.getByRole('button', { name: 'Yes, choose the damage' }).click();

@@ -22,6 +22,7 @@ export function useGarageCars(enabled: boolean) {
   const add = useCallback(async (car: GarageCar, accountId: string, key: string) => {
     const saved = await garageApi<Vehicle>("", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": key, "X-Skycar-Account": accountId }, body: JSON.stringify(car) });
     setGarage(current => current.status === "ready" && current.accountId === accountId ? { ...current, cars: [...current.cars, saved] } : current);
+    return saved;
   }, []);
   return { garage, add };
 }

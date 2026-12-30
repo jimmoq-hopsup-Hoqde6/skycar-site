@@ -8,6 +8,8 @@
 - Skycar's own invoices for the car appear under Documents.
 
 ## Sample pictures
+The customer's own photo comes before any other picture. "Add your own photo" is on every car without one in the Garage list, and after a front scan they can choose "Use this photo in your Garage". It is shrunk in the browser, which also removes where it was taken.
+
 Until the customer adds a photo, the page and the Garage list can show a sample picture of the same make, model, year and colour, labelled "Sample picture, not your own car". Off by default; Skycar's drawing shows instead, and also whenever there is no matching picture. The drawing needs the car's own type and colour: without both, no car is drawn, because a wrong one costs trust. A new car must be given both ("Something else" and "Another colour" are saved as not known); cars saved earlier without them can still be opened and edited.
 - Switch on: run `20270119090000_car_pictures.sql`, then set `CAR_PICTURES=on` and `CARIMAGERY_KEY`. The privacy page then names Carimagery.
 - GET `/api/v1/garage/vehicles/{id}/picture`: 200 is the picture, 202 means it is still being made, 204 means use the drawing. The owner must be signed in.
