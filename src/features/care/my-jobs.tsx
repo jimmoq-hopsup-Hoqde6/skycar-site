@@ -19,7 +19,7 @@ type VehiclePage = { items: Vehicle[]; nextCursor: string | null };
 const groups = [["you", "Needs you"], ["progress", "In progress"], ["finished", "Finished"]] as const;
 // The groups cover the whole list, so ask for as many jobs as one answer can hold.
 const PAGE = 50;
-type AccessState = "ready" | "session" | "access" | "error";
+type AccessState = "ready" | "session" | "role" | "access" | "error";
 
 function vehicleName(vehicle: Vehicle) {
   return `${vehicle.make} ${vehicle.model}${vehicle.registration ? ` · ${vehicle.registration}` : ""}`;
@@ -67,7 +67,9 @@ function privateAccessLost(error: unknown) {
 function errorState(error: unknown): AccessState {
   const status = error instanceof JobsError ? error.status : 0;
   if (status === 401 || (error instanceof Error && "code" in error && error.code === "UNAUTHENTICATED")) return "session";
-  if ([400, 403, 404].includes(status) || (error instanceof Error && "code" in error && ["FORBIDDEN", "NOT_FOUND"].includes(String(error.code)))) return "access";
+  // The list belongs to customer accounts: a technician or staff login is refused.
+  if (status === 403) return "role";
+  if ([400, 404].includes(status) || (error instanceof Error && "code" in error && ["FORBIDDEN", "NOT_FOUND"].includes(String(error.code)))) return "access";
   return "error";
 }
 
@@ -171,7 +173,8 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
     {filteredVehicle?.archived_at && <p className="jobs-archive-note" role="status">Showing saved history for archived vehicle: {vehicleName(filteredVehicle)}. New requests need an active vehicle.</p>}
     {stale && <div className="jobs-warning" role="alert"><strong>Last checked information{checked && `: ${displayDate(checked)}`}</strong><p>{message}</p><button type="button" onClick={() => void load()}>Try again</button></div>}
     {access === "session" && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">↗</div><h2>{sentHere ? "Have an account?" : "Sign in to see My Jobs"}</h2><p>{sentHere ? "Sign in to see the jobs saved in it." : "Your requests are private. Sign in to Skycar, then try again."}</p><Link className="jobs-link-button" href="/auth/sign-in?next=%2Fgarage%2Fjobs">Sign in</Link></section>}
-    {access === "access" && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">!</div><h2>These requests are unavailable</h2><p>Check the selected vehicle and signed-in account. No saved request details are being shown.</p><button type="button" onClick={() => { setVehicleId(""); void load({ discard: true }); }}>Reset and try again</button></section>}
+    {access === "access" && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">!</div><h2>We couldn’t show those jobs</h2><p>The car you picked may no longer be in your Garage. Your jobs are still saved.</p><button type="button" onClick={() => { setVehicleId(""); void load({ discard: true }); }}>Show all my jobs</button></section>}
+    {access === "role" && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">!</div><h2>You’re signed in as a technician or staff member</h2><p>My Jobs shows what you booked as a customer. {sentHere ? "The request sent from this device is above. Sign in with your customer account to see the rest." : "Sign in with your customer account, or sign out if you booked without one."}</p><div className="jobs-choices"><Link className="jobs-link-button" href="/auth/sign-in?next=%2Fgarage%2Fjobs">Sign in as a customer</Link><Link className="jobs-link-button jobs-link-outline" href="/auth/sign-out">Sign out</Link></div><p className="jobs-work-link"><Link href="/technician/jobs">Technicians: open My work</Link></p></section>}
     {access === "error" && !items.length && !loading && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">…</div><h2>We couldn’t load My Jobs</h2><p>{message}</p><button type="button" onClick={() => void load({ discard: true })}>Try again</button></section>}
     {loading && !items.length && access === "ready" && <div className="jobs-loading" role="status"><span>Loading your requests…</span><div /><div /></div>}
     {!loading && access === "ready" && !items.length && !(sentHere && !vehicleId) && <section className="jobs-empty"><div className="jobs-empty-icon" aria-hidden="true">+</div><h2>{vehicleId ? "No requests for this vehicle" : "No requests yet"}</h2><p>{vehicleId ? "Choose All vehicles to see other saved requests." : "Repair and cleaning requests you submit will appear here."}</p><Link className="jobs-link-button" href="/care/request/garage">Start a repair or cleaning request</Link></section>}

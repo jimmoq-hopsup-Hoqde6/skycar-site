@@ -61,6 +61,7 @@ try {
     if (firstList) { firstList = false; await new Promise(resolve => setTimeout(resolve, 250)); }
     if (mode === "offline") return route.abort();
     if (mode === "session") return route.fulfill({ status: 401, json: { error: { code: "UNAUTHENTICATED" } } });
+    if (mode === "missing") return route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND" } } });
     if (mode === "access") return route.fulfill({ status: 403, json: { error: { code: "FORBIDDEN" } } });
     const requestMode = mode;
     if (requestMode === "delayedA") {
@@ -170,8 +171,20 @@ try {
   await page.getByRole("heading", { name: "No requests yet" }).waitFor();
   mode = "access";
   await page.getByRole("button", { name: "Refresh" }).click();
-  await page.getByRole("heading", { name: "These requests are unavailable" }).waitFor();
+  // A technician's or staff login is signed in, but has no jobs of its own here: say so, with a way out.
+  await page.getByRole("heading", { name: "You’re signed in as a technician or staff member" }).waitFor();
+  assert.equal(await page.getByRole("link", { name: "Sign in as a customer" }).getAttribute("href"), "/auth/sign-in?next=%2Fgarage%2Fjobs");
+  assert.equal(await page.getByRole("link", { name: "Sign out", exact: true }).getAttribute("href"), "/auth/sign-out");
+  assert.equal(await page.getByRole("link", { name: /open My work/ }).getAttribute("href"), "/technician/jobs");
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  if (process.env.SKYCAR_SHOTS) await page.screenshot({ path: `${process.env.SKYCAR_SHOTS}/my-jobs-technician.png`, fullPage: true });
   assert.equal(await page.getByRole("link", { name: /Open booking/ }).count(), 0);
+  mode = "missing";
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await page.getByRole("heading", { name: "We couldn’t show those jobs" }).waitFor();
+  mode = "empty";
+  await page.getByRole("button", { name: "Show all my jobs" }).click();
+  await page.getByRole("heading", { name: "No requests yet" }).waitFor();
   // A confirmed booking that isn't paid says so, with a clear way to pay.
   mode = "unpaid";
   await page.goto(`${origin}/garage/jobs`);

@@ -63,7 +63,7 @@ try {
     await go('/garage/jobs'); await found('jobs-signed-in'); assert.equal(await page.getByText('No requests yet').count(), 0, 'never says there is nothing');
     await context.close();
     const empty = await open({ who: 'in' }); await empty.go('/garage'); await empty.found('garage-signed-in-empty'); await empty.context.close();
-    const other = await open({ who: 'other' }); await other.go('/garage/jobs'); await other.found('jobs-other-account'); await other.context.close();
+    const other = await open({ who: 'other' }); await other.go('/garage/jobs'); await other.page.getByText('The request sent from this device is above.').waitFor(); await other.found('jobs-other-account'); await other.context.close();
   }
   // Already in the account's own list: never shown twice.
   {
