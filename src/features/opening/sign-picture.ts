@@ -2,9 +2,9 @@ import { STACK } from "@/components/skycar-logo";
 import { MARK_PATH } from "@/domain/brand/logo.mjs";
 import { outlines, pointAlong } from "./logo-path";
 
-// The door is a set of photographs of one 3D scene (scripts/opening/render-door.py): the metal logo standing off a dark
-// garage door. Each photograph has a single light switched on, so the app can move and mix the real lights live.
-const LAYERS = ["room", "metal", "mark", "word", "outline"] as const;
+// The sign is a set of photographs of one 3D scene (scripts/opening/render-sign.py): the metal logo standing off a smooth,
+// black wall. Each photograph has a single light switched on, so the app can move and mix the real lights live.
+const LAYERS = ["metal", "mark", "word", "outline"] as const;
 const SHAPES = { tall: { width: 124, height: 270 }, wide: { width: 330, height: 200 } } as const;
 type Shape = keyof typeof SHAPES;
 const LAMPS = 48;
@@ -14,22 +14,23 @@ in vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform vec2 uSize,uCentre,uArea,uLamp[${LAMPS}];uniform float uGlow[${LAMPS}],uUnit,uSpark,uLit,uWord,uGleam,uRest,uFade,uHead,uHaze,uFlare,uTime;
-uniform sampler2D uRoom,uMetal,uMark,uWordLight,uOutline;out vec4 o;
+uniform sampler2D uMetal,uMark,uWordLight,uOutline;out vec4 o;
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float drift(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(hash(vec2(i,7.)),hash(vec2(i+1.,7.)),f);}
 float light(sampler2D s,vec2 uv){float t=pow(texture(s,uv).r,2.4);return t/max(1.-t,.02);}
 void main(){
  vec2 px=vec2(gl_FragCoord.x,uSize.y-gl_FragCoord.y),p=(px-uCentre)/uUnit,uv=clamp(p/uArea+.5,.001,.999);
- // Every lamp behind the mark lights the door around itself; together they are the full photograph.
+ // Every lamp behind the mark lights the wall around itself; together they are the full photograph.
  float all=1e-6,on=0.;for(int i=0;i<${LAMPS};i++){vec2 d=p-uLamp[i];float g=exp(-dot(d,d)/60.)+.0004/(1.+dot(d,d)*.002);all+=g;on+=g*uGlow[i];}
  float lamp=on/all;bool word=p.y>${(38 - STACK.height / 2).toFixed(2)};
  float swept=smoothstep(-6.,12.,uWord-(p.x+${STACK.width / 2}));
  vec2 head=p-uLamp[int(uHead*${LAMPS}.)%${LAMPS}];float near=exp(-dot(head,head)/90.)*uSpark;
  float metal=uRest*.035+(word?swept*.80:uLit*(.56-.0075*(p.x*.55+p.y)))+(word?.10:.34)*near;
  float g=p.x+p.y*.6-uGleam;metal*=1.+.85*exp(-g*g*.012);
- vec3 c=vec3(.88,.95,1.)*light(uRoom,uv)*(.16+.06*uLit);
+ // The wall itself is deep black, a touch lighter around the sign.
+ vec3 c=vec3(.88,.95,1.)*(.0005+.0016*exp(-dot(p,p)/9000.));
  c+=vec3(1.,.985,.96)*light(uMetal,uv)*metal;
- // The back-lights light the door, not the front of the metal, so the outline stays clean.
+ // The back-lights light the wall, not the front of the metal, so the outline stays clean.
  float behind=1.-.96*smoothstep(.25,.75,texture(uOutline,uv).r);
  c+=vec3(.84,.93,1.)*behind*(light(uMark,uv)*lamp*2.7+light(uWordLight,uv)*swept*1.1);
  // Light rising behind the sign: a glow with slow beams, a thin bright line, and dust drifting through it.
@@ -40,24 +41,21 @@ void main(){
   float line=exp(-abs(q.y)*(1.5-.6*min(uFlare,1.)))*exp(-abs(q.x)/(7.+34.*uFlare));
   vec2 speck=p*.12+vec2(uTime*.10,uTime*.22),cell=floor(speck),at=fract(speck)-.2-.6*vec2(hash(cell+3.),hash(cell+9.));
   float dust=exp(-dot(at,at)*mix(260.,1500.,hash(cell+5.)))*pow(hash(cell),5.)*exp(-r/38.);
-  float plate=.55+light(uRoom,uv)*5.;
-  c+=vec3(.86,.94,1.)*behind*(glow*plate*uHaze*.85+dust*uHaze*2.2);
+  c+=vec3(.86,.94,1.)*behind*(glow*uHaze*.62+dust*uHaze*2.2);
   c+=vec3(.93,.97,1.)*(.25+.75*behind)*line*uFlare*2.4;
  }
- // A little light on the floor line hints at what is behind the door.
- float rise=(uSize.y-px.y)/uUnit,side=(px.x-uSize.x*.5)/uSize.x;c+=vec3(.84,.93,1.)*exp(-rise*1.6)*.35*uLit*exp(-side*side*9.);
  c=1.-exp(-c*1.2);c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031,c));
  o=vec4(c*uFade+(hash(px+.37)-.5)/200.,1.);
 }`;
 
-/** What the door shows at one moment. `head` is how far around the logo the light is: 1 is one full turn. */
-export type DoorFrame = { head: number; spark: number; lit: number; word: number; gleam: number; rest: number; haze: number; flare: number; time: number };
-export type DoorPicture = { draw(frame: DoorFrame): void; dispose(): void };
+/** What the sign shows at one moment. `head` is how far around the logo the light is: 1 is one full turn. */
+export type SignFrame = { head: number; spark: number; lit: number; word: number; gleam: number; rest: number; haze: number; flare: number; time: number };
+export type SignPicture = { draw(frame: SignFrame): void; dispose(): void };
 
 export const OFF_SCREEN = -400;
 
 /** How bright each lamp behind the mark is: a bright head with a fading trail, until the whole sign is on. */
-export function lampGlow({ head, spark, lit }: Pick<DoorFrame, "head" | "spark" | "lit">, count = LAMPS): number[] {
+export function lampGlow({ head, spark, lit }: Pick<SignFrame, "head" | "spark" | "lit">, count = LAMPS): number[] {
   return Array.from({ length: count }, (_, index) => {
     const distance = head - index / count, behind = distance % 1;
     const moving = behind < 0 ? 2.8 * Math.exp(behind * 45) : (distance >= 1 ? .3 : .14) + 2.8 * Math.exp(-behind * 10) + (head >= 1 ? 2.8 * Math.exp((behind - 1) * 45) : 0);
@@ -70,8 +68,8 @@ function photograph(source: string): Promise<HTMLImageElement> {
   return image.decode().then(() => image);
 }
 
-/** Draws the door on a canvas. Returns null where the phone can't, and the plain logo artwork stays in place. */
-export function createDoorPicture(canvas: HTMLCanvasElement, onLost: () => void): DoorPicture | null {
+/** Draws the sign on a canvas. Returns null where the phone can't, and the plain logo artwork stays in place. */
+export function createSignPicture(canvas: HTMLCanvasElement, onLost: () => void): SignPicture | null {
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "low-power" });
   if (!gl) return null;
   const program = gl.createProgram();
@@ -91,7 +89,7 @@ export function createDoorPicture(canvas: HTMLCanvasElement, onLost: () => void)
   const names = { size: at("uSize"), centre: at("uCentre"), area: at("uArea"), unit: at("uUnit"), glow: at("uGlow"), fade: at("uFade"), head: at("uHead"), spark: at("uSpark"), lit: at("uLit"), word: at("uWord"), gleam: at("uGleam"), rest: at("uRest"), haze: at("uHaze"), flare: at("uFlare"), time: at("uTime") };
   const mark = outlines(MARK_PATH, STACK.markScale, STACK.markX - STACK.width / 2, STACK.markY - STACK.height / 2)[0];
   gl.uniform2fv(at("uLamp"), Array.from({ length: LAMPS }, (_, index) => pointAlong(mark, index / LAMPS)).flatMap(point => [point.x, point.y]));
-  ["uRoom", "uMetal", "uMark", "uWordLight", "uOutline"].forEach((name, index) => gl.uniform1i(at(name), index));
+  ["uMetal", "uMark", "uWordLight", "uOutline"].forEach((name, index) => gl.uniform1i(at(name), index));
 
   let live = true, loaded: Shape | null = null, wanted: Shape | null = null, since = 0;
   async function load(shape: Shape) {

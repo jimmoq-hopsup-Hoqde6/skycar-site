@@ -1,5 +1,5 @@
 export const OPENING_SEEN = "skycar-opening";
-// Runs before the page is painted, so the door is either there from the first moment or never flashes up.
+// Runs before the page is painted, so the opening is either there from the first moment or never flashes up.
 // It shows once per visit: on the first page, and on the Garage when Skycar is opened from the phone's home screen.
 // If the app's own scripts don't arrive (weak signal), nothing could answer a touch. So the opening takes itself away:
 // at once when a script fails, 1.5 seconds after an unanswered touch, or after 8 seconds. `openingReady` says the app took over.

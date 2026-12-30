@@ -3,16 +3,16 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SkycarLogo } from "@/components/skycar-logo";
-import { DOOR_EVENT } from "./door";
-import { createDoorPicture, type DoorPicture } from "./door-picture";
+import { createSignPicture, type SignPicture } from "./sign-picture";
 import { OPENING_SEEN } from "./launch";
+import { REVEAL_EVENT } from "./reveal";
 import { playSound, prepareSound, setSoundOn, soundAllowedNow, soundOn } from "./sounds";
 import { BEATS, openingFrame, restingFrame } from "./timeline";
 import "./opening.css";
 
-// waiting: dark door, "Touch to start". playing: the light runs. ready: buttons. lifting: the door goes up.
-type Stage = "waiting" | "playing" | "ready" | "lifting" | "gone";
-const SIGN_IN = "/auth/sign-in", AUTO_START_MS = 4500, LIFT_MS = 2100;
+// waiting: dark sign, "Touch to start". playing: the light runs. ready: buttons. revealing: light sweeps the page into view.
+type Stage = "waiting" | "playing" | "ready" | "revealing" | "gone";
+const SIGN_IN = "/auth/sign-in", AUTO_START_MS = 4500, REVEAL_MS = 1000;
 const settled = BEATS.end;
 
 function markSeen() { try { sessionStorage.setItem(OPENING_SEEN, "1"); } catch { /* It may show again. */ } }
@@ -35,12 +35,12 @@ export function Opening() {
   }, [go]);
   const finish = useCallback(() => { started.current = performance.now() - settled * 1000; setWords(3); go("ready"); }, [go]);
 
-  const lift = useCallback(() => {
-    if (now.current === "lifting" || now.current === "gone") return;
-    started.current ??= performance.now() - settled * 1000; setWords(3); go("lifting"); markSeen();
+  const reveal = useCallback(() => {
+    if (now.current === "revealing" || now.current === "gone") return;
+    started.current ??= performance.now() - settled * 1000; setWords(3); go("revealing"); markSeen();
   }, [go]);
 
-  // Decide whether this visit starts with the door closed. The small script in the page already hid or showed it.
+  // Decide whether this visit starts with the opening. The small script in the page already hid or showed it.
   useEffect(() => {
     let live = true, timer: number | undefined;
     async function begin() {
@@ -58,25 +58,25 @@ export function Opening() {
     return () => { live = false; cancelAnimationFrame(setup); window.clearTimeout(timer); };
   }, [finish, go, start]);
 
-  // Another screen asks for the door, for example after signing in.
+  // Another screen asks for the sign, for example after signing in.
   useEffect(() => {
-    const onDoor = (event: Event) => {
+    const onReveal = (event: Event) => {
       event.preventDefault(); markSeen();
-      setLeaving(true); setShown(true); started.current = performance.now() - settled * 1000; setWords(3); go("ready");
-      window.setTimeout(() => go("lifting"), 260);
+      // Joins the opening where the light breaks over the sign.
+      setLeaving(true); setShown(true); started.current = performance.now() - (BEATS.logo - .1) * 1000; setWords(3); go("ready");
     };
-    // Coming back with the browser's back button must not leave the door across the page.
+    // Coming back with the browser's back button must not leave the sign across the page.
     const onReturn = (event: PageTransitionEvent) => { if (event.persisted && now.current !== "gone") { setShown(false); setLeaving(false); go("gone"); } };
-    window.addEventListener(DOOR_EVENT, onDoor); window.addEventListener("pageshow", onReturn);
-    return () => { window.removeEventListener(DOOR_EVENT, onDoor); window.removeEventListener("pageshow", onReturn); };
+    window.addEventListener(REVEAL_EVENT, onReveal); window.addEventListener("pageshow", onReturn);
+    return () => { window.removeEventListener(REVEAL_EVENT, onReveal); window.removeEventListener("pageshow", onReturn); };
   }, [go]);
 
-  // Draw the door, and bring in the words on their notes.
+  // Draw the sign, and bring in the words on their notes.
   const drawing = shown && stage !== "gone";
   useEffect(() => {
     if (!drawing || !canvas.current) return;
-    let picture: DoorPicture | null = null, frame = 0, last = 0;
-    try { picture = createDoorPicture(canvas.current, () => { picture = null; setPlain(true); }); } catch { picture = null; }
+    let picture: SignPicture | null = null, frame = 0, last = 0;
+    try { picture = createSignPicture(canvas.current, () => { picture = null; setPlain(true); }); } catch { picture = null; }
     setPlain(!picture);
     const began = performance.now();
     const tick = (time: number) => {
@@ -95,16 +95,16 @@ export function Opening() {
     return () => { cancelAnimationFrame(frame); picture?.dispose(); };
   }, [drawing, go]);
 
-  // Move to the screen behind the door, then lift once it is there.
-  useEffect(() => { if (target.current && path === target.current) { target.current = null; lift(); } }, [path, lift]);
+  // Move to the next screen, then sweep it into view once it is there.
+  useEffect(() => { if (target.current && path === target.current) { target.current = null; reveal(); } }, [path, reveal]);
   useEffect(() => {
-    if (stage !== "lifting" || leaving) return;
-    const timer = window.setTimeout(() => { setShown(false); go("gone"); document.documentElement.dataset.opening = "off"; }, LIFT_MS);
+    if (stage !== "revealing" || leaving) return;
+    const timer = window.setTimeout(() => { setShown(false); go("gone"); document.documentElement.dataset.opening = "off"; }, REVEAL_MS);
     return () => window.clearTimeout(timer);
   }, [stage, leaving, go]);
 
-  // While the door is closed, the page behind it can't be reached or scrolled.
-  const closed = shown && stage !== "gone" && stage !== "lifting";
+  // While the opening is there, the page behind it can't be reached or scrolled.
+  const closed = shown && stage !== "gone" && stage !== "revealing";
   useEffect(() => {
     const others = [...document.body.children].filter(el => el instanceof HTMLElement && el !== box.current && !/^(SCRIPT|STYLE|NEXT-ROUTE-ANNOUNCER)$/.test(el.tagName)) as HTMLElement[];
     if (!closed) return;
@@ -115,11 +115,11 @@ export function Opening() {
   useEffect(() => { if (stage === "ready" && !leaving) first.current?.focus({ preventScroll: true, focusVisible: false } as FocusOptions); }, [stage, leaving]);
 
   function open(href?: string) {
-    if (stage === "lifting" || target.current) return;
-    if (!href || path === href) { lift(); return; }
+    if (stage === "revealing" || target.current) return;
+    if (!href || path === href) { reveal(); return; }
     target.current = href; router.push(href);
     // A slow connection must not leave a tap unanswered.
-    window.setTimeout(() => { if (target.current) { target.current = null; lift(); } }, 900);
+    window.setTimeout(() => { if (target.current) { target.current = null; reveal(); } }, 900);
   }
   function touch(event: React.MouseEvent) {
     if ((event.target as HTMLElement).closest("button")) return;
@@ -127,14 +127,13 @@ export function Opening() {
     else if (stage === "playing") { if (!heard.current && soundOn()) start(true); else finish(); }
     else if (stage === "ready" && !leaving && (event.target as HTMLElement).closest("[data-logo-place]")) start(true);
   }
-  function toggleSound() { const next = !sound; setSound(next); setSoundOn(next); if (next && stage !== "lifting") start(true); }
+  function toggleSound() { const next = !sound; setSound(next); setSoundOn(next); if (next && stage !== "revealing") start(true); }
 
   if (stage === "gone" && !shown) return null;
   const inGarage = path === "/garage";
   return <div ref={box} className="opening" data-stage={stage} data-plain={plain || undefined} data-leaving={leaving || undefined} data-shown={shown || undefined}
     role="dialog" aria-modal="true" aria-label="Welcome to Skycar" onClick={touch} onKeyDown={event => { if (event.key === "Escape" && !leaving) open(); }}>
-    <div className="opening-light" aria-hidden="true"/>
-    <div className="opening-door">
+    <div className="opening-cover">
       <canvas ref={canvas} aria-hidden="true"/>
       <div className="opening-centre">
         <div className="opening-logo" data-logo-place="" role="img" aria-label="Skycar"><SkycarLogo stacked/></div>
@@ -151,6 +150,7 @@ export function Opening() {
         </button>
       </>}
     </div>
+    <div className="opening-light" aria-hidden="true"/>
   </div>;
 }
 

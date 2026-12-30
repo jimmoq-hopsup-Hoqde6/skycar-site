@@ -1,4 +1,4 @@
-import { OFF_SCREEN, type DoorFrame } from "./door-picture";
+import { OFF_SCREEN, type SignFrame } from "./sign-picture";
 
 /**
  * Seconds from the start of the signature sound. public/sounds/signature.mp3 is made to land on these moments:
@@ -10,13 +10,13 @@ const LAPS = 2;
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const ease = (value: number) => { const t = clamp(value); return t * t * (3 - 2 * t); };
 
-/** The dark door before the light starts: the metal is only just there. */
-export function restingFrame(seconds: number): DoorFrame {
+/** The dark sign before the light starts: the metal is only just there. */
+export function restingFrame(seconds: number): SignFrame {
   return { head: 0, spark: 0, lit: 0, word: OFF_SCREEN, gleam: OFF_SCREEN, rest: 1.2 + .5 * Math.sin(seconds * 1.8), haze: 0, flare: 0, time: seconds };
 }
 
-/** The door at a moment of the opening. After the end a soft reflection crosses the metal now and then. */
-export function openingFrame(seconds: number): DoorFrame {
+/** The sign at a moment of the opening. After the end a soft reflection crosses the metal now and then. */
+export function openingFrame(seconds: number): SignFrame {
   const [from, to] = BEATS.lap, lap = clamp((seconds - from) / (to - from)), after = seconds - BEATS.logo;
   const build = clamp(seconds / BEATS.logo), hush = 1 - .8 * ease((seconds - BEATS.logo + .2) / .16);
   const shine = BEATS.words[2], idle = seconds > BEATS.end + 2 ? (seconds - BEATS.end - 2) % 8 : -1;
