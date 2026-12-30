@@ -707,3 +707,13 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
 - **Booking from the Garage or My Jobs works the same as every other booking, with photos.**
 - A car chosen in the Garage is filled in already, and the booking is saved to the account, so it shows in My Jobs.
 - See `docs/ONE_BOOKING_FLOW.md`.
+
+## D-041 — A Garage for every customer
+Date: 2026-12-30
+Status: The rule in bold is Marcel's wish. The details are defaults Marcel can change.
+
+- **Every customer gets a Garage that keeps their car, jobs, invoices and technician together**, also when they book without an account.
+- It opens only for someone who confirmed the email on the booking. A number plate alone never opens or links anything.
+- A booking from another phone is asked about first ("Is this yours?"), because an email can be mistyped.
+- Saved car details that nobody claims are deleted after a year.
+- See `docs/GUEST_GARAGE.md`.

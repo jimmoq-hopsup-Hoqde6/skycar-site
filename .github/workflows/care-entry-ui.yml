@@ -92,6 +92,7 @@ jobs:
           node tests/ui/quote-wait.mjs
           node tests/ui/replies.mjs
           node tests/ui/find-request.mjs
+          node tests/ui/guest-garage.mjs
           node tests/ui/quote-car-scan.mjs
           node tests/ui/quote-garage-car.mjs
           node tests/ui/one-booking-flow.mjs

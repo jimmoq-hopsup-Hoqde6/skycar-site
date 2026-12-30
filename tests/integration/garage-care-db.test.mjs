@@ -54,6 +54,7 @@ import { verifyTechnicianBlockedTimes } from "./technician-blocked-times.accepta
 import { verifyGoogleCalendar } from "./google-calendar.acceptance.mjs";
 import { verifyRequestPhotoChecks } from "./request-photo-checks.acceptance.mjs";
 import { verifyGaragePhotoRequests } from "./garage-photo-requests.acceptance.mjs";
+import { verifyGuestGarage } from "./guest-garage.acceptance.mjs";
 import { verifySavedCars } from "./saved-cars.acceptance.mjs";
 import { verifyGarageCarPage } from "./garage-car-page.acceptance.mjs";
 import { verifySharedLimits } from "./photo-check-limits.acceptance.mjs";
@@ -238,6 +239,7 @@ before(() => {
     '20270201090000_paired_repair_photos.sql',
     '20270202090000_care_other_jobs.sql',
     '20270203090000_care_garage_photo_requests.sql',
+    '20270205090000_care_guest_garage.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -616,4 +618,8 @@ test('A technician sends a price, and the two agree on one time that nobody else
 
 test('A booking for a Garage car keeps all its photos, its estimate and its photo checks (20270203090000)', () => {
   verifyGaragePhotoRequests({ sql, quote, auth, garageCreate, carePayload, owner });
+});
+
+test('A booking sent without an account goes into the Garage of whoever owns its email, and nobody else’s (20270205090000)', () => {
+  verifyGuestGarage({ sql, quote, auth });
 });

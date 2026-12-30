@@ -16,6 +16,7 @@ export const metadata: Metadata = { title: "Privacy | Skycar", description: "How
 
 export default async function PrivacyPage() {
   await connection();
+  const guestGarage = featureEnabled("ACCOUNTS");
   const keepDays = lookupKeepDays();
   const carLookup = carScanMode() === "on", googleCalendar = googleCalendarMode() === "on";
   return <LegalPage title="Privacy" other={{ href: "/terms", label: "Terms of service" }}>
@@ -24,7 +25,8 @@ export default async function PrivacyPage() {
     <ul>
       <li>Your name, email, phone number, suburb and postcode.</li>
       <li>Your car’s details, and its registration if you save it in your Garage. Also anything else you choose to keep there: kilometres, services, rego and insurance dates, your insurer, VIN, reminders, notes, photos and documents. Technicians don’t see these.</li>
-      {carLookup && <li>If you scan the front of your car or type its number plate for a quote, a clean or your Garage, we use the photo and plate to find the make and model. We don’t keep the photo or the plate itself, unless you choose to use the photo in your Garage.{keepDays && ` We keep a scrambled form of the plate with the make, model and style for ${keepDays} days, then delete it, so the same car isn’t looked up twice.`} If you add the car to your Garage, its plate, style and colour are saved there.</li>}
+      {carLookup && <li>If you scan the front of your car or type its number plate for a quote, a clean or your Garage, we use the photo and plate to find the make and model. We don’t keep the photo or the plate itself, unless you choose to use the photo in your Garage{guestGarage && ', or send us a request, which keeps the plate as described below'}.{keepDays && ` We keep a scrambled form of the plate with the make, model and style for ${keepDays} days, then delete it, so the same car isn’t looked up twice.`} If you add the car to your Garage, its plate, style and colour are saved there.</li>}
+      {guestGarage && <li>If you send a request without an account, we keep your car’s details{carLookup && ', with its number plate if you scanned or typed it,'} together with the request, its photos, invoice and technician, so you can open them in a Garage. Only someone who confirms the email on the request can add it to theirs. Technicians don’t see the plate. If nobody adds it within a year, we delete the saved car details.</li>}
       <li>What you tell us about the damage, the clean or anything else you want done, and any photos you add. Photos can show a number plate or your surroundings, so check them before you send them.</li>
       <li>Your quotes, bookings, messages about a job, payments, invoices, refunds, reviews and the technicians you keep for next time.</li>
       {featureEnabled("CHAT") && <li>The messages you and the technicians who quote for you send each other about a job. Personal details such as phone numbers, emails and addresses are blocked there. If we email you about a new message, the email doesn’t include what it says.</li>}
