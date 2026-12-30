@@ -77,7 +77,7 @@ try {
   await open('none');
   await button('Edit car').click(); assert.equal(await dialog.getByLabel(/^Colour/).inputValue(), 'grey'); assert.equal(await dialog.getByLabel(/^Type of car/).inputValue(), 'suv'); await dialog.getByRole('button', { name: 'Cancel' }).click();
   await open('pending'); await page.getByRole('img', { name: 'Drawing of a grey SUV' }).waitFor(); picture = 'ready';
-  await page.getByRole('img', { name: 'Sample picture: grey 2019 BMW X5' }).waitFor(); await page.getByText('Sample picture, not your own car').waitFor(); assert.equal(await page.locator('.garage-scene').count(), 1, 'a sample car stands in the Skycar garage');
+  await page.getByRole('img', { name: 'Sample picture: grey 2019 BMW X5' }).waitFor(); await page.getByText('Sample picture, not your own car').waitFor(); assert.equal(await page.locator('.garage-scene').count(), 1, 'a sample car stands on the glossy floor');
   await open('none'); await page.getByRole('img', { name: 'Drawing of a grey SUV' }).waitFor(); assert.equal(await page.getByText('Sample picture').count(), 0);
 
   // Odometer: an unclear failure keeps the form, and the retry reuses its key.

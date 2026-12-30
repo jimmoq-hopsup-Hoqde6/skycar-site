@@ -3,7 +3,7 @@
 .plate-step h2:focus{outline:none}.plate-step>.muted{margin:0;line-height:1.6}
 .plate-step fieldset{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:12px;margin:0;padding:20px 0 4px;border:0}
 .plate-field{display:block;font-size:14px;line-height:1.6}
-.garage-app .plate-step .plate-field :is(input,select){display:block;width:100%;min-height:52px;margin-top:6px;padding:10px 14px;border:1px solid #b6b7b8;border-radius:9px;background:#fff;color:var(--text);font-size:16px}
+.garage-app .plate-step .plate-field :is(input,select){display:block;width:100%;min-height:52px;margin-top:6px;padding:10px 14px;border:1px solid #6b7178;border-radius:9px;background:var(--panel);color:var(--text);font-size:16px}
 .garage-app .plate-step .plate-text input{font-size:20px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
 .plate-note{margin:10px 0 0;color:var(--bad);line-height:1.5}.plate-help{margin:4px 0 0;color:var(--muted);font-size:13px}
 .plate-step .text-button{margin:8px 0 0;padding-inline:0}
