@@ -70,6 +70,14 @@ try {
     if (requestMode === "accountB") return route.fulfill({ json: { data: { items: [accountBJob], next_cursor: null, evaluated_at: "2026-09-20T14:02:00Z" } } });
     if (mode === "empty") return route.fulfill({ json: { data: { items: [], next_cursor: null, evaluated_at: "2026-09-20T14:00:00Z" } } });
     if (mode === "unpaid") return route.fulfill({ json: { data: { items: [{ ...base, quote_state: "accepted", assignment_state: "accepted", fulfilment_state: "scheduled", journey_state: "scheduled", completion_review_state: null, payment_due: true }], next_cursor: null, evaluated_at: "2026-09-20T14:00:00Z" } } });
+    if (mode === "groups") {
+      const done = { ...base, quote_state: "accepted", assignment_state: "accepted", completion_review_state: null, is_overdue: false };
+      return route.fulfill({ json: { data: { items: [
+        { ...done, fulfilment_state: "completed", journey_state: "completed", completion_review_state: "confirmed" },
+        { ...done, id: noMatch.id, fulfilment_state: "in_progress", journey_state: "in_progress", new_messages: true },
+        { ...done, id: delayed.id, fulfilment_state: "scheduled", journey_state: "scheduled", payment_due: true },
+      ], next_cursor: null, evaluated_at: "2026-09-20T14:00:00Z" } } });
+    }
     if (mode === "signOff") return route.fulfill({ json: { data: { items: [{ ...base, quote_state: "accepted", assignment_state: "accepted", fulfilment_state: "completed", journey_state: "completed", completion_review_state: "awaiting_review", payment_due: false }], next_cursor: null, evaluated_at: "2026-09-20T14:00:00Z" } } });
     if (url.searchParams.get("vehicle_id") === archivedVehicle.id) return route.fulfill({ json: { data: { items: [noMatch], next_cursor: null, evaluated_at: "2026-09-20T14:00:00Z" } } });
     return route.fulfill({ json: { data: cursor ? { items: [delayed], next_cursor: null, evaluated_at: "2026-09-20T14:01:00Z" } : { items: [base, noMatch], next_cursor: "page-two", evaluated_at: "2026-09-20T14:00:00Z" } } });
@@ -173,7 +181,19 @@ try {
   mode = "signOff";
   await page.goto(`${origin}/garage/jobs`);
   await page.getByText("Sign off needed", { exact: true }).waitFor();
-  assert.equal(await page.locator("dt", { hasText: "Who’s next" }).locator("xpath=following-sibling::dd").innerText(), "You");
+  assert.equal(await page.getByRole("region", { name: /Needs you/ }).getByRole("link", { name: /Check and sign off/ }).count(), 1);
+  // Each job sits in one group, and finished jobs are folded away until they are asked for.
+  mode = "groups";
+  await page.goto(`${origin}/garage/jobs`);
+  await page.getByRole("region", { name: /Needs you/ }).getByRole("link", { name: /Pay for your booking/ }).waitFor();
+  assert.equal(await page.getByRole("region", { name: /In progress/ }).getByRole("link", { name: /Open booking/ }).count(), 1);
+  const finished = page.getByRole("link", { name: /See the finished job/ });
+  assert.equal(await finished.isVisible(), false);
+  await page.getByRole("heading", { name: /Finished/ }).click();
+  assert.equal(await finished.isVisible(), true);
+  // The message link sits on top of the card, which opens the job itself.
+  const box = await page.getByRole("link", { name: "New message from a technician" }).boundingBox();
+  assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("a")?.hash, [box.x + 5, box.y + box.height / 2]), "#messages");
   console.log("PASS: loading, owner list, A→B focus/pageshow vehicle revalidation, prior-account label redaction, late-response isolation, archived history, pagination, stale retry, session redaction, empty and access-denied states");
 } finally {
   if (browser) await browser.close();
