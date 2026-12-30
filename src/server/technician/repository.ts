@@ -65,8 +65,8 @@ export async function readTechnician(id?:string) {
   if(quotes.error)throw technicianFault('UNAVAILABLE');
   // A returning customer asked this technician before anyone else. An extra: the job opens without it.
   const first=result.data.job.access==='invited'?await result.db.from('care_job_dispatches').select('asked_first_until').eq('request_id',id).eq('status','first').eq('asked_first',result.data.profile.expert_id).maybeSingle():null;
-  const estimate=result.data.job.kind==='guest'?await readSavedEstimate(result.db,id):null;
-  const photo_checks=result.data.job.kind==='guest'?await readSavedPhotoChecks(result.db,id,photos.map(p=>p.slot)):[];
+  const estimate=await readSavedEstimate(result.db,id);
+  const photo_checks=await readSavedPhotoChecks(result.db,id,photos.map(p=>p.slot));
   let completion=result.data.job.access==='selected'&&['in_progress','completed'].includes(result.data.job.state)?await photoManifest(result.media,'completion'):[];
   if(completion.length){try{await verifyCompletionEvidence(completion,(slot:number)=>journeyPhoto(result.media,slot,'completion'));}catch{if(result.data.job.state==='in_progress')completion=[];else throw technicianFault('UNAVAILABLE');}}
   let arrival=result.data.job.access==='selected'&&['scheduled','in_progress','completed'].includes(result.data.job.state)?await photoManifest(result.media,'arrival'):[];
@@ -148,7 +148,7 @@ export async function technicianCommand(id:string,key:string,body:{action:string
    const {estimate_reason,estimate_reason_code:reasonCode,...quote}=payload;payload=quote;
    // Access first: only a technician who can open this job may learn anything about its estimate.
    const {data}=await detailAccess(id,expectedAccount);
-   const estimate=data.job.kind==='guest'?await readSavedEstimate(db,id):null;
+   const estimate=await readSavedEstimate(db,id);
    const priceCents=Number(quote.total_price_cents),reason=typeof estimate_reason==='string'?estimate_reason.trim():undefined;
    const missing=missingReason(estimate,priceCents,reason);if(missing)throw technicianFault(missing);
    answer={estimate,priceCents,reason,reasonCode};

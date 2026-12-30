@@ -19,7 +19,7 @@ export async function quickRequests(db:ReturnType<typeof createSupabaseTrustedSe
   if(estimates.error||quotes.error){console.error(JSON.stringify({event:'quick_quotes_unavailable'}));return undefined;}
   return invited.map(job=>{
     // Same rule as the job page: an unreadable estimate means the technician sets the price.
-    let estimate=null;const saved=job.kind==='guest'?estimates.data.find(row=>row.request_id===job.id)?.estimate:null;
+    let estimate=null;const saved=estimates.data.find(row=>row.request_id===job.id)?.estimate;
     if(saved)try{estimate=readJobEstimate(saved);}catch{console.error(JSON.stringify({event:'job_estimate_not_read'}));}
     return quickRequest(job,estimate,quotes.data.find(row=>row.journey_id===job.id));
   });

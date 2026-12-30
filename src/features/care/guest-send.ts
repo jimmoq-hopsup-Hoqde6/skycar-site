@@ -2,7 +2,7 @@ import { guestReceipt } from '@/domain/care/guest.mjs';
 
 export type GuestAttempt = { key: string; body: string; photos: File[] };
 export type GuestReceipt = { id: string; stage: string; created_at: string };
-type Rejected = { message: string; retryable: boolean };
+type Rejected = { message: string; retryable: boolean; code?: string };
 const PATH = '/api/v1/care/guest-requests', ASK_EVERY = 8000;
 
 /** Asks whether a request arrived. Small enough for one bar of signal. Null: not saved. Throws when there is no answer. */
@@ -30,7 +30,7 @@ export async function sendGuestRequest({ key, body, photos }: GuestAttempt): Pro
     });
     const result = await response.json();
     if (response.ok) return guestReceipt(result.data) as GuestReceipt;
-    return { message: typeof result.error?.message === 'string' ? result.error.message : 'Your request has not been confirmed.', retryable: typeof result.error?.retryable === 'boolean' ? result.error.retryable : response.status >= 500 };
+    return { code: result.error?.code, message: typeof result.error?.message === 'string' ? result.error.message : 'Your request has not been confirmed.', retryable: typeof result.error?.retryable === 'boolean' ? result.error.retryable : response.status >= 500 };
   };
   const arrived = new Promise<GuestReceipt>(resolve => {
     let asking = false;

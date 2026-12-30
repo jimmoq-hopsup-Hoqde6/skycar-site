@@ -24,7 +24,8 @@ export function QuoteWait({ data, account, supportEmail }: { data: Journey; acco
     </div>
     <div role="status"><h2>{title}</h2><p className="quote-wait-next">{next}</p></div>
     {stage !== 'connecting' && <p className="quote-wait-leave"><strong>You don’t need to stay here.</strong> {data.wait?.emails
-      ? 'We’ll email you when a technician sends a quote.' : 'Your request is saved. Come back to this page at any time to see your quotes.'}</p>}
+      ? 'We’ll email you when a technician sends a quote.' : 'Your request is saved.'} {data.kind === 'guest'
+      ? 'To find it again, open Skycar on this phone. It’s on the first page, in your Garage and in My Jobs.' : 'You’ll find it again in My Jobs.'}</p>}
     {over && supportEmail && <p>Questions? <a href={`mailto:${supportEmail}`}>Email Skycar</a>. You can also cancel below.</p>}
     <p>Technicians answer from 8 am to 6 pm, Adelaide time. You pay nothing until you’ve chosen a quote and your booking is confirmed.</p>
   </section>;

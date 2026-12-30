@@ -699,3 +699,11 @@ Status: The rule in bold is Marcel's decision. The details are defaults Marcel c
   The link, the page and the film's address only exist when `SKYCAR_ENV` is `staging` or `demo`. Anything else hides them.
 - The film shows a real repair, so it is kept in private storage (bucket `films`), never in this repository. The app hands out a
   link that lasts an hour. Nothing is downloaded until someone taps play.
+
+## D-040 — One way to book, wherever you start
+Date: 2026-12-30
+Status: The rule in bold is Marcel's wish. The details are defaults Marcel can change.
+
+- **Booking from the Garage or My Jobs works the same as every other booking, with photos.**
+- A car chosen in the Garage is filled in already, and the booking is saved to the account, so it shows in My Jobs.
+- See `docs/ONE_BOOKING_FLOW.md`.

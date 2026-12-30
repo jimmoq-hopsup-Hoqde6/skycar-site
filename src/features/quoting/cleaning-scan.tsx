@@ -11,15 +11,16 @@ import { CarScan, carText, type ChosenCar } from "./car-scan";
 import "./quote-screen.css";
 import { SkycarLogo } from "@/components/skycar-logo";
 
-export function CleaningScan({ choice, practice, prices = false }: { choice: CleaningChoice; practice: boolean; prices?: boolean }) {
+export function CleaningScan({ choice, practice, prices = false, carId }: { carId?: string; choice: CleaningChoice; practice: boolean; prices?: boolean }) {
   const router = useRouter();
-  function onDone(car: ChosenCar | null) {
+  function onDone(car: ChosenCar | null, automatic = false) {
     const vehicle = carText(car);
-    try { sessionStorage.setItem(QUOTE_HANDOFF_KEY, JSON.stringify({ description: CLEANING_REQUESTS[choice], ...(vehicle ? { vehicle } : {}), ...(prices && car?.style ? { size: sizeForStyle(car.style) } : {}) })); } catch { /* the form still works without it */ }
-    router.push(prices ? `/care/cleaning?for=${choice}` : "/care/request?service=cleaning&from=scan");
+    try { sessionStorage.setItem(QUOTE_HANDOFF_KEY, JSON.stringify({ description: CLEANING_REQUESTS[choice], ...(vehicle ? { vehicle } : {}), ...(car?.vehicleId ? { vehicle_id: car.vehicleId } : {}), ...(prices && car?.style ? { size: sizeForStyle(car.style) } : {}) })); } catch { /* the form still works without it */ }
+    // A car chosen without a tap leaves no step behind, or the phone's Back button would only come straight back.
+    router[automatic ? "replace" : "push"](prices ? `/care/cleaning?for=${choice}` : "/care/request?service=cleaning&from=scan");
   }
   return <div className="quote-screen"><article>
     <header><SkycarLogo/><span>{choice === "detailing" ? "Detailing" : "Car cleaning"}</span></header>
-    <CarScan practice={practice} next="Yes, that’s my car" onDone={onDone}/>
+    <CarScan practice={practice} next="Yes, that’s my car" carId={carId} onDone={onDone}/>
   </article></div>;
 }
