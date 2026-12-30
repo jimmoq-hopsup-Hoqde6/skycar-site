@@ -79,7 +79,7 @@ export function SignInForm({ nextPath, accountsOpen = false }: { nextPath?: stri
       <p className="auth-links"><Link href={withNext("/auth/forgot-password", nextPath)}>Forgot your password?</Link><Link href={withNext("/auth/sign-up", nextPath)}>Create an account</Link></p>
       <p className="auth-help">Repair or clean cars for a living? <Link href="/technician/apply">Apply to work with Skycar</Link>.</p>
     </> : <p className="auth-help">Garage sign-in is available to invited testers. Use your test account details.</p>}
-    <p className="auth-help"><Link href="/care/request">Request a repair or cleaning service without an account</Link>.</p>
+    <p className="auth-help"><Link href="/care/start">Request a repair or cleaning service without an account</Link>.</p>
   </form>;
 }
 

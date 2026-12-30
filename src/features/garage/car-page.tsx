@@ -9,6 +9,7 @@ import { invoiceDate, invoiceTitle, type InvoiceSummary } from '@/domain/care/in
 import { api, money } from '@/features/care/journey/types';
 import { PAINTS } from '@/features/quoting/car-paint';
 import { SamplePicture } from './sample-picture';
+import { ownPhotoFile, PHOTO_TYPES } from './own-photo';
 import { GarageFrame } from './garage-frame';
 import { GarageIcon, type GarageIconName } from './garage-icon';
 import { ApiError, garageApi, garageCarRead, type CarDetails, type CarEntry, type CarFile, type CarPageData, type HistoryEvent, type Page, type Vehicle } from './types';
@@ -21,7 +22,6 @@ type Form = 'car' | 'more' | 'odometer' | 'service' | 'next-service' | 'rego' | 
 type Send = (path: string, init: RequestInit) => Promise<unknown>;
 const TITLES: Record<Form, string> = { car: 'Edit your car', more: 'Fuel, gearbox and VIN', odometer: 'Add a reading', service: 'Log a service', 'next-service': 'Next service', rego: 'Registration', insurance: 'Insurance', reminder: 'Add a reminder', note: 'Add a note', document: 'Add a document', photo: 'Add a photo' };
 const MAX_BYTES = 4_000_000;
-const PHOTO_TYPES = 'image/jpeg,image/png,image/webp';
 const message = (error: unknown) => error instanceof ApiError ? error.message : 'Something went wrong. Please try again.';
 const when = (value: string) => new Date(value).toLocaleDateString('en-AU', { timeZone: 'Australia/Adelaide', day: 'numeric', month: 'short', year: 'numeric' });
 const number = (value: FormDataEntryValue | null) => { const digits = String(value ?? '').replace(/[ ,]/g, ''); return digits === '' ? null : Number(digits); };
@@ -80,8 +80,17 @@ function FormDialog({ form, data: latestData, onClose, onSaved, send }: { form: 
     catch (caught) { setError(caught); setBusy(false); }
   }
   const save = (command: string, payload: Record<string, unknown>, notice: string) => run(`/${vehicle.id}/car`, 'POST', JSON.stringify({ command, payload }), { 'Content-Type': 'application/json' }, notice);
-  function upload(file: FormDataEntryValue | null, kind: 'document' | 'photo') {
+  // A phone photo is shrunk first, so its size doesn't matter. Kept, so a retry sends the very same photo.
+  const shrunk = useRef<{ from: File; to: File } | null>(null);
+  async function upload(file: FormDataEntryValue | null, kind: 'document' | 'photo') {
     if (!(file instanceof File) || !file.size) return setError(new ApiError('FILE', 'Choose a file first.'));
+    if (kind === 'photo') {
+      if (shrunk.current?.from !== file) {
+        setBusy(true); setError(null);
+        try { shrunk.current = { from: file, to: await ownPhotoFile(file) }; } catch { return setError(new ApiError('FILE', 'We couldn’t use that photo. Please choose another one.')); } finally { setBusy(false); }
+      }
+      file = shrunk.current.to;
+    }
     if (file.size > MAX_BYTES) return setError(new ApiError('FILE', 'This file is over 4 MB. Choose a smaller one.'));
     return run(`/${vehicle.id}/${kind === 'photo' ? 'photo' : 'documents'}`, 'POST', file, { 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) }, kind === 'photo' ? 'Photo added.' : 'Document added.');
   }
@@ -116,7 +125,7 @@ function FormDialog({ form, data: latestData, onClose, onSaved, send }: { form: 
         {form === 'reminder' && <>{input('body', 'What to remember', null, { required: true, maxLength: 200, placeholder: 'New front tyres' })}{input('on_date', 'Date', null, { type: 'date', required: true })}</>}
         {form === 'note' && <label>Note<textarea name="body" required maxLength={2000} rows={5}/></label>}
         {form === 'document' && <label>PDF or photo, up to 4 MB<input name="file" type="file" required accept={`application/pdf,${PHOTO_TYPES}`}/></label>}
-        {form === 'photo' && <label>JPEG, PNG or WebP, up to 4 MB<input name="file" type="file" required accept={PHOTO_TYPES}/></label>}
+        {form === 'photo' && <label>Photo of your car<input name="file" type="file" required accept={PHOTO_TYPES}/></label>}
       </div>
       {problem}
       <div className="editor-actions"><button type="submit" className="primary-button" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button><button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Cancel</button></div>
@@ -200,7 +209,7 @@ function Car({ data, account, quoteHref, refresh, tab, setTab }: { data: CarPage
       <div className="car-shortcuts">
         <Row icon={status.tone === 'good' ? 'check' : status.tone === 'empty' ? 'calendar' : 'alert'} tone={status.tone} title={status.title} detail={status.detail} onClick={() => setTab('Reminders')}/>
         {!locked && <><Row icon="wrench" tone="blue" title="Book car care" detail="Repairs, cleaning and detailing" href={`/care/request/garage?vehicle=${vehicle.id}`}/>
-          <Row icon="alert" tone="red" title="Report damage" detail="Get a price for a scratch or dent" href={quoteHref ?? `/care/request/garage?vehicle=${vehicle.id}`}/>
+          <Row icon="alert" tone="red" title="Report damage" detail="Get a price for a scratch or dent" href={quoteHref ? `${quoteHref}?car=${vehicle.id}` : `/care/request/garage?vehicle=${vehicle.id}`}/>
           <Row icon="calendar" tone="green" title="Add a reminder" detail="Never miss a date" onClick={() => open('reminder')}/></>}
       </div>
     </div>

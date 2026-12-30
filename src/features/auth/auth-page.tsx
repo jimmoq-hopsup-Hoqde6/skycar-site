@@ -16,6 +16,6 @@ export function AuthPage({ eyebrow, title, intro, children }: { eyebrow: string;
 
 export function AccountsClosed() {
   return <AuthPage eyebrow="SKYCAR ACCOUNTS" title="Not open just yet" intro="Skycar accounts are by invitation for now. You can still request a repair or clean without one.">
-    <div className="auth-form"><Link href="/care/request">Request a service</Link></div>
+    <div className="auth-form"><Link href="/care/start">Request a service</Link></div>
   </AuthPage>;
 }

@@ -5,14 +5,19 @@ import { coverageRoute } from './support/coverage-fixture.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const origin = 'http://127.0.0.1:3237', id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', expert = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '-p', '3237'], { stdio: 'ignore', env: { ...process.env, SKYCAR_ENV: 'demo', VEHICLE_LOOKUP: 'practice' } });
+// Without the car scan, customers still book with the forms where they type everything themselves.
+const byHand = 'http://127.0.0.1:3238';
+const typed = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '-p', '3238'], { stdio: 'ignore', env: { ...process.env, SKYCAR_ENV: 'demo', VEHICLE_LOOKUP: '' } });
 let browser;
 try {
-  let ready = false;
-  for (let i = 0; i < 150 && !ready; i++) {
-    try { ready = (await fetch(origin, { signal: AbortSignal.timeout(1000) })).ok; } catch {}
-    if (!ready) await new Promise(resolve => setTimeout(resolve, 100));
+  for (const address of [origin, byHand]) {
+    let ready = false;
+    for (let i = 0; i < 150 && !ready; i++) {
+      try { ready = (await fetch(address, { signal: AbortSignal.timeout(1000) })).ok; } catch {}
+      if (!ready) await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.ok(ready, 'test server must start');
   }
-  assert.ok(ready, 'test server must start');
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   page.setDefaultTimeout(10000);
@@ -37,7 +42,7 @@ try {
 
   // The request form follows the chosen service.
   for (const [service, water] of [['repair', false], ['cleaning', true]]) {
-    await page.goto(`${origin}/care/request?service=${service}`);
+    await page.goto(`${byHand}/care/request?service=${service}`);
     await page.getByLabel('Your car').fill('Synthetic Mazda 3');
     await page.getByLabel('What would you like done?').fill('Synthetic work for this test');
     await page.getByRole('button', { name: 'Continue' }).click();
@@ -47,7 +52,7 @@ try {
 
   // Signed in, using a Garage car.
   await page.route('**/api/v1/garage/vehicles?*', route => route.fulfill({ json: { data: { items: [{ id, make: 'Mazda', model: '3', variant: null, year: 2020, registration: 'TEST12', registration_state: 'SA', revision: 1, archived_at: null, created_at: '2026-09-01T00:00:00Z', updated_at: '2026-09-01T00:00:00Z' }], nextCursor: null } } }));
-  await page.goto(`${origin}/care/request/garage`); await check('garage-repair', false);
+  await page.goto(`${byHand}/care/request/garage`); await check('garage-repair', false);
   await page.getByText('Detail or clean my car').click(); await check('garage-cleaning', true);
 
   // On the booking: when giving the address, then as a reminder once confirmed.
@@ -68,4 +73,4 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log('PASS: customers see that Skycar comes to them and what is needed there, with water only for cleaning');
-} finally { if (browser) await browser.close(); server.kill('SIGTERM'); }
+} finally { if (browser) await browser.close(); server.kill('SIGTERM'); typed.kill('SIGTERM'); }

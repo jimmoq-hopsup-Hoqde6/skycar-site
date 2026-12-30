@@ -88,7 +88,7 @@ export function CleaningMenu({ choice, supportContact }: { choice: CleaningChoic
           })}
           <label className="menu-note">Anything we should know? <span>Optional</span><textarea value={note} onChange={event => setNote(event.target.value)} maxLength={500} rows={2} placeholder="For example: pet hair on the back seat"/></label>
           {error && <p className="car-note" role="alert">{error}</p>}
-          <p className="cam-help">Next, tell us how to reach you. Then you pick your technician and time. Something else in mind? <Link href="/care/request?service=cleaning" onClick={() => { try { sessionStorage.setItem(QUOTE_HANDOFF_KEY, JSON.stringify({ ...handoff(), description: CLEANING_REQUESTS[choice], cleaning: undefined })); } catch { /* the form starts empty */ } }}>Describe it instead</Link></p>
+          <p className="cam-help">Next, tell us how to reach you. Then you pick your technician and time. Something else in mind? <Link href="/care/request?service=cleaning&from=scan" onClick={() => { try { sessionStorage.setItem(QUOTE_HANDOFF_KEY, JSON.stringify({ ...handoff(), ...place, description: note.trim() || CLEANING_REQUESTS[choice], cleaning: undefined, priced: undefined })); } catch { /* the form starts empty */ } }}>Describe it instead</Link></p>
         </main>
       </section>}
   </article></div>;

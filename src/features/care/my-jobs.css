@@ -29,3 +29,7 @@ html body .jobs-shell[class] .jobs-header h1 { margin: 0; font-size: clamp(34px,
 .job-group-you .job-detail-link { display: flex; justify-content: center; margin-top: 14px; border-radius: 28px; background: var(--accent); color: var(--bg); }
 .jobs-boundary a { display: inline-flex; align-items: center; min-height: 44px; }
 @media (max-width: 720px) { .jobs-list { grid-template-columns: 1fr; } }
+.jobs-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+html body .jobs-link-outline { background: transparent; border-color: #ffffff33; color: var(--text); }
+.jobs-empty .jobs-work-link { margin: 14px auto 0; }
+.jobs-work-link a { display: inline-flex; align-items: center; min-height: 44px; }

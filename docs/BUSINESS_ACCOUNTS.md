@@ -8,7 +8,7 @@ with the latest job for each and a button to book the next one. Hidden until `FE
 - A business account is a normal customer account plus checked details: kind of business, name, ABN, contact name and phone.
   Approval changes no role. Cars stay in the [Garage](GARAGE_API.md) and jobs stay in Care.
 - `/business` is the sign-up form, then the result, then the list of cars. "Book a job" opens
-  `/care/request/garage?vehicle=<id>` with that car selected. An ID the account doesn't own is ignored.
+  `/care/request/garage?vehicle=<id>` with that car selected (the photo flow, docs/ONE_BOOKING_FLOW.md). An ID the account doesn't own is ignored.
 - Staff approve or decline at `/operations/businesses`. Declining needs a reason, which the business sees and can fix.
 - An open request shows staff the name of the approved business behind it. Technicians don't see it.
 - Prices, payment and technicians are the same as for any customer. While waiting, a business can already add cars and book.

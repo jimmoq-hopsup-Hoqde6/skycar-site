@@ -10,6 +10,7 @@ test("every vehicle has a picture and known, tappable panels in each view", () =
   for (const vehicle of VEHICLES) for (const view of VIEWS) {
     assert.ok(existsSync(`public${vehiclePicture(vehicle, view)}`), `${vehicle} ${view} picture`);
     assert.ok(existsSync(`public${vehiclePicture(vehicle, view).replace(".webp", "-paint.webp")}`), `${vehicle} ${view} colour layer`);
+  for (const file of ["-cut", "-cut-paint"]) assert.ok(existsSync(`public${vehiclePicture(vehicle, "right").replace(".webp", `${file}.webp`)}`), `${vehicle} ${file} for the Skycar garage`);
     const shapes = vehicleShapes(vehicle, view);
     assert.ok(shapes.length > 5, `${vehicle} ${view}`);
     for (const shape of shapes) assert.ok(isPart(shape.key), `${vehicle} ${view} ${shape.key}`);

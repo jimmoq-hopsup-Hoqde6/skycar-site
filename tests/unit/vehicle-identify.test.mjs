@@ -75,6 +75,12 @@ test("an unreadable plate or a failed lookup still gives the style and colour", 
   assert.equal((await handler({})(send(jpeg, "image/jpeg"))).status, 503);
 });
 
+test("a photo sent only for the colour never looks its plate up", async () => {
+  const request = new Request(`${origin}/api/v1/vehicles/identify?only=looks`, { method: "POST", headers: { origin, "content-type": "image/jpeg" }, body: jpeg }), counted = [];
+  const body = await (await handler({ readPhoto: async () => ({ plate: { text: "TEST123", state: "SA" }, style: "suv", colour: "white" }), lookup: async () => assert.fail("must not look up"), take: async address => { counted.push(address); return "ok"; } })(request)).json();
+  assert.deepEqual([body.data.plate, body.data.cars, body.data.style, body.data.colour], [null, [], "suv", "white"]); assert.equal(counted.length, 1, "reading the photo still counts");
+});
+
 test("requests that shouldn't cost a lookup never reach one", async () => {
   const lookup = async () => assert.fail("must not look up");
   assert.equal((await handler({ lookup, enabled: () => false })(typed())).status, 404);

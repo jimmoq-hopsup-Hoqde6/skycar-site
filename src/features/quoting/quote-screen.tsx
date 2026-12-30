@@ -81,7 +81,7 @@ function areaTitle(vehicle: Vehicle, area: Area, all: Area[]) {
   return all.some(other => other.panel === area.panel && other.id !== area.id && other.parts.length) ? `${base} · mark ${area.number}` : base;
 }
 
-export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", wanted = "unsure", supportContact = null, warranty = false }: { demo?: boolean; photoScan?: boolean; carScan?: "off" | "practice" | "on"; wanted?: Damage; supportContact?: SupportContact | null; warranty?: boolean }) {
+export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", wanted = "unsure", carId, supportContact = null, warranty = false }: { carId?: string; demo?: boolean; photoScan?: boolean; carScan?: "off" | "practice" | "on"; wanted?: Damage; supportContact?: SupportContact | null; warranty?: boolean }) {
   const router = useRouter();
   const [step, go] = useStep();
   const [vehicle, setVehicle] = useState<Vehicle>("suv");
@@ -457,7 +457,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     const estimate = outcome?.kind === "estimate" ? outcome.estimate : null;
     const range = estimate && estimate.low_cents !== null && estimate.high_cents !== null ? formatRange(estimate.low_cents, estimate.high_cents) : null;
     const description = `${unsurePanel ? "The panel is still to be confirmed from the photos, so there is no AI price. " : ""}Damage: ${lines.join("; ")}.${range ? ` AI estimate ${range}, all fees and GST included.` : ""}`;
-    try { sessionStorage.setItem(QUOTE_HANDOFF_KEY, JSON.stringify({ description: description.slice(0, 2000), ...(unsurePanel ? {} : { areas: await estimateAreas(Promise.resolve(null)) }), photos: chosen.length, photo_groups: groups, checks: seals, ...(car?.label ? { vehicle: carText(car) } : {}), ...(area ?? {}) })); } catch { sending.current = false; setHelp("Your browser could not carry the repair details. Try again."); go(""); return; }
+    try { sessionStorage.setItem(QUOTE_HANDOFF_KEY, JSON.stringify({ description: description.slice(0, 2000), ...(unsurePanel ? {} : { areas: await estimateAreas(Promise.resolve(null)) }), photos: chosen.length, photo_groups: groups, checks: seals, ...(car?.label ? { vehicle: carText(car) } : {}), ...(car?.vehicleId ? { vehicle_id: car.vehicleId } : {}), ...(area ?? {}) })); } catch { sending.current = false; setHelp("Your browser could not carry the repair details. Try again."); go(""); return; }
     holdPhotos(await Promise.all(chosen.flatMap(photo => photo.file ? withRing(photo.file, photo.spot) : [])), groups);
     router.push("/care/request?service=repair&from=quote");
   }
@@ -496,7 +496,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     setZoom(2); setFocus(clampFocus(point, 2));
   }
 
-  const picture = useCarPicture(vehicle, view, car?.colour ?? null);
+  const picture = useCarPicture(vehicle, view, car?.colour ?? null, true);
   const visibleShapes = vehicleShapes(vehicle, view).filter(shape => !(PDR_ONLY.has(shape.key) && !picked.has(shape.key) && active?.panel !== shape.key));
   // Until a panel is chosen, a finger shows what to do and one panel lights up under it.
   const showFinger = (!selected.length || moving) && picture === "ready" && zoom === 1;
@@ -523,7 +523,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     <article>
       <header><SkycarLogo/><span>Damage quote</span></header>
 
-      {stage === "car" && <CarScan practice={carScan === "practice"} drawn onDone={onCar}/>}
+      {stage === "car" && <CarScan practice={carScan === "practice"} drawn carId={car ? undefined : carId} onDone={onCar}/>}
 
       {stage === "place" && <QuoteArea priced={!unsurePanel} place={area} contact={supportContact} onBack={() => { if (photoScan) go("photos"); else setAskingPlace(false); }} onDone={found => { setArea(found); setAskingPlace(false); void analyse(); }}/>}
 

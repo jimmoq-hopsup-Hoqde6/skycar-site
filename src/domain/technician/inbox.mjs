@@ -28,7 +28,7 @@ export function readTechnicianJob(value,{id,detail=false,withPhotos=detail}={}) 
     (value.access==='selected' && ['review','quotes_ready'].includes(value.state)) ||
     (value.appointment!==null && (!exact(value.appointment,['starts_at','ends_at'])||!date(value.appointment.starts_at)||!date(value.appointment.ends_at)||Date.parse(value.appointment.ends_at)<=Date.parse(value.appointment.starts_at))) ||
     (value.contact!==null && (!detail||value.access!=='selected'||!['scheduled','in_progress','completed'].includes(value.state)||!object(value.contact)||Object.entries(value.contact).some(([k,v])=>!['name','phone','address','suburb','postcode'].includes(k)||typeof v!=='string'||v.length>250))) ||
-    (withPhotos && (!Array.isArray(value.photos)||value.photos.length>(value.kind==='guest'?36:3)||new Set(value.photos).size!==value.photos.length||value.photos.some(n=>!Number.isInteger(n)||n<1||n>(value.kind==='guest'?36:3))))) throw new Error('Unsupported technician job');
+    (withPhotos && (!Array.isArray(value.photos)||value.photos.length>36||new Set(value.photos).size!==value.photos.length||value.photos.some(n=>!Number.isInteger(n)||n<1||n>36)))) throw new Error('Unsupported technician job');
   return value;
 }
 export function readTechnicianInbox(value) {

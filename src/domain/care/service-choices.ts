@@ -10,6 +10,15 @@ export const SERVICE_CHOICES = [
   OTHER_CHOICE,
 ] as const;
 
+const CAR_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The id of a Garage car from a page address. Whose car it is gets checked where it is used. */
+export const garageCarId = (value: unknown) => typeof value === "string" && CAR_ID.test(value) ? value.toLowerCase() : undefined;
+/** Keeps the chosen Garage car while going to the next booking page. */
+export function withCar(href: string, car: unknown) {
+  const id = garageCarId(car);
+  return id && href !== OTHER_CHOICE.href ? `${href}${href.includes("?") ? "&" : "?"}car=${id}` : href;
+}
+
 export const CLEANING_REQUESTS = {
   cleaning: "Car cleaning, inside and out.",
   detailing: "Full detailing, inside and out.",

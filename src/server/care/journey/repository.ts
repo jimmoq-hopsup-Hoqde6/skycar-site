@@ -74,9 +74,9 @@ function photoPrefix(access:MediaAccess,set:PhotoSet='request') {return `${set!=
 export async function photoManifest(access:MediaAccess,set:PhotoSet='request'):Promise<ManifestEntry[]> {
  const result=await access.db.storage.from('private-media').download(`${photoPrefix(access,set)}/manifest.json`);
  if(result.error){if(String(result.error.statusCode)==='404'||result.error.message==='Object not found')return [];throw new JourneyError('UNAVAILABLE');}
- if(result.data.size>(set==='request'&&access.kind==='guest'?16384:4096))throw new JourneyError('UNAVAILABLE');
+ if(result.data.size>(set==='request'?16384:4096))throw new JourneyError('UNAVAILABLE');
  let list;try{list=JSON.parse(await result.data.text());}catch{throw new JourneyError('UNAVAILABLE');}
- if(!Array.isArray(list)||list.length<1||list.length>(set==='request'&&access.kind==='guest'?36:3)||list.some((v,i)=>!v||v.slot!==i+1||!['image/jpeg','image/png','image/webp'].includes(v.mime_type)||!Number.isInteger(v.size_bytes)||v.size_bytes<128||v.size_bytes>900000||typeof v.sha256!=='string'||!/^[0-9a-f]{64}$/.test(v.sha256)))throw new JourneyError('UNAVAILABLE');
+ if(!Array.isArray(list)||list.length<1||list.length>(set==='request'?36:3)||list.some((v,i)=>!v||v.slot!==i+1||!['image/jpeg','image/png','image/webp'].includes(v.mime_type)||!Number.isInteger(v.size_bytes)||v.size_bytes<128||v.size_bytes>900000||typeof v.sha256!=='string'||!/^[0-9a-f]{64}$/.test(v.sha256)))throw new JourneyError('UNAVAILABLE');
  return list;
 }
 export async function journeyPhoto(access:MediaAccess,slot:number,set:PhotoSet='request') {
@@ -193,7 +193,7 @@ export async function journeySnapshot(access:JourneyAccess) {
   for(const row of result.data??[])if(row.reason)reasons.set(row.quote_id,row.reason);
  }
  // Say so when such a price is far above the estimate (D-021). Compared as customer totals, so the technician's own price stays private.
- const limit=reasons.size&&access.kind==='guest'?farAboveLimitCents(await readSavedEstimate(access.db,access.id)):null;
+ const limit=reasons.size?farAboveLimitCents(await readSavedEstimate(access.db,access.id)):null;
  const farAbove=(q:{id:string;total_price_cents:number})=>limit!==null&&limit>0&&reasons.has(q.id)&&q.total_price_cents>careJobPrice(limit).total_cents;
  // The saved technician the customer asked first. Left out if it can't be read.
  let askedFirst:{name:string;until:string|null;waiting:boolean}|undefined;

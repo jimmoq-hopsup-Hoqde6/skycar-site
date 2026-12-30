@@ -49,7 +49,7 @@ try {
   await fits(); await shot('2-sent');
 
   await next({ wait: wait({ emails: false }) });
-  await box.getByText('Come back to this page at any time').waitFor();
+  await box.getByText('To find it again, open Skycar on this phone.').waitFor();
   assert.equal(await box.getByText('We’ll email you').count(), 0, 'no promise of an email while email is off');
 
   await next({ wait: wait({ asked: 0, chased: true }) });
