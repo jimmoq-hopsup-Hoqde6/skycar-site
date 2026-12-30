@@ -65,10 +65,17 @@ try {
   assert.equal(await page.getByText('All good').count(), 0);
   await fits(); await page.setViewportSize({ width: 390, height: 844 }); await shot('car-empty-phone'); await page.setViewportSize({ width: 1440, height: 1000 });
 
-  // Without a photo: the drawing, a hint when the colour is missing, or a sample picture once it is made.
+  // Without a photo: the drawing, no car when its type or colour is missing, or a sample picture once it is made.
   const open = async state => { picture = state; await page.reload(); await card('Odometer').waitFor(); };
-  await open('colour'); await page.getByText('Add your car’s colour to see a matching picture').waitFor();
-  await button('Edit car').click(); assert.equal(await dialog.getByLabel('Colour').inputValue(), 'grey'); assert.equal(await dialog.getByLabel('Style').inputValue(), 'suv'); await dialog.getByRole('button', { name: 'Cancel' }).click();
+  for (const unknown of [{ body_style: null }, { colour: null }, { body_style: null, colour: null }]) { // saved before both were asked for: no guess, and still editable
+    const before = { ...vehicle }; Object.assign(vehicle, unknown); await open('none');
+    await page.getByText('Add your car’s type and colour, or a photo, to see it here.').waitFor(); assert.equal(await page.getByRole('img', { name: /^Drawing of/ }).count(), 0);
+    await page.setViewportSize({ width: 320, height: 844 }); await fits(); await page.setViewportSize({ width: 390, height: 844 }); await shot('car-unknown-phone'); await page.setViewportSize({ width: 1440, height: 1000 });
+    await button('Edit car').click(); assert.equal(await dialog.locator('form').evaluate(form => form.checkValidity()), true); await dialog.getByRole('button', { name: 'Cancel' }).click();
+    Object.assign(vehicle, before);
+  }
+  await open('none');
+  await button('Edit car').click(); assert.equal(await dialog.getByLabel(/^Colour/).inputValue(), 'grey'); assert.equal(await dialog.getByLabel(/^Type of car/).inputValue(), 'suv'); await dialog.getByRole('button', { name: 'Cancel' }).click();
   await open('pending'); await page.getByRole('img', { name: 'Drawing of a grey SUV' }).waitFor(); picture = 'ready';
   await page.getByRole('img', { name: 'Sample picture: grey 2019 BMW X5' }).waitFor(); await page.getByText('Sample picture, not your own car').waitFor();
   await open('none'); await page.getByRole('img', { name: 'Drawing of a grey SUV' }).waitFor(); assert.equal(await page.getByText('Sample picture').count(), 0);

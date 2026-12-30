@@ -34,12 +34,16 @@ export function createPhotoReader({ serviceUrl, serviceKey, environment = "demo"
   };
 }
 
+/** PlateAPI's per-minute limit, one lookup on the free plan. A used-up month also answers 429, but waiting doesn't help there. */
+export class LookupTooSoon extends Error {}
+
 export function createPlateApiLookup({ key, fetch: fetcher = fetch, timeoutMs = 10_000 }: { key?: string; fetch?: typeof fetch; timeoutMs?: number }): PlateLookup {
   return async ({ text, state }) => {
     if (!key) throw new Error("PlateAPI is not configured");
     const response = await fetcher(`https://api.plateapi.com.au/api/v1/lookup?${new URLSearchParams({ plate: text, state })}`, {
       headers: { "X-API-Key": key, Accept: "application/json" }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(timeoutMs),
     });
+    if (response.status === 429 && (await response.json().catch(() => null))?.code === "rate_limited") throw new LookupTooSoon("PlateAPI asked to wait");
     if (!response.ok) throw new Error(`PlateAPI answered ${response.status}`);
     return readPlateApi(await response.json());
   };
@@ -151,12 +155,12 @@ export function identifyHandlers({ enabled, readPhoto, lookup, allow = createLoo
             const found = known ?? await lookup(plate);
             if (found && !known && saved) try { await saved.save(plate, found); } catch { console.warn(JSON.stringify({ event: "vehicle_lookup_not_saved", requestId })); }
             result = found ? { status: "found", plate, cars: found.cars, style: found.style ?? looks.style, colour: looks.colour } : { status: "not_found", plate, cars: [], ...looks };
-          } catch { result = { status: "lookup_unavailable", plate, cars: [], ...looks }; }
+          } catch (error) { result = { status: "lookup_unavailable", plate, cars: [], ...looks, ...(error instanceof LookupTooSoon ? { wait: true } : {}) }; }
           lookupMs = now() - asked;
         }
         // Real waiting times, for checking the promise of a quick answer. Never the plate, the car or the photo.
         const timing = { photo_ms: photoMs, lookup_ms: lookupMs };
-        console.info(JSON.stringify({ event: "vehicle_lookup", requestId, status: result.status, saved: known !== null, ...timing }));
+        console.info(JSON.stringify({ event: "vehicle_lookup", requestId, status: result.status, ...(result.wait ? { wait: true } : {}), saved: known !== null, ...timing }));
         return json({ data: result }, 200, { timing });
       } catch (error) {
         const code: Code = error instanceof LookupHttpError ? error.code : "INTERNAL_ERROR";

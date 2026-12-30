@@ -25,6 +25,9 @@ its own address, such as `app.skycar.au`.
 - [ ] **Cleaning prices.** Cleaners have set theirs, then `FEATURE_CLEANING_PRICES=true` ([steps](CLEANING_PRICES.md)).
 - [ ] **Legal pages.** The owner has approved `/privacy`, `/terms` and `/guarantee`, ideally after a lawyer's review, then set
       `SKYCAR_LEGAL_NAME`, `SKYCAR_BUSINESS_ADDRESS`, `SKYCAR_ABN` and `SKYCAR_LEGAL_EFFECTIVE_DATE`. Until then they say "draft".
+- [ ] **"How it works" film.** Hidden while `SKYCAR_ENV=production`. Show it only after the lawyer has approved the warranty, the
+      1800 number and office address exist, and customers get a text when a quote arrives. Then change `howItWorksShown`, take the
+      "coming soon" line off the page and copy the film to a private `films` bucket in the live database (D-039).
 - [ ] **GST.** The accountant has confirmed D-011 and a sample [invoice](INVOICES.md), then `INVOICES=on`.
 - [ ] **One full rehearsal on the test site**, on phones: request, quote, booking, test payment, work, confirmation, payout,
       refund, review, and every email.
