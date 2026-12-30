@@ -100,6 +100,10 @@ function Figures({ data }: { data: Dashboard }) {
       {complaints.with_support + complaints.being_fixed > complaints.open.length && <p>Showing the first {complaints.open.length}. The rest are under <Link href="/operations/care">Requests</Link>.</p>}
     </section>
 
+    {data.early_access !== null && <section className="technician-panel" aria-labelledby="dashboard-rewards"><h2 id="dashboard-rewards">Waiting for rewards: {data.early_access}</h2>
+      <p className="technician-note">People who left their email under “Rewards coming soon”, since it started.</p>
+    </section>}
+
     <section className="technician-panel" aria-labelledby="dashboard-months"><h2 id="dashboard-months">Customers paid each month</h2>
       <p className="technician-note">Including GST and before refunds.</p>
       <dl className="dashboard-months">{months.map(item => <div key={item.month}><dt>{monthFormat.format(new Date(`${item.month}-01T00:00:00Z`))}</dt>

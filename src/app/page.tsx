@@ -11,6 +11,8 @@ import { cleaningPlansOn } from "@/server/care/cleaning-plans";
 import { howItWorksShown } from "@/server/films/how-it-works.mjs";
 import { carScanMode } from "@/server/vehicle/identify-http";
 import { vouchersOnSale } from "@/server/vouchers/vouchers";
+import { RewardsTeaser } from "@/features/rewards/rewards-teaser";
+import { rewardsTeaserOn } from "@/server/rewards/early-access-http.mjs";
 import "./home.css";
 import { YourRequest } from "@/features/care/your-request";
 import { SkycarHome, SkycarLogo } from "@/components/skycar-logo";
@@ -52,6 +54,7 @@ export default async function Home() {
     {cleaningPlansOn() && <CleaningAdvert place="home"/>}
     <MobileService/>
     <section className="home-garage-section"><div className="home-garage-mark"><AppIcon name="garage"/></div><div><p className="eyebrow">MADE PERSONAL</p><h2>A home for every car.</h2><p>Your vehicle details, saved history and service requests. Together in your private Garage.</p><Link href="/garage">Explore your Garage <AppIcon name="arrow"/></Link></div></section>
+    {rewardsTeaserOn(process.env) && <RewardsTeaser/>}
     <section className="home-process" aria-labelledby="process-title"><p className="eyebrow">CLEAR FROM THE START</p><h2 id="process-title">Your next step, always clear.</h2><ol>{(priced ? PRICED_STEPS : REVIEWED_STEPS).map(([title, detail], index) => <li key={title}><span>0{index + 1}</span><div><h3>{title}</h3><p>{detail}</p></div></li>)}</ol></section>
     <section className="home-about" aria-labelledby="about-title"><p className="eyebrow">WHO WE ARE</p><h2 id="about-title">Built by someone who repairs cars.</h2><p>Skycar was founded by Marcel Kuhn, owner of Mobile Car Scratch Repair Adelaide.</p><p className="home-contact">{contact.email && <a href={`mailto:${contact.email}`}>{contact.email}</a>}{contact.phone && <a href={telHref(contact.phone)}>{contact.phone}</a>}</p></section>
     <footer className="home-footer"><span><SkycarLogo/>Your car. Your world.</span><p>{demo ? "Demo version. Estimates are preliminary, and sample offers and bookings aren’t real." : priced ? "Repairs show a price estimate first. A technician confirms the final price before you book." : "Service requests are reviewed. No instant quote or confirmed booking is promised."}</p><p className="home-legal">{featureEnabled("BUSINESS") && <Link href="/business">Car dealers and fleets</Link>}{vouchersOnSale() && <Link href="/vouchers">Gift vouchers</Link>}<Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/guarantee">Guarantee</Link></p></footer>
