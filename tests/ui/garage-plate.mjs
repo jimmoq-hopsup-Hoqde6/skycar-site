@@ -56,7 +56,10 @@ try {
   await button(page, 'Find my car').click(); await heading(page, 'Is this your car?');
   await page.getByText('2015–2020 Toyota Hilux').waitFor(); assert.deepEqual(garage.asked.at(-1), { plate: 'TEST123', state: 'SA' });
   assert.equal(await page.getByRole('img', { name: /^Drawing of/ }).count(), 0, 'no car before its colour is known'); await button(page, 'Yes, add my car').click(); await page.getByText('Choose the colour first.').waitFor(); assert.equal(garage.added.length, 0);
-  await page.getByLabel(/^Colour/).selectOption('white'); await page.getByRole('img', { name: 'Drawing of a white Ute' }).waitFor(); await fits(page); await shot(page, '3-found');
+  const held = []; await page.route('**/*-paint.webp', route => held.push(route)); await page.getByLabel(/^Colour/).selectOption('white');
+  await page.waitForTimeout(700); assert.ok(held.length); assert.equal(await page.locator('.garage-drawn-car image').count(), 0, 'no car in another colour while the paint is on its way');
+  await page.unroute('**/*-paint.webp'); for (const route of held) await route.continue(); await page.locator('.garage-drawn-car [data-ready] image').nth(1).waitFor({ state: 'attached' });
+  await page.getByRole('img', { name: 'Drawing of a white Ute' }).waitFor(); await fits(page); await shot(page, '3-found');
 
   // Looking at another app and coming back keeps the car, without a second lookup. An unclear save repeats the same car.
   await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.getByRole('status').filter({ hasText: 'Loading' }).waitFor({ state: 'detached' });

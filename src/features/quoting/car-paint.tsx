@@ -1,6 +1,9 @@
+"use client";
+
 import type { Colour } from "@/domain/vehicle/identify";
-import { vehiclePicture, type Vehicle } from "@/domain/quoting/vehicles";
+import type { Vehicle } from "@/domain/quoting/vehicles";
 import type { View } from "@/domain/quoting/panels";
+import { carFiles, useCarPicture } from "./use-car-picture";
 
 // Each car picture has a matching "-paint" picture: only its painted panels, in grey, see-through everywhere else.
 // The greys are swapped for these four shades, from deepest shadow to brightest reflection.
@@ -14,16 +17,18 @@ export const PAINTS: Record<Colour, readonly [string, string, string, string]> =
 };
 const channel = (colour: Colour, start: number) => PAINTS[colour].map(shade => (parseInt(shade.slice(start, start + 2), 16) / 255).toFixed(3)).join(" ");
 
-/** The car picture in the customer's colour, or as photographed when the colour isn't known. Goes inside a 1000 x 562.5 svg. */
+/**
+ * The car picture in the customer's colour, or as photographed when the colour isn't known. Goes inside a 1000 x 562.5 svg.
+ * A coloured car appears only once its paint has arrived: the car as photographed is another colour, so it is never shown instead.
+ */
 export function CarPicture({ vehicle, view, colour, id }: { vehicle: Vehicle; view: View; colour: Colour | null; id: string }) {
-  const picture = vehiclePicture(vehicle, view), size = { width: 1000, height: 562.5 };
-  return <>
-    <image href={picture} {...size}/>
-    {colour && <>
-      <defs><filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB"><feComponentTransfer>
-        <feFuncR type="table" tableValues={channel(colour, 1)}/><feFuncG type="table" tableValues={channel(colour, 3)}/><feFuncB type="table" tableValues={channel(colour, 5)}/>
-      </feComponentTransfer></filter></defs>
-      <image href={picture.replace(".webp", "-paint.webp")} {...size} filter={`url(#${id})`} data-colour={colour}/>
-    </>}
-  </>;
+  const [picture, paint] = carFiles(vehicle, view, colour !== null), size = { width: 1000, height: 562.5 };
+  const ready = useCarPicture(vehicle, view, colour) === "ready";
+  if (!colour) return <image href={picture} {...size}/>;
+  return <g data-colour={colour} data-ready={ready ? "yes" : undefined}>{ready && <>
+    <defs><filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB"><feComponentTransfer>
+      <feFuncR type="table" tableValues={channel(colour, 1)}/><feFuncG type="table" tableValues={channel(colour, 3)}/><feFuncB type="table" tableValues={channel(colour, 5)}/>
+    </feComponentTransfer></filter></defs>
+    <image href={picture} {...size}/><image href={paint} {...size} filter={`url(#${id})`}/>
+  </>}</g>;
 }

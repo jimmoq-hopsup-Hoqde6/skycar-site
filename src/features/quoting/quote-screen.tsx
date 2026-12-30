@@ -496,7 +496,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     setZoom(2); setFocus(clampFocus(point, 2));
   }
 
-  const picture = useCarPicture(vehicle, view, car?.colour ?? null);
+  const picture = useCarPicture(vehicle, view, car?.colour ?? null, true);
   const visibleShapes = vehicleShapes(vehicle, view).filter(shape => !(PDR_ONLY.has(shape.key) && !picked.has(shape.key) && active?.panel !== shape.key));
   // Until a panel is chosen, a finger shows what to do and one panel lights up under it.
   const showFinger = (!selected.length || moving) && picture === "ready" && zoom === 1;
