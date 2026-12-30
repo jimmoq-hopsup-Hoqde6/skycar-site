@@ -54,6 +54,7 @@ import { verifyTechnicianBlockedTimes } from "./technician-blocked-times.accepta
 import { verifyGoogleCalendar } from "./google-calendar.acceptance.mjs";
 import { verifyRequestPhotoChecks } from "./request-photo-checks.acceptance.mjs";
 import { verifyGaragePhotoRequests } from "./garage-photo-requests.acceptance.mjs";
+import { verifyEarlyAccess } from './early-access.acceptance.mjs';
 import { verifyGuestGarage } from "./guest-garage.acceptance.mjs";
 import { verifySavedCars } from "./saved-cars.acceptance.mjs";
 import { verifyGarageCarPage } from "./garage-car-page.acceptance.mjs";
@@ -241,6 +242,7 @@ before(() => {
     '20270203090000_care_garage_photo_requests.sql',
     '20270204090000_car_picture_library.sql',
     '20270205090000_care_guest_garage.sql',
+    '20270207090000_early_access.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -623,4 +625,8 @@ test('A booking for a Garage car keeps all its photos, its estimate and its phot
 
 test('A booking sent without an account goes into the Garage of whoever owns its email, and nobody else’s (20270205090000)', () => {
   verifyGuestGarage({ sql, quote, auth });
+});
+
+test('Someone who asks to hear about rewards is kept once, within limits, and nobody else can read the list (20270207090000)', () => {
+  verifyEarlyAccess({ sql, quote });
 });

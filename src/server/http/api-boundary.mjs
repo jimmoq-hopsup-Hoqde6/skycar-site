@@ -9,6 +9,7 @@ const API_RESULT = Symbol('skycar.api-result');
 export const API_ROUTE_TEMPLATES = Object.freeze({
   health: '/api/v1/health',
   careRequestOffers: '/api/v1/care/requests/[requestId]/offers',
+  earlyAccess: '/api/v1/early-access',
   careReferrals: '/api/v1/care/referrals',
   authSignIn: '/api/v1/auth/sign-in',
   authSignOut: '/api/v1/auth/sign-out',
