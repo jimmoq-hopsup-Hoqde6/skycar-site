@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { AppIcon } from "@/components/app-icon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CareRequestSummary } from "@/domain/care/list";
-import { careJobAction, careJobLink, careJobSummary, journeyStateLabel, readCareJobsPage, type CareJobsPage } from "@/domain/care/my-jobs";
+import { careJobGroup, careJobLink, careJobSummary, readCareJobsPage, type CareJobsPage } from "@/domain/care/my-jobs";
 import { connectedCareStage } from "@/domain/care/presentation";
 import { garageApi, type Vehicle } from "@/features/garage/types";
 import "./my-jobs.css";
@@ -17,6 +16,9 @@ class JobsError extends Error {
 }
 
 type VehiclePage = { items: Vehicle[]; nextCursor: string | null };
+const groups = [["you", "Needs you"], ["progress", "In progress"], ["finished", "Finished"]] as const;
+// The groups cover the whole list, so ask for as many jobs as one answer can hold.
+const PAGE = 50;
 type AccessState = "ready" | "session" | "access" | "error";
 
 function vehicleName(vehicle: Vehicle) {
@@ -96,7 +98,7 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
       // Ordinary filtering discards the old list but retains the selected ID.
       // Session revalidation also resets the filter and refetches ownership.
       const effectiveVehicleId = revalidate ? "" : vehicleId;
-      const jobsPromise = fetchJobs(effectiveVehicleId, cursor, current.signal);
+      const jobsPromise = fetchJobs(effectiveVehicleId, cursor, current.signal, PAGE);
       const vehiclesPromise = cursor || (!discard && vehicles.length) ? Promise.resolve(vehicles) : Promise.all([
         fetchVehicleSet(false, current.signal), fetchVehicleSet(true, current.signal),
       ]).then(([active, archived]) => [...active, ...archived]);
@@ -136,25 +138,35 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
 
   const vehicleMap = new Map(vehicles.map(vehicle => [vehicle.id, vehicle]));
   const filteredVehicle = vehicleId ? vehicleMap.get(vehicleId) : null;
+  const card = (item: CareRequestSummary) => {
+    const summary = careJobSummary(item); const vehicle = vehicleMap.get(item.vehicle_id); const group = careJobGroup(item);
+    const nextUpdate = !item.journey_state && !connectedCareStage(item) && !item.is_overdue ? item.next_update_at : null;
+    return <article className={`job-card job-${summary.tone} job-group-${group}`} key={item.id}>
+      <div className="job-card-top"><h3>{vehicle ? vehicleName(vehicle) : "Your vehicle"}</h3><span className="job-status">{summary.status}</span></div>
+      {group !== "finished" && <p>{summary.detail}</p>}
+      {item.new_messages && <Link className="job-message" href={`/care/journey/${encodeURIComponent(item.id)}#messages`}>New message from a technician</Link>}
+      <p className="job-sent">{item.service === "repair" ? "Repair" : "Cleaning"} · {nextUpdate ? `next update ${displayDate(nextUpdate)}` : `sent ${displayDate(item.created_at)}`}{item.vehicle_archived && <> · <span>Archived car</span></>}</p>
+      <Link className="job-detail-link" href={`/care/journey/${encodeURIComponent(item.id)}`}>{careJobLink(item)} <span aria-hidden="true">→</span></Link>
+    </article>;
+  };
   return <main className="jobs-shell" aria-busy={loading || loadingMore}>
     <nav className="jobs-nav" aria-label="Main navigation">
       <SkycarHome/>
       <div><Link href="/garage">Garage</Link><Link href="/care/request/garage">Request care</Link><span aria-current="page">My Jobs</span></div>
     </nav>
-    <header className="jobs-header"><div><p className="eyebrow">MY JOBS</p><h1>Your jobs.<br /><span>All together.</span></h1><p>Where each job is up to, and what happens next.</p><p><Link href="/care/technicians">Your saved technicians</Link></p></div></header>
+    <header className="jobs-header"><h1>My Jobs</h1><Link href="/care/technicians">Your saved technicians</Link></header>
 
     <section className="jobs-controls" aria-label="Request controls">
-      <label htmlFor="vehicle-filter">Vehicle</label>
+      <label className="sr-only" htmlFor="vehicle-filter">Vehicle</label>
       <select id="vehicle-filter" value={vehicleId} disabled={loading || access === "session"} onChange={event => setVehicleId(event.target.value)}>
         <option value="">All vehicles</option>
         {vehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicleName(vehicle)}{vehicle.archived_at ? " (Archived)" : ""}</option>)}
       </select>
-      <div className="jobs-verified" aria-live="polite">{loading && !items.length ? "Checking your requests…" : checked ? `Checked ${displayDate(checked)}` : ""}</div>
       <button type="button" disabled={loading || loadingMore} onClick={() => void load()}>{loading ? "Refreshing…" : "Refresh"}</button>
     </section>
 
     {filteredVehicle?.archived_at && <p className="jobs-archive-note" role="status">Showing saved history for archived vehicle: {vehicleName(filteredVehicle)}. New requests need an active vehicle.</p>}
-    {stale && <div className="jobs-warning" role="alert"><strong>Last checked information</strong><p>{message}</p><button type="button" onClick={() => void load()}>Try again</button></div>}
+    {stale && <div className="jobs-warning" role="alert"><strong>Last checked information{checked && `: ${displayDate(checked)}`}</strong><p>{message}</p><button type="button" onClick={() => void load()}>Try again</button></div>}
     {access === "session" && <YourRequest/>}
     {access === "session" && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">↗</div><h2>Sign in to see My Jobs</h2><p>Your requests are private. Sign in to Skycar, then try again.</p><Link className="jobs-link-button" href="/auth/sign-in?next=%2Fgarage%2Fjobs">Sign in</Link></section>}
     {access === "access" && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">!</div><h2>These requests are unavailable</h2><p>Check the selected vehicle and signed-in account. No saved request details are being shown.</p><button type="button" onClick={() => { setVehicleId(""); void load({ discard: true }); }}>Reset and try again</button></section>}
@@ -162,23 +174,18 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
     {loading && !items.length && access === "ready" && <div className="jobs-loading" role="status"><span>Loading your requests…</span><div /><div /></div>}
     {!loading && access === "ready" && !items.length && <section className="jobs-empty"><div className="jobs-empty-icon" aria-hidden="true">+</div><h2>{vehicleId ? "No requests for this vehicle" : "No requests yet"}</h2><p>{vehicleId ? "Choose All vehicles to see other saved requests." : "Repair and cleaning requests you submit will appear here."}</p><Link className="jobs-link-button" href="/care/request/garage">Start a repair or cleaning request</Link></section>}
 
-    {!!items.length && <section className="jobs-list" aria-label="Saved Care requests">
-      {items.map(item => {
-        const summary = careJobSummary(item); const vehicle = vehicleMap.get(item.vehicle_id); const connected = connectedCareStage(item);
-        return <article className={`job-card job-${summary.tone}`} key={item.id}>
-          <div className="job-card-top"><span className="job-service">{item.service === "repair" ? "Repair" : "Cleaning"}</span><span className="job-status">{summary.status}</span></div>
-          <h2>{vehicle ? vehicleName(vehicle) : "Your vehicle"}</h2>
-          <p>{summary.detail}</p>
-          <div className="job-next-action"><AppIcon name={item.responsible_role === "customer" || item.payment_due ? "arrow" : "jobs"}/><div><span>WHAT HAPPENS NEXT</span><strong>{careJobAction(item)}</strong></div></div>
-          {item.new_messages && <Link className="job-message" href={`/care/journey/${encodeURIComponent(item.id)}#messages`}>New message from a technician</Link>}
-          {item.vehicle_archived && <span className="job-archived">Archived car</span>}
-          <dl><div><dt>Who’s next</dt><dd>{item.journey_state === "cancellation_requested" ? "Skycar" : connected === "appointment_requested" ? "Skycar" : item.responsible_role === "customer" || (item.journey_state === "scheduled" && item.payment_due) || (item.journey_state === "completed" && item.completion_review_state === "awaiting_review") ? "You" : "Skycar"}</dd></div>{journeyStateLabel(item) && <div><dt>Stage</dt><dd>{journeyStateLabel(item)}</dd></div>}<div><dt>{connected || item.journey_state ? "Last update" : item.is_overdue ? "Was due" : "Next update"}</dt><dd>{connected || item.journey_state ? displayDate(item.updated_at) : item.next_update_at ? displayDate(item.next_update_at) : "No time set yet"}</dd></div><div><dt>Sent</dt><dd>{displayDate(item.created_at)}</dd></div></dl>
-          <Link className="job-detail-link" href={`/care/journey/${encodeURIComponent(item.id)}`}>{careJobLink(item)} <span aria-hidden="true">→</span></Link>
-        </article>;
-      })}
-    </section>}
+    {groups.map(([group, title]) => {
+      const jobs = items.filter(item => careJobGroup(item) === group);
+      if (!jobs.length) return null;
+      const list = <div className="jobs-list">{jobs.map(card)}</div>;
+      const heading = <h2 id={`jobs-${group}`}>{title} <span className="jobs-count">{jobs.length}</span></h2>;
+      // Old jobs stay folded away while there is something newer to look at.
+      return group === "finished" && jobs.length < items.length
+        ? <details className="jobs-group" key={group}><summary>{heading}</summary>{list}</details>
+        : <section className="jobs-group" key={group} aria-labelledby={`jobs-${group}`}>{heading}{list}</section>;
+    })}
     {invite && access === "ready" && !loading && <p className="jobs-boundary"><Link href="/garage/invite">Invite a friend, and you both get money off</Link></p>}
     {nextCursor && access === "ready" && <button className="jobs-load-more" type="button" disabled={loadingMore} onClick={() => void load({ cursor: nextCursor })}>{loadingMore ? "Loading more…" : "Load more requests"}</button>}
-    <p className="jobs-boundary">Your appointment is booked once it says “Appointment confirmed”. You pay after that.<br /><Link href="/auth/sign-out">Sign out on this device</Link></p>
+    <p className="jobs-boundary"><Link href="/auth/sign-out">Sign out on this device</Link></p>
   </main>;
 }

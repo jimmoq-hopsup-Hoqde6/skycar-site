@@ -14,15 +14,18 @@ navigation exposes My Jobs without changing authoritative Care state.
   (awaiting, confirmed, or issue reported).
 - A cancellation request stays visibly held. It is not shown as a confirmed
   appointment, and the private issue text is not included in the list.
-- Shows the server-owned next action, responsible role, next-update deadline,
-  overdue result and archived-vehicle history label.
+- Sorts jobs into "Needs you", "In progress" and "Finished" from the recorded
+  states (`careJobGroup`). Finished jobs are folded away while others are open.
+- Each card says a thing once: car, status, one sentence, when it was sent (or
+  the next-update deadline) and one link. Overdue updates and archived cars are
+  still labelled.
 - Uses the Garage API to label owned vehicles and to filter by active or archived
   vehicle ID. A missing label falls back to “Your vehicle”; it never exposes an
   owner ID.
 - Loads bounded cursor pages and passes the opaque cursor unchanged. Refresh and
   vehicle changes restart at the first page.
-- Does not create pending/upcoming/past booking groups or imply a technician,
-  appointment, quote, price or payment.
+- The groups never imply a technician, appointment, quote, price or payment that
+  is not recorded.
 
 ## Privacy and recovery
 

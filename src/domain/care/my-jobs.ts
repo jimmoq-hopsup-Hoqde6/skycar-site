@@ -17,17 +17,6 @@ const journeyStates = new Set(["review", "quotes_ready", "booking_requested", "s
 const completionReviews = new Set(["awaiting_review", "confirmed", "issue_reported"]);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const journeyLabels: Record<string, string> = {
-  review: "Under review",
-  quotes_ready: "Quotes ready",
-  booking_requested: "Appointment requested",
-  scheduled: "Appointment confirmed",
-  in_progress: "In progress",
-  completed: "Completed",
-  cancellation_requested: "Cancellation requested",
-  cancelled: "Cancelled",
-};
-
 function optionalToken(item: CareRequestSummary, key: "journey_state" | "completion_review_state", allowed: Set<string>) {
   if (!Object.hasOwn(item, key) || item[key] === null || item[key] === undefined) return null;
   if (typeof item[key] !== "string" || !allowed.has(item[key])) throw new Error("Unsupported jobs response");
@@ -68,40 +57,31 @@ export function readCareJobsPage(value: unknown): CareJobsPage {
   return page;
 }
 
-export function journeyStateLabel(item: CareRequestSummary) {
-  const journey = item.journey_state ?? null;
-  if (!journey) return null;
-  if (journey === "completed" && item.completion_review_state === "issue_reported") return "Problem reported";
-  if (journey === "completed" && item.completion_review_state === "confirmed") return "Completion confirmed";
-  if (journey === "completed" && item.completion_review_state === "awaiting_review") return "Waiting for you to sign off";
-  return journeyLabels[journey] ?? null;
-}
-
 export function careJobSummary(item: CareRequestSummary) {
   const journey = item.journey_state ?? null;
   const review = item.completion_review_state ?? null;
   if (journey === "cancellation_requested") return { status: "Cancellation requested", detail: "Skycar will confirm the cancellation. Your appointment stays in place until then.", tone: "delayed" as const };
   if (journey === "cancelled") return { status: "Request cancelled", detail: "This job won’t go ahead.", tone: "delayed" as const };
-  if (journey === "completed" && review === "issue_reported") return { status: "Problem reported", detail: "Your report is saved. Only you, your technician and Skycar can see it.", tone: "action" as const };
-  if (journey === "completed" && review === "confirmed") return { status: "Service complete", detail: "You’ve signed off the work. The photos and details stay with the job.", tone: "received" as const };
-  if (journey === "completed") return { status: "Sign off needed", detail: "Your technician is done. Check the work, then sign off the work or tell us what isn’t right.", tone: "action" as const };
+  if (journey === "completed" && review === "issue_reported") return { status: "Problem reported", detail: "Skycar is looking at the problem you reported.", tone: "action" as const };
+  if (journey === "completed" && review === "confirmed") return { status: "Service complete", detail: "You’ve signed off the work.", tone: "received" as const };
+  if (journey === "completed") return { status: "Sign off needed", detail: "Check the work, then sign it off or tell us what isn’t right.", tone: "action" as const };
   if (item.fulfilment_state === "paused") return { status: "Service paused", detail: "The work is paused. Skycar will update you here.", tone: "delayed" as const };
   if (journey === "in_progress") return { status: "Service in progress", detail: "Your technician has started.", tone: "received" as const };
-  if (journey === "scheduled" && item.payment_due) return { status: "Payment needed", detail: "Your booking is confirmed. Pay before the work starts to secure it.", tone: "action" as const };
+  if (journey === "scheduled" && item.payment_due) return { status: "Payment needed", detail: "Your booking is confirmed. Pay before the work starts.", tone: "action" as const };
   if (journey === "scheduled") return { status: "Appointment confirmed", detail: "Your technician and time are confirmed.", tone: "received" as const };
-  if (journey === "booking_requested") return { status: "Appointment requested", detail: "Skycar is checking the time with your technician. It’s not confirmed yet.", tone: "delayed" as const };
+  if (journey === "booking_requested") return { status: "Appointment requested", detail: "The day and time are not confirmed yet.", tone: "delayed" as const };
   if (journey === "quotes_ready") return { status: "Quote ready", detail: "You have a quote to look at.", tone: "action" as const };
   if (journey === "review") return { status: "Request in review", detail: "Technicians are looking at your request.", tone: "received" as const };
   const connected = connectedCareStage(item);
   if (connected === "completed") return { status: "Service complete", detail: "The photos and details stay with the job.", tone: "received" as const };
   if (connected === "in_progress") return { status: "Service in progress", detail: "Your technician has started.", tone: "received" as const };
   if (connected === "appointment_confirmed") return { status: "Appointment confirmed", detail: "Your technician and time are confirmed.", tone: "received" as const };
-  if (connected === "appointment_requested") return { status: "Appointment requested", detail: "Skycar is checking the time with your technician. It’s not confirmed yet.", tone: "delayed" as const };
+  if (connected === "appointment_requested") return { status: "Appointment requested", detail: "The day and time are not confirmed yet.", tone: "delayed" as const };
   if (connected === "quote_ready") return { status: "Quote ready", detail: "You have a quote to look at.", tone: "action" as const };
   if (connected === "cancelled") return { status: "Request cancelled", detail: "This job won’t go ahead.", tone: "delayed" as const };
   if (item.customer_stage === "no_match") return {
     status: "No match yet",
-    detail: "Choose whether you would like Skycar to review this request again.",
+    detail: "You can ask Skycar to look at your request again.",
     tone: "action" as const,
   };
   if (item.is_overdue) return {
@@ -121,31 +101,19 @@ export function careJobSummary(item: CareRequestSummary) {
   };
 }
 
-export function careJobAction(item: CareRequestSummary) {
+export type CareJobGroup = "you" | "progress" | "finished";
+
+/** Where a job sits in My Jobs: waiting for the customer, moving along without them, or over. */
+export function careJobGroup(item: CareRequestSummary): CareJobGroup {
   const journey = item.journey_state ?? null;
-  const review = item.completion_review_state ?? null;
-  if (journey === "cancellation_requested") return "Skycar confirms the cancellation";
-  if (journey === "cancelled") return "Nothing more to do";
-  if (journey === "completed" && review === "issue_reported") return "Skycar looks at the problem";
-  if (journey === "completed" && review === "confirmed") return "See the finished job";
-  if (journey === "completed") return "Sign off the work";
-  if (item.fulfilment_state === "paused") return "Waiting for Skycar to resume";
-  if (journey === "in_progress") return "Your technician finishes the work";
-  if (journey === "scheduled" && item.payment_due) return "Pay for your booking";
-  if (journey === "scheduled") return "Your appointment";
-  if (journey === "booking_requested") return "Agree on the time";
-  if (journey === "quotes_ready") return "Review your quotes";
-  if (journey === "review") return "Skycar review";
   const connected = connectedCareStage(item);
-  if (connected === "completed") return "See the finished job";
-  if (connected === "in_progress") return "Your technician finishes the work";
-  if (connected === "appointment_confirmed") return "Your appointment";
-  if (connected === "appointment_requested") return "Agree on the time";
-  if (connected === "quote_ready") return "Review your quotes";
-  if (connected === "cancelled") return "Nothing more to do";
-  if (item.next_action === "choose_recovery") return "Your decision";
-  if (item.next_action === "review_overdue_request") return "Skycar follow-up";
-  return "Skycar review";
+  if (journey === "cancelled" || (journey === "completed" && item.completion_review_state === "confirmed")) return "finished";
+  if (journey === "completed") return item.completion_review_state === "issue_reported" ? "progress" : "you";
+  if (journey === "quotes_ready" || (journey === "scheduled" && item.payment_due)) return "you";
+  if (journey) return "progress";
+  if (connected === "completed" || connected === "cancelled") return "finished";
+  if (connected) return connected === "quote_ready" ? "you" : "progress";
+  return item.customer_stage === "no_match" ? "you" : "progress";
 }
 
 export function careJobLink(item: CareRequestSummary) {
