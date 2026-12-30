@@ -33,7 +33,7 @@ export async function fillGarageLooks(car: Vehicle, looks: { style: string | nul
   if (body_style === garageStyle(car) && colour === garageColour(car)) return;
   const { id, make, model, variant, year, year_to, registration, registration_state, revision } = car;
   try {
-    await garageApi(`/${id}`, { method: "PATCH", keepalive: true, headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID(), "X-Skycar-Account": accountId },
+    await garageApi(`/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID(), "X-Skycar-Account": accountId },
       body: JSON.stringify({ make, model, variant, year, year_to, registration, registration_state, body_style, colour, expected_revision: revision }) });
   } catch { /* they can still add it in the Garage */ }
 }
