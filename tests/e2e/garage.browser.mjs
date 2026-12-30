@@ -103,12 +103,16 @@ try {
   await page.getByRole('button', { name: 'Add a vehicle', exact: true }).click();
   await page.getByLabel('Make', { exact: true }).fill('Honda');
   await page.getByLabel('Model', { exact: true }).fill('Civic');
+  await page.getByRole('button', { name: 'Save vehicle', exact: true }).click();
+  check(retries.length === 0 && await page.getByLabel(/^Type of car/).evaluate(field => !field.validity.valid), 'a new car needs its type and colour, so none is guessed');
+  await page.getByLabel(/^Type of car/).selectOption('suv'); await page.getByLabel(/^Colour/).selectOption('white');
   mode = 'uncertain';
   await page.getByRole('button', { name: 'Save vehicle', exact: true }).click();
   await page.getByRole('button', { name: 'Retry same save' }).waitFor();
   check(await page.getByLabel('Make', { exact: true }).isDisabled(), 'uncertain save prevents changing the retry payload');
   await page.getByRole('button', { name: 'Retry same save' }).click();
   await page.getByRole('heading', { name: 'Civic', exact: true }).waitFor();
+  check(retries[0].body.body_style === 'suv' && retries[0].body.colour === 'white', 'the chosen type and colour are saved');
   check(retries.length === 2 && retries[0].key === retries[1].key && JSON.stringify(retries[0].body) === JSON.stringify(retries[1].body), 'uncertain retry preserves key and payload');
   check(vehicles.filter(v => v.model === 'Civic').length === 1, 'retry does not create duplicate fixture vehicle');
   page.on('dialog', dialog => dialog.accept());
