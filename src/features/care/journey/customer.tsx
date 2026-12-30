@@ -22,6 +22,8 @@ import {RateTechnician} from './technician-review';
 import {AskedFirstPanel} from '../saved-technicians';
 import {MobileService} from '@/features/care/mobile-service';
 import {BookCleaning,ChooseCleaning} from './cleaning';
+import {CleaningPlanPanel} from './cleaning-plan';
+import {CleaningAdvert} from '../cleaning-advert';
 import {BookingWeather,QuoteWeather} from './booking-weather';
 import {BookingInvoices} from '@/features/invoices/invoices';
 import {TechnicianIdCard} from './technician-id-card';
@@ -46,7 +48,7 @@ function scheduleQuoteExpiry(expiresAt:number, onExpiry:(now:number)=>void){
  const timer=window.setTimeout(()=>onExpiry(Date.now()),delay);
  return ()=>window.clearTimeout(timer);
 }
-export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefunds=false,terms={},supportEmail=null}:{id:string;warranty?:boolean;autoFinish?:boolean;agreedRefunds?:boolean;terms?:{repair?:ReactNode;cleaning?:ReactNode};supportEmail?:string|null}){
+export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefunds=false,terms={},supportEmail=null,cleaningPlans=false}:{id:string;cleaningPlans?:boolean;warranty?:boolean;autoFinish?:boolean;agreedRefunds?:boolean;terms?:{repair?:ReactNode;cleaning?:ReactNode};supportEmail?:string|null}){
  const[data,setData]=useState<Journey|null>(null);const[account,setAccount]=useState('');const[loading,setLoading]=useState(true);
  const[error,setError]=useState('');const[busy,setBusy]=useState(false);const[uncertain,setUncertain]=useState(false);
  // The page couldn't be read over a weak signal. It is tried again by itself.
@@ -165,9 +167,11 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  const reported=data?problemReported(data):false;const everConfirmed=data?confirmedBefore(data):false;const finishedItself=data?.events.findLast(event=>event.type==='completion_confirmed'||event.type==='completion_auto_confirmed')?.type==='completion_auto_confirmed';const reportedBefore=!!data?.events.some(event=>event.type==='completion_issue_reported');
  // The job is done, confirmed and paid, so ask for the rating first thing. Hidden while a problem or refund is open.
  const rate=data?.completion_review.state==='confirmed'&&data.payment.status==='held'&&(data.technician_review==='available'||data.technician_review==='submitted');
- const quoteGroups=groupQuotes(availableQuotes);
+ // Regular cleans (D-042): the next visit starts from the usual cleaner and time.
+ const plan=data?.cleaning?.plan,nextVisit=plan&&!plan.latest&&plan.next_visit===id?plan:null;const usualCleaner=(q:Quote)=>!!nextVisit&&!!q.expert_id&&q.expert_id===nextVisit.expert_id;
+ const quoteGroups=groupQuotes([...availableQuotes].sort((a,b)=>Number(usualCleaner(b))-Number(usualCleaner(a))));
  const quoteCard=(q:Quote)=>data&&<article className="journey-quote journey-booking-card" key={q.expert_id??q.id} aria-label={`Quote from ${q.expert_name}`}>
-    <div className="technician-quote-header"><p className="eyebrow">{q.from_price_list?'READY TO BOOK':'YOUR QUOTE'} · {q.expert_name}</p>
+    <div className="technician-quote-header"><p className="eyebrow">{usualCleaner(q)?'YOUR USUAL CLEANER':q.from_price_list?'READY TO BOOK':'YOUR QUOTE'} · {q.expert_name}</p>
      {q.technician&&<TechnicianProfileFacts profile={q.technician} km={q.distance_km}/>}
      {q.expert_id&&<Link className="technician-profile-link" href={'/care/technicians/'+q.expert_id+'/reviews'} aria-label={`Profile and reviews for ${q.expert_name}`}>Profile and reviews</Link>}
     </div>
@@ -217,16 +221,18 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    {!!data.invoices?.length&&account&&<BookingInvoices id={id} account={account} invoices={data.invoices} guest={data.kind==='guest'} focus={justConfirmed} onSaved={load}/>}
    {rate&&<RateTechnician id={id} focus={justConfirmed&&!data.invoices?.length}/>}
    {data.asked_first&&account&&['review','quotes_ready'].includes(data.state)&&<AskedFirstPanel id={id} account={account} asked={data.asked_first} quoted={availableQuotes.length>0} onChanged={load}/>}
+   {data.cleaning&&account&&!data.staff_view&&<CleaningPlanPanel key={`${account}:plan`} id={id} account={account} vehicle={data.request.vehicle} cleaning={data.cleaning} state={data.state} paid={data.payment.status==='held'} now={quoteTime} onChanged={load}/>}
+   {cleaningPlans&&!data.staff_view&&data.request.service==='repair'&&signedOff&&!reported&&data.payment.status==='held'&&<CleaningAdvert place="repaired"/>}
    {data.cleaning&&account&&!data.staff_view&&['review','quotes_ready'].includes(data.state)&&<ChooseCleaning id={id} account={account} cleaning={data.cleaning} onChanged={load}/>}
    {data.state==='quotes_ready'&&<section id="quotes" className="journey-section"><div className="journey-section-title"><div><p className="eyebrow">YOUR OPTIONS</p><h2>Choose your technician</h2><QuotesAnswered data={data} quotes={availableQuotes.length}/></div></div>{!availableQuotes.length?<p role="status">There are no quotes to choose from right now. Refresh to check again.</p>:quoteGroups.members.length?<>
     <section className="journey-quote-group" aria-labelledby="member-quotes"><h3 id="member-quotes">Preferred technicians</h3><p className="care-help">Selected by Skycar from its exclusive members.</p><div className="journey-quote-grid">{quoteGroups.members.map(quoteCard)}</div></section>
     {!!quoteGroups.others.length&&<details className="journey-quote-group"><summary>Further technicians ({quoteGroups.others.length})</summary><div className="journey-quote-grid">{quoteGroups.others.map(quoteCard)}</div></details>}
-   </>:<div className="journey-quote-grid">{availableQuotes.map(quoteCard)}</div>}
+   </>:<div className="journey-quote-grid">{quoteGroups.others.map(quoteCard)}</div>}
    {/* True of every quote, so it is said once under them instead of on each card. */}
    {availableQuotes.length>0&&<div className="journey-every-quote"><AftercareNote warranty={warranty&&data.request.service==='repair'}/>
     <div><h3>{data.request.service==='cleaning'?'If your car needs more work':'If the damage is different in person'}</h3><p>{data.request.service==='cleaning'?'Your technician will explain why and ask you to approve a new price before any extra work starts.':'Your technician will explain what’s changed and ask you to approve a revised quote before any extra work starts.'}</p></div></div>}
    {availableQuotes.length>0&&data.quotes.some(q=>q.status==='issued'&&!canSelectQuote(q,quoteTime))&&<p role="status">An earlier quote has expired. You can choose a current quote or refresh for updates.</p>}
-   {chosen?.from_price_list&&account&&<BookCleaning key={chosen.id} id={id} account={account} quote={chosen} area={`${data.details.suburb??''} ${data.details.postcode??''}`.trim()} ready={hasContact} onBooked={load} onBack={()=>setChosen(null)}><MobileService service={data.request.service}/></BookCleaning>}
+   {chosen?.from_price_list&&account&&<BookCleaning key={chosen.id} id={id} account={account} quote={chosen} area={`${data.details.suburb??''} ${data.details.postcode??''}`.trim()} usual={nextVisit&&usualCleaner(chosen)?nextVisit.next_at:undefined} usualAddress={nextVisit?.address} ready={hasContact} onBooked={load} onBack={()=>setChosen(null)}><MobileService service={data.request.service}/></BookCleaning>}
    {chosen&&!chosen.from_price_list&&<form key={chosen.id} className="journey-panel journey-choice" onSubmit={e=>{e.preventDefault();if(!checkCurrentQuote(chosen,Date.now()))return;const form=new FormData(e.currentTarget);void send('select_quote',{quote_id:chosen.id,address:form.get('address')});}}><h3>{chosen.expert_name} · {money(chosen.total_price_cents)} total, all fees included</h3>{chosen.starts_at&&chosen.ends_at&&<p className="journey-booking-meta">{dateRange(chosen.starts_at,chosen.ends_at)}</p>}<p>{chosen.scope_summary}</p><label className="care-field">Service street address<input name="address" minLength={5} maxLength={250} required autoComplete="street-address" placeholder="Street address for this appointment" disabled={busy||uncertain}/></label><MobileService service={data.request.service}/><p className="care-help">{data.details.suburb} {data.details.postcode}. {chosen.starts_at?'Skycar confirms the time with your technician first. You pay once it’s confirmed, before the work starts.':`Next, you and ${chosen.expert_name} agree on a day and time. You pay once it’s agreed, before the work starts.`}</p><details className="journey-protection-details"><summary>How you’re protected when you pay upfront</summary><PaymentProtection warranty={warranty&&data.request.service==='repair'} autoFinish={autoFinish} agreedRefunds={agreedRefunds}/></details>{!hasContact&&<p className="care-entry-warning" role="status">Add your name and phone under “Service details” below first, so your technician can reach you.</p>}<button className="care-entry-button" disabled={busy||uncertain||!hasContact} type="submit">{chosen.starts_at?'Request this appointment':`Choose ${chosen.expert_name}`}</button><button className="journey-text-button" disabled={busy||uncertain} onClick={()=>setChosen(null)} type="button">Back to quotes</button></form>}</section>}
    {data.state==='scheduled'&&!refunded&&<MobileService service={data.request.service} booked/>}
    {!refunded&&<BookingWeather role="customer" forecast={data.weather} supportEmail={supportEmail}/>}

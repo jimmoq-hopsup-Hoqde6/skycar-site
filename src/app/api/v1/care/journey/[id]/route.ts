@@ -6,9 +6,14 @@ import {STAFF_ALERT_FOR_ACTION} from '@/server/notifications/staff-alerts.mjs';
 import {kickJobDispatch} from '@/server/care/job-dispatch-run';
 import {payFinishedJob} from '@/server/care/finish-job';
 import {issueSignedOffInvoice} from '@/server/care/invoices';
+import {planCookie} from '@/server/care/cleaning-plans';
 export const runtime='nodejs';
 type Context={params:Promise<{id:string}>};
-export async function GET(request:Request,{params}:Context){return journeyBoundary(async()=>{const access=await journeyAccess(request,(await params).id);return journeyJson(await journeySnapshot(access),200,access.account);});}
+export async function GET(request:Request,{params}:Context){return journeyBoundary(async()=>{const access=await journeyAccess(request,(await params).id);const data=await journeySnapshot(access);
+ const response=journeyJson(data,200,access.account);
+ // Regular cleans: this phone must still open the booking when the next visit is due, weeks from now.
+ const kept=data.cleaning?.plan||data.cleaning?.choice?.every_weeks?planCookie(access):null;if(kept)response.headers.append('Set-Cookie',kept);
+ return response;});}
 export async function POST(request:Request,{params}:Context){return journeyBoundary(async()=>{
  const access=await journeyAccess(request,(await params).id);const body=await commandBody(request);
  if(Object.keys(body).some(k=>!['action','payload'].includes(k))||!['update_details','select_quote','request_cancel','confirm_completion','report_completion_issue'].includes(String(body.action)))throw new JourneyError('VALIDATION_FAILED');
