@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { garageCar, sameGarageCar, type GarageCar } from '@/domain/garage/car-looks';
+import { CABS, asksCab } from '@/domain/garage/popular-cars';
 import { COLOURS, HOME_STATE, STATES, carLabel, readPlate, type Car, type Plate, type State } from '@/domain/vehicle/identify';
 import { VEHICLES, VEHICLE_NAMES, type Vehicle as Style } from '@/domain/quoting/vehicles';
 import { useColourPhoto } from '@/features/quoting/colour-photo';
@@ -15,7 +16,7 @@ import type { Vehicle } from './types';
 import './plate-step.css';
 
 /** `style` is what the lookup found. `type` and `colour` are the customer's own choice, so the picture is never a guess. */
-type Found = { plate: Plate; cars: readonly Car[]; style: Style | null; type: string; picked: Car | null; colour: string };
+type Found = { plate: Plate; cars: readonly Car[]; style: Style | null; type: string; picked: Car | null; colour: string; cab: string };
 const OTHER = 'other';
 type Entry = { text: string; state: State; note: string; busy: boolean; found: Found | null };
 const blank: Entry = { text: '', state: HOME_STATE, note: '', busy: false, found: null };
@@ -43,7 +44,7 @@ export function usePlateLookup(mode: CarScanMode, onByHand: (start: ByHand) => v
     try {
       const result = await identifyCar(plate, mode === 'practice');
       if (mine !== attempt.current) return;
-      if (result.status === 'found' && result.cars.length) return setEntry({ ...entry, busy: false, found: { plate, cars: result.cars, style: result.style, type: '', picked: result.cars.length === 1 ? result.cars[0] : null, colour: '' } });
+      if (result.status === 'found' && result.cars.length) return setEntry({ ...entry, busy: false, found: { plate, cars: result.cars, style: result.style, type: '', picked: result.cars.length === 1 ? result.cars[0] : null, colour: '', cab: '' } });
       if (result.wait) return setEntry({ ...entry, busy: false, note: 'Please wait a minute and try again, or type the details instead.' });
       if (result.status === 'not_found') return setEntry({ ...entry, busy: false, note: `We found no car for ${text} in ${state}. Check the plate and state, or type the details instead.` });
     } catch (error) {
@@ -68,7 +69,8 @@ export function PlateStep({ lookup, mode, saved, saving, first, onSave, onByHand
   useEffect(() => { if (quiet.current) quiet.current = false; else heading.current?.focus({ preventScroll: true }); }, [stage]);
   const again = () => { photo.forget(); setEntry({ ...entry, found: null, note: '' }); };
   const title = (text: string) => <h2 id="plate-title" ref={heading} tabIndex={-1}>{text}</h2>;
-  const car = found?.picked ? garageCar(found.picked, found.plate, found.style ?? VEHICLES.find(name => name === found.type) ?? null, COLOURS.find(name => name === found.colour) ?? null) : null;
+  const looked = found?.picked ? garageCar(found.picked, found.plate, found.style ?? VEHICLES.find(name => name === found.type) ?? null, COLOURS.find(name => name === found.colour) ?? null) : null;
+  const car = found && looked && { ...looked, variant: CABS.find(name => name === found.cab) ?? null }, askCab = !!car && asksCab(car);
   const typed = () => { const text = readPlate(entry.text); return text ? { registration: text, registration_state: entry.state } : {}; };
 
   if (found && car) return <section className="garage-editor plate-step" aria-labelledby="plate-title">
@@ -79,13 +81,16 @@ export function PlateStep({ lookup, mode, saved, saving, first, onSave, onByHand
     {!found.style && <label className="plate-field">Type of car<select value={found.type} disabled={saving} onChange={event => setEntry({ ...entry, note: '', found: { ...found, type: event.target.value } })}>
       <option value="">Choose type</option>{VEHICLES.map(type => <option key={type} value={type}>{VEHICLE_NAMES[type]}</option>)}<option value={OTHER}>Something else</option>
     </select></label>}
+    {askCab && <label className="plate-field">Cab<select value={found.cab} disabled={saving} onChange={event => setEntry({ ...entry, note: '', found: { ...found, cab: event.target.value } })}>
+      <option value="">Choose cab</option>{CABS.map(name => <option key={name}>{name}</option>)}<option value={OTHER}>Not sure</option>
+    </select></label>}
     <label className="plate-field">Colour<select value={found.colour} disabled={saving} onChange={event => { photo.forget(); setEntry({ ...entry, note: '', found: { ...found, colour: event.target.value } }); }}>
       <option value="">Choose colour</option>{COLOURS.map(colour => <option key={colour} value={colour}>{colour[0].toUpperCase() + colour.slice(1)}</option>)}<option value={OTHER}>Another colour</option>
     </select></label>
     {mode === 'on' && <><button type="button" className="text-button" disabled={saving || photo.reading} onClick={photo.choose}>{photo.reading ? 'Reading your photo…' : 'Get the colour from a photo'}</button>
       <p className="plate-help" role="status">{photo.note || 'Use a photo of the whole car. Anthropic’s AI reads the colour.'}</p></>}
     {entry.note && <p className="plate-note" role="alert">{entry.note}</p>}
-    <div className="editor-actions"><button type="button" className="primary-button" disabled={saving} onClick={() => !found.style && !found.type ? setEntry({ ...entry, note: 'Choose the type of car first.' }) : found.colour ? onSave(JSON.stringify(car)) : setEntry({ ...entry, note: 'Choose the colour first.' })}>{saving ? 'Saving…' : 'Yes, add my car'}</button>
+    <div className="editor-actions"><button type="button" className="primary-button" disabled={saving} onClick={() => !found.style && !found.type ? setEntry({ ...entry, note: 'Choose the type of car first.' }) : askCab && !found.cab ? setEntry({ ...entry, note: 'Choose the cab first.' }) : found.colour ? onSave(JSON.stringify(car)) : setEntry({ ...entry, note: 'Choose the colour first.' })}>{saving ? 'Saving…' : 'Yes, add my car'}</button>
       <button type="button" className="secondary-button" disabled={saving} onClick={() => onByHand({ car, note: '' })}>Change the details</button></div>
     <button type="button" className="text-button" disabled={saving} onClick={again}>Not my car? Check the plate</button>
   </section>;

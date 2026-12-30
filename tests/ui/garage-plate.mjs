@@ -56,7 +56,7 @@ try {
   garage.reply = answer({ status: 'found', cars: [hilux], style: 'ute' });
   await button(page, 'Find my car').click(); await heading(page, 'Is this your car?');
   await page.getByText('2015–2020 Toyota Hilux').waitFor(); assert.deepEqual(garage.asked.at(-1), { plate: 'TEST123', state: 'SA' });
-  assert.equal(await page.getByRole('img', { name: /^Drawing of/ }).count(), 0, 'no car before its colour is known'); await button(page, 'Yes, add my car').click(); await page.getByText('Choose the colour first.').waitFor(); assert.equal(garage.added.length, 0);
+  assert.equal(await page.getByRole('img', { name: /^Drawing of/ }).count(), 0, 'no car before its colour is known'); await button(page, 'Yes, add my car').click(); await page.getByText('Choose the cab first.').waitFor(); await page.getByLabel(/^Cab/).selectOption('Double cab'); await button(page, 'Yes, add my car').click(); await page.getByText('Choose the colour first.').waitFor(); assert.equal(garage.added.length, 0);
   const held = []; await page.route('**/*-paint.webp', route => held.push(route)); 
   // The colour comes from a photo, also when the phone's camera makes the page load its cars again.
   const camera = page.waitForEvent('filechooser'); await button(page, 'Get the colour from a photo').click(); const taken = await camera; await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await taken.setFiles('public/images/quote-car-front.webp');
@@ -71,7 +71,7 @@ try {
   garage.failNext = true; await button(page, 'Yes, add my car').click(); await button(page, 'Retry same save').click();
   await page.getByText('Toyota Hilux saved to your Garage.').waitFor(); await page.getByRole('link', { name: 'Open Toyota Hilux' }).waitFor(); await shot(page, '4-saved');
   assert.equal(garage.added.length, 2); assert.deepEqual(garage.added[0], garage.added[1]);
-  assert.deepEqual(garage.added[0].car, { make: 'Toyota', model: 'Hilux', variant: null, year: 2015, year_to: 2020, registration: 'TEST123', registration_state: 'SA', body_style: 'ute', colour: 'white' });
+  assert.deepEqual(garage.added[0].car, { make: 'Toyota', model: 'Hilux', variant: 'Double cab', year: 2015, year_to: 2020, registration: 'TEST123', registration_state: 'SA', body_style: 'ute', colour: 'white' });
 
   // The customer's own photo replaces the drawing. The page checks the account again while the camera is open, and an unclear answer is retried safely.
   garage.photoReplies = [503]; const chooser = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'Add your own photo of the Toyota Hilux' }).click(); const picker = await chooser;
@@ -110,6 +110,11 @@ try {
     await trouble.page.getByLabel('Make', { exact: true }).fill('Mazda'); await trouble.page.getByLabel('Model', { exact: true }).fill('3'); await trouble.page.getByLabel(/^Type of car/).selectOption('hatch'); await trouble.page.getByLabel(/^Colour/).selectOption('red'); await button(trouble.page, 'Save vehicle').click();
     await trouble.page.getByText('Mazda 3 saved to your Garage.').waitFor(); assert.equal(trouble.garage.added[0].car.registration_state, 'VIC'); await trouble.page.close();
   }
+  // By hand a ute is asked for its cab as well, and another type of car is not.
+  const ute = await open(off, []); await button(ute.page, 'Add your first vehicle').click(); await ute.page.getByLabel('Make', { exact: true }).fill('Ford'); await ute.page.getByLabel('Model', { exact: true }).fill('Ranger');
+  await ute.page.getByLabel(/^Type of car/).selectOption('suv'); assert.equal(await ute.page.getByLabel(/^Cab/).count(), 0); await ute.page.getByLabel(/^Type of car/).selectOption('ute');
+  await ute.page.getByLabel(/^Variant/).fill('XLT'); await ute.page.getByLabel(/^Cab/).selectOption('Single cab'); await ute.page.getByLabel(/^Colour/).selectOption('blue'); await fits(ute.page); await shot(ute.page, '6c-cab');
+  await button(ute.page, 'Save vehicle').click(); await ute.page.getByText('Ford Ranger saved to your Garage.').waitFor(); assert.equal(ute.garage.added[0].car.variant, 'XLT Single cab'); await ute.page.close();
   // Typing the details is always there, and Cancel returns to the plate.
   const hand = await open(on, []); await button(hand.page, 'Type the details instead').click(); await heading(hand.page, 'Make room for your car');
   await button(hand.page, 'Cancel').click(); await heading(hand.page, 'Add your first car'); assert.equal(hand.garage.asked.length, 0);

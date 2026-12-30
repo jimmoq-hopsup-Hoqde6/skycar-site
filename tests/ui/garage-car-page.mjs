@@ -30,7 +30,7 @@ try {
     const request = route.request(), path = new URL(request.url()).pathname.split(id)[1], headers = request.headers();
     if (request.method() === 'GET') {
       if (path === '/photo') return route.fulfill({ status: 204, headers: { 'X-Skycar-Account': account } });
-      if (path === '/picture') return picture === 'ready' ? route.fulfill({ path: 'public/images/quote-car-front.webp', contentType: 'image/webp' }) : route.fulfill({ status: picture === 'pending' ? 202 : 204, headers: { 'X-Skycar-Picture': picture, 'Retry-After': '1' } });
+      if (path === '/picture') return picture === 'ready' || picture === 'white' ? route.fulfill({ path: 'public/images/quote-car-front.webp', contentType: 'image/webp', headers: picture === 'white' ? { 'X-Skycar-Shown-In': 'white' } : {} }) : route.fulfill({ status: 204, headers: { 'X-Skycar-Picture': picture } });
       if (path.startsWith('/files/')) return route.fulfill({ path: 'public/images/quote-car-front.webp', contentType: 'image/webp' });
       return mode === 'signedout' ? fail(route, 401, 'UNAUTHENTICATED') : mode === 'offline' ? fail(route, 503, 'TEMPORARILY_UNAVAILABLE', true) : ok(route, account === B ? { ...car, vehicle: { ...vehicle, model: 'Other owner' }, entries: [], details: null } : car);
     }
@@ -65,7 +65,7 @@ try {
   assert.equal(await page.getByText('All good').count(), 0);
   await fits(); await page.setViewportSize({ width: 390, height: 844 }); await shot('car-empty-phone'); await page.setViewportSize({ width: 1440, height: 1000 });
 
-  // Without a photo: the drawing, no car when its type or colour is missing, or a sample picture once it is made.
+  // Without a photo: the drawing, no car when its type or colour is missing, or a sample picture, which says so when it isn't in the car's own colour.
   const open = async state => { picture = state; await page.reload(); await card('Odometer').waitFor(); };
   for (const unknown of [{ body_style: null }, { colour: null }, { body_style: null, colour: null }]) { // saved before both were asked for: no guess, and still editable
     const before = { ...vehicle }; Object.assign(vehicle, unknown); await open('none');
@@ -76,8 +76,9 @@ try {
   }
   await open('none');
   await button('Edit car').click(); assert.equal(await dialog.getByLabel(/^Colour/).inputValue(), 'grey'); assert.equal(await dialog.getByLabel(/^Type of car/).inputValue(), 'suv'); await dialog.getByRole('button', { name: 'Cancel' }).click();
-  await open('pending'); await page.getByRole('img', { name: 'Drawing of a grey SUV' }).waitFor(); picture = 'ready';
+  await open('ready');
   await page.getByRole('img', { name: 'Sample picture: grey 2019 BMW X5' }).waitFor(); await page.getByText('Sample picture, not your own car').waitFor(); assert.equal(await page.locator('.garage-scene').count(), 1, 'a sample car stands on the glossy floor');
+  await open('white'); await page.getByRole('img', { name: 'Sample picture: white 2019 BMW X5' }).waitFor(); await page.getByText('Shown in white. Sample picture, not your own car').waitFor(); await shot('car-in-white');
   await open('none'); await page.getByRole('img', { name: 'Drawing of a grey SUV' }).waitFor(); assert.equal(await page.getByText('Sample picture').count(), 0);
 
   // Odometer: an unclear failure keeps the form, and the retry reuses its key.
