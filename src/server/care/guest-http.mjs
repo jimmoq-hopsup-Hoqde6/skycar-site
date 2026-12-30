@@ -1,5 +1,6 @@
 import { GuestError, guestInput, guestKey, guestReceipt } from '../../domain/care/guest.mjs';
 import { MAX_OTHER_PHOTOS, readGuestPhotos } from './guest-photos.mjs';
+import { readGuestCar } from '../garage/guest-bookings.mjs';
 import { isTrustedWriteOrigin } from '../http/request-origin.mjs';
 import { UNSURE_PANEL } from '../../domain/quoting/panels.ts';
 import { MAX_REPAIR_PHOTOS, readPhotoGroups, photoSlots } from '../../domain/quoting/repair-photos.ts';
@@ -90,13 +91,15 @@ export function guestHandler({enabled, save, receiptHeaders = (key,receipt) => {
       catch { throw new GuestError('VALIDATION_FAILED'); }
       const key = guestKey(request.headers.get('idempotency-key'));
       // Damage selected on the quote screen, the check of its photos and the cleaning package travel beside the request details and are checked where they are used (#203).
-      let estimateAreas, photoChecks, savedTechnician, cleaning, other, vehicleId;
-      if (input && typeof input === 'object' && !Array.isArray(input)) ({ estimate_areas: estimateAreas, photo_checks: photoChecks, saved_technician: savedTechnician, cleaning, other, vehicle_id: vehicleId, ...input } = input);
+      let estimateAreas, photoChecks, savedTechnician, cleaning, other, vehicleId, car;
+      if (input && typeof input === 'object' && !Array.isArray(input)) ({ estimate_areas: estimateAreas, photo_checks: photoChecks, saved_technician: savedTechnician, cleaning, other, vehicle_id: vehicleId, car, ...input } = input);
       // A car from the customer's Garage: the booking is saved to their account (docs/ONE_BOOKING_FLOW.md).
       if (vehicleId !== undefined && (other !== undefined || typeof vehicleId !== 'string' || !UUID.test(vehicleId))) throw new GuestError('VALIDATION_FAILED');
       // Anything that isn't a car (docs/OTHER_JOBS.md): technicians price it from the photos, so at least one is needed.
       if (other !== undefined && (other !== 'yes' || input.service !== 'repair' || !photos.length || estimateAreas !== undefined)) throw new GuestError('VALIDATION_FAILED');
-      const receipt = guestReceipt(await save(key,guestInput(input,{account:vehicleId !== undefined}),request,photos,estimateAreas,photoChecks,savedTechnician,cleaning,other === 'yes',...(vehicleId === undefined ? [] : [vehicleId.toLowerCase()])));
+      // The scanned car, for the Garage of someone who books without an account (docs/GUEST_GARAGE.md). Technicians never see it.
+      const guestCar = vehicleId === undefined && other === undefined && car !== undefined ? readGuestCar(car) : null;
+      const receipt = guestReceipt(await save(key,guestInput(input,{account:vehicleId !== undefined}),request,photos,estimateAreas,photoChecks,savedTechnician,cleaning,other === 'yes',...(vehicleId !== undefined ? [vehicleId.toLowerCase()] : guestCar ? [undefined, guestCar] : [])));
       return receiptReply(receipt,201,vehicleId === undefined ? receiptHeaders(key,receipt) : {});
     } catch(error) { return failure(error,'guest_request_failed'); }
   };

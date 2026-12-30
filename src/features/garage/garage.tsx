@@ -10,6 +10,7 @@ import { YourRequest } from '@/features/care/your-request';
 import { VehicleEditor } from './vehicle-editor';
 import { PlateStep, usePlateLookup, type ByHand } from './plate-step';
 import { AddScannedCar } from './add-scanned-car';
+import { GuestBookings } from './guest-bookings';
 import { garageYears } from '@/domain/garage/car-looks';
 import { PhotoPreview } from './photo-preview';
 import { useOwnPhoto } from './own-photo';
@@ -32,6 +33,8 @@ export function Garage({ plateLookup = 'off' }: { plateLookup?: CarScanMode }) {
   const [notice, setNotice] = useState('');
   const [accountId, setAccountId] = useState<string | null>(null);
   const ownPhoto = useOwnPhoto(accountId);
+  // The account whose bookings sent without signing in have been looked up. They can bring a car along.
+  const [bookingsFor, setBookingsFor] = useState<string | null>(null);
   const [mutation, setMutation] = useState<Mutation | null>(null);
   // The immutable command outlives the editor. No payload is persisted to disk.
   const pending = useRef<Command | null>(null);
@@ -126,7 +129,7 @@ export function Garage({ plateLookup = 'off' }: { plateLookup?: CarScanMode }) {
     } finally { command.inFlight = false; }
   }
   // An empty Garage asks for the first car's plate straight away, without a tap on "Add".
-  const first = plateLookup !== 'off' && !!accountId && !loading && !error && !archived && !page.items.length && !editor;
+  const first = plateLookup !== 'off' && !!accountId && bookingsFor === accountId && !loading && !error && !archived && !page.items.length && !editor;
   const open = editor ?? (first ? 'new' : null);
   function save(body: string) {
     if (verifying.current || !accountId || !open) return;
@@ -153,7 +156,8 @@ export function Garage({ plateLookup = 'off' }: { plateLookup?: CarScanMode }) {
     </header>
     {/* A request sent from this phone shows here even when nobody is signed in. */}
     {!editor && <YourRequest/>}
-    {accountId && !loading && !error && !archived && !editor && <AddScannedCar key={accountId} className="primary-button" onAdded={() => refresh()}/>}
+    {accountId && !error && !archived && !editor && <GuestBookings key={`bookings-${accountId}`} onLoaded={() => setBookingsFor(accountId)} onAdded={() => refresh()}/>}
+    {accountId && !loading && !error && !archived && !editor && bookingsFor === accountId && <AddScannedCar key={accountId} className="primary-button" onAdded={() => refresh()}/>}
     {notice && <p className="garage-notice" role="status">{notice}</p>}
     {ownPhoto.field}{plateLookup === 'on' && plate.photo.field}{ownPhoto.status}
     {open && accountId && !loading && !error && (byPlate
@@ -167,7 +171,7 @@ export function Garage({ plateLookup = 'off' }: { plateLookup?: CarScanMode }) {
       {archiveError && <div className="form-error" role="alert"><p>{archiveError.message}</p>{archiveError.retryable ? <button className="secondary-button" disabled={!!archiving} onClick={() => void archive(visibleMutation!.command.vehicle!)}>Retry same archive</button> : <button className="secondary-button" onClick={() => { setMutation(null); refresh(); }}>Reload vehicles</button>}</div>}
       {error && <section className="garage-empty" role="alert"><h2>{error.code === 'UNAUTHENTICATED' ? 'Your Garage is private' : 'We couldn’t load your Garage'}</h2><p>{error.message}</p>{mutation && <p>Your last change is still unresolved. New changes are paused. Verify the original account to recover the same attempt.</p>}{error.code === 'UNAUTHENTICATED' ? <Link className="secondary-button" href="/auth/sign-in?next=%2Fgarage">Sign in</Link> : <button className="secondary-button" onClick={() => revalidate()}>Try again</button>}</section>}
       {loading && !page.items.length && <div className="garage-loading" role="status">Loading your vehicles…<div className="vehicle-skeleton" /></div>}
-      {!loading && !error && !page.items.length && !first && <section className="garage-empty"><div className="empty-symbol" aria-hidden="true">{archived ? '↗' : '+'}</div><h2>{archived ? 'No archived vehicles' : 'Every car has a story'}</h2><p>{archived ? 'Cars you archive will appear here with their saved history.' : 'Start yours by adding a vehicle to your Garage.'}</p>{!archived && <button className="primary-button" disabled={locked} onClick={() => { setMutation(null); setEditor('new'); }}>Add your first vehicle</button>}</section>}
+      {!loading && !error && !page.items.length && !first && (archived || bookingsFor === accountId) && <section className="garage-empty"><div className="empty-symbol" aria-hidden="true">{archived ? '↗' : '+'}</div><h2>{archived ? 'No archived vehicles' : 'Every car has a story'}</h2><p>{archived ? 'Cars you archive will appear here with their saved history.' : 'Start yours by adding a vehicle to your Garage.'}</p>{!archived && <button className="primary-button" disabled={locked} onClick={() => { setMutation(null); setEditor('new'); }}>Add your first vehicle</button>}</section>}
       {!error && <div className="vehicles-grid">{page.items.map(vehicle => <article className="vehicle-card" key={vehicle.id}>
         {accountId && !loading && <PhotoPreview key={accountId} vehicleId={vehicle.id} accountId={accountId} version={ownPhoto.version(vehicle.id)} empty={<div className="own-photo"><SamplePicture vehicle={vehicle} id={vehicle.id}/>
           {!vehicle.archived_at && <button type="button" className="secondary-button" aria-label={`Add your own photo of the ${vehicle.make} ${vehicle.model}`} disabled={ownPhoto.busy} onClick={() => ownPhoto.choose(vehicle)}>Add your own photo</button>}</div>}/>}

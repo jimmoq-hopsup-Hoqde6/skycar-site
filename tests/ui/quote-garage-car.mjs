@@ -89,7 +89,7 @@ try {
   await out.page.getByLabel('Name').fill('Test Person'); await out.page.locator('input[name=email]').fill('test@skycar.example'); await out.page.locator('input[name=phone]').fill('0400000000');
   await out.page.locator('input[name=consent]').check(); await next.click();
   await out.page.getByRole('heading', { name: 'Your request is in.' }).waitFor();
-  const signIn = out.page.getByRole('link', { name: 'Sign in or create an account' }); await signIn.waitFor(); await shot(out.page, '10-garage-after');
+  const signIn = out.page.getByRole('link', { name: 'Sign in', exact: true }); await signIn.waitFor(); await shot(out.page, '10-garage-after');
   assert.equal(await signIn.getAttribute('href'), '/auth/sign-in?next=%2Fgarage');
   out.garage.cars = []; await out.page.goto(`${origin}/garage`);
   await add(out.page).click(); await out.page.locator('.vehicle-card', { hasText: 'GLC' }).waitFor();

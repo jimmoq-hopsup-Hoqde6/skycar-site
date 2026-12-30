@@ -59,14 +59,22 @@ export async function journeyAccess(request:Request,idValue:string,adminOnly=fal
    if(!actor)throw new JourneyError('UNAUTHENTICATED');
    const vehicle=await db.from('vehicles').select('make,model,year,owner_id').eq('id',account.data.vehicle_id).single();
    if(vehicle.error || vehicle.data.owner_id!==account.data.customer_id)throw new JourneyError('NOT_FOUND');
-   return {db,id,actor,admin,privilegedReviewer,guestKey:null,account:actor,kind:'account' as const,source:{service:account.data.service,description:account.data.description,vehicle:`${vehicle.data.make} ${vehicle.data.model} ${vehicle.data.year||''}`.trim(),created_at:account.data.created_at},initialDetails:{} as Record<string,string>};
+   return {db,id,actor,admin,privilegedReviewer,guestKey:null,owner:null,account:actor,kind:'account' as const,source:{service:account.data.service,description:account.data.description,vehicle:`${vehicle.data.make} ${vehicle.data.model} ${vehicle.data.year||''}`.trim(),created_at:account.data.created_at},initialDetails:{} as Record<string,string>};
  }
  const guest=await db.from('care_guest_requests').select('id,idempotency_key,payload,created_at').eq('id',id).maybeSingle();
  if(guest.error)throw new JourneyError('UNAVAILABLE');
  if(!guest.data)throw new JourneyError('NOT_FOUND');
- if(!admin && !verifyGuestCookie(request.headers.get('cookie'),requireSupabaseSecretConfig().secretKey,id,guest.data.idempotency_key))throw new JourneyError('NOT_FOUND');
+ const thisBrowser=admin || verifyGuestCookie(request.headers.get('cookie'),requireSupabaseSecretConfig().secretKey,id,guest.data.idempotency_key);
+ // Added to this customer's Garage (docs/GUEST_GARAGE.md): it then opens on any device they sign in on.
+ let owner:string|null=null;
+ if(actor && !privilegedReviewer){
+  const added=await db.from('care_guest_owners').select('user_id').eq('request_id',id).eq('user_id',actor).eq('mine',true).maybeSingle();
+  if(added.error && !thisBrowser)throw new JourneyError('UNAVAILABLE');
+  owner=added.data?.user_id??null;
+ }
+ if(!thisBrowser && !owner)throw new JourneyError('NOT_FOUND');
  const p=guest.data.payload;
- return {db,id,actor:admin ? actor : null,admin,privilegedReviewer,guestKey:admin ? null : guest.data.idempotency_key,account:admin ? actor! : `guest:${id}`,kind:'guest' as const,source:{service:p.service,description:p.description,vehicle:p.vehicle,created_at:guest.data.created_at},initialDetails:{name:p.name,phone:p.phone,suburb:p.suburb,postcode:p.postcode} as Record<string,string>};
+ return {db,id,actor:admin ? actor : null,admin,privilegedReviewer,guestKey:admin ? null : guest.data.idempotency_key,owner,account:admin ? actor! : `guest:${id}`,kind:'guest' as const,source:{service:p.service,description:p.description,vehicle:p.vehicle,created_at:guest.data.created_at},initialDetails:{name:p.name,phone:p.phone,suburb:p.suburb,postcode:p.postcode} as Record<string,string>};
 }
 export type JourneyAccess = Awaited<ReturnType<typeof journeyAccess>>;
 type MediaAccess = Pick<JourneyAccess,'db'|'kind'|'id'>;
