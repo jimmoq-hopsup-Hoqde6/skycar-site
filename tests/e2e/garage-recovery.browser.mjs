@@ -76,13 +76,15 @@ async function scenario(kind, phase, event, boundary, outcome = 'success') {
     }, event);
     await validationStarted.promise;
     await page.getByText('Loading your vehicles…').waitFor();
-    assert.equal(await page.locator('input').count(), 0, 'private editor is unmounted while validating');
+    // The page keeps one empty, hidden photo input, so a photo taken while it validates isn't lost. It holds nothing private.
+    assert.ok((await page.locator('input[type="file"]').evaluateAll(inputs => inputs.map(input => input.files.length))).every(count => count === 0), 'the photo input is empty');
+    assert.equal(await page.locator('input:not([type="file"])').count(), 0, 'private editor is unmounted while validating');
     assert.equal(await page.getByText('PRIVATE_A', { exact: true }).count(), 0, 'old cards are redacted');
     assert.equal(commands.length, 1, 'revalidation cannot start a fresh write');
     holdReads = false; finishValidation.resolve();
     if (['failed', 'signedout', 'missing'].includes(boundary)) {
       await page.getByRole('heading', { name: boundary === 'signedout' ? 'Your Garage is private' : 'We couldn’t load your Garage' }).waitFor();
-      assert.equal(await page.locator('input').count(), 0);
+      assert.equal(await page.locator('input:not([type="file"])').count(), 0);
       assert.equal(await page.getByRole('button', { name: /Save vehicle|Retry same|Add.*vehicle|Edit details|Archive vehicle/ }).count(), 0);
       if (phase === 'pending') { finishWrite.resolve(); await page.waitForTimeout(60); }
       assert.equal(await page.locator('.garage-notice').count(), 0, 'late success cannot bypass failed validation');
