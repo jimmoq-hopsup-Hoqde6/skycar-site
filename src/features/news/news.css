@@ -27,4 +27,4 @@ html body .technician-shell .news-form .news-actions button[type=submit]{flex:1 
 .news-published li{padding:16px 0;border-top:1px solid #e3e4e5}
 .news-published li:first-child{border-top:0;padding-top:4px}
 .news-published .technician-note{margin:4px 0 0}
-.news-form :is(input,textarea){font-weight:400}
+.technician-shell .news-form :is(input,textarea){font-weight:400}
