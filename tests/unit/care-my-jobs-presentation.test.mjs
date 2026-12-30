@@ -62,6 +62,8 @@ test("connected milestones outrank stale overdue and no-match projections", () =
   assert.equal(careJobGroup({ ...stale, quote_state: "declined" }), "finished");
   assert.equal(careJobSummary({ ...stale, quote_state: "accepted", assignment_state: "reserved" }).status, "Appointment requested");
   assert.match(careJobSummary({ ...stale, quote_state: "accepted", assignment_state: "reserved" }).detail, /not confirmed/);
+  // The list cannot tell whose turn it is, so the sentence always says what to do.
+  assert.match(careJobSummary({ ...stale, quote_state: "accepted", assignment_state: "reserved" }).detail, /Open your booking to agree/);
   assert.equal(careJobSummary({ ...stale, quote_state: "accepted", assignment_state: "accepted", fulfilment_state: "scheduled" }).status, "Appointment confirmed");
   assert.equal(careJobSummary({ ...stale, quote_state: "accepted", assignment_state: "accepted", fulfilment_state: "completed" }).status, "Service complete");
 });

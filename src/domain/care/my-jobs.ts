@@ -69,14 +69,14 @@ export function careJobSummary(item: CareRequestSummary) {
   if (journey === "in_progress") return { status: "Service in progress", detail: "Your technician has started.", tone: "received" as const };
   if (journey === "scheduled" && item.payment_due) return { status: "Payment needed", detail: "Your booking is confirmed. Pay before the work starts.", tone: "action" as const };
   if (journey === "scheduled") return { status: "Appointment confirmed", detail: "Your technician and time are confirmed.", tone: "received" as const };
-  if (journey === "booking_requested") return { status: "Appointment requested", detail: "The day and time are not confirmed yet.", tone: "delayed" as const };
+  if (journey === "booking_requested") return { status: "Appointment requested", detail: "The day and time are not confirmed yet. Open your booking to agree on them.", tone: "delayed" as const };
   if (journey === "quotes_ready") return { status: "Quote ready", detail: "You have a quote to look at.", tone: "action" as const };
   if (journey === "review") return { status: "Request in review", detail: "Technicians are looking at your request.", tone: "received" as const };
   const connected = connectedCareStage(item);
   if (connected === "completed") return { status: "Service complete", detail: "The photos and details stay with the job.", tone: "received" as const };
   if (connected === "in_progress") return { status: "Service in progress", detail: "Your technician has started.", tone: "received" as const };
   if (connected === "appointment_confirmed") return { status: "Appointment confirmed", detail: "Your technician and time are confirmed.", tone: "received" as const };
-  if (connected === "appointment_requested") return { status: "Appointment requested", detail: "The day and time are not confirmed yet.", tone: "delayed" as const };
+  if (connected === "appointment_requested") return { status: "Appointment requested", detail: "The day and time are not confirmed yet. Open your booking to agree on them.", tone: "delayed" as const };
   if (connected === "quote_ready") return { status: "Quote ready", detail: "You have a quote to look at.", tone: "action" as const };
   if (connected === "cancelled") return { status: "Request cancelled", detail: "This job won’t go ahead.", tone: "delayed" as const };
   if (item.customer_stage === "no_match") return {
