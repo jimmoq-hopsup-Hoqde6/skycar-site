@@ -523,7 +523,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
     <article>
       <header><SkycarLogo/><span>Damage quote</span></header>
 
-      {stage === "car" && <CarScan practice={carScan === "practice"} onDone={onCar}/>}
+      {stage === "car" && <CarScan practice={carScan === "practice"} drawn onDone={onCar}/>}
 
       {stage === "place" && <QuoteArea priced={!unsurePanel} place={area} contact={supportContact} onBack={() => { if (photoScan) go("photos"); else setAskingPlace(false); }} onDone={found => { setArea(found); setAskingPlace(false); void analyse(); }}/>}
 
