@@ -21,9 +21,9 @@ const channel = (colour: Colour, start: number) => PAINTS[colour].map(shade => (
  * The car picture in the customer's colour, or as photographed when the colour isn't known. Goes inside a 1000 x 562.5 svg.
  * A coloured car appears only once its paint has arrived: the car as photographed is another colour, so it is never shown instead.
  */
-export function CarPicture({ vehicle, view, colour, id }: { vehicle: Vehicle; view: View; colour: Colour | null; id: string }) {
-  const [picture, paint] = carFiles(vehicle, view, colour !== null), size = { width: 1000, height: 562.5 };
-  const ready = useCarPicture(vehicle, view, colour) === "ready";
+export function CarPicture({ vehicle, view, colour, id, cutOut }: { vehicle: Vehicle; view: View; colour: Colour | null; id: string; cutOut?: boolean }) {
+  const [picture, paint] = carFiles(vehicle, view, colour !== null, cutOut), size = { width: 1000, height: 562.5 };
+  const ready = useCarPicture(vehicle, view, colour, false, cutOut) === "ready";
   if (!colour) return <image href={picture} {...size}/>;
   return <g data-colour={colour} data-ready={ready ? "yes" : undefined}>{ready && <>
     <defs><filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB"><feComponentTransfer>

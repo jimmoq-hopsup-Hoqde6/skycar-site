@@ -7,6 +7,12 @@
 - Everything is typed in or uploaded by the owner. Skycar checks none of it, so nothing says "active" or "verified". "All good" appears only when at least one date is saved and nothing is due within 30 days or 1,000 km.
 - Skycar's own invoices for the car appear under Documents.
 
+## The Skycar garage behind the car
+Marcel's wish, 2026-12-30. Drawn cars and sample pictures stand in one Skycar garage (`garage-scene.tsx`): in the Garage list, on the car's page and at "Is this your car?". The customer's own photo never gets it. Until a car's type and colour are known, the garage is empty and says what to add.
+- `scripts/garage/render-garage.py` makes `public/images/garage-scene.webp` with Blender. It uses the one Skycar logo.
+- `scripts/garage/cut-out-cars.py` cuts the drawn cars out of their grey studio (`-side-cut.webp` and `-side-cut-paint.webp`) and prints the numbers for `CARS` in `garage-scene.tsx`. Run it again when a side drawing changes. The quote screens keep the original pictures.
+- Sample pictures must have a see-through background, 3:2, as Carimagery sends them.
+
 ## Sample pictures
 The customer's own photo comes before any other picture. "Add your own photo" is on every car without one in the Garage list, and after a front scan they can choose "Use this photo in your Garage". It is shrunk in the browser, which also removes where it was taken.
 

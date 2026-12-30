@@ -77,7 +77,7 @@ try {
   garage.photoReplies = [503]; const chooser = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'Add your own photo of the Toyota Hilux' }).click(); const picker = await chooser;
   await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await picker.setFiles('public/images/quote-car-front.webp');
   await page.getByText('Your photo isn’t saved yet.', { exact: false }).waitFor(); await button(page, 'Try again').click(); await page.getByText('Your photo of the Toyota Hilux is saved. Only you can see it.').waitFor();
-  await page.getByRole('img', { name: 'Saved vehicle photo' }).waitFor(); assert.equal(await page.getByRole('button', { name: /^Add your own photo/ }).count(), 0); await fits(page); await shot(page, '4b-own-photo');
+  await page.getByRole('img', { name: 'Saved vehicle photo' }).waitFor(); assert.equal(await page.locator('.garage-scene').count(), 0, 'their own photo stays as it is'); assert.equal(await page.getByRole('button', { name: /^Add your own photo/ }).count(), 0); await fits(page); await shot(page, '4b-own-photo');
   assert.equal(garage.photos.length, 2); assert.equal(garage.photos[0].key, garage.photos[1].key); assert.ok(garage.photos[0].bytes.equals(garage.photos[1].bytes)); assert.equal(garage.photos[0].type, 'image/jpeg'); assert.ok(garage.photos[0].bytes.length < 900_000);
 
   // Another car: the same plate is recognised without a lookup, and Cancel goes back to the list.

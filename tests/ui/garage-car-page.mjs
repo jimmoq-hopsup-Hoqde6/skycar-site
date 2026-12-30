@@ -56,7 +56,7 @@ try {
   // From the Garage to a car with nothing saved: nothing is made up.
   await page.goto(`${origin}/garage`);
   await page.getByRole('link', { name: 'Open BMW X5' }).waitFor();
-  await page.getByRole('img', { name: 'Drawing of a grey SUV' }).waitFor();
+  await page.getByRole('img', { name: 'Drawing of a grey SUV' }).waitFor(); await page.locator('.garage-scene [data-ready] image[href$="-side-cut.webp"]').waitFor({ state: 'attached' });
   await shot('garage-list'); await fits(); await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole('link', { name: 'Open BMW X5' }).click();
   await page.getByRole('heading', { name: 'BMW X5', level: 1 }).waitFor();
@@ -77,7 +77,7 @@ try {
   await open('none');
   await button('Edit car').click(); assert.equal(await dialog.getByLabel(/^Colour/).inputValue(), 'grey'); assert.equal(await dialog.getByLabel(/^Type of car/).inputValue(), 'suv'); await dialog.getByRole('button', { name: 'Cancel' }).click();
   await open('pending'); await page.getByRole('img', { name: 'Drawing of a grey SUV' }).waitFor(); picture = 'ready';
-  await page.getByRole('img', { name: 'Sample picture: grey 2019 BMW X5' }).waitFor(); await page.getByText('Sample picture, not your own car').waitFor();
+  await page.getByRole('img', { name: 'Sample picture: grey 2019 BMW X5' }).waitFor(); await page.getByText('Sample picture, not your own car').waitFor(); assert.equal(await page.locator('.garage-scene').count(), 1, 'a sample car stands in the Skycar garage');
   await open('none'); await page.getByRole('img', { name: 'Drawing of a grey SUV' }).waitFor(); assert.equal(await page.getByText('Sample picture').count(), 0);
 
   // Odometer: an unclear failure keeps the form, and the retry reuses its key.
