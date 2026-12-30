@@ -717,3 +717,12 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
 - A booking from another phone is asked about first ("Is this yours?"), because an email can be mistyped.
 - Saved car details that nobody claims are deleted after a year.
 - See `docs/GUEST_GARAGE.md`.
+
+## D-042 — News for technicians
+Date: 2026-12-31
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **Technicians have their own news page, with cleaning and detailing kept apart from scratch and dent repair.**
+- **News can be for everywhere or for chosen places, and each technician sees only what is for where they work.**
+- **A discount from a supplier goes to the technicians.** No prize is promised until it is decided.
+- See `docs/TECHNICIAN_NEWS.md`.

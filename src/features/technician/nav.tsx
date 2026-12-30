@@ -3,7 +3,7 @@ import { SkycarHome } from '@/components/skycar-logo';
 
 const pages = [
   ['/technician/jobs', 'My work'], ['/technician/filters', 'Job filters'], ['/technician/availability', 'Availability'],
-  ['/technician/payouts', 'Payouts'], ['/technician/membership', 'Membership'],
+  ['/technician/payouts', 'Payouts'], ['/technician/news', 'News'], ['/technician/membership', 'Membership'],
 ] as const;
 
 /** `current` is left out on a single job, which is under My work but isn't the list. */
