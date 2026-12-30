@@ -1,0 +1,12 @@
+.guest-bookings { display: grid; gap: 10px; margin: 18px 0; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); text-align: left; }
+.guest-bookings h2 { margin: 0; font-size: 18px; letter-spacing: 0; line-height: 1.3; }
+.guest-bookings p { margin: 0; font-size: 15px; line-height: 1.5; }
+.guest-bookings p > a, .guest-bookings p > button { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.guest-bookings ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.guest-bookings li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
+.guest-bookings li > span:first-child { display: grid; gap: 2px; min-width: 0; }
+.guest-bookings strong { overflow-wrap: anywhere; font-size: 15px; }
+.guest-bookings small { color: var(--muted); font-size: 13px; }
+.guest-bookings-choice { display: flex; flex-wrap: wrap; gap: 10px; }
+.guest-bookings-choice button { min-height: 44px; cursor: pointer; }
+.guest-receipt .garage-offer p { margin: 0; text-align: left; }

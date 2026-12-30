@@ -150,6 +150,8 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
   useEffect(() => { window.scrollTo({ top: 0 }); }, [stage, takingPhotos]);
 
   // Release photo previews when the screen closes.
+  // On a slow connection the list can be used before the page is ready to listen: that first choice still counts.
+  useEffect(() => { if (partSelect.current?.value) partSelect.current.dispatchEvent(new Event("change", { bubbles: true })); }, []);
   useEffect(() => { const held = urls.current; return () => { for (const url of held) URL.revokeObjectURL(url); }; }, []);
 
   const clampFocus = useCallback((point: [number, number], z: number): [number, number] => {

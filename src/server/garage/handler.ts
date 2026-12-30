@@ -9,7 +9,7 @@ import { garagePhotoRepository } from './photo-repository';
 import { SecretConfigurationError } from '../supabase/secret-config.mjs';
 import { createGaragePhotoReadHandler, garagePhotoReader } from './photo-read.mjs';
 import { createGarageCarHandler, garageCarPage } from './car-page.mjs';
-import { collectPictures, createCarimagerySource, createPictureTaker, createSamplePictureHandler, createSavedLooks, monthlyPictures, samplePicturesOn } from './sample-picture';
+import { collectPictures, createLibrary, createSamplePictureHandler, samplePictures } from './sample-picture';
 
 async function garageContext() {
   if (!featureEnabled('GARAGE') || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
@@ -36,16 +36,15 @@ export const handleGarageCar = createGarageCarHandler(async () => {
   return { repository: garageCarPage({ client, userId, vehicles: garageRepository(client, userId), trusted: trustedClient }), userId };
 });
 
-const savedLooks = createSavedLooks(createSupabaseTrustedServerClient);
-const takePicture = createPictureTaker({ source: createCarimagerySource({ key: process.env.CARIMAGERY_KEY || undefined }), saved: savedLooks, monthly: () => monthlyPictures() });
+const carPictures = createLibrary(createSupabaseTrustedServerClient);
 export const handleSamplePicture = createSamplePictureHandler({
-  enabled: () => samplePicturesOn(), take: takePicture, saved: savedLooks,
+  mode: () => samplePictures(), library: carPictures,
   vehicle: async id => {
     const { client, userId } = await garageContext();
     return publicVehicle(await garageRepository(client, userId).get(id)) as Vehicle;
   },
 });
-export const collectSamplePictures = async () => samplePicturesOn() ? collectPictures({ take: takePicture, saved: savedLooks }) : 0;
+export const collectSamplePictures = async () => samplePictures() !== 'off' ? collectPictures({ library: carPictures }) : 0;
 
 export const handleGaragePhotoRead = createGaragePhotoReadHandler(async () => {
   const { client, userId } = await garageContext();

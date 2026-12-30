@@ -344,6 +344,12 @@ try {
   await found.waitForTimeout(300); await tap(found, 'right-front-door'); await estimate(found); await found.getByRole('heading', { name: 'Your repair estimate' }).waitFor();
   assert.deepEqual(prices.at(-1).map(area => area.panel).sort(), ['left-rear-door', 'right-front-door']);
 
+  // A panel chosen from the list before the page's code has arrived still counts.
+  const hasty = await browser.newPage({ viewport: { width: 390, height: 844 } }); await hasty.addInitScript(() => sessionStorage.setItem('skycar-opening', '1'));
+  const scripts = []; let onHold = true; await hasty.route('**/_next/static/**/*.js*', route => onHold ? scripts.push(route) : route.continue());
+  await hasty.goto(`${on.origin}/care/quote`, { waitUntil: 'commit' }); await hasty.getByLabel('Or use the list').selectOption('left-rear-door'); assert.ok(scripts.length, 'the page is not ready yet');
+  onHold = false; for (const route of scripts) await route.continue(); await sign(hasty, 'Left rear door selected'); await hasty.close();
+
   // A phone with a weak signal: it says the car is loading, and the list works meanwhile.
   const weak = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   await weak.addInitScript(() => sessionStorage.setItem('skycar-opening', '1'));

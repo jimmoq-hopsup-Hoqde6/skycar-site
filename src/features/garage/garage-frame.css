@@ -1,7 +1,7 @@
-/* The Garage's light look with a black side menu. Everything sits under .garage-app, so the shared garage.css still serves the business pages. */
-.garage-app{color-scheme:light;--bg:#f7f7f8;--panel:#fff;--line:#e5e6e7;--text:#0c0d0e;--muted:#666768;--accent:#15181b;--good:#0f7a43;--bad:#b3261e;min-height:100vh;display:grid;grid-template-columns:248px minmax(0,1fr);background:var(--bg);color:var(--text)}
-body:has(.garage-app){background:#f7f7f8}
-.garage-side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:32px;padding:30px 16px 20px;background:linear-gradient(180deg,#15181d,#090b0e);color:#bdbebf}
+/* The Garage on Skycar's black, like the rest of the app (Marcel, 2026-12-30). Everything sits under .garage-app, so the shared garage.css still serves the business pages. */
+.garage-app{color-scheme:dark;--bg:#060708;--panel:#16191c;--inset:#2b2f33;--line:#2b2f33;--text:#f3f5f6;--muted:#b9bfc5;--accent:#f2f4f5;--good:#4cc38a;--bad:#ff8a80;min-height:100vh;display:grid;grid-template-columns:248px minmax(0,1fr);background:var(--bg);color:var(--text)}
+body:has(.garage-app){background:#060708}
+.garage-side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:32px;padding:30px 16px 20px;border-right:1px solid var(--line);background:var(--bg);color:#bdbebf}
 .garage-side .skycar-home{margin:-10px 12px}
 .garage-side nav{display:grid;gap:6px}
 .garage-side nav a,.garage-side-out{display:flex;align-items:center;gap:14px;min-height:48px;padding:0 14px;border-radius:10px;color:inherit;text-decoration:none;font-size:15px}
@@ -10,38 +10,38 @@ body:has(.garage-app){background:#f7f7f8}
 .garage-app .garage-side :focus-visible,.garage-app .garage-top .skycar-home:focus-visible{outline-color:#fff}
 .garage-icon{flex:none;width:22px;height:22px}
 .garage-page{min-width:0}
-.garage-top{display:flex;align-items:center;gap:16px;min-height:64px;padding:0 32px;background:#fff;border-bottom:1px solid var(--line)}
+.garage-top{display:flex;align-items:center;gap:16px;min-height:64px;padding:0 32px;background:var(--bg);border-bottom:1px solid var(--line)}
 .garage-top .skycar-home{display:none}
 .garage-trail{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px}.garage-trail a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:var(--muted)}.garage-trail .garage-icon{width:14px;height:14px;color:var(--muted)}.garage-trail span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .garage-app .garage-shell{max-width:1320px;margin:0 auto;padding:28px 32px 56px}
 .garage-app .garage-top:not(:has(.garage-trail)){display:none}
 .garage-app .garage-header{padding:12px 0 28px}.garage-app .garage-header h1{font-size:40px;font-weight:700;letter-spacing:-.03em;margin:0 0 6px}.garage-app .garage-header p:not(.eyebrow){margin:0;font-size:16px}
 .garage-app :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-.garage-app .primary-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 20px;border:1px solid #0b0c0d;border-radius:10px;background:#0b0c0d;color:#fff;text-decoration:none;font-size:15px}
+.garage-app .primary-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 20px;border:1px solid var(--accent);border-radius:10px;background:var(--accent);color:#060708;text-decoration:none;font-size:15px}
 .garage-app .primary-button .garage-icon,.garage-app .primary-button svg{width:18px;height:18px}
-.garage-app .secondary-button{min-height:46px;padding:10px 18px;border:1px solid #cacbcc;border-radius:10px;background:#fff;color:var(--text);font-size:15px}
+.garage-app .secondary-button{min-height:46px;padding:10px 18px;border:1px solid #565c63;border-radius:10px;background:var(--panel);color:var(--text);font-size:15px}
 .garage-app .text-button{color:var(--accent);font-size:14px;font-weight:600}
-.garage-app .garage-tabs{background:#ecedee;border:0;font-size:14px}.garage-app .garage-tabs button{font-size:14px;color:var(--muted)}.garage-app .garage-tabs button[aria-pressed=true]{background:#fff;color:var(--text);box-shadow:0 1px 3px #0c0d0e22}
+.garage-app .garage-tabs{background:var(--inset);border:0;font-size:14px}.garage-app .garage-tabs button{font-size:14px;color:var(--muted)}.garage-app .garage-tabs button[aria-pressed=true]{background:#3a3f45;color:var(--text)}
 .garage-app .privacy-note{font-size:13px}.garage-app .privacy-note:before{background:var(--good)}
-.garage-app .garage-notice{background:#e7f6ee;color:#0b5a32;margin:0 0 20px}.garage-app .form-error{background:#fdeceb;border-color:#f1b8b4;color:#8c1d18}
-.garage-app .vehicle-card,.garage-app .garage-empty,.garage-app .garage-editor,.garage-app .garage-invoices{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px #0c0d0e0a}
+.garage-app .garage-notice{background:#12291f;color:#a6e5c5;margin:0 0 20px}.garage-app .form-error{background:#331614;border-color:#6d2f2b;color:#ffb4ad}
+.garage-app .vehicle-card,.garage-app .garage-empty,.garage-app .garage-editor,.garage-app .garage-invoices{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px #0c0d0e0a}
 .garage-app .vehicles-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
-.garage-app .vehicle-card{display:flex;flex-direction:column;padding:16px}
-.garage-app .vehicle-card .vehicle-photo-preview{margin:0;border:0;border-radius:10px;background:#eef1f5;aspect-ratio:16/9}.garage-app .vehicle-card .vehicle-photo-preview img{width:100%;height:100%;max-height:none;object-fit:cover}.garage-app .vehicle-card figcaption{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0)}
-.garage-app .photo-preview-placeholder{color:var(--muted);height:100%}.garage-app .vehicle-photo-preview{background:#eef1f5}.garage-app .vehicle-photo-preview figcaption{color:var(--muted)}
-.garage-app .vehicle-card .vehicle-photo-preview:has(.own-photo){aspect-ratio:auto;border-radius:0;background:none}.garage-app .own-photo .garage-scene{border-radius:10px}.garage-app .own-photo .secondary-button{display:block;min-height:44px;margin:12px auto 0;padding:8px 16px;font-size:14px}
+.garage-app .vehicle-card{display:flex;flex-direction:column;padding:16px;overflow:hidden}
+.garage-app .vehicle-card .vehicle-photo-preview{margin:0;border:0;border-radius:10px;background:var(--inset);aspect-ratio:16/9}.garage-app .vehicle-card .vehicle-photo-preview img{width:100%;height:100%;max-height:none;object-fit:cover}.garage-app .vehicle-card figcaption{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0)}
+.garage-app .photo-preview-placeholder{color:var(--muted);height:100%}.garage-app .vehicle-photo-preview{background:var(--inset)}.garage-app .vehicle-photo-preview figcaption{color:var(--muted)}
+.garage-app .vehicle-card .vehicle-photo-preview:has(.own-photo){aspect-ratio:auto;margin:-16px -16px 0;border-radius:0;background:none}.garage-app .own-photo{padding-bottom:16px;background:var(--bg)}.garage-app .own-photo .secondary-button{display:block;min-height:44px;margin:12px auto 0;padding:8px 16px;font-size:14px}
 .garage-app .vehicle-identity{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;min-height:0;padding:18px 4px 16px}.garage-app .vehicle-identity>p,.garage-app .vehicle-identity h2{grid-column:1;margin:0}.garage-app .vehicle-identity>p:first-of-type{color:var(--muted);font-size:14px;letter-spacing:0}.garage-app .vehicle-identity h2{max-width:none;font-size:24px;font-weight:700;letter-spacing:-.02em}.garage-app .vehicle-identity .muted{font-size:14px}
-.garage-app .vehicle-plate{grid-column:2;grid-row:1/4;display:grid;justify-items:center;padding:5px 12px;border:1px solid #cacbcc;border-radius:7px;background:#f4f6f9;color:var(--text);font-size:15px;font-weight:700;letter-spacing:.08em;line-height:1.25}.garage-app .vehicle-plate small{font-size:12px;font-weight:600;color:var(--muted)}
+.garage-app .vehicle-plate{grid-column:2;grid-row:1/4;display:grid;justify-items:center;padding:5px 12px;border:1px solid #565c63;border-radius:7px;background:var(--inset);color:var(--text);font-size:15px;font-weight:700;letter-spacing:.08em;line-height:1.25}.garage-app .vehicle-plate small{font-size:12px;font-weight:600;color:var(--muted)}
 .garage-app .vehicle-open{margin-top:auto}
 .garage-app .vehicle-actions{margin-top:6px;padding:0}.garage-app .archive-button{display:inline-block;padding:8px 10px;color:var(--muted);font-size:14px!important;font-weight:500}
-.garage-app .garage-empty .empty-symbol{background:#ecedee;color:var(--text)}.garage-app .vehicle-skeleton{background:#ecedee}
-.garage-app .vehicle-fields input,.garage-app .vehicle-fields select,.garage-app .garage-editor input[type=file]{background:#fff;border-color:#b6b7b8;color:var(--text)}.garage-app .garage-editor input[type=file]::file-selector-button{background:#ecedee;color:var(--text)}.garage-app .vehicle-fields input[aria-invalid=true]{border-color:var(--bad)}.garage-app .field-error{color:var(--bad)}
-.garage-app .garage-quick-actions a{background:#fff;color:var(--text);font-size:15px}.garage-app .garage-offer{background:#fff}
-@media(max-width:900px){.garage-app{display:block}.garage-side{display:none}.garage-top{min-height:60px;padding:0 20px;background:#0e1115;border:0;color:#cecfd0}.garage-app .garage-top:not(:has(.garage-trail)){display:flex}.garage-top .skycar-home{display:inline-flex;margin-right:auto}.garage-app .garage-shell{padding:22px 20px 32px}.garage-trail{display:none}}
+.garage-app .garage-empty .empty-symbol{background:var(--inset);color:var(--text)}.garage-app .vehicle-skeleton{background:var(--inset)}
+.garage-app .vehicle-fields input,.garage-app .vehicle-fields select,.garage-app .garage-editor input[type=file]{background:var(--panel);border-color:#6b7178;color:var(--text)}.garage-app .garage-editor input[type=file]::file-selector-button{background:var(--inset);color:var(--text)}.garage-app .vehicle-fields input[aria-invalid=true]{border-color:var(--bad)}.garage-app .field-error{color:var(--bad)}
+.garage-app .garage-quick-actions a{background:var(--panel);color:var(--text);font-size:15px}.garage-app .garage-offer{background:var(--panel)}
+@media(max-width:900px){.garage-app{display:block}.garage-side{display:none}.garage-top{min-height:60px;padding:0 20px;background:var(--bg);border:0;color:#cecfd0}.garage-app .garage-top:not(:has(.garage-trail)){display:flex}.garage-top .skycar-home{display:inline-flex;margin-right:auto}.garage-app .garage-shell{padding:22px 20px 32px}.garage-trail{display:none}}
 @media(max-width:720px){.garage-app .garage-header h1{font-size:32px}.garage-app .garage-header p:not(.eyebrow){font-size:15px}.garage-app .garage-header .primary-button{width:46px;height:46px;min-height:46px;padding:0}}
-/* The Skycar garage behind a drawn or sample car; the customer's own photo never gets it. */
-.garage-scene{position:relative;width:100%;aspect-ratio:3/2;overflow:hidden;background:#1b1e21 url(/images/garage-scene.webp) center/cover}
+/* A drawn or sample car stands free on a glossy floor. The floor is only light, so it has no edge on the page's black. */
+.garage-scene{position:relative;width:100%;aspect-ratio:3/2;background:url(/images/glossy-floor.webp) center/100% 100%}
 .garage-drawn-car{position:absolute;inset:0;width:100%;height:100%}
-.garage-app .garage-scene .garage-sample-car{object-fit:contain;transform:translateY(10%) scale(.8)}
-.garage-no-picture,.garage-scene small{position:absolute;margin:0;border-radius:8px;background:rgb(12 13 14/.8);color:#fff}
-.garage-no-picture{inset:auto 16px 16px;padding:10px 14px;font-size:14px;text-align:center;line-height:1.45}.garage-scene small{right:10px;bottom:8px;padding:3px 8px;font-size:12px}
+.garage-app .garage-scene .garage-sample-car{object-fit:contain;transform:translateY(1%) scale(.98)}
+.garage-no-picture,.garage-scene small{position:absolute;margin:0;color:var(--muted);text-align:center}
+.garage-no-picture{inset:0;display:grid;place-content:center;padding:18px 32px;font-size:14px;line-height:1.5}.garage-scene small{inset:auto 0 6px;font-size:12px}

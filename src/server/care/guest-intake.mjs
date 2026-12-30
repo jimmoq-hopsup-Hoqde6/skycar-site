@@ -1,4 +1,5 @@
 import { GuestError, guestReceipt } from '../../domain/care/guest.mjs';
+import { keepGuestCar } from '../garage/guest-bookings.mjs';
 import { saveGuestIntakePhotos } from './journey/photo-service.mjs';
 
 // Database decisions that are safe to show the customer. OUT_OF_AREA and COVERAGE_UNAVAILABLE come
@@ -9,7 +10,8 @@ export const GUEST_DB_ERRORS = ['RATE_LIMITED', 'IDEMPOTENCY_CONFLICT', 'VALIDAT
 // writes the immutable manifest and slots and then records the photo marker on the request. Every
 // database rejection (including the service-area check) throws before `store` is reached, so a
 // rejected request does no Storage, photo or marker I/O at all.
-export async function saveGuestIntake({ client, key, payload, fingerprint, photos, store = saveGuestIntakePhotos, other = false }) {
+/** @param {{client:any,key:string,payload:any,fingerprint:string,photos:any[],store?:any,other?:boolean,car?:Record<string,unknown>|null}} input */
+export async function saveGuestIntake({ client, key, payload, fingerprint, photos, store = saveGuestIntakePhotos, other = false, car = null }) {
   const { data, error, status } = await client.rpc('care_submit_guest_request', {
     p_key: key, p_payload: payload, p_fingerprint: fingerprint,
   });
@@ -25,6 +27,7 @@ export async function saveGuestIntake({ client, key, payload, fingerprint, photo
     const marked = await client.from('care_job_dispatches').update({ needs: ['other'] }).eq('request_id', receipt.id).select('request_id');
     if (marked.error || marked.data?.length !== 1) throw new GuestError('UNAVAILABLE');
   }
+  await keepGuestCar(client, receipt.id, car);
   await store({ db: client, bucket: client.storage.from('private-media'), requestId: receipt.id, photos });
   return receipt;
 }

@@ -3,7 +3,7 @@ import { VEHICLE_NAMES } from '@/domain/quoting/vehicles';
 import { CarPicture } from '@/features/quoting/car-paint';
 import { parkedAt, SCENE } from './garage-scene';
 
-/** Skycar's drawing in the car's own style and colour, parked in the Skycar garage, for a car without a photo. Never a guess: until both are known the garage is empty. */
+/** Skycar's drawing in the car's own style and colour, standing on a glossy floor, for a car without a photo. Never a guess: until both are known there is no car. */
 export function GarageCarPicture({ car, id }: { car: Pick<GarageCar, 'body_style' | 'colour'>; id: string }) {
   const style = garageStyle(car), colour = garageColour(car);
   if (!style || !colour) return <p className="garage-no-picture">Add your car’s type and colour, or a photo, to see it here.</p>;
