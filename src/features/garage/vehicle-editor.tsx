@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { COLOURS } from '@/domain/vehicle/identify';
 import { VEHICLE_NAMES, VEHICLES } from '@/domain/quoting/vehicles';
+import { CABS, asksCab, cabOf, withCab } from '@/domain/garage/popular-cars';
 import type { GarageCar } from '@/domain/garage/car-looks';
 import type { ApiError, Vehicle } from './types';
 
@@ -20,6 +21,9 @@ export function VehicleEditor({ vehicle, attempt, start, note, saving, error, on
   // An attempt that is still being saved comes first, so a retry sends the same car.
   const [from] = useState<Partial<GarageCar> | null>(() => attempt ? JSON.parse(attempt.body) : vehicle ?? start ?? null);
   const [draft, setDraft] = useState<Draft>(() => from ? { make: from.make ?? '', model: from.model ?? '', variant: from.variant ?? '', year: from.year?.toString() ?? '', registration: from.registration ?? '', registration_state: from.registration_state ?? '', body_style: from.body_style ?? '', colour: from.colour ?? '' } : blank);
+  // A new ute's cab is asked for, because it decides which picture is right. "" is not answered yet.
+  const [cab, setCab] = useState<string>(() => cabOf(from?.variant) ?? '');
+  const askCab = asksCab(draft);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
   const uncertain = !!error?.retryable;
@@ -28,7 +32,9 @@ export function VehicleEditor({ vehicle, attempt, start, note, saving, error, on
     event.preventDefault();
     // The last year of a looked-up range has no field of its own. It stays while it is still the same car.
     const yearTo = !vehicle && from?.year_to && draft.year === String(from.year) && draft.make.trim() === from.make && draft.model.trim() === from.model ? { year_to: from.year_to } : {};
-    const body = JSON.stringify({ ...draft, make: draft.make.trim(), model: draft.model.trim(), variant: draft.variant.trim() || null, year: draft.year === '' ? null : Number(draft.year), registration: draft.registration.trim() || null, registration_state: draft.registration_state || null, body_style: known(draft.body_style), colour: known(draft.colour), ...yearTo, ...(vehicle ? { expected_revision: vehicle.revision } : {}) });
+    // A cab chosen before the car became another model is left out.
+    const variant = (cab && !askCab ? withCab(draft.variant, '') : draft.variant).trim() || null;
+    const body = JSON.stringify({ ...draft, make: draft.make.trim(), model: draft.model.trim(), variant, year: draft.year === '' ? null : Number(draft.year), registration: draft.registration.trim() || null, registration_state: draft.registration_state || null, body_style: known(draft.body_style), colour: known(draft.colour), ...yearTo, ...(vehicle ? { expected_revision: vehicle.revision } : {}) });
     onSave(body);
   }
   function field(name: keyof Draft, label: string, required = false, maxLength?: number) {
@@ -50,6 +56,9 @@ export function VehicleEditor({ vehicle, attempt, start, note, saving, error, on
       <label>Colour{optional}<select required={!vehicle} value={draft.colour} onChange={event => setDraft({ ...draft, colour: event.target.value })}>
         <option value="">Choose colour</option>{COLOURS.map(colour => <option key={colour} value={colour}>{colour[0].toUpperCase() + colour.slice(1)}</option>)}<option value={OTHER}>Another colour</option>
       </select></label>
+      {askCab && <label>Cab{optional}<select required={!vehicle} value={cab} onChange={event => { setCab(event.target.value); setDraft({ ...draft, variant: withCab(draft.variant, CABS.find(name => name === event.target.value) ?? '') }); }}>
+        <option value="">Choose cab</option>{CABS.map(name => <option key={name}>{name}</option>)}<option value={OTHER}>Not sure</option>
+      </select></label>}
       {field('variant', 'Variant', false, 120)}{field('year', 'Year')}{field('registration', 'Registration', false, 16)}
       <label>State or territory<span className="optional"> · Optional</span><select value={draft.registration_state} onChange={event => setDraft({ ...draft, registration_state: event.target.value })}>
         <option value="">Choose state</option>{states.map(state => <option key={state}>{state}</option>)}

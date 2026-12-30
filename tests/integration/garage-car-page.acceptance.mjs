@@ -21,6 +21,8 @@ export function verifyGarageCarPage({ sql, quote, auth }) {
   for (const role of ['anon', 'authenticated']) for (const action of ['select', 'insert', 'update', 'delete']) assert.equal(sql(`select has_table_privilege('${role}','public.car_pictures','${action}')`), 'f');
   assert.equal(sql(`set role service_role; insert into public.car_pictures(look,mime_type) values ('bmw|x5|2022|grey','image/webp'),('bmw|x9|2022|grey',null); select count(*) from public.car_pictures`).split('\n').at(-1), '2');
   assert.throws(() => sql(`insert into public.car_pictures(look,mime_type) values ('bmw|x7|2022|grey','text/html')`), /check constraint/);
+  sql(`insert into public.car_pictures(look,address) values ('bmw x5 suv 2019 white','https://api.carimageryapi.com/img/2e/2ee79cf6.webp')`);
+  assert.throws(() => sql(`insert into public.car_pictures(look,address) values ('bmw x6 suv 2020 white','https://elsewhere.example/img/a.webp')`), /check constraint/);
   sql('truncate public.car_pictures');
 
   send('details', { fuel: 'diesel', rego_expires_on: '2027-12-12', service_due_km: 84000 });
