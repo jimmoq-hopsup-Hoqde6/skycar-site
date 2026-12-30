@@ -689,3 +689,13 @@ Status: The rule in bold is Marcel's decision. The details are defaults Marcel c
   about text messages for that.
 - It plays once for each reply, and only when the phone allows it. The note always shows.
 - See `docs/REPLIES.md`.
+
+## D-039 — The "How Skycar works" film, on the test site only
+Date: 2026-12-30
+Status: The rule in bold is Marcel's decision. The details are defaults Marcel can change.
+
+- **The test app has the film**, behind a small "See how it works" link on the first page. It isn't a second booking button.
+- Real customers don't see it yet: it names the warranty, which waits for the lawyer, and an alert on the phone, which isn't built.
+  The link, the page and the film's address only exist when `SKYCAR_ENV` is `staging` or `demo`. Anything else hides them.
+- The film shows a real repair, so it is kept in private storage (bucket `films`), never in this repository. The app hands out a
+  link that lasts an hour. Nothing is downloaded until someone taps play.

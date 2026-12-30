@@ -1,0 +1,6 @@
+.film-shell{max-width:560px;margin:auto;padding:0 20px 120px;text-align:center}
+.film-shell .legal-nav{text-align:left;min-height:76px;border-bottom:0}
+.film-shell h1{font-size:clamp(32px,9vw,46px);font-weight:400;letter-spacing:-.045em;line-height:1.06;margin:8px 0 10px}
+.film-shell p{color:var(--muted);font-size:15px;line-height:1.6;margin:0 auto 18px;max-width:40ch}
+.film-player{display:block;margin:0 auto 18px;height:min(68vh,960px);max-width:100%;aspect-ratio:9/16;border-radius:20px;background:#000}
+.film-shell .film-problem{color:var(--text)}
