@@ -25,7 +25,8 @@ There are five styles: sedan, hatchback, SUV, ute and van (cargo vans, minibuses
 migration `20270114090000` has run.
 
 A quote never draws a car whose style or colour is a guess: when either is unknown (typed plate, chosen by hand, or an older Garage
-car), one short step asks for it. If the plate can't be read or looked up, the style and colour are still used. The photo and the readable plate are never
+car), one short step asks for it. PlateAPI also limits lookups per minute (one on the free plan). Then the customer is asked to wait a minute and try again, or carry on by hand.
+If the plate can't be read or looked up, the style and colour are still used. The photo and the readable plate are never
 saved or logged by the lookup. Each lookup logs `vehicle_lookup` with its real waiting times (`photo_ms`, `lookup_ms`) and whether
 the answer was a saved one.
 
@@ -41,7 +42,11 @@ costs money. If the table can't be reached, the plate is looked up as usual.
 still need damage photos, and cleaning still needs photos of the inside. After a scan, "Add to your Garage for quick
 checkout" saves the make, model, years, plate, style and colour (migration `20261228110000`). It is also offered after the
 request is sent; a signed-out customer can sign in first when accounts are open, and the car waits in that browser tab.
-Cars added by hand have no style, so the customer picks one before marking damage. The request to technicians never includes
+Adding a car in the Garage starts with its number plate when the lookup is on, and an empty Garage asks for it straight away. The
+customer confirms the car and picks its colour, and its type when the lookup doesn't know it. "Type the details instead" is always there. A plate that is already in the Garage
+isn't looked up again, a plate with no match can be corrected, and when lookups fail or reach a limit the form by hand opens with the
+plate filled in. With the lookup off, adding a car starts with that form.
+Cars added by hand may have no style, so the customer picks one before marking damage. The request to technicians never includes
 the plate.
 
 **Limits.** One visitor can look up 8 cars in 10 minutes and 15 in 24 hours, and all visitors together 50 in 24 hours. Every

@@ -7,21 +7,26 @@ import { ApiError, garageApi, garageAccountPage, type Vehicle, type Page } from 
 import { SamplePicture } from './sample-picture';
 import { GarageFrame } from './garage-frame';
 import { VehicleEditor } from './vehicle-editor';
+import { PlateStep, usePlateLookup, type ByHand } from './plate-step';
 import { AddScannedCar } from './add-scanned-car';
 import { garageYears } from '@/domain/garage/car-looks';
 import { PhotoPreview } from './photo-preview';
+import type { CarScanMode } from '@/server/vehicle/identify-http';
 import { GarageInvoices } from '@/features/invoices/invoices';
 
 type Command = { kind: 'save' | 'archive'; vehicle: Vehicle | null; accountId: string; key: string; body: string; path: string; method: 'POST' | 'PATCH'; inFlight: boolean };
 type Mutation = { command: Command; status: 'pending' | 'uncertain' | 'success' | 'error'; result?: Vehicle; error?: ApiError };
 const asError = (error: unknown) => error instanceof ApiError ? error : new ApiError('INTERNAL_ERROR', 'Something went wrong. Please try again.', {}, true);
 
-export function Garage() {
+export function Garage({ plateLookup = 'off' }: { plateLookup?: CarScanMode }) {
   const [archived, setArchived] = useState(false);
   const [page, setPage] = useState<Page<Vehicle>>({ items: [], nextCursor: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
   const [editor, setEditor] = useState<Vehicle | 'new' | null>(null);
+  // Adding a car starts with its number plate. Null while on that step; otherwise what the form by hand starts with.
+  const [byHand, setByHand] = useState<ByHand | null>(null);
+  const plate = usePlateLookup(plateLookup, setByHand), { reset: resetPlate } = plate;
   const [notice, setNotice] = useState('');
   const [accountId, setAccountId] = useState<string | null>(null);
   const [mutation, setMutation] = useState<Mutation | null>(null);
@@ -41,7 +46,7 @@ export function Garage() {
       verifiedAccount.current = result.accountId;
       if (!sameAccount) {
         // A replacement account must never see or replay the previous command.
-        pending.current = null; setMutation(null); setEditor(null); setNotice('');
+        pending.current = null; setMutation(null); setEditor(null); setByHand(null); resetPlate(); setNotice('');
       }
       setAccountId(result.accountId);
       setPage(previous => ({ items: cursor && sameAccount ? [...previous.items, ...result.page.items] : result.page.items, nextCursor: result.page.nextCursor }));
@@ -53,7 +58,7 @@ export function Garage() {
       setAccountId(null); setPage({ items: [], nextCursor: null }); setNotice('');
       setError(asError(err));
     }).finally(() => { if (!current.signal.aborted) setLoading(false); });
-  }, [archived]);
+  }, [archived, resetPlate]);
 
   const revalidate = useCallback(() => {
     // Redact first. The same command stays locked until identity is verified.
@@ -86,7 +91,7 @@ export function Garage() {
     queueMicrotask(() => {
       if (!active || verifying.current || !mutation || !accountId || loading || mutation.command.accountId !== accountId || pending.current !== mutation.command) return;
       if (mutation.status === 'success') {
-        pending.current = null; setMutation(null); setEditor(null);
+        pending.current = null; setMutation(null); setEditor(null); setByHand(null); resetPlate();
         setNotice(mutation.command.kind === 'archive' ? 'Vehicle archived. Its history is still available in Archived.' : `${mutation.result!.make} ${mutation.result!.model} saved to your Garage.`);
         setLoading(true); void load();
       } else if (mutation.status === 'error') {
@@ -95,7 +100,7 @@ export function Garage() {
       }
     });
     return () => { active = false; };
-  }, [mutation, accountId, loading, load, revalidate]);
+  }, [mutation, accountId, loading, load, revalidate, resetPlate]);
 
   function refresh(cursor: string | null = null) { setLoading(true); setError(null); void load(cursor); }
   function changeFilter(value: boolean) {
@@ -117,9 +122,12 @@ export function Garage() {
       }
     } finally { command.inFlight = false; }
   }
+  // An empty Garage asks for the first car's plate straight away, without a tap on "Add".
+  const first = plateLookup !== 'off' && !!accountId && !loading && !error && !archived && !page.items.length && !editor;
+  const open = editor ?? (first ? 'new' : null);
   function save(body: string) {
-    if (verifying.current || !accountId || !editor) return;
-    const vehicle = editor === 'new' ? null : editor;
+    if (verifying.current || !accountId || !open) return;
+    const vehicle = open === 'new' ? null : open;
     const command = pending.current ?? { kind: 'save', vehicle, accountId, key: crypto.randomUUID(), body, path: vehicle ? `/${vehicle.id}` : '', method: vehicle ? 'PATCH' : 'POST', inFlight: false } satisfies Command;
     if (command.kind === 'save') void run(command);
   }
@@ -132,14 +140,20 @@ export function Garage() {
   const visibleMutation = accountId && mutation?.command.accountId === accountId && !loading && !error ? mutation : null;
   const archiveError = visibleMutation?.command.kind === 'archive' ? visibleMutation.error : null;
   const archiving = visibleMutation?.command.kind === 'archive' && visibleMutation.status === 'pending' ? visibleMutation.command.vehicle!.id : null;
+  const byPlate = open === 'new' && plateLookup !== 'off' && !byHand && !visibleMutation?.error;
+  const saving = visibleMutation?.status === 'pending' || visibleMutation?.status === 'success';
+  const closeEditor = () => { setEditor(null); setByHand(null); resetPlate(); setMutation(null); refresh(); };
   const locked = loading || !accountId || !!mutation && ['pending', 'uncertain', 'success'].includes(mutation.status);
   return <GarageFrame>
     <header className="garage-header"><div><h1>Your Garage</h1><p>Your cars, their dates and their story.</p></div>
-      {!error && !loading && !archived && !editor && <button className="primary-button" disabled={locked} onClick={() => { setNotice(''); setMutation(null); setEditor('new'); }}><AppIcon name="plus"/><span>Add a vehicle</span></button>}
+      {!error && !loading && !archived && !open && <button className="primary-button" disabled={locked} onClick={() => { setNotice(''); setMutation(null); setByHand(null); setEditor('new'); }}><AppIcon name="plus"/><span>Add a vehicle</span></button>}
     </header>
     {accountId && !loading && !error && !archived && !editor && <AddScannedCar key={accountId} className="primary-button" onAdded={() => refresh()}/>}
     {notice && <p className="garage-notice" role="status">{notice}</p>}
-    {editor && accountId && !loading && !error ? <VehicleEditor vehicle={editor === 'new' ? null : editor} attempt={visibleMutation?.command} saving={visibleMutation?.status === 'pending' || visibleMutation?.status === 'success'} error={visibleMutation?.error ?? null} onClose={() => { setEditor(null); setMutation(null); refresh(); }} onSave={save} /> : <>
+    {open && accountId && !loading && !error && (byPlate
+      ? <PlateStep lookup={plate} mode={plateLookup} saved={page.items} saving={saving} first={first} onSave={save} onByHand={setByHand} onClose={closeEditor}/>
+      : <VehicleEditor vehicle={open === 'new' ? null : open} start={byHand?.car} note={byHand?.note} attempt={visibleMutation?.command} saving={saving} error={visibleMutation?.error ?? null} onClose={closeEditor} onSave={save}/>)}
+    {(!editor || !accountId || loading || error) && !(first && byHand) && <>
       <div className="garage-toolbar"><div className="garage-tabs" aria-label="Vehicle filter">
         <button aria-pressed={!archived} disabled={locked} onClick={() => { changeFilter(false); }}>My vehicles</button>
         <button aria-pressed={archived} disabled={locked} onClick={() => { changeFilter(true); }}>Archived</button>
@@ -147,7 +161,7 @@ export function Garage() {
       {archiveError && <div className="form-error" role="alert"><p>{archiveError.message}</p>{archiveError.retryable ? <button className="secondary-button" disabled={!!archiving} onClick={() => void archive(visibleMutation!.command.vehicle!)}>Retry same archive</button> : <button className="secondary-button" onClick={() => { setMutation(null); refresh(); }}>Reload vehicles</button>}</div>}
       {error && <section className="garage-empty" role="alert"><h2>{error.code === 'UNAUTHENTICATED' ? 'Your Garage is private' : 'We couldn’t load your Garage'}</h2><p>{error.message}</p>{mutation && <p>Your last change is still unresolved. New changes are paused. Verify the original account to recover the same attempt.</p>}{error.code === 'UNAUTHENTICATED' ? <Link className="secondary-button" href="/auth/sign-in?next=%2Fgarage">Sign in</Link> : <button className="secondary-button" onClick={() => revalidate()}>Try again</button>}</section>}
       {loading && !page.items.length && <div className="garage-loading" role="status">Loading your vehicles…<div className="vehicle-skeleton" /></div>}
-      {!loading && !error && !page.items.length && <section className="garage-empty"><div className="empty-symbol" aria-hidden="true">{archived ? '↗' : '+'}</div><h2>{archived ? 'No archived vehicles' : 'Every car has a story'}</h2><p>{archived ? 'Cars you archive will appear here with their saved history.' : 'Start yours by adding a vehicle to your Garage.'}</p>{!archived && <button className="primary-button" disabled={locked} onClick={() => { setMutation(null); setEditor('new'); }}>Add your first vehicle</button>}</section>}
+      {!loading && !error && !page.items.length && !first && <section className="garage-empty"><div className="empty-symbol" aria-hidden="true">{archived ? '↗' : '+'}</div><h2>{archived ? 'No archived vehicles' : 'Every car has a story'}</h2><p>{archived ? 'Cars you archive will appear here with their saved history.' : 'Start yours by adding a vehicle to your Garage.'}</p>{!archived && <button className="primary-button" disabled={locked} onClick={() => { setMutation(null); setEditor('new'); }}>Add your first vehicle</button>}</section>}
       {!error && <div className="vehicles-grid">{page.items.map(vehicle => <article className="vehicle-card" key={vehicle.id}>
         {accountId && !loading && <PhotoPreview key={accountId} vehicleId={vehicle.id} accountId={accountId} empty={<SamplePicture vehicle={vehicle} id={vehicle.id}/>}/>}
         <div className="vehicle-identity"><p>{vehicle.make}</p><h2>{vehicle.model}</h2><p className="muted">{[garageYears(vehicle), vehicle.variant].filter(Boolean).join(' · ') || 'Year not added'}</p>

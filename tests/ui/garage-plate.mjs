@@ -1,0 +1,101 @@
+// Adding a Garage car by its number plate. The Garage and the lookup are answered in the browser, so PlateAPI is never called.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const shots = process.env.EVIDENCE, accountId = 'aaaaaaaa-0000-4000-8000-000000000001', servers = [];
+const start = async (port, extra) => {
+  const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '-p', String(port)], { stdio: 'ignore', env: { ...process.env, SKYCAR_ENV: 'demo', VEHICLE_LOOKUP: '', ...extra } });
+  servers.push(server); const origin = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 150; i++) { try { if ((await fetch(origin, { signal: AbortSignal.timeout(1000) })).ok) return origin; } catch { /* starting */ } await new Promise(resolve => setTimeout(resolve, 100)); }
+  throw new Error('test server must start');
+};
+let browser;
+try {
+  const [on, off] = await Promise.all([start(3251, { VEHICLE_LOOKUP: 'on', PLATEAPI_KEY: 'test-key', QUOTING_SERVICE_URL: 'http://127.0.0.1:9' }), start(3252, {})]);
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  const errors = [], hilux = { make: 'Toyota', model: 'Hilux', year_from: 2015, year_to: 2020 }, plate = { text: 'TEST123', state: 'SA' };
+  const row = (id, car) => ({ id: `00000000-0000-4000-8000-00000000000${id}`, variant: null, year: null, registration: null, registration_state: null, year_to: null, body_style: null, colour: null, revision: 1, archived_at: null, created_at: '2026-12-30T00:00:00Z', updated_at: '2026-12-30T00:00:00Z', ...car });
+  const open = async (origin, cars) => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, ...(shots ? { deviceScaleFactor: 2 } : {}) });
+    page.setDefaultTimeout(8000); page.on('pageerror', error => errors.push(error.message));
+    const garage = { cars, added: [], asked: [], reply: null, failNext: false };
+    await page.route('**/api/v1/vehicles/identify', route => { garage.asked.push(route.request().postDataJSON()); return route.fulfill(garage.reply); });
+    await page.route('**/api/v1/garage/**', route => {
+      const request = route.request(), url = request.url();
+      if (url.includes('/invoices')) return route.fulfill({ json: { data: { on: false, invoices: [] } }, headers: { 'X-Skycar-Account': accountId } });
+      if (/\/(photo|picture)/.test(url)) return route.fulfill({ status: 204, headers: { 'X-Skycar-Account': accountId } });
+      if (request.method() === 'GET') return route.fulfill({ json: { data: { items: garage.cars, nextCursor: null }, meta: { accountId } } });
+      garage.added.push({ key: request.headers()['idempotency-key'], car: request.postDataJSON() });
+      if (garage.failNext) { garage.failNext = false; return route.fulfill({ status: 503, json: { error: { code: 'TEMPORARILY_UNAVAILABLE', message: 'Later.', retryable: true } } }); }
+      const saved = row(9, request.postDataJSON()); garage.cars = [...garage.cars, saved];
+      return route.fulfill({ status: 201, json: { data: saved, meta: { accountId } } });
+    });
+    await page.goto(`${origin}/garage`); return { page, garage };
+  };
+  const answer = data => ({ json: { data: { plate, cars: [], style: null, colour: null, ...data } } });
+  const button = (page, name) => page.getByRole('button', { name, exact: true }), heading = (page, name) => page.getByRole('heading', { name, exact: true }).waitFor();
+  const shot = async (page, name) => { if (shots) { await page.waitForTimeout(300); await page.screenshot({ path: `${shots}/garage-plate-${name}.png`, fullPage: true }); } };
+  const fits = async page => { for (const width of [320, 390, 768, 1280]) { await page.setViewportSize({ width, height: 844 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `fits ${width}`); } await page.setViewportSize({ width: 390, height: 844 }); };
+
+  // An empty Garage asks for the plate straight away.
+  const { page, garage } = await open(on, []);
+  await heading(page, 'Add your first car'); await fits(page); await shot(page, '1-first');
+  await button(page, 'Find my car').click(); await page.getByText('Enter your number plate, using letters and numbers only.').waitFor(); assert.equal(garage.asked.length, 0);
+  garage.reply = answer({ status: 'not_found' });
+  await page.getByLabel('Number plate', { exact: true }).fill('test 123'); await button(page, 'Find my car').click();
+  await page.getByText('We found no car for TEST123 in SA.', { exact: false }).waitFor(); await shot(page, '2-not-found');
+  assert.equal(await page.getByLabel('Number plate', { exact: true }).inputValue(), 'test 123', 'the plate can be corrected');
+  garage.reply = answer({ status: 'lookup_unavailable', wait: true }); await button(page, 'Find my car').click(); await page.getByText('Please wait a minute and try again, or type the details instead.').waitFor();
+  garage.reply = answer({ status: 'found', cars: [hilux], style: 'ute' });
+  await button(page, 'Find my car').click(); await heading(page, 'Is this your car?');
+  await page.getByText('2015–2020 Toyota Hilux').waitFor(); assert.deepEqual(garage.asked.at(-1), { plate: 'TEST123', state: 'SA' });
+  assert.equal(await page.getByRole('img', { name: /^Drawing of/ }).count(), 0, 'no car before its colour is known'); await button(page, 'Yes, add my car').click(); await page.getByText('Choose the colour first.').waitFor(); assert.equal(garage.added.length, 0);
+  await page.getByLabel(/^Colour/).selectOption('white'); await page.getByRole('img', { name: 'Drawing of a white Ute' }).waitFor(); await fits(page); await shot(page, '3-found');
+
+  // Looking at another app and coming back keeps the car, without a second lookup. An unclear save repeats the same car.
+  await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.getByRole('status').filter({ hasText: 'Loading' }).waitFor({ state: 'detached' });
+  await heading(page, 'Is this your car?'); assert.equal(garage.asked.length, 3);
+  garage.failNext = true; await button(page, 'Yes, add my car').click(); await button(page, 'Retry same save').click();
+  await page.getByText('Toyota Hilux saved to your Garage.').waitFor(); await page.getByRole('link', { name: 'Open Toyota Hilux' }).waitFor(); await shot(page, '4-saved');
+  assert.equal(garage.added.length, 2); assert.deepEqual(garage.added[0], garage.added[1]);
+  assert.deepEqual(garage.added[0].car, { make: 'Toyota', model: 'Hilux', variant: null, year: 2015, year_to: 2020, registration: 'TEST123', registration_state: 'SA', body_style: 'ute', colour: 'white' });
+
+  // Another car: the same plate is recognised without a lookup, and Cancel goes back to the list.
+  await button(page, 'Add a vehicle').click(); await heading(page, 'Add a car');
+  await page.getByLabel('Number plate', { exact: true }).fill('TEST123'); await button(page, 'Find my car').click();
+  await page.getByText('Your Toyota Hilux with this plate is already in your Garage.').waitFor(); assert.equal(garage.asked.length, 3);
+  await button(page, 'Cancel').click(); await page.getByRole('link', { name: 'Open Toyota Hilux' }).waitFor();
+
+  // Several matches, then a change by hand. The range stays while the year does.
+  const several = await open(on, []); several.garage.reply = answer({ status: 'found', cars: [hilux, { ...hilux, model: 'Fortuner' }], style: null });
+  await several.page.getByLabel('Number plate', { exact: true }).fill('TEST123'); await button(several.page, 'Find my car').click(); await heading(several.page, 'Which one is yours?'); await shot(several.page, '5-several');
+  await button(several.page, '2015–2020 Toyota Fortuner').click(); await button(several.page, 'Change the details').click();
+  assert.equal(await several.page.getByLabel(/^Registration/).inputValue(), 'TEST123');
+  await several.page.getByLabel(/^Type of car/).selectOption('suv'); await several.page.getByLabel(/^Colour/).selectOption('grey'); await several.page.getByLabel(/^Variant/).fill('GX'); await button(several.page, 'Save vehicle').click(); await several.page.getByText('Toyota Fortuner saved to your Garage.').waitFor();
+  assert.deepEqual([several.garage.added[0].car.variant, several.garage.added[0].car.year, several.garage.added[0].car.year_to], ['GX', 2015, 2020]);
+
+  // A type the lookup doesn't know is asked for. Something Skycar has no picture of is saved as not known.
+  const odd = await open(on, []); odd.garage.reply = answer({ status: 'found', cars: [{ ...hilux, model: 'Supra' }], style: null });
+  await odd.page.getByLabel('Number plate', { exact: true }).fill('TEST123'); await button(odd.page, 'Find my car').click(); await heading(odd.page, 'Is this your car?');
+  await odd.page.getByLabel(/^Colour/).selectOption('red'); await button(odd.page, 'Yes, add my car').click(); await odd.page.getByText('Choose the type of car first.').waitFor();
+  await odd.page.getByLabel(/^Type of car/).selectOption('other'); await button(odd.page, 'Yes, add my car').click(); await odd.page.getByText('Toyota Supra saved to your Garage.').waitFor();
+  assert.deepEqual([odd.garage.added[0].car.body_style, odd.garage.added[0].car.colour], [null, 'red']); await odd.page.close();
+
+  // Lookups that fail or reach a limit open the form with the plate already in it.
+  for (const reply of [answer({ status: 'lookup_unavailable' }), { status: 429, json: { error: { code: 'DAILY_LIMIT_REACHED', message: 'Limit.', retryable: false } } }, { status: 500, body: 'no' }]) {
+    const trouble = await open(on, []); trouble.garage.reply = reply;
+    await trouble.page.getByLabel(/^State/).selectOption('VIC'); await trouble.page.getByLabel('Number plate', { exact: true }).fill('TEST123'); await button(trouble.page, 'Find my car').click();
+    await trouble.page.getByText('Add your car’s details below.', { exact: false }).waitFor(); if (reply.json?.data) { await fits(trouble.page); await shot(trouble.page, '6-by-hand'); }
+    assert.equal(await trouble.page.getByLabel(/^Registration/).inputValue(), 'TEST123'); assert.equal(await trouble.page.getByLabel(/^State or territory/).inputValue(), 'VIC');
+    await trouble.page.getByLabel('Make', { exact: true }).fill('Mazda'); await trouble.page.getByLabel('Model', { exact: true }).fill('3'); await trouble.page.getByLabel(/^Type of car/).selectOption('hatch'); await trouble.page.getByLabel(/^Colour/).selectOption('red'); await button(trouble.page, 'Save vehicle').click();
+    await trouble.page.getByText('Mazda 3 saved to your Garage.').waitFor(); assert.equal(trouble.garage.added[0].car.registration_state, 'VIC'); await trouble.page.close();
+  }
+  // Typing the details is always there, and Cancel returns to the plate.
+  const hand = await open(on, []); await button(hand.page, 'Type the details instead').click(); await heading(hand.page, 'Make room for your car');
+  await button(hand.page, 'Cancel').click(); await heading(hand.page, 'Add your first car'); assert.equal(hand.garage.asked.length, 0);
+
+  // With the lookup off nothing changes.
+  const plain = await open(off, []); await button(plain.page, 'Add your first vehicle').click(); await heading(plain.page, 'Make room for your car'); assert.equal(await plain.page.getByText('PlateAPI').count(), 0);
+  assert.deepEqual(errors, []);
+  console.log('PASS: a Garage car is added from its number plate, and by hand whenever the plate can’t help');
+} finally { await browser?.close(); for (const server of servers) server.kill('SIGTERM'); }

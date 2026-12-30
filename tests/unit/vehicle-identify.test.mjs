@@ -150,3 +150,13 @@ test("only a request that could cost money is counted, once, under a scrambled a
 });
 
 test("the first screen offers four car services and anything else", () => assert.deepEqual(SERVICE_CHOICES.map(item => item.title), ["Scratch repair", "Dent repair", "Car cleaning", "Detailing", "Something else"]));
+
+test("only PlateAPI's per-minute limit asks the customer to wait", async () => {
+  const limited = code => createPlateApiLookup({ key: "test-key", fetch: async () => Response.json({ success: false, code }, { status: 429 }) });
+  for (const [code, wait] of [["rate_limited", true], ["quota_exceeded", undefined]]) {
+    const { create } = identifyHandlers({ enabled: () => true, readPhoto: () => assert.fail("no photo"), lookup: limited(code) });
+    const response = await create(new Request("https://skycar.example/api/v1/vehicles/identify", { method: "POST", headers: { "Content-Type": "application/json", Origin: "https://skycar.example" }, body: JSON.stringify({ plate: "TEST123", state: "SA" }) }));
+    const { data } = await response.json();
+    assert.equal(data.status, "lookup_unavailable"); assert.equal(data.wait, wait);
+  }
+});
