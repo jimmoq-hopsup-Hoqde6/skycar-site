@@ -10,6 +10,7 @@ import { useColourPhoto } from '@/features/quoting/colour-photo';
 import { identifyCar, Refused } from '@/features/quoting/identify-car';
 import type { CarScanMode } from '@/server/vehicle/identify-http';
 import { GarageCarPicture } from './car-picture';
+import { GarageScene } from './garage-scene';
 import type { Vehicle } from './types';
 import './plate-step.css';
 
@@ -72,7 +73,7 @@ export function PlateStep({ lookup, mode, saved, saving, first, onSave, onByHand
 
   if (found && car) return <section className="garage-editor plate-step" aria-labelledby="plate-title">
     {title('Is this your car?')}
-    {car.body_style && car.colour && <div className="plate-car"><GarageCarPicture car={car} id="plate-car"/></div>}
+    {car.body_style && car.colour && <div className="plate-car"><GarageScene><GarageCarPicture car={car} id="plate-car"/></GarageScene></div>}
     <p className="plate-found"><strong>{carLabel(found.picked!, null)}</strong><span>{found.plate.text} · {found.plate.state}</span></p>
     {mode === 'practice' && <p className="muted">Practice example. This plate wasn’t looked up.</p>}
     {!found.style && <label className="plate-field">Type of car<select value={found.type} disabled={saving} onChange={event => setEntry({ ...entry, note: '', found: { ...found, type: event.target.value } })}>

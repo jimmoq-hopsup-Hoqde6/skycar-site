@@ -7,7 +7,7 @@
 .garage-app .plate-step .plate-text input{font-size:20px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
 .plate-note{margin:10px 0 0;color:var(--bad);line-height:1.5}.plate-help{margin:4px 0 0;color:var(--muted);font-size:13px}
 .plate-step .text-button{margin:8px 0 0;padding-inline:0}
-.plate-car{margin:14px 0 0;overflow:hidden;border-radius:12px;background:#eef1f5}
+.plate-car{margin:14px 0 0;overflow:hidden;border-radius:12px}
 .plate-step>.plate-field{margin-top:14px}.plate-found{display:grid;gap:2px;margin:16px 0}.plate-found strong{font-size:19px}.plate-found span{color:var(--muted)}
 .plate-options{display:grid;gap:10px;margin-top:18px}
 @media(max-width:480px){.plate-step .editor-actions>button{flex:1 1 100%}}

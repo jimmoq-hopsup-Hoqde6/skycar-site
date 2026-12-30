@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { garageColour, garageYears } from '@/domain/garage/car-looks';
 import { GarageCarPicture } from './car-picture';
+import { GarageScene } from './garage-scene';
 import type { Vehicle } from './types';
 
 const TRIES = 5;
@@ -26,8 +27,8 @@ export function SamplePicture({ vehicle, id }: { vehicle: Vehicle; id: string })
     return () => { controller.abort(); clearTimeout(timer); if (made) URL.revokeObjectURL(made); };
   }, [vehicle.id, vehicle.revision]);
   const label = [garageColour(vehicle), garageYears(vehicle), vehicle.make, vehicle.model].filter(Boolean).join(' ');
-  return <div className="sample-picture">
-    {url ? <Image unoptimized fill src={url} alt={`Sample picture: ${label}`} onError={() => setUrl('')}/> : <GarageCarPicture car={vehicle} id={id}/>}
+  return <GarageScene>
+    {url ? <Image className="garage-sample-car" unoptimized fill src={url} alt={`Sample picture: ${label}`} onError={() => setUrl('')}/> : <GarageCarPicture car={vehicle} id={id}/>}
     {url && <small>Sample picture, not your own car</small>}
-  </div>;
+  </GarageScene>;
 }
