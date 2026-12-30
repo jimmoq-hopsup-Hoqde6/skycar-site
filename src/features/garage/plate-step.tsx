@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { garageCar, sameGarageCar, type GarageCar } from '@/domain/garage/car-looks';
 import { COLOURS, HOME_STATE, STATES, carLabel, readPlate, type Car, type Plate, type State } from '@/domain/vehicle/identify';
 import { VEHICLES, VEHICLE_NAMES, type Vehicle as Style } from '@/domain/quoting/vehicles';
+import { useColourPhoto } from '@/features/quoting/colour-photo';
 import { identifyCar, Refused } from '@/features/quoting/identify-car';
 import type { CarScanMode } from '@/server/vehicle/identify-http';
 import { GarageCarPicture } from './car-picture';
@@ -24,8 +25,10 @@ export type ByHand = { car: Partial<GarageCar>; note: string };
 export function usePlateLookup(mode: CarScanMode, onByHand: (start: ByHand) => void) {
   const [entry, setEntry] = useState<Entry>(blank);
   const attempt = useRef(0);
+  const photo = useColourPhoto(colour => setEntry(now => now.found ? { ...now, note: '', found: { ...now.found, colour } } : now)), forget = useRef(photo.forget);
+  useEffect(() => { forget.current = photo.forget; });
   useEffect(() => () => { attempt.current++; }, []);
-  const reset = useCallback(() => { attempt.current++; setEntry(blank); }, []);
+  const reset = useCallback(() => { attempt.current++; forget.current(); setEntry(blank); }, []);
 
   async function find(saved: readonly Vehicle[]) {
     const text = readPlate(entry.text), { state } = entry;
@@ -50,7 +53,7 @@ export function usePlateLookup(mode: CarScanMode, onByHand: (start: ByHand) => v
     setEntry({ ...entry, busy: false });
     onByHand({ car: typed, note });
   }
-  return { entry, setEntry, reset, find };
+  return { entry, setEntry, reset, find, photo };
 }
 
 /** `first` is the empty Garage: the plate is asked for straight away, with nothing to cancel. */
@@ -58,11 +61,11 @@ export function PlateStep({ lookup, mode, saved, saving, first, onSave, onByHand
   lookup: ReturnType<typeof usePlateLookup>; mode: CarScanMode; saved: readonly Vehicle[]; saving: boolean; first: boolean;
   onSave: (body: string) => void; onByHand: (start: ByHand) => void; onClose: () => void;
 }) {
-  const { entry, setEntry, find } = lookup, { found } = entry;
+  const { entry, setEntry, find, photo } = lookup, { found } = entry;
   const heading = useRef<HTMLHeadingElement>(null), stage = found ? found.picked ? 'confirm' : 'choose' : 'plate';
   const quiet = useRef(first);
   useEffect(() => { if (quiet.current) quiet.current = false; else heading.current?.focus({ preventScroll: true }); }, [stage]);
-  const again = () => setEntry({ ...entry, found: null, note: '' });
+  const again = () => { photo.forget(); setEntry({ ...entry, found: null, note: '' }); };
   const title = (text: string) => <h2 id="plate-title" ref={heading} tabIndex={-1}>{text}</h2>;
   const car = found?.picked ? garageCar(found.picked, found.plate, found.style ?? VEHICLES.find(name => name === found.type) ?? null, COLOURS.find(name => name === found.colour) ?? null) : null;
   const typed = () => { const text = readPlate(entry.text); return text ? { registration: text, registration_state: entry.state } : {}; };
@@ -75,9 +78,11 @@ export function PlateStep({ lookup, mode, saved, saving, first, onSave, onByHand
     {!found.style && <label className="plate-field">Type of car<select value={found.type} disabled={saving} onChange={event => setEntry({ ...entry, note: '', found: { ...found, type: event.target.value } })}>
       <option value="">Choose type</option>{VEHICLES.map(type => <option key={type} value={type}>{VEHICLE_NAMES[type]}</option>)}<option value={OTHER}>Something else</option>
     </select></label>}
-    <label className="plate-field">Colour<select value={found.colour} disabled={saving} onChange={event => setEntry({ ...entry, note: '', found: { ...found, colour: event.target.value } })}>
+    <label className="plate-field">Colour<select value={found.colour} disabled={saving} onChange={event => { photo.forget(); setEntry({ ...entry, note: '', found: { ...found, colour: event.target.value } }); }}>
       <option value="">Choose colour</option>{COLOURS.map(colour => <option key={colour} value={colour}>{colour[0].toUpperCase() + colour.slice(1)}</option>)}<option value={OTHER}>Another colour</option>
     </select></label>
+    {mode === 'on' && <><button type="button" className="text-button" disabled={saving || photo.reading} onClick={photo.choose}>{photo.reading ? 'Reading your photo…' : 'Get the colour from a photo'}</button>
+      <p className="plate-help" role="status">{photo.note || 'Use a photo of the whole car. Anthropic’s AI reads the colour.'}</p></>}
     {entry.note && <p className="plate-note" role="alert">{entry.note}</p>}
     <div className="editor-actions"><button type="button" className="primary-button" disabled={saving} onClick={() => !found.style && !found.type ? setEntry({ ...entry, note: 'Choose the type of car first.' }) : found.colour ? onSave(JSON.stringify(car)) : setEntry({ ...entry, note: 'Choose the colour first.' })}>{saving ? 'Saving…' : 'Yes, add my car'}</button>
       <button type="button" className="secondary-button" disabled={saving} onClick={() => onByHand({ car, note: '' })}>Change the details</button></div>

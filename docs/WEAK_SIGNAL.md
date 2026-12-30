@@ -11,8 +11,9 @@ arrives while its answer gets lost, so the app finds out by itself instead of as
   booking, choosing a quote, agreeing on a time, booking a cleaning time, opening the payment form and checking a payment. A
   technician's price repeats the same way. Once it is sent, the list shows it as sent straight away and is fetched again until it loads.
 - **After closing the page.** The phone keeps the car, the request number, when it was sent and, until the answer is known, the
-  key and number of photos (`sent-requests.ts`, 30 days, never contact details or photos). The first page then shows "Your
-  request", or says that the last one didn't reach Skycar.
+  key and number of photos (`sent-requests.ts`, 30 days, never contact details or photos). The first page, the Garage and My Jobs
+  then show "Your request" with where it stands, signed in or not, or say that the last one didn't reach Skycar. The status comes from
+  `GET /api/v1/care/journey/<id>/replies`; without an answer the request still shows. A request sent on another phone isn't there.
 - **Paying.** The Stripe session stays in the address until Skycar has an answer, and there is no Pay button meanwhile. Before a
   new checkout opens, `closeCheckout` asks Stripe about the earlier one. If it was already paid, that payment is recorded
   and no second one is taken. If Stripe can't say, no new checkout opens.

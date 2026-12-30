@@ -28,5 +28,7 @@ export async function repliesFor(db: Db, jobs: Job[], signedIn: boolean) {
   const known = experts.length ? await db.from('care_experts').select('id,business_name').in('id', experts) : { data: [], error: null };
   if (known.error) throw new JourneyError('UNAVAILABLE');
   const names = Object.fromEntries(known.data!.map(item => [item.id, item.business_name]));
-  return readReplies({ signed_in: signedIn, ...findReplies({ jobs, journeys: journeys.data!, quotes: quotes.data!, messages: messages.data!, read: read.data!, times: times.data!, names }, Date.now()) });
+  // A phone that sent a request without an account shows where it stands. One that was only just sent has no booking row yet.
+  const state = signedIn ? {} : { state: journeys.data![0]?.state ?? 'review' };
+  return readReplies({ ...state, signed_in: signedIn, ...findReplies({ jobs, journeys: journeys.data!, quotes: quotes.data!, messages: messages.data!, read: read.data!, times: times.data!, names }, Date.now()) });
 }

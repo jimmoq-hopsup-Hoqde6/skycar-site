@@ -17,12 +17,13 @@ try {
   const open = async (path, cars) => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
     page.setDefaultTimeout(10000); page.on('pageerror', error => errors.push(error.message));
-    const garage = { cars, added: [], failNext: false };
-    await page.route('**/api/v1/garage/vehicles**', async route => {
+    const garage = { cars, added: [], filled: [], failNext: false };
+    await page.route('**/api/v1/garage/**', async route => {
       const request = route.request();
       if (!garage.cars) return route.fulfill({ status: 401, json: { error: { code: 'UNAUTHENTICATED', message: 'Sign in.' } } });
       if (request.url().includes('/photo') || request.url().includes('/history')) return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'None.' } } });
       if (request.method() === 'GET') return route.fulfill({ json: { data: { items: garage.cars, nextCursor: null }, meta: { accountId } } });
+      if (request.method() === 'PATCH') { garage.filled.push({ url: request.url(), account: request.headers()['x-skycar-account'], car: request.postDataJSON() }); return route.fulfill({ json: { data: {}, meta: { accountId } } }); }
       garage.added.push({ key: request.headers()['idempotency-key'], account: request.headers()['x-skycar-account'], car: request.postDataJSON() });
       if (garage.failNext) { garage.failNext = false; return route.fulfill({ status: 503, json: { error: { code: 'TEMPORARILY_UNAVAILABLE', message: 'Later.', retryable: true } } }); }
       const saved = row(9, request.postDataJSON()); garage.cars = [...garage.cars, saved];
@@ -56,6 +57,10 @@ try {
   await heading(page, 'What does your car look like?'); await page.getByText('2014 Mazda 3', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Hatchback', exact: true }).click(); await page.getByLabel('Colour').selectOption('red'); await page.getByRole('button', { name: 'Choose the damage' }).click();
   await page.locator('.car-known', { hasText: '2014 Mazda 3, red' }).waitFor(); assert.equal(await page.locator('.ev-scene [data-colour="red"]').count(), 1); assert.equal(garage.added.length, 0);
+  // What was missing is kept on the Garage car. The car that already had a type and colour wasn't touched.
+  for (let wait = 0; !garage.filled.length && wait < 50; wait++) await page.waitForTimeout(100);
+  assert.equal(garage.filled.length, 1); assert.match(garage.filled[0].url, /000000000002$/); assert.equal(garage.filled[0].account, accountId);
+  assert.deepEqual(garage.filled[0].car, { ...byHand, variant: null, year_to: null, body_style: 'hatch', colour: 'red', expected_revision: 1 });
 
   // Cleaning with a saved car: straight to the inside photos.
   const clean = (await open('/care/scan?for=cleaning', [row(1, glc)])).page;
@@ -67,6 +72,7 @@ try {
   await scan(first.page); await heading(first.page, '2015–2019 Mercedes-Benz GLC, white'); await shot(first.page, '9-garage-add');
   first.garage.failNext = true; await add(first.page).click(); await first.page.getByRole('alert').filter({ hasText: 'We couldn’t add your car' }).waitFor();
   await add(first.page).click(); await first.page.getByText('Added to your Garage').waitFor();
+  assert.equal(await first.page.getByRole('button', { name: 'Use this photo in your Garage' }).count(), 0, 'practice mode never sends the photo');
   const [failed, saved] = first.garage.added;
   assert.equal(failed.key, saved.key); assert.equal(saved.account, accountId); assert.deepEqual(saved.car, { ...glc, variant: null });
   await first.page.getByRole('button', { name: 'Yes, choose the damage' }).click();

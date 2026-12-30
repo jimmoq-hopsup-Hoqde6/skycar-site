@@ -33,6 +33,7 @@ export function PhotoPreview({ vehicleId, accountId, file = null, version = 0, e
         if (!response.ok || response.headers.get('X-Skycar-Account') !== accountId) throw new Error('Photo unavailable.');
         if (response.status === 204) { if (!controller.signal.aborted) { setStatus('Add a photo to make this Garage yours.'); setNone(true); } return; }
         blob = await response.blob();
+        if (!controller.signal.aborted) setNone(false);
       }
       if (controller.signal.aborted) return;
       objectUrl = URL.createObjectURL(blob); setSource(file); setUrl(objectUrl); setStatus('');

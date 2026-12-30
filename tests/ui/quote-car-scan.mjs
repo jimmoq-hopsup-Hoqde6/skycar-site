@@ -161,8 +161,26 @@ try {
   await typed.getByRole('button', { name: 'Type my number plate' }).click(); await typed.getByRole('textbox', { name: 'Number plate' }).fill('TEST123'); await typed.getByRole('button', { name: 'Find my car' }).click();
   await heading(typed, 'Toyota Kluger, 2018 onwards'); assert.equal(await typed.locator('.car-stage').count(), 0, 'no car in a made-up colour');
   await typed.getByRole('button', { name: 'Yes, choose the damage' }).click(); await heading(typed, 'What colour is your car?'); assert.equal(await typed.locator('.vehicle-types').count(), 0);
+  // The colour can come from a photo, without looking the plate up again. A photo that doesn't show it says so.
+  const photos = []; let seen = null; await typed.route('**/api/v1/vehicles/identify?only=looks', route => { photos.push(route.request().headers()['content-type']); return route.fulfill({ json: { data: { status: 'unreadable', plate: null, cars: [], style: 'suv', colour: seen } } }); });
+  await typed.getByLabel('Photo for the colour').setInputFiles(photo); await typed.getByText('We couldn’t tell the colour from that photo.', { exact: false }).waitFor(); assert.equal(await typed.getByLabel(/^Colour/).inputValue(), '');
+  seen = 'blue'; await typed.getByLabel('Photo for the colour').setInputFiles(photo); await typed.getByText('Colour taken from your photo.', { exact: false }).waitFor(); assert.equal(await typed.getByLabel(/^Colour/).inputValue(), 'blue'); assert.deepEqual(photos, ['image/jpeg', 'image/jpeg']); await shot(typed, '7-colour-photo');
   await typed.getByLabel(/^Colour/).selectOption('white'); await typed.getByRole('img', { name: 'Example white SUV' }).waitFor(); await shot(typed, '7-colour'); await typed.getByRole('button', { name: 'Choose the damage' }).click();
   await typed.locator('.car-known', { hasText: 'Toyota Kluger, 2018 onwards, white' }).waitFor(); assert.equal(await typed.locator('.ev-scene [data-colour="white"]').count(), 1);
+  // A slow phone: until its paint arrives there is no car at all, never one in the photographed colour, and the damage can be tapped meanwhile.
+  const slow = await open(`${on.origin}/care/quote`), held = []; let hold = true;
+  await slow.route('**/*-paint.webp', route => hold ? held.push(route) : route.continue()); await slow.route('**/api/v1/vehicles/identify', route => route.fulfill(reply));
+  const unpainted = async (where, colour) => {
+    await slow.locator(`${where} [data-colour="${colour}"]`).waitFor({ state: 'attached' }); await slow.waitForTimeout(700);
+    assert.equal(await slow.locator(`${where} image`).count(), 0, `${where} shows no car before its colour`);
+  };
+  await scan(slow); await heading(slow, 'Toyota Kluger, 2018 onwards'); await slow.getByRole('button', { name: 'Yes, choose the damage' }).click(); await heading(slow, 'What colour is your car?');
+  await slow.getByLabel(/^Colour/).selectOption('white'); await unpainted('.car-stage', 'white'); await slow.getByRole('button', { name: 'Choose the damage' }).click();
+  await unpainted('.ev-scene', 'white'); await slow.getByText('Loading your car…').waitFor();
+  const door = await slow.locator('[data-key="right-front-door"]').evaluate(path => { const box = path.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height * 0.6]; });
+  await slow.mouse.click(...door); await slow.locator('.ev-scene [data-key="right-front-door"][data-picked="true"]').waitFor(); await shot(slow, '7-slow');
+  for (const route of held.splice(0)) await route.abort(); await slow.getByText('The picture is slow to load.', { exact: false }).waitFor(); assert.equal(await slow.locator('.ev-scene image').count(), 0, 'a failed paint never shows another colour');
+  hold = false; await slow.locator('.ev-scene [data-ready] image').nth(1).waitFor({ state: 'attached' }); await slow.waitForFunction(() => !document.querySelector('.ev-loading')); await shot(slow, '7-slow-ready');
   reply = { status: 503, json: { error: { message: 'We can’t look up your car right now.' } } };
   await live.getByRole('button', { name: 'Change car' }).click(); await scan(live);
   await live.getByRole('alert').filter({ hasText: 'We can’t look up your car right now.' }).waitFor();

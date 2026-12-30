@@ -1,16 +1,16 @@
-// A sample picture of the same make, model, year and colour, for a Garage car without the customer's own photo.
-// See docs/GARAGE_CAR_PAGE.md. Only those four details leave Skycar: never the plate, the variant or who owns the car.
+// A sample picture of the same make, model, style and colour, for a Garage car without the customer's own photo.
+// See docs/GARAGE_CAR_PAGE.md. Only those details and the year leave Skycar: never the plate, the variant or who owns the car.
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { GarageError, requireUuid } from "../../domain/garage/vehicles.mjs";
 import { garageColour, type GarageCar } from "../../domain/garage/car-looks.ts";
-import { popularLooks, popularShape } from "../../domain/garage/popular-cars.ts";
+import { CHECKED, popularLooks, shapeOf } from "../../domain/garage/popular-cars.ts";
 
 type Env = Record<string, string | undefined>;
 /** Off unless CAR_PICTURES says otherwise: pictures can cost money and the car's details go to another company. */
 export const samplePicturesOn = (env: Env = process.env) => env.CAR_PICTURES === "on" && !!env.CARIMAGERY_KEY;
 
-export type Look = Readonly<{ make: string; model: string; year: number | null; colour: string }>;
+export type Look = Readonly<{ make: string; model: string; variant?: string; category?: string; year: number; colour: string }>;
 /** ready: its address. pending: being made. none: there is no such picture. */
 export type PictureAnswer = { status: "ready"; url: string } | { status: "pending" } | { status: "none" };
 /** Any company that turns a look into a picture fits here. */
@@ -32,16 +32,11 @@ export function monthlyPictures(env: Env = process.env) {
 }
 /** Carimagery has no purple, and would answer with a silver car. */
 const NO_PICTURE = ["purple"];
-const tidy = (value: string) => value.trim().replace(/\s+/g, " ");
 
-/** What to ask for, or null when the colour isn't known: a picture in the wrong colour is worse than the drawing. */
-export function lookOf(car: Pick<GarageCar, "make" | "model" | "year" | "year_to" | "colour">, now = new Date()): Look | null {
-  const colour = garageColour(car);
-  if (!colour || NO_PICTURE.includes(colour)) return null;
-  // The middle of a range such as 2015-2019 is the least likely to fall in the shape before or after it.
-  const middle = car.year === null ? null : Math.floor((car.year + (car.year_to ?? car.year)) / 2);
-  const year = middle !== null && middle >= 1900 && middle <= now.getFullYear() + 1 ? middle : null;
-  return { make: tidy(car.make), model: tidy(car.model), year, ...(year && popularShape(car.make, car.model, year)), colour };
+/** What to ask for, or null when no picture is sure to be right: only a checked picture of the car's own shape, style and colour. */
+export function lookOf(car: Pick<GarageCar, "make" | "model" | "year" | "year_to" | "body_style" | "colour">, checked = CHECKED): Look | null {
+  const colour = garageColour(car), shape = shapeOf(car);
+  return colour && !NO_PICTURE.includes(colour) && shape && checked.has(`${shape.id} ${colour}`) ? { ...shape.ask, colour } : null;
 }
 
 const HOST = "api.carimageryapi.com";
@@ -50,8 +45,8 @@ function pictureUrl(value: unknown) {
 }
 
 export function createCarimagerySource({ key, fetch: fetcher = fetch, timeoutMs = 8000 }: { key?: string; fetch?: typeof fetch; timeoutMs?: number }): PictureSource {
-  return async ({ make, model, year, colour }) => {
-    const query = new URLSearchParams({ make, model, ...(year ? { year: String(year) } : {}), color: colour, plate: "none" });
+  return async ({ make, model, variant, category, year, colour }) => {
+    const query = new URLSearchParams({ make, model, ...(variant && { variant }), ...(category && { category }), year: String(year), color: colour, plate: "none" });
     const response = await fetcher(`https://${HOST}/v1/images?${query}`, { headers: { Authorization: `Bearer ${key}`, Accept: "application/json" }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(timeoutMs) });
     if (response.status === 202) return { status: "pending" };
     const body = await response.json().catch(() => null);
@@ -83,7 +78,7 @@ type TakePicture = ReturnType<typeof createPictureTaker>;
 /** One picture per look, shared by every car that looks the same. Nothing says whose car it is. */
 export function createSavedLooks(db: () => SupabaseClient, now = Date.now): SavedLooks {
   const table = () => db().from("car_pictures"), bucket = () => db().storage.from("private-media");
-  const id = (look: Look) => [look.make, look.model, look.year ?? "", look.colour].join("|").toLowerCase();
+  const id = (look: Look) => [look.make, look.model, ...(look.variant ? [look.variant] : []), look.year, look.colour].join("|").toLowerCase();
   const path = (look: Look, type: Picture["type"]) => `car-pictures/${createHash("sha256").update(id(look)).digest("hex")}.${EXTENSIONS[type]}`;
   const stale = (row: { mime_type: string | null; checked_at: string }) => row.mime_type === null && Date.parse(row.checked_at) < now() - ASK_AGAIN_DAYS * DAY;
   const check = <T extends { error: unknown }>(result: T) => { if (result.error) throw new Error("saved pictures unavailable"); return result; };
@@ -130,13 +125,13 @@ export async function collectPictures({ take, saved, groups = popularLooks, each
 
 type Outcome = "off" | "colour" | "none" | "pending";
 /** 200 is the picture, 202 means ask again soon, and 204 means the drawing stays. `vehicle` only finds the signed-in owner's cars. */
-export function createSamplePictureHandler({ enabled, vehicle, take, saved }: { enabled: () => boolean; vehicle: (id: string) => Promise<GarageCar>; take: TakePicture; saved: Pick<SavedLooks, "read"> }) {
+export function createSamplePictureHandler({ enabled, vehicle, take, saved, checked = CHECKED }: { checked?: ReadonlySet<string>; enabled: () => boolean; vehicle: (id: string) => Promise<GarageCar>; take: TakePicture; saved: Pick<SavedLooks, "read"> }) {
   return async function handle(id: string) {
     const headers = { "Cache-Control": "private, no-store", Vary: "Cookie", "X-Content-Type-Options": "nosniff" };
     const without = (outcome: Outcome) => new Response(null, { status: outcome === "pending" ? 202 : 204, headers: { ...headers, "X-Skycar-Picture": outcome, ...(outcome === "pending" ? { "Retry-After": "10" } : {}) } });
     try {
       if (!enabled()) return without("off");
-      const car = await vehicle(requireUuid(id)), look = lookOf(car);
+      const car = await vehicle(requireUuid(id)), look = lookOf(car, checked);
       if (!look) return without(car.colour ? "none" : "colour");
       const known = await saved.read(look), found = known ? known.picture ?? "none" : await take(look);
       if (typeof found === "object") return new Response(found.bytes, { headers: { ...headers, "Content-Type": found.type } });
