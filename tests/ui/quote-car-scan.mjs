@@ -148,6 +148,13 @@ try {
   await live.getByRole('button', { name: 'Toyota Yaris, 2020 onwards' }).click();
   await live.locator('.car-known', { hasText: 'Toyota Yaris, 2020 onwards' }).waitFor();
   assert.equal(await live.locator('.ev-scene [data-colour="red"]').count(), 1, 'the colour from the photo is kept');
+  // Too soon after the last lookup: say what to do next, keep the look from the photo, and leave every way on open.
+  reply = { json: { data: { status: 'lookup_unavailable', wait: true, plate: { text: 'TEST123', state: 'SA' }, cars: [], style: 'suv', colour: 'white' } } };
+  const soon = await open(`${on.origin}/care/quote`); await soon.route('**/api/v1/vehicles/identify', route => route.fulfill(reply));
+  await scan(soon); await heading(soon, 'Looks like a white SUV'); await soon.getByText('Please wait a minute and try again, or choose your car by hand.').waitFor(); await shot(soon, '7-wait');
+  await soon.getByRole('button', { name: 'Choose my car by hand' }).waitFor();
+  reply = { json: { data: { status: 'found', plate: { text: 'TEST123', state: 'SA' }, cars: [car('Kluger', 2018)], style: 'suv', colour: null } } };
+  await soon.getByRole('button', { name: 'Try again', exact: true }).click(); await heading(soon, 'Toyota Kluger, 2018 onwards, white');
   // A typed plate never gives a colour, so only the colour is asked for.
   const typed = await open(`${on.origin}/care/quote`); reply = { json: { data: { status: 'found', plate: { text: 'TEST123', state: 'SA' }, cars: [car('Kluger', 2018)], style: 'suv', colour: null } } };
   await typed.route('**/api/v1/vehicles/identify', route => route.fulfill(reply));

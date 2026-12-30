@@ -18,10 +18,11 @@ export type PhotoReading = Readonly<{ plate: { text: string; state: State | null
 /**
  * found: one or more cars match the plate. not_found: the plate is on no record. unreadable: no plate could be read.
  * lookup_unavailable: the plate was read, but its car could not be looked up right now.
+ * `wait` with it means the plate company only wants a pause: the same plate can be tried again in a minute.
  */
 export type Identified = Readonly<{
   status: "found" | "not_found" | "unreadable" | "lookup_unavailable";
-  plate: Plate | null; cars: readonly Car[]; style: Vehicle | null; colour: Colour | null;
+  plate: Plate | null; cars: readonly Car[]; style: Vehicle | null; colour: Colour | null; wait?: boolean;
 }>;
 
 const MAX_CARS = 6;

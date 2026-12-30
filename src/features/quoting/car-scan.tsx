@@ -6,13 +6,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { COLOURS, HOME_STATE, STATES, carLabel, practiceCar, readPlate, type Car, type Colour, type Identified, type Plate, type State } from "@/domain/vehicle/identify";
+import { COLOURS, HOME_STATE, STATES, carLabel, readPlate, type Car, type Colour, type Identified, type Plate, type State } from "@/domain/vehicle/identify";
 import { garageCar, garageColour, garageLabel, garageStyle, type GarageCar } from "@/domain/garage/car-looks";
 import { AddToGarage } from "@/features/garage/add-scanned-car";
 import { rememberScannedCar, useGarageCars } from "@/features/garage/use-garage-cars";
 import { VEHICLES, VEHICLE_NAMES, vehiclePicture, type Vehicle } from "@/domain/quoting/vehicles";
-import { preparePhoto } from "@/features/care/prepare-photo";
 import { CarPicture } from "./car-paint";
+import { identifyCar, Refused } from "./identify-car";
 import "./car-scan.css";
 
 /** What the rest of the quote uses. `label` is null when only the look of the car is known. */
@@ -25,19 +25,6 @@ export function carText(car: ChosenCar | null): string | null {
   return style && (car.colour ? `${car.colour[0].toUpperCase()}${car.colour.slice(1)} ${style === "SUV" ? style : style.toLowerCase()}` : style);
 }
 type Step = { at: "ask" } | { at: "type"; note?: string } | { at: "working"; photo: string | null } | { at: "answer"; result: Identified } | { at: "looks"; car: ChosenCar; scanned: GarageCar | null };
-class Refused extends Error {}
-
-async function identify(input: File | Plate): Promise<Identified> {
-  const photo = input instanceof File ? await preparePhoto(input, "car.jpg") : null;
-  const response = await fetch("/api/v1/vehicles/identify", {
-    method: "POST", cache: "no-store", credentials: "same-origin",
-    headers: { "Content-Type": photo ? "image/jpeg" : "application/json" },
-    body: photo ?? JSON.stringify({ plate: (input as Plate).text, state: (input as Plate).state }), signal: AbortSignal.timeout(38_000),
-  });
-  const envelope = await response.json();
-  if (response.ok && envelope?.data) return envelope.data as Identified;
-  throw new Refused(typeof envelope?.error?.message === "string" ? envelope.error.message : "We can’t look up your car right now.");
-}
 
 /** `drawn` is for a quote, where the damage is tapped on the customer's car: a type or colour nobody knows is asked for, never guessed. */
 export function CarScan({ practice, drawn = false, next = "Yes, choose the damage", onDone }: { practice: boolean; drawn?: boolean; next?: string; onDone: (car: ChosenCar | null) => void }) {
@@ -70,8 +57,7 @@ export function CarScan({ practice, drawn = false, next = "Yes, choose the damag
     if (input instanceof File) looks.current = { style: null, colour: null };
     setStep({ at: "working", photo: preview.current });
     try {
-      // Practice mode sends nothing: the photo stays on the device and the answer is a fixed example.
-      const answer = practice ? await new Promise<Identified>(resolve => setTimeout(() => resolve(practiceCar(input instanceof File ? null : input)), 1200)) : await identify(input);
+      const answer = await identifyCar(input, practice);
       if (mine !== attempt.current) return;
       const result = { ...answer, style: answer.style ?? looks.current.style, colour: answer.colour ?? looks.current.colour };
       looks.current = { style: result.style, colour: result.colour };
@@ -121,7 +107,7 @@ export function CarScan({ practice, drawn = false, next = "Yes, choose the damag
     rememberScannedCar(step.scanned && { ...step.scanned, body_style: car.style, colour: car.colour }); onDone(car);
   }}/>;
 
-  if (step.at === "answer") return <Answer result={step.result} practice={practice} next={next} heading={heading} onDone={finish} addToGarage={car => <AddToGarage car={car} garage={garage} add={add} className="secondary"/>} photoButtons={photoButtons} typeInstead={typeInstead} byHand={byHand}/>;
+  if (step.at === "answer") return <Answer result={step.result} practice={practice} next={next} heading={heading} onDone={finish} onAgain={again => void find(again)} addToGarage={car => <AddToGarage car={car} garage={garage} add={add} className="secondary"/>} photoButtons={photoButtons} typeInstead={typeInstead} byHand={byHand}/>;
 
   return <section className="car-scan" aria-labelledby="car-title">
     <div className="cam-title"><h1 id="car-title" ref={heading} tabIndex={-1}>{saved.length ? "Which car is it?" : "Scan the front of your car"}</h1><p>{saved.length ? "Pick one from your Garage, or scan another." : "One photo, and we’ll find your make and model."}</p></div>
@@ -170,8 +156,8 @@ function Looks({ known, heading, onBack, onDone }: { known: ChosenCar; heading: 
   </section>;
 }
 
-function Answer({ result, practice, next, heading, onDone, addToGarage, photoButtons, typeInstead, byHand }: {
-  result: Identified; practice: boolean; next: string; heading: React.RefObject<HTMLHeadingElement | null>; onDone: (car: ChosenCar, scanned?: GarageCar | null) => void; addToGarage: (car: GarageCar) => React.ReactNode;
+function Answer({ result, practice, next, heading, onDone, onAgain, addToGarage, photoButtons, typeInstead, byHand }: {
+  result: Identified; practice: boolean; next: string; heading: React.RefObject<HTMLHeadingElement | null>; onDone: (car: ChosenCar, scanned?: GarageCar | null) => void; onAgain: (plate: Plate) => void; addToGarage: (car: GarageCar) => React.ReactNode;
   photoButtons: React.ReactNode; typeInstead: React.ReactNode; byHand: React.ReactNode;
 }) {
   const { cars, style, colour, plate } = result;
@@ -182,8 +168,9 @@ function Answer({ result, practice, next, heading, onDone, addToGarage, photoBut
   const plateText = plate && `${plate.text} · ${plate.state}`;
   const problem = result.status === "unreadable" ? "We couldn’t read the number plate in that photo."
     : result.status === "not_found" ? `We found no car for ${plateText}. Check the plate and state.`
+    : result.wait ? "Please wait a minute and try again, or choose your car by hand."
     : `We read ${plateText}, but can’t look up the car right now.`;
-  const title = cars.length === 1 ? carLabel(cars[0], colour) : cars.length ? "Which one is yours?" : looks ? `Looks like ${/^[aeiou]/.test(looks) || looks === "SUV" ? "an" : "a"} ${looks}` : "We couldn’t find your car";
+  const title = cars.length === 1 ? carLabel(cars[0], colour) : cars.length ? "Which one is yours?" : looks ? `Looks like ${/^[aeiou]/.test(looks) || looks === "SUV" ? "an" : "a"} ${looks}` : result.wait ? "We need a minute" : "We couldn’t find your car";
   return <section className="car-scan" aria-labelledby="car-title">
     <div className="cam-title"><h1 id="car-title" ref={heading} tabIndex={-1}>{title}</h1><p role="status">{cars.length ? `Is this your car? Found from number plate ${plateText}.` : problem}</p></div>
     {style && colour && <div className="car-stage"><svg viewBox="0 0 1000 562.5" role="img" aria-label={`Example ${looks}`}><CarPicture vehicle={style} view="right" colour={colour} id="car-answer"/></svg></div>}
@@ -193,6 +180,7 @@ function Answer({ result, practice, next, heading, onDone, addToGarage, photoBut
       {cars.length === 1 && <button type="button" className="primary" onClick={() => choose(cars[0])}>{next}</button>}
       {only && addToGarage(only)}
       {!cars.length && looks && <button type="button" className="primary" onClick={() => choose(null)}>{next.replace(/^Yes, (.)/, (_, letter: string) => letter.toUpperCase())}</button>}
+      {result.wait && plate && <button type="button" className="secondary" onClick={() => onAgain(plate)}>Try again</button>}
       {!cars.length && result.status === "unreadable" && photoButtons}
       {cars.length ? <button type="button" className="secondary" onClick={() => onDone({ label: null, style, colour })} hidden={cars.length === 1}>None of these</button> : null}
       {typeInstead}{byHand}
