@@ -3,13 +3,14 @@
 // First step of a repair quote: photograph the front of the car, and Skycar names it and shows a car of the same style
 // and colour to mark the damage on. Typing the plate or choosing by hand always works as well.
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { HOME_STATE, STATES, carLabel, practiceCar, readPlate, type Car, type Colour, type Identified, type Plate, type State } from "@/domain/vehicle/identify";
+import { COLOURS, HOME_STATE, STATES, carLabel, practiceCar, readPlate, type Car, type Colour, type Identified, type Plate, type State } from "@/domain/vehicle/identify";
 import { garageCar, garageColour, garageLabel, garageStyle, type GarageCar } from "@/domain/garage/car-looks";
 import { AddToGarage } from "@/features/garage/add-scanned-car";
 import { rememberScannedCar, useGarageCars } from "@/features/garage/use-garage-cars";
-import { VEHICLE_NAMES, type Vehicle } from "@/domain/quoting/vehicles";
+import { VEHICLES, VEHICLE_NAMES, vehiclePicture, type Vehicle } from "@/domain/quoting/vehicles";
 import { preparePhoto } from "@/features/care/prepare-photo";
 import { CarPicture } from "./car-paint";
 import "./car-scan.css";
@@ -23,7 +24,7 @@ export function carText(car: ChosenCar | null): string | null {
   if (car.label) return style ? `${car.label} (${style})` : car.label;
   return style && (car.colour ? `${car.colour[0].toUpperCase()}${car.colour.slice(1)} ${style === "SUV" ? style : style.toLowerCase()}` : style);
 }
-type Step = { at: "ask" } | { at: "type"; note?: string } | { at: "working"; photo: string | null } | { at: "answer"; result: Identified };
+type Step = { at: "ask" } | { at: "type"; note?: string } | { at: "working"; photo: string | null } | { at: "answer"; result: Identified } | { at: "looks"; car: ChosenCar; scanned: GarageCar | null };
 class Refused extends Error {}
 
 async function identify(input: File | Plate): Promise<Identified> {
@@ -38,11 +39,15 @@ async function identify(input: File | Plate): Promise<Identified> {
   throw new Refused(typeof envelope?.error?.message === "string" ? envelope.error.message : "We can’t look up your car right now.");
 }
 
-export function CarScan({ practice, next = "Yes, choose the damage", onDone }: { practice: boolean; next?: string; onDone: (car: ChosenCar | null) => void }) {
+/** `drawn` is for a quote, where the damage is tapped on the customer's car: a type or colour nobody knows is asked for, never guessed. */
+export function CarScan({ practice, drawn = false, next = "Yes, choose the damage", onDone }: { practice: boolean; drawn?: boolean; next?: string; onDone: (car: ChosenCar | null) => void }) {
   const { garage, add } = useGarageCars(true);
   const saved = garage.status === "ready" ? garage.cars : [];
   /** Every way of choosing ends here, so the car offered to the Garage is always the one just scanned. */
-  const finish = (car: ChosenCar | null, scanned: GarageCar | null = null) => { rememberScannedCar(scanned); onDone(car); };
+  const finish = (car: ChosenCar | null, scanned: GarageCar | null = null) => {
+    if (drawn && !(car?.style && car.colour)) return setStep({ at: "looks", car: car ?? { label: null, style: null, colour: null }, scanned });
+    rememberScannedCar(scanned); onDone(car);
+  };
   const [step, setStep] = useState<Step>({ at: "ask" });
   const [plate, setPlate] = useState("");
   const [state, setState] = useState<State>(HOME_STATE);
@@ -112,6 +117,10 @@ export function CarScan({ practice, next = "Yes, choose the damage", onDone }: {
     <p className="cam-help">{practice ? "Practice mode: try TEST123. Nothing is looked up." : "Your plate goes to PlateAPI to find your car."}</p></main>
   </section>;
 
+  if (step.at === "looks") return <Looks known={step.car} heading={heading} onBack={() => setStep({ at: "ask" })} onDone={car => {
+    rememberScannedCar(step.scanned && { ...step.scanned, body_style: car.style, colour: car.colour }); onDone(car);
+  }}/>;
+
   if (step.at === "answer") return <Answer result={step.result} practice={practice} next={next} heading={heading} onDone={finish} addToGarage={car => <AddToGarage car={car} garage={garage} add={add} className="secondary"/>} photoButtons={photoButtons} typeInstead={typeInstead} byHand={byHand}/>;
 
   return <section className="car-scan" aria-labelledby="car-title">
@@ -135,6 +144,32 @@ export function CarScan({ practice, next = "Yes, choose the damage", onDone }: {
   </section>;
 }
 
+/** Asks only for what isn't known yet. The car appears once both are chosen. */
+function Looks({ known, heading, onBack, onDone }: { known: ChosenCar; heading: React.RefObject<HTMLHeadingElement | null>; onBack: () => void; onDone: (car: ChosenCar) => void }) {
+  const [style, setStyle] = useState(known.style), [picked, setPicked] = useState<string>(known.colour ?? ""), [help, setHelp] = useState("");
+  const colour = COLOURS.find(name => name === picked) ?? null;
+  const title = !known.style && !known.colour ? "What does your car look like?" : known.style ? "What colour is your car?" : "What type of car is it?";
+  function done() {
+    if (!style || !picked) return setHelp(!style && !picked ? "Choose the type and colour first." : style ? "Choose the colour first." : "Choose the type first.");
+    onDone({ ...known, style, colour, label: known.label && colour && !known.colour ? `${known.label}, ${colour}` : known.label });
+  }
+  return <section className="car-scan" aria-labelledby="car-title">
+    <div className="cam-title"><h1 id="car-title" ref={heading} tabIndex={-1}>{title}</h1><p>{known.label ?? "So you can mark the damage on the right car."}</p></div>
+    {!known.style && <div className="vehicle-types" role="group" aria-label="Vehicle type">{VEHICLES.map(key => <button key={key} type="button" aria-pressed={style === key} onClick={() => { setStyle(key); setHelp(""); }}>
+      <Image src={vehiclePicture(key, "right")} alt="" width={160} height={90} sizes="80px"/>{VEHICLE_NAMES[key]}</button>)}</div>}
+    {style && colour && <div className="car-stage"><svg viewBox="0 0 1000 562.5" role="img" aria-label={`Example ${colour} ${style === "suv" ? "SUV" : VEHICLE_NAMES[style].toLowerCase()}`}><CarPicture vehicle={style} view="right" colour={colour} id="car-looks"/></svg></div>}
+    <main>
+      {!known.style && <p>Not listed? Choose the closest type.</p>}
+      {!known.colour && <label className="car-field">Colour<select value={picked} onChange={event => { setPicked(event.target.value); setHelp(""); }}>
+        <option value="">Choose colour</option>{COLOURS.map(name => <option key={name} value={name}>{name[0].toUpperCase() + name.slice(1)}</option>)}<option value="other">Another colour</option></select></label>}
+      {picked === "other" && <p className="cam-help">We’ll show an example car. Its colour won’t match yours.</p>}
+      {help && <p className="car-note" role="alert">{help}</p>}
+      <button type="button" className="primary" onClick={done}>Choose the damage</button>
+      <button type="button" className="car-link" onClick={onBack}>Back</button>
+    </main>
+  </section>;
+}
+
 function Answer({ result, practice, next, heading, onDone, addToGarage, photoButtons, typeInstead, byHand }: {
   result: Identified; practice: boolean; next: string; heading: React.RefObject<HTMLHeadingElement | null>; onDone: (car: ChosenCar, scanned?: GarageCar | null) => void; addToGarage: (car: GarageCar) => React.ReactNode;
   photoButtons: React.ReactNode; typeInstead: React.ReactNode; byHand: React.ReactNode;
@@ -151,7 +186,7 @@ function Answer({ result, practice, next, heading, onDone, addToGarage, photoBut
   const title = cars.length === 1 ? carLabel(cars[0], colour) : cars.length ? "Which one is yours?" : looks ? `Looks like ${/^[aeiou]/.test(looks) || looks === "SUV" ? "an" : "a"} ${looks}` : "We couldn’t find your car";
   return <section className="car-scan" aria-labelledby="car-title">
     <div className="cam-title"><h1 id="car-title" ref={heading} tabIndex={-1}>{title}</h1><p role="status">{cars.length ? `Is this your car? Found from number plate ${plateText}.` : problem}</p></div>
-    {style && <div className="car-stage"><svg viewBox="0 0 1000 562.5" role="img" aria-label={`Example ${looks}`}><CarPicture vehicle={style} view="right" colour={colour} id="car-answer"/></svg></div>}
+    {style && colour && <div className="car-stage"><svg viewBox="0 0 1000 562.5" role="img" aria-label={`Example ${looks}`}><CarPicture vehicle={style} view="right" colour={colour} id="car-answer"/></svg></div>}
     <main>
       {practice && <p className="car-practice">Practice example. This wasn’t read from your photo or looked up.</p>}
       {cars.length > 1 && <div className="car-options">{cars.map(car => <button key={carLabel(car, null)} type="button" className="secondary" onClick={() => choose(car)}>{carLabel(car, null)}</button>)}</div>}
@@ -161,7 +196,7 @@ function Answer({ result, practice, next, heading, onDone, addToGarage, photoBut
       {!cars.length && result.status === "unreadable" && photoButtons}
       {cars.length ? <button type="button" className="secondary" onClick={() => onDone({ label: null, style, colour })} hidden={cars.length === 1}>None of these</button> : null}
       {typeInstead}{byHand}
-      {style && <p className="cam-help">The picture shows the style of car, not your exact model.</p>}
+      {style && colour && <p className="cam-help">The picture shows the style of car, not your exact model.</p>}
     </main>
   </section>;
 }

@@ -51,9 +51,11 @@ try {
   await page.locator('label', { hasText: 'Panel or area' }).locator('select').selectOption('right-front-door');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.locator('#quote-status', { hasText: 'Add a photo of the' }).waitFor();
-  // A car added by hand has no style, so the customer still picks one.
+  // A car saved without its type and colour: both are asked for, and it keeps its name.
   await page.getByRole('button', { name: 'Change car' }).click(); await page.getByRole('button', { name: '2014 Mazda 3' }).click();
-  await page.locator('.vehicle-types').waitFor(); assert.equal(garage.added.length, 0);
+  await heading(page, 'What does your car look like?'); await page.getByText('2014 Mazda 3', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Hatchback', exact: true }).click(); await page.getByLabel('Colour').selectOption('red'); await page.getByRole('button', { name: 'Choose the damage' }).click();
+  await page.locator('.car-known', { hasText: '2014 Mazda 3, red' }).waitFor(); assert.equal(await page.locator('.ev-scene [data-colour="red"]').count(), 1); assert.equal(garage.added.length, 0);
 
   // Cleaning with a saved car: straight to the inside photos.
   const clean = (await open('/care/scan?for=cleaning', [row(1, glc)])).page;

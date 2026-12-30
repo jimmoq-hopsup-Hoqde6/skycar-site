@@ -24,7 +24,8 @@ The area is checked after the photos and before any price.
 There are five styles: sedan, hatchback, SUV, ute and van (cargo vans, minibuses and campervans). A Garage car can be a van once
 migration `20270114090000` has run.
 
-If the plate can't be read or looked up, the style and colour are still used. The photo and the readable plate are never
+A quote never draws a car whose style or colour is a guess: when either is unknown (typed plate, chosen by hand, or an older Garage
+car), one short step asks for it. If the plate can't be read or looked up, the style and colour are still used. The photo and the readable plate are never
 saved or logged by the lookup. Each lookup logs `vehicle_lookup` with its real waiting times (`photo_ms`, `lookup_ms`) and whether
 the answer was a saved one.
 
