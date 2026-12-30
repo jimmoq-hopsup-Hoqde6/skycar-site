@@ -40,7 +40,10 @@ try {
   await phone.route('**/api/v1/auth/sign-in', route => accept ? route.fulfill({ json: { data: { redirectTo: '/garage' } } }) : route.fulfill({ status: 401, json: { error: { message: 'Email or password not recognised.' } } }));
   const signIn = async () => { await phone.getByLabel('Email').fill('pat@example.test'); await phone.getByLabel('Password').fill('synthetic password'); await phone.getByRole('button', { name: 'Sign in securely' }).click(); };
   await signIn(); await phone.getByText('Email or password not recognised.').waitFor(); assert.equal(await opening(phone).count(), 0);
-  accept = true; await signIn(); await opening(phone).waitFor(); await phone.waitForURL(`${origin}/garage`); await phone.waitForLoadState();
+  // The sign is there for under a second, so the page itself notes that it was seen: a slow test computer can look too late.
+  await phone.evaluate(() => new MutationObserver(() => { if (document.querySelector('.opening[data-leaving]')?.checkVisibility()) sessionStorage.setItem('sign-seen', '1'); }).observe(document.body, { childList: true, subtree: true, attributes: true }));
+  accept = true; await signIn(); await phone.waitForURL(`${origin}/garage`); await phone.waitForLoadState();
+  assert.equal(await phone.evaluate(() => sessionStorage.getItem('sign-seen')), '1', 'the sign lights up after signing in');
   assert.equal(await opening(phone).isVisible(), false);
   // Only once per visit.
   await phone.goto(origin); await phone.getByRole('heading', { name: 'Your car. In good hands.' }).waitFor(); assert.equal(await opening(phone).isVisible(), false);
