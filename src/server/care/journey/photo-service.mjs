@@ -48,7 +48,7 @@ export async function recordedPhotoSet(db, requestId, kind = 'account') {
     if (error || !data) return null;
     const state = data.marker_state ?? 'recorded';
     const count = Number(data.photo_count);
-    if (!Number.isInteger(count) || count < 1 || count > (kind === 'guest' ? 36 : 3)) return null;
+    if (!Number.isInteger(count) || count < 1 || count > 36) return null;
     if (state === 'recorded' && typeof data.manifest_sha256 === 'string') return { state, manifestSha256: data.manifest_sha256, count };
     if (state === 'legacy_unknown' && data.manifest_sha256 == null) return { state, manifestSha256: null, count };
     return null;
@@ -147,18 +147,18 @@ export async function handlePhotoUpload(request, id, deps) {
 // call (an intake retry with the same Idempotency-Key costs zero Storage I/O; different
 // photos are IDEMPOTENCY_CONFLICT). With no marker, or a 'legacy_unknown' one, the immutable
 // slots are written/verified idempotently and the marker is then recorded (or upgraded with
-// the real hash). Guests take no quota. Errors are GuestError codes for guestHandler.
-export async function saveGuestIntakePhotos({ db, bucket, requestId, photos }) {
+// the real hash). A booking for a Garage car (kind 'account') is saved the same way. Neither takes quota. Errors are GuestError codes for guestHandler.
+export async function saveGuestIntakePhotos({ db, bucket, requestId, photos, kind = 'guest' }) {
   if (!photos.length) return null;
   try {
-    const recorded = await recordedPhotoSet(db, requestId, 'guest');
+    const recorded = await recordedPhotoSet(db, requestId, kind);
     if (recorded?.state === 'recorded') {
       const incoming = manifestDigest(photos);
       if (incoming.count !== recorded.count || incoming.manifestSha256 !== recorded.manifestSha256) throw new PhotoError('IDEMPOTENCY_CONFLICT');
       return { replayed: true };
     }
-    const stored = await storeCarePhotos(bucket, `guest-requests/${requestId}`, photos);
-    await recordRequestPhotos(db, requestId, stored, 'guest');
+    const stored = await storeCarePhotos(bucket, `${kind === 'guest' ? 'guest' : 'care'}-requests/${requestId}`, photos);
+    await recordRequestPhotos(db, requestId, stored, kind);
     return { replayed: false };
   } catch (error) {
     if (error instanceof PhotoError) throw new GuestError(error.code === 'IDEMPOTENCY_CONFLICT' ? 'IDEMPOTENCY_CONFLICT' : 'UNAVAILABLE');

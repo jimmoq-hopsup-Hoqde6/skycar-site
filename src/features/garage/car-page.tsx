@@ -209,7 +209,7 @@ function Car({ data, account, quoteHref, refresh, tab, setTab }: { data: CarPage
       <div className="car-shortcuts">
         <Row icon={status.tone === 'good' ? 'check' : status.tone === 'empty' ? 'calendar' : 'alert'} tone={status.tone} title={status.title} detail={status.detail} onClick={() => setTab('Reminders')}/>
         {!locked && <><Row icon="wrench" tone="blue" title="Book car care" detail="Repairs, cleaning and detailing" href={`/care/request/garage?vehicle=${vehicle.id}`}/>
-          <Row icon="alert" tone="red" title="Report damage" detail="Get a price for a scratch or dent" href={quoteHref ?? `/care/request/garage?vehicle=${vehicle.id}`}/>
+          <Row icon="alert" tone="red" title="Report damage" detail="Get a price for a scratch or dent" href={quoteHref ? `${quoteHref}?car=${vehicle.id}` : `/care/request/garage?vehicle=${vehicle.id}`}/>
           <Row icon="calendar" tone="green" title="Add a reminder" detail="Never miss a date" onClick={() => open('reminder')}/></>}
       </div>
     </div>

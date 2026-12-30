@@ -94,6 +94,6 @@ export function SavedTechnicians() {
         <h2>{item.name}</h2>{item.profile && <TechnicianProfileFacts profile={item.profile}/>}
         <div className="saved-actions"><Link className="technician-profile-link" href={`/care/technicians/${item.expert_id}/reviews`}>Profile and reviews</Link>
           <button type="button" className="journey-text-button" disabled={busy} onClick={() => void remove(item.expert_id)} aria-label={`Remove ${item.name}`}>Remove</button></div>
-      </section>)}<Link className="care-entry-button" href="/care/request">Book a service</Link></>}
+      </section>)}<Link className="care-entry-button" href="/care/start">Book a service</Link></>}
   </main>;
 }

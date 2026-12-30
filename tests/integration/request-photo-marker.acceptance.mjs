@@ -97,17 +97,17 @@ export async function verifyRequestPhotoMarker({ sql, auth, quote, run, carePayl
   equal(json(sql(service(heal(legacy)))), { state: 'none', healed: false });
   equal(rows(legacy), '0', 'no objects: no marker, nothing invented');
   equal(item(owner, legacy).has_photos, false);
-  // What counts as an observable set: manifest + consecutive photo-1..N (N<=3) in private-media.
+  // What counts as an observable set: manifest + consecutive photo-1..N (N<=36) in private-media.
   const shapes = [
     ['manifest only', { slots: [] }, 'null'], ['photos without manifest', { slots: [1, 2], manifest: false }, 'null'],
-    ['gap', { slots: [1, 3] }, 'null'], ['starts at 2', { slots: [2, 3] }, 'null'], ['four slots', { slots: [1, 2, 3, 4] }, 'null'],
+    ['gap', { slots: [1, 3] }, 'null'], ['starts at 2', { slots: [2, 3] }, 'null'], ['thirty-seven slots', { slots: Array.from({ length: 37 }, (_, index) => index + 1) }, 'null'],
     ['other bucket', { slots: [1], bucket: 'other-bucket' }, 'null'], ['completion prefix', { slots: [1], folder: 'care-completion' }, 'null'],
-    ['one photo', { slots: [1] }, '1'], ['three photos', { slots: [1, 2, 3] }, '3'],
+    ['one photo', { slots: [1] }, '1'], ['three photos', { slots: [1, 2, 3] }, '3'], ['four photos', { slots: [1, 2, 3, 4] }, '4'],
   ];
   const shapeIds = [];
   for (const [label, shape, expected] of shapes) {
     const id = submit(owner, vehicle.id);
-    if (['one photo', 'three photos'].includes(label)) shapeIds.push([id, expected]);
+    if (['one photo', 'three photos', 'four photos'].includes(label)) shapeIds.push([id, expected]);
     if (shape.slots.length || shape.manifest !== false) putObjects('account', id, shape.slots, shape);
     equal(observed(id, 'account'), expected, label);
     equal(observed(id, 'guest'), 'null', `${label}: the account prefix is not a guest set`);
@@ -165,13 +165,13 @@ export async function verifyRequestPhotoMarker({ sql, auth, quote, run, carePayl
   const objects = [];
   const put = (bucket, name) => objects.push(`(${quote(bucket)}, ${quote(name)})`);
   const mk = () => submit(owner, vehicle.id);
-  const bfTwo = mk(); const bfNoManifest = mk(); const bfGap = mk(); const bfRecorded = mk(); const bfFour = mk(); const bfOther = mk(); const bfCompletion = mk();
+  const bfTwo = mk(); const bfNoManifest = mk(); const bfGap = mk(); const bfRecorded = mk(); const bfTooMany = mk(); const bfOther = mk(); const bfCompletion = mk();
   const bfGuest = guestRow(); const bfGhost = randomUUID();
   put('private-media', `care-requests/${bfTwo}/manifest.json`); put('private-media', `care-requests/${bfTwo}/photo-1`); put('private-media', `care-requests/${bfTwo}/photo-2`);
   put('private-media', `care-requests/${bfNoManifest}/photo-1`);
   put('private-media', `care-requests/${bfGap}/manifest.json`); put('private-media', `care-requests/${bfGap}/photo-1`); put('private-media', `care-requests/${bfGap}/photo-3`);
   put('private-media', `care-requests/${bfRecorded}/manifest.json`); put('private-media', `care-requests/${bfRecorded}/photo-1`);
-  put('private-media', `care-requests/${bfFour}/manifest.json`); for (const n of [1, 2, 3, 4]) put('private-media', `care-requests/${bfFour}/photo-${n}`);
+  put('private-media', `care-requests/${bfTooMany}/manifest.json`); for (let n = 1; n <= 37; n++) put('private-media', `care-requests/${bfTooMany}/photo-${n}`);
   put('other-bucket', `care-requests/${bfOther}/manifest.json`); put('other-bucket', `care-requests/${bfOther}/photo-1`);
   put('private-media', `care-completion/${bfCompletion}/manifest.json`); put('private-media', `care-completion/${bfCompletion}/photo-1`);
   put('private-media', `guest-requests/${bfGuest}/manifest.json`); put('private-media', `guest-requests/${bfGuest}/photo-1`);
@@ -179,12 +179,12 @@ export async function verifyRequestPhotoMarker({ sql, auth, quote, run, carePayl
   put('private-media', 'care-requests/not-a-uuid/manifest.json');
   sql(`insert into storage.objects(bucket_id, name) values ${objects.join(',')}`);
   sql(service(record(bfRecorded, 1, sha('already recorded'))));
-  equal(sql('select public.care_backfill_legacy_photo_markers()'), '4', 'two shaped sets, one account set and one guest set are backfilled; already-marked ones are skipped');
+  equal(sql('select public.care_backfill_legacy_photo_markers()'), '5', 'three shaped sets, one account set and one guest set are backfilled; already-marked ones are skipped');
   for (const [id, count] of shapeIds) equal(row(id), `legacy_unknown:NULL:${count}:account`);
   equal(row(bfTwo), 'legacy_unknown:NULL:2:account');
   equal(row(bfGuest), 'legacy_unknown:NULL:1:guest');
   equal(row(bfRecorded), `recorded:${sha('already recorded')}:1:account`, 'an existing marker is never touched');
-  for (const id of [bfNoManifest, bfGap, bfFour, bfOther, bfCompletion, bfGhost]) equal(rows(id), '0', `no marker for ${id}`);
+  for (const id of [bfNoManifest, bfGap, bfTooMany, bfOther, bfCompletion, bfGhost]) equal(rows(id), '0', `no marker for ${id}`);
   equal(sql(`select count(*) from public.care_request_photo_sets where marker_state='legacy_unknown' and manifest_sha256 is not null`), '0', 'no hash is ever fabricated');
   equal(sql('select public.care_backfill_legacy_photo_markers()'), '0', 'the backfill is idempotent');
   equal([item(owner, bfTwo).photo_count, item(owner, bfTwo).has_photos], [2, true]);

@@ -62,7 +62,7 @@ export async function verifyRequestPhotos({ sql, auth, quote, run, carePayload, 
 
   // Trusted route path: validation, ownership of the request row, write-once replay.
   denies(service(recordCall(withPhotos, 0, manifest)), 'VALIDATION_FAILED');
-  denies(service(recordCall(withPhotos, 4, manifest)), 'VALIDATION_FAILED');
+  denies(service(recordCall(withPhotos, 37, manifest)), 'VALIDATION_FAILED');
   denies(service(recordCall(withPhotos, 2, 'not-a-hash')), 'VALIDATION_FAILED');
   denies(service(recordCall(randomUUID(), 2, manifest)), 'NOT_FOUND');
   equal(json(sql(service(recordCall(withPhotos, 2, manifest)))), { request_id: withPhotos, photo_count: 2, replayed: false });

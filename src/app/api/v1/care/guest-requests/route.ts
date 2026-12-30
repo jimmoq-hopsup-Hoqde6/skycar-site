@@ -12,10 +12,11 @@ import { jobNeeds } from '@/domain/care/job-types.mjs';
 import { readEstimateRequest } from '@/domain/quoting/estimate';
 import { askSavedTechnicianFirst } from '@/server/care/saved-technicians';
 import { saveGuestIntake } from '@/server/care/guest-intake.mjs';
+import { garageCustomer, saveGarageIntake } from '@/server/care/garage-intake.mjs';
 import { guestHandler } from '@/server/care/guest-http.mjs';
 import { GuestError } from '@/domain/care/guest.mjs';
 import { alertStaff } from '@/server/notifications/run';
-import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
+import { createSupabaseServerClient, createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import { featureEnabled, requireSupabaseSecretConfig } from '@/server/env';
 import { SecretConfigurationError } from '@/server/supabase/secret-config.mjs';
 
@@ -23,24 +24,31 @@ export const runtime = 'nodejs';
 export const POST = guestHandler({
   enabled: () => featureEnabled('CARE'),
   receiptHeaders: (key: string, receipt: {id:string}) => ({'Set-Cookie':guestCookie(requireSupabaseSecretConfig().secretKey,receipt.id,key,getPublicEnvironment()!=='demo')}),
-  save: async (key: string, payload: Record<string,unknown>, request: Request, photos: {bytes: Buffer; mimeType: string; hash: string}[], estimateAreas?: unknown, photoChecks?: unknown, savedTechnician?: unknown, cleaning?: unknown, other = false) => {
+  save: async (key: string, payload: Record<string,unknown>, request: Request, photos: {bytes: Buffer; mimeType: string; hash: string}[], estimateAreas?: unknown, photoChecks?: unknown, savedTechnician?: unknown, cleaning?: unknown, other = false, vehicleId?: string) => {
     let secretKey:string;
     try { ({secretKey}=requireSupabaseSecretConfig()); }
     catch(error) {
       if(error instanceof SecretConfigurationError) throw new GuestError('CONFIGURATION_UNAVAILABLE');
       throw new GuestError('UNAVAILABLE');
     }
-    // Vercel owns this header. Never retain raw network addresses in the queue.
-    const address = request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim();
-    if (!address) throw new GuestError('UNAVAILABLE');
-    const fingerprint = createHmac('sha256',secretKey).update(address).digest('hex');
     const client = createSupabaseTrustedServerClient();
-    const receipt = await saveGuestIntake({client,key,payload,fingerprint,photos,other});
+    let receipt: {id:string}, actor: string | null = null;
+    if (vehicleId) {
+      const session = await createSupabaseServerClient();
+      actor = await garageCustomer(session);
+      receipt = await saveGarageIntake({session,client,actor,key,vehicleId,payload,photos});
+    } else {
+      // Vercel owns this header. Never retain raw network addresses in the queue.
+      const address = request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim();
+      if (!address) throw new GuestError('UNAVAILABLE');
+      const fingerprint = createHmac('sha256',secretKey).update(address).digest('hex');
+      receipt = await saveGuestIntake({client,key,payload,fingerprint,photos,other});
+    }
     await askSavedTechnicianFirst(request, receipt.id, savedTechnician, client);
     // Listed prices should be there when the customer opens their booking, so they don't wait for the work below.
     if (cleaning !== undefined && payload.service === 'cleaning' && cleaningPricesOn()) {
       try {
-        await saveCleaningChoice(client, { p_journey: receipt.id, p_actor: null, p_guest_key: key }, cleaning);
+        await saveCleaningChoice(client, { p_journey: receipt.id, p_actor: actor, p_guest_key: actor ? null : key }, cleaning);
         await dispatchJobs({ db: client, id: receipt.id, limit: 1, listPrices: true });
       } catch { console.error(JSON.stringify({ event: 'cleaning_choice_not_saved', id: receipt.id })); }
     }

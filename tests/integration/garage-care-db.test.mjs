@@ -53,6 +53,7 @@ import { verifyTechnicianTrips } from "./technician-trips.acceptance.mjs";
 import { verifyTechnicianBlockedTimes } from "./technician-blocked-times.acceptance.mjs";
 import { verifyGoogleCalendar } from "./google-calendar.acceptance.mjs";
 import { verifyRequestPhotoChecks } from "./request-photo-checks.acceptance.mjs";
+import { verifyGaragePhotoRequests } from "./garage-photo-requests.acceptance.mjs";
 import { verifySavedCars } from "./saved-cars.acceptance.mjs";
 import { verifyGarageCarPage } from "./garage-car-page.acceptance.mjs";
 import { verifySharedLimits } from "./photo-check-limits.acceptance.mjs";
@@ -236,6 +237,7 @@ before(() => {
     '20270131090000_care_price_first.sql',
     '20270201090000_paired_repair_photos.sql',
     '20270202090000_care_other_jobs.sql',
+    '20270203090000_care_garage_photo_requests.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -610,4 +612,8 @@ test('A waiting customer gets a time, technicians a reminder, and a late answer 
 
 test('A technician sends a price, and the two agree on one time that nobody else has (20270131090000, D-034)', async () => {
   await verifyPriceFirst({ sql, quote, result });
+});
+
+test('A booking for a Garage car keeps all its photos, its estimate and its photo checks (20270203090000)', () => {
+  verifyGaragePhotoRequests({ sql, quote, auth, garageCreate, carePayload, owner });
 });
