@@ -7,11 +7,13 @@ import { dispatchJobs } from '../../src/server/care/job-dispatch.mjs';
 import { guestHandler } from '../../src/server/care/guest-http.mjs';
 
 const migration = readFileSync('supabase/migrations/20270121090000_care_cleaning_prices.sql', 'utf8');
+const plansMigration = readFileSync('supabase/migrations/20270206090000_care_cleaning_plans.sql', 'utf8');
+const added = [...plansMigration.match(/package = any \(array\[([^\]]*)\]/)[1].matchAll(/'(\w+)'/g)].map(m => m[1]);
 const price = { package: 'inside_out', size: 'medium', price_cents: 10000, minutes: 90 };
 
 test('packages, sizes and limits match the database', () => {
   const list = name => [...migration.match(new RegExp(`${name} text not null check \\(${name} in \\(([^)]*)\\)`))[1].matchAll(/'(\w+)'/g)].map(m => m[1]).sort();
-  assert.deepEqual(CLEANING_PACKAGES.map(p => p.id).sort(), list('package'));
+  assert.deepEqual(CLEANING_PACKAGES.map(p => p.id).sort(), [...list('package'), ...added].sort());
   assert.deepEqual(CAR_SIZES.map(s => s.id).sort(), list('size'));
   assert.ok(TIME_CHOICES.every(minutes => minutes >= 30 && minutes <= 600 && minutes % 15 === 0));
   assert.ok(CLEANING_PACKAGES.every(p => TIME_CHOICES.includes(p.minutes)));

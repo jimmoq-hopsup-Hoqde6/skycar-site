@@ -69,6 +69,7 @@ import { verifyPriceFirst } from "./price-first.acceptance.mjs";
 import { verifyInvoices } from "./invoices.acceptance.mjs";
 import { verifyTechnicianApplications } from "./technician-applications.acceptance.mjs";
 import { verifyCleaningPrices } from "./cleaning-prices.acceptance.mjs";
+import { verifyCleaningPlans } from "./cleaning-plans.acceptance.mjs";
 import { verifyBusinessAccounts } from "./business-accounts.acceptance.mjs";
 
 const database = process.env.GARAGE_CARE_TEST_DATABASE_URL;
@@ -241,6 +242,7 @@ before(() => {
     '20270203090000_care_garage_photo_requests.sql',
     '20270204090000_car_picture_library.sql',
     '20270205090000_care_guest_garage.sql',
+    '20270206090000_care_cleaning_plans.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -623,4 +625,8 @@ test('A booking for a Garage car keeps all its photos, its estimate and its phot
 
 test('A booking sent without an account goes into the Garage of whoever owns its email, and nobody else’s (20270205090000)', () => {
   verifyGuestGarage({ sql, quote, auth });
+});
+
+test('A regular clean repeats every 2 or 4 weeks, one reminded and paid visit at a time (20270206090000, D-042)', async () => {
+  await verifyCleaningPlans({ sql, quote, result });
 });

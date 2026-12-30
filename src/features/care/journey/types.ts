@@ -1,4 +1,4 @@
-import {carSize,cleaningPackage} from '@/domain/care/cleaning.mjs';
+import {carSize,cleaningPackage,PLAN_WEEKS,readCleaningPlan} from '@/domain/care/cleaning.mjs';
 import {readCancelView} from '@/domain/care/cancel-together.mjs';
 import {readAftercare} from '@/domain/care/aftercare.mjs';
 import {readCredit} from '@/domain/care/credit.mjs';
@@ -15,9 +15,9 @@ export type Quote={id:string;from_price_list?:boolean;weather?:BookingForecast|n
 export type AskedFirst={name:string;until:string|null;waiting:boolean};
 function readAskedFirst(value:unknown):AskedFirst|undefined{const a=value as AskedFirst|null|undefined;return a&&typeof a==='object'&&typeof a.name==='string'&&typeof a.waiting==='boolean'&&(a.until===null||(typeof a.until==='string'&&Number.isFinite(Date.parse(a.until))))?{name:a.name,until:a.until,waiting:a.waiting}:undefined;}
 // Cleaning price lists (docs/CLEANING_PRICES.md). Absent while they are switched off and for repairs.
-export type Cleaning={choice:{package:string;size:string}|null;booked:boolean;held_until:string|null};
+export type Cleaning={choice:{package:string;size:string;every_weeks:number|null}|null;booked:boolean;held_until:string|null;/** Regular cleaning (D-042). */plans:boolean;plan:ReturnType<typeof readCleaningPlan>};
 function readCleaning(value:unknown):Cleaning|undefined{const c=value as Cleaning|null|undefined;if(!c||typeof c!=='object'||typeof c.booked!=='boolean')return undefined;
- return {choice:c.choice&&cleaningPackage(c.choice.package)&&carSize(c.choice.size)?{package:c.choice.package,size:c.choice.size}:null,booked:c.booked,held_until:typeof c.held_until==='string'&&Number.isFinite(Date.parse(c.held_until))?c.held_until:null};}
+ return {choice:c.choice&&cleaningPackage(c.choice.package)&&carSize(c.choice.size)?{package:c.choice.package,size:c.choice.size,every_weeks:PLAN_WEEKS.find(weeks=>weeks===c.choice!.every_weeks)??null}:null,booked:c.booked,held_until:typeof c.held_until==='string'&&Number.isFinite(Date.parse(c.held_until))?c.held_until:null,plans:c.plans===true,plan:readCleaningPlan(c.plan)};}
 export type Journey={id:string;technician_card?:ReturnType<typeof readTechnicianCard>;cleaning?:Cleaning;business?:{business_name:string;kind:string}|null;asked_first?:AskedFirst;wait?:Wait;weather?:BookingForecast|null;technician_review?:'available'|'submitted'|'unavailable';kind:'guest'|'account';state:string;revision:number;request:{vehicle:string;service:string;description:string;created_at:string};details:Record<string,string>;quotes:Quote[];selected_quote_id:string|null;appointment:{starts_at:string;ends_at:string}|null;events:{id:number;type:string;occurred_at:string}[];photos:number[];arrival_photos:number[];completion_photos:number[];completion_review:{state:null|'awaiting_review'|'confirmed'|'issue_reported';issue_details?:string};aftercare?:ReturnType<typeof readAftercare>;finish_by?:string;cancel_together:ReturnType<typeof readCancelView>;payment:JourneyPayment;credit?:ReturnType<typeof readCredit>;friend_codes?:boolean;gift_vouchers?:boolean;staff_view?:boolean;invoice_next?:boolean;invoices?:InvoiceSummary[];payout?:JourneyPayout;technician_invitations?:{expert_id:string;active:boolean}[];job_dispatch?:'pending'|'first'|'sent'|'short'|'closed'|null};
 export const states:Record<string,{title:string;detail:string;step:number}>={
  review:{title:'Your request is under review',detail:'Technicians can see your details and photos, and send you their price.',step:0},

@@ -1,20 +1,53 @@
 // Cleaning and detailing packages (D-027). Technicians price each one for three car sizes; customers book at that price.
-// Ids and limits match 20270121090000_care_cleaning_prices.sql. `includes` is what the customer sees and what the booking says.
+// Ids and limits match 20270121090000_care_cleaning_prices.sql and 20270206090000_care_cleaning_plans.sql.
+// `includes` is what the customer sees and what the booking says; `leaves` says what it doesn't cover. Only `regular` ones repeat (D-042).
 import { careJobPrice } from './pricing.mjs';
 
 const WASH = ['Hand wash and dry', 'Wheels, tyres and arches', 'Windows and mirrors outside', 'Door frames wiped'];
 const DEEP = ['Full vacuum, with pet hair removed', 'Seats, carpets and mats shampooed', 'Leather cleaned and conditioned', 'Vents, seams and seat rails cleaned', 'Windows inside'];
 const PAINT = ['Bugs, tar and bonded dirt removed', 'Wax or sealant to protect the paint'];
 
+const INSIDE = ['Vacuum: seats, carpets, mats and boot', 'Dashboard, doors and console wiped'];
+
 export const CLEANING_PACKAGES = Object.freeze([
-  { id: 'exterior', name: 'Exterior clean', group: 'cleaning', detail: 'A proper hand wash outside.', minutes: 45, includes: WASH },
-  { id: 'inside_out', name: 'Inside and out', group: 'cleaning', detail: 'The regular clean for the whole car.', minutes: 90,
-    includes: [...WASH, 'Vacuum: seats, carpets, mats and boot', 'Dashboard, doors and console wiped', 'Windows inside'] },
-  { id: 'deep_interior', name: 'Deep interior clean', group: 'detailing', detail: 'For stains, pet hair and family cars.', minutes: 150, includes: DEEP },
+  { id: 'basic_interior', name: 'Basic interior', group: 'cleaning', regular: true, detail: 'A quick tidy inside, with clean windows.', minutes: 45,
+    includes: [...INSIDE, 'All windows, inside and outside'], leaves: 'Washing the outside, stains and heavy pet hair' },
+  { id: 'exterior', name: 'Exterior clean', group: 'cleaning', regular: true, detail: 'A proper hand wash outside.', minutes: 45, includes: WASH, leaves: 'Anything inside the car' },
+  { id: 'inside_out', name: 'Inside and out', group: 'cleaning', regular: true, detail: 'The regular clean for the whole car.', minutes: 90,
+    includes: [...WASH, ...INSIDE, 'Windows inside'], leaves: 'Stains, heavy pet hair and polishing' },
+  { id: 'deep_interior', name: 'Deep interior clean', group: 'detailing', detail: 'For stains, pet hair and family cars.', minutes: 150, includes: DEEP, leaves: 'Washing the outside' },
   { id: 'exterior_detail', name: 'Exterior detail and polish', group: 'detailing', detail: 'Brings the shine back.', minutes: 240,
-    includes: [...WASH, 'One-step machine polish', ...PAINT] },
-  { id: 'full_detail', name: 'Full detail', group: 'detailing', detail: 'Everything inside and out, with paint protection.', minutes: 300, includes: [...DEEP, ...WASH, ...PAINT] },
+    includes: [...WASH, 'One-step machine polish', ...PAINT], leaves: 'Anything inside the car, and scratch repair' },
+  { id: 'full_detail', name: 'Full detail', group: 'detailing', detail: 'Everything inside and out, with paint protection.', minutes: 300, includes: [...DEEP, ...WASH, ...PAINT], leaves: 'Machine polish and scratch repair' },
+  { id: 'pre_sale', name: 'Pre-sale detail', group: 'detailing', detail: 'Selling your car? Ready for photos and buyers.', minutes: 360,
+    includes: [...DEEP, ...WASH, 'One-step machine polish', ...PAINT, 'Engine bay wiped down', 'Boot and spare wheel area cleaned'], leaves: 'Scratch and dent repair, which you can book separately' },
 ]);
+
+/** How often a regular clean can repeat, in weeks. Matches the database. */
+export const PLAN_WEEKS = Object.freeze([2, 4]);
+export const planText = weeks => `every ${weeks} weeks`;
+/** The number of weeks, or null for a single clean. Anything else is an error. */
+export function readPlanWeeks(value) {
+  if (value === null || value === undefined) return null;
+  if (!PLAN_WEEKS.includes(value)) throw new Error('Unsupported cleaning plan');
+  return value;
+}
+
+/** The package and rhythm chosen before the car scan, checked, as "&package=…&every=…" for the next page's address. */
+export function cleaningWish(query) {
+  const item = cleaningPackage(query?.package), weeks = PLAN_WEEKS.find(value => String(value) === query?.every);
+  return `${item ? `&package=${item.id}` : ''}${weeks && item?.regular !== undefined ? `&every=${weeks}` : ''}`;
+}
+
+/** A booking's plan as the page needs it, or null when there is none or it can't be read. */
+export function readCleaningPlan(value) {
+  const when = value?.next_at;
+  if (!object(value) || !PLAN_WEEKS.includes(value.every_weeks) || typeof value.active !== 'boolean' || typeof value.latest !== 'boolean' ||
+    typeof value.last_visit !== 'string' || typeof when !== 'string' || !Number.isFinite(Date.parse(when))) return null;
+  return { every_weeks: value.every_weeks, active: value.active, latest: value.latest, last_visit: value.last_visit, next_at: when,
+    next_visit: typeof value.next_visit === 'string' ? value.next_visit : null, expert_id: typeof value.expert_id === 'string' ? value.expert_id : null,
+    address: typeof value.address === 'string' ? value.address : '' };
+}
 
 export const CAR_SIZES = Object.freeze([
   { id: 'small', name: 'Small', detail: 'Hatchback or small car' },
@@ -46,6 +79,14 @@ export function durationText(minutes) {
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const exact = (value, keys) => object(value) && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+
+/** The free time closest to the usual one, if it is on the same Adelaide day. */
+export function usualTime(times, wanted) {
+  const goal = Date.parse(wanted), day = value => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Adelaide' }).format(value);
+  if (!Number.isFinite(goal)) return null;
+  const near = times.filter(time => day(Date.parse(time)) === day(goal)).sort((a, b) => Math.abs(Date.parse(a) - goal) - Math.abs(Date.parse(b) - goal));
+  return near[0] ?? null;
+}
 
 /** { package, size } from a customer, or an error. */
 export function readCleaningChoice(value) {

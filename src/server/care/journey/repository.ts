@@ -221,7 +221,7 @@ export async function journeySnapshot(access:JourneyAccess) {
  const arrival=access.admin||['in_progress','completed'].includes(j?.state??'')?await photoManifest(access,'arrival'):[];
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details,revision:j?.revision||0,
   ...(technicianReview?{technician_review:technicianReview}:{}),...(askedFirst?{asked_first:askedFirst}:{}),...(wait?{wait}:{}),
-  ...(cleaning?{cleaning:{choice:cleaning.choice,booked:cleaning.booked,held_until:cleaning.held_until}}:{}),
+  ...(cleaning?{cleaning:{choice:cleaning.choice,booked:cleaning.booked,held_until:cleaning.held_until,...(cleaning.plans?{plans:true,plan:cleaning.plan}:{})}}:{}),
   quotes:visibleQuotes.map(q=>({...q,...(cleaning?.listed.includes(q.id)?{from_price_list:true}:{}),...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),...nearby(q.expert_id),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(farAbove(q)?{far_above_estimate:true}:{}),...(weather===undefined||!q.starts_at?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
   ...(weather!==undefined&&j?.starts_at?{weather:bookingForecast(weather,j.starts_at,j.ends_at)}:{}),

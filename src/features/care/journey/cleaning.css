@@ -7,3 +7,12 @@
 .cleaning-days button{flex:none}
 .cleaning-times button{padding:8px 4px;font-variant-numeric:tabular-nums}
 .cleaning-days button[aria-pressed=true],.cleaning-times button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:700}
+.plan-card{margin:20px 0;scroll-margin-top:16px}
+.plan-card strong{color:#15181b}
+.plan-next{display:grid;gap:3px;padding:16px 18px;border-radius:14px;background:#15181b;color:#f3f5f6}
+.plan-next span,.plan-next small{font-size:14px;color:#b9bfc5}
+.plan-card .plan-next strong{font-size:21px;font-weight:500;letter-spacing:-.02em;color:#fff}
+.plan-actions{display:flex;flex-wrap:wrap;gap:4px 22px}
+html body .plan-actions button{min-height:44px;padding:0;border:0;background:none;color:#15181b;font-size:15px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.plan-ask>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px;margin-top:12px}
+.clean-card.plan-card .plan-small{font-size:13px}

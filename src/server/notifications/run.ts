@@ -7,6 +7,7 @@ import { autoFinishOn } from '@/domain/care/finish-job.mjs';
 import { createResendSender } from './email-sender.mjs';
 import { dispatchJourneyNotifications, supabaseNotificationStore } from './dispatcher.mjs';
 import { invoicesOn, issueInvoices, sendInvoiceEmails } from '@/server/care/invoices';
+import { remindCleans } from '@/server/care/cleaning-reminders.mjs';
 import { followUpWaits } from '@/server/care/waits.mjs';
 import { sendStaffAlert } from './staff-alerts.mjs';
 import { sendMessageEmails } from './message-emails.mjs';
@@ -40,6 +41,13 @@ export async function runWaitFollowUps() {
   try {
     return await followUpWaits({ db: createSupabaseTrustedServerClient(), send: emailSender(), baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '', staffEmail: process.env.NOTIFICATIONS_STAFF_EMAIL?.trim() });
   } catch { console.error(JSON.stringify({ event: 'wait_follow_up_failed' })); return { failed: true }; }
+}
+
+// Tell customers with a regular cleaning plan that the next visit is a week away (D-042).
+export async function runCleaningReminders() {
+  if (!emailNotificationsEnabled() || !featureEnabled('CLEANING_PLANS')) return { disabled: true };
+  try { return await remindCleans({ db: createSupabaseTrustedServerClient(), send: emailSender(), baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '' }); }
+  catch { console.error(JSON.stringify({ event: 'cleaning_reminders_failed' })); return { failed: true }; }
 }
 
 // Issue any invoice that is due (a finished job or a refund), then email it. Without email set up, customers still open

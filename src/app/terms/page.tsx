@@ -6,6 +6,7 @@ import { autoFinishOn } from "@/domain/care/finish-job.mjs";
 import { LegalPage } from "@/features/legal/legal-page";
 import { PAY_WITHIN_MINUTES } from "@/domain/care/cleaning.mjs";
 import { cleaningPricesOn } from "@/server/care/cleaning";
+import { cleaningPlansOn } from "@/server/care/cleaning-plans";
 import { featureEnabled } from "@/server/env";
 
 export const metadata: Metadata = { title: "Terms of service | Skycar", description: "How quotes, bookings, payments and refunds work with Skycar." };
@@ -21,6 +22,7 @@ export default async function TermsPage() {
     <h2>Booking</h2>
     <p>Choosing a quote and time is a booking request. Your booking is confirmed only when Skycar tells you it is.</p>
     {cleaningPricesOn() && <p>Some technicians set their cleaning and detailing prices in advance. If you book one of those prices, the technician has already agreed to it, so your time is held straight away. Pay within {PAY_WITHIN_MINUTES} minutes to confirm it. If you don’t, the time is released, you aren’t charged, and you can choose another.</p>}
+    {cleaningPlansOn() && <p>A regular cleaning plan is a reminder, not a subscription. Nothing is booked or charged until you book and pay for a clean yourself. There is no minimum, and you can skip a clean or stop the plan at any time. Each clean has the price shown when you book it.</p>}
     <h2>Who does the work</h2>
     <p>You buy the service from Skycar. Independent technicians carry it out for us.</p>
     <h2>Paying</h2>

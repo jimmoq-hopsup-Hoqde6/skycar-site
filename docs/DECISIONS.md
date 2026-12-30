@@ -717,3 +717,14 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
 - A booking from another phone is asked about first ("Is this yours?"), because an email can be mistyped.
 - Saved car details that nobody claims are deleted after a year.
 - See `docs/GUEST_GARAGE.md`.
+
+## D-042 — Regular cleaning, one visit at a time
+Date: 2026-12-31
+Status: The rule in bold is Marcel's wish. The details are defaults Marcel can change.
+
+- **Cleaning can be an ongoing add-on, promoted in the app, with clear packages and a pre-sale detail.** It looks different from a repair: silver cards.
+- Every 2 or 4 weeks, for the three regular cleans. Details aren't repeated.
+- The customer books and pays each clean. No automatic card payment, no minimum and no discount.
+- One reminder email a week before. If the customer does nothing, nothing happens.
+- Two new packages: basic interior with windows, and pre-sale detail. Technicians set the prices, as for every clean (D-027).
+- See `docs/CLEANING_PLANS.md`.
