@@ -728,3 +728,12 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
 - One reminder email a week before. If the customer does nothing, nothing happens.
 - Two new packages: basic interior with windows, and pre-sale detail. Technicians set the prices, as for every clean (D-027).
 - See `docs/CLEANING_PLANS.md`.
+
+## D-043 — News for technicians
+Date: 2026-12-31
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **Technicians have their own news page, with cleaning and detailing kept apart from scratch and dent repair.**
+- **News can be for everywhere or for chosen places, and each technician sees only what is for where they work.**
+- **A discount from a supplier goes to the technicians.** No prize is promised until it is decided.
+- See `docs/TECHNICIAN_NEWS.md`.

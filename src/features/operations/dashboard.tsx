@@ -142,7 +142,7 @@ export function OwnerDashboard() {
 
   const shown = data?.period === period ? data : null;
   return <main className="technician-shell">
-    <nav className="technician-nav technician-menu" aria-label="Operations navigation"><SkycarHome href="/operations/dashboard"/><Link href="/operations/dashboard" aria-current="page">Dashboard</Link><Link href="/operations/care">Requests</Link><Link href="/operations/technicians">Technicians</Link><Link href="/auth/sign-out">Sign out</Link></nav>
+    <nav className="technician-nav technician-menu" aria-label="Operations navigation"><SkycarHome href="/operations/dashboard"/><Link href="/operations/dashboard" aria-current="page">Dashboard</Link><Link href="/operations/care">Requests</Link><Link href="/operations/technicians">Technicians</Link><Link href="/operations/news">News</Link><Link href="/auth/sign-out">Sign out</Link></nav>
     <header><p className="technician-eyebrow">PRIVATE OPERATIONS</p><h1>Dashboard</h1></header>
     {!denied && <div className="dashboard-periods" role="group" aria-label="Time period">{PERIODS.map(item => <button key={item} type="button" aria-pressed={period === item} onClick={() => setPeriod(item)}>{periods[item].button}</button>)}</div>}
     {error && <section className="technician-error" role="alert"><p>{error}</p>{denied ? <Link href="/auth/sign-in?next=%2Foperations%2Fdashboard">Sign in with a Skycar staff account</Link> : <button type="button" onClick={() => void load(period)}>Try again</button>}</section>}
