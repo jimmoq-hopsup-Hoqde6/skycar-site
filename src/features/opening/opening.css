@@ -19,7 +19,7 @@ html[data-opening=on] .opening,.opening[data-shown]{display:block}
 .opening-secondary{color:#f3f5f6;border:1px solid #ffffff3d;background:#0a0b0c99}
 .opening-secondary:hover{background:#1b1d1fcc}
 .opening-start{position:absolute;left:50%;bottom:calc(11dvh + env(safe-area-inset-bottom));transform:translateX(-50%);min-height:48px;padding:0 24px;border:0;background:none;color:#c3c8cc;font-size:14px;font-weight:400;letter-spacing:.1em;cursor:pointer;animation:opening-breathe 2.86s ease-in-out infinite}
-.opening-sound{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));width:48px;height:48px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:#b2b3b4;cursor:pointer}
+.opening-sound{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));min-width:48px;height:48px;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:24px;background:none;color:#b2b3b4;font:inherit;font-size:15px;cursor:pointer}
 .opening-sound svg{width:24px;height:24px}
 /* A slanted band of light crosses the screen and leaves the next page behind it. The cover is cut along the band's middle. */
 .opening-light{position:absolute;top:0;bottom:0;left:-30dvh;width:60dvh;opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#c9d2da1f 22%,#e6ecf17a 42%,#fff 49.5%,#fff 50.5%,#e6ecf18c 57%,#c9d2da2e 76%,transparent)}

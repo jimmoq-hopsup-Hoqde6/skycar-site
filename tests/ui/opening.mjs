@@ -40,7 +40,10 @@ try {
   await phone.route('**/api/v1/auth/sign-in', route => accept ? route.fulfill({ json: { data: { redirectTo: '/garage' } } }) : route.fulfill({ status: 401, json: { error: { message: 'Email or password not recognised.' } } }));
   const signIn = async () => { await phone.getByLabel('Email').fill('pat@example.test'); await phone.getByLabel('Password').fill('synthetic password'); await phone.getByRole('button', { name: 'Sign in securely' }).click(); };
   await signIn(); await phone.getByText('Email or password not recognised.').waitFor(); assert.equal(await opening(phone).count(), 0);
-  accept = true; await signIn(); await opening(phone).waitFor(); await phone.waitForURL(`${origin}/garage`); await phone.waitForLoadState();
+  // The sign is there for under a second, so the page itself notes that it was seen: a slow test computer can look too late.
+  await phone.evaluate(() => new MutationObserver(() => { if (document.querySelector('.opening[data-leaving]')?.checkVisibility()) sessionStorage.setItem('sign-seen', '1'); }).observe(document.body, { childList: true, subtree: true, attributes: true }));
+  accept = true; await signIn(); await phone.waitForURL(`${origin}/garage`); await phone.waitForLoadState();
+  assert.equal(await phone.evaluate(() => sessionStorage.getItem('sign-seen')), '1', 'the sign lights up after signing in');
   assert.equal(await opening(phone).isVisible(), false);
   // Only once per visit.
   await phone.goto(origin); await phone.getByRole('heading', { name: 'Your car. In good hands.' }).waitFor(); assert.equal(await opening(phone).isVisible(), false);
@@ -49,9 +52,31 @@ try {
   const calm = await open('/', { reducedMotion: 'reduce' });
   const sound = calm.getByRole('button', { name: 'Sound' });
   await calm.getByRole('button', { name: 'Get started' }).waitFor(); assert.equal(await sound.getAttribute('aria-pressed'), 'true');
-  await sound.click(); assert.equal(await calm.evaluate(() => localStorage.getItem('skycar-sound')), 'off');
+  await sound.click(); assert.equal(await calm.evaluate(() => localStorage.getItem('skycar-sound-2')), 'off');
+  await calm.getByText('Sound off', { exact: true }).waitFor();
   await calm.getByRole('button', { name: 'Get started' }).click(); await opening(calm).waitFor({ state: 'detached' });
   await calm.getByRole('link', { name: 'Sign in' }).waitFor();
+
+  // An iPhone that mutes a page's own sounds, and whose sound was once turned off with the old setting: a touch plays it like a video.
+  // A touch that comes before the app has loaded isn't lost either.
+  for (const early of [false, true]) {
+    const iphone = await browser.newContext({ viewport: { width: 390, height: 844 } }); await iphone.addInitScript(holdAutoStart);
+    await iphone.addInitScript(() => {
+      localStorage.setItem('skycar-sound', 'off'); window.played = []; window.own = 0;
+      const play = HTMLMediaElement.prototype.play, start = AudioBufferSourceNode.prototype.start;
+      HTMLMediaElement.prototype.play = function () { window.played.push(this); return play.call(this); };
+      AudioBufferSourceNode.prototype.start = function (...when) { window.own++; return start.apply(this, when); };
+    });
+    const page = await iphone.newPage(); page.setDefaultTimeout(20000); page.on('pageerror', error => errors.push(error.message));
+    let release; const held = new Promise(resolve => { release = resolve; });
+    if (early) await page.route('**/_next/static/**/*.js*', async route => { await held; await route.continue(); });
+    await page.goto(origin, { waitUntil: early ? 'commit' : 'load' });
+    await page.getByRole('button', { name: 'Touch to start' }).click();
+    if (early) { await page.waitForFunction(() => window.played.length === 1); release(); }
+    await page.waitForFunction(() => window.played[0]?.currentTime > .1); await page.locator('.opening[data-stage=ready]').waitFor();
+    assert.deepEqual(await page.evaluate(() => [window.played.length, window.own, window.played[0].muted]), [1, 0, false], early ? 'early touch' : 'touch');
+    await iphone.close();
+  }
 
   // A second tap skips the light and sound: the buttons are there long before the opening would have finished.
   const hurried = await open('/');
