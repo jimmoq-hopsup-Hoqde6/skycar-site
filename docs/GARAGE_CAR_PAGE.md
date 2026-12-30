@@ -11,7 +11,7 @@
 Marcel's wish, 2026-12-30: the car large and free, on our black with a glossy floor, without a room or box around it. The Garage pages use the app's dark look.
 - Drawn cars and sample pictures stand on `public/images/glossy-floor.webp`, which is only light on nothing, so it has no edge. `scripts/garage/glossy-floor.py` makes it. The customer's own photo never gets it.
 - `scripts/garage/cut-out-cars.py` cuts the drawn cars out of their grey studio (`-side-cut.webp` and `-side-cut-paint.webp`) and prints the numbers for `CARS` in `garage-scene.tsx`. Run it again when a side drawing changes. The quote screens keep the original pictures.
-- Only our own drawings are mirrored in the floor. Sample pictures are shown as they came: Carimagery's terms don't mention changing them. They need a see-through background, 3:2.
+- Cars are softly mirrored in the floor. For sample pictures the phone draws the reflection itself from the picture it already has (`src/domain/garage/reflection.mjs`), so nothing more is loaded and the saved picture stays as it came. Carimagery agreed in writing (30 December 2026) to lighting effects and reflections inside the Skycar app; never recolour their pictures. They need a see-through background, 3:2.
 
 ## Sample pictures
 The customer's own photo comes before any other picture. "Add your own photo" is on every car without one in the Garage list, and after a front scan they can choose "Use this photo in your Garage". It is shrunk in the browser, which also removes where it was taken.
@@ -24,7 +24,7 @@ Until the customer adds a photo, the page and the Garage list can show a sample 
 - **Utes**: the pictures show double cabs, so a new ute is asked for its cab, saved in the variant. Single, extra and unknown cabs keep the drawing. Models only sold with one cab, such as the Falcon ute, aren't asked.
 - **To add pictures**: collect and check them outside the app, then add a row each with `look` (shape id and colour in small letters, such as `toyota hilux ute 2015 white`) and `address` (where Carimagery keeps the file; opening it is free and needs no key). The ten-minute job copies 40 at a time into Skycar's storage and fills in `mime_type`. An address that fails is tried again later.
 - `popular-cars.ts` lists the shapes: 367 models in 705 shapes. All years of one shape share a picture. The years come from general knowledge, so correct them there. A new shape needs a line there first.
-- Never commit the pictures or their addresses: this repository is public, and Carimagery's terms (19 December 2026) forbid offering them as a collection. The terms allow storing and showing them, also "after your subscription ends where they were already published", so publish pictures before closing the account. They say nothing about changing pictures, so don't recolour or edit them.
+- Never commit the pictures or their addresses: this repository is public, and Carimagery's terms (19 December 2026) forbid offering them as a collection. The terms allow storing and showing them, also "after your subscription ends where they were already published", so publish pictures before closing the account. Only lighting effects and reflections inside the app are agreed; don't recolour or edit the pictures.
 
 ## Left out on purpose
 In the design but not in Skycar yet, so not shown: Skycar+ upgrade, benefits, marketplace, prepare to sell, valuation, messages, search and the customer's name. Reminders show in the app only; nothing is emailed.
