@@ -13,7 +13,8 @@ the owner had it removed because nobody would recognise it. Don't bring back gar
 - It takes 3.6 seconds until the buttons are there. Another tap skips straight to them. The first version took 4.9 and the owner asked for it to be quicker.
 - Shown once per visit, on `/`, and on `/garage` when Skycar is opened from the phone's home screen. Links to other pages open straight away.
 - Browsers block sound until the person touches the screen, so it waits for a touch. After 4.5 seconds it starts without sound. Where sound is already allowed it starts by itself. A phone on silent stays silent.
-- The speaker button turns sound off and is remembered on that device.
+- The speaker button turns sound off and is remembered on that device. While it is off, "Sound off" is written beside it.
+- iPhones silence the app's sounds in silent mode, although videos still play. That is left as it is, on purpose.
 - If the app's scripts don't arrive, for example on a weak signal, the small script in the page takes the opening away by itself: at once when a script fails, 1.5 seconds after an unanswered touch, or after 8 seconds. The links behind it work without scripts.
 - With "reduce motion" on, there is no light show or sweep. Without WebGL the plain logo artwork is shown. Neither delays anyone.
 - The pictures in `public/images/opening` are renders of one 3D scene, one light per picture, made by `scripts/opening/render-sign.py`. The app mixes them live, which is how the light moves. The layout they assume is `STACK` in `src/components/skycar-logo.tsx`; if the logo changes, render them again.

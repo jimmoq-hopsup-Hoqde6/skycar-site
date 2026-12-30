@@ -49,9 +49,24 @@ try {
   const calm = await open('/', { reducedMotion: 'reduce' });
   const sound = calm.getByRole('button', { name: 'Sound' });
   await calm.getByRole('button', { name: 'Get started' }).waitFor(); assert.equal(await sound.getAttribute('aria-pressed'), 'true');
-  await sound.click(); assert.equal(await calm.evaluate(() => localStorage.getItem('skycar-sound')), 'off');
+  await sound.click(); assert.equal(await calm.evaluate(() => localStorage.getItem('skycar-sound-2')), 'off');
+  await calm.getByText('Sound off', { exact: true }).waitFor();
   await calm.getByRole('button', { name: 'Get started' }).click(); await opening(calm).waitFor({ state: 'detached' });
   await calm.getByRole('link', { name: 'Sign in' }).waitFor();
+
+  // An iPhone whose audio got stuck before the touch, and whose sound was once turned off with the old setting, still plays it.
+  const iphone = await browser.newContext({ viewport: { width: 390, height: 844 } }); await iphone.addInitScript(holdAutoStart);
+  await iphone.addInitScript(() => {
+    localStorage.setItem('skycar-sound', 'off'); window.played = []; let touched = false;
+    addEventListener('click', () => { touched = true; }, { capture: true });
+    const Real = window.AudioContext, start = AudioBufferSourceNode.prototype.start;
+    window.AudioContext = class extends Real { constructor() { super(); this.stuck = !touched; } resume() { return this.stuck ? new Promise(() => {}) : super.resume(); } };
+    AudioBufferSourceNode.prototype.start = function (...when) { window.played.push({ stuck: this.context.stuck, seconds: this.buffer.duration }); return start.apply(this, when); };
+  });
+  const stuck = await iphone.newPage(); stuck.setDefaultTimeout(20000); stuck.on('pageerror', error => errors.push(error.message)); await stuck.goto(origin);
+  await stuck.getByRole('button', { name: 'Touch to start' }).click(); await stuck.waitForFunction(() => window.played.length > 0);
+  const played = await stuck.evaluate(() => window.played); assert.equal(played.length, 1); assert.equal(played[0].stuck, false); assert.ok(played[0].seconds > 5);
+  await iphone.close();
 
   // A second tap skips the light and sound: the buttons are there long before the opening would have finished.
   const hurried = await open('/');

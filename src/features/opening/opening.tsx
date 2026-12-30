@@ -146,6 +146,7 @@ export function Opening() {
           {!inGarage && <button type="button" className="opening-secondary" onClick={() => open(SIGN_IN)}>Sign in</button>}
         </div>
         <button type="button" className="opening-sound" aria-pressed={sound} aria-label="Sound" onClick={toggleSound}>
+          {!sound && <span aria-hidden="true">Sound off</span>}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/>{sound ? <path d="M15.5 9.5q2 2.5 0 5M18 7q4 5 0 10"/> : <path d="m16 10 4 4m0-4-4 4"/>}</svg>
         </button>
       </>}

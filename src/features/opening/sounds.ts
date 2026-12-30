@@ -2,7 +2,11 @@
 // on silent stays silent.
 const FILES = { signature: "/sounds/signature.mp3", reply: "/sounds/reply.mp3" } as const;
 export type SoundName = keyof typeof FILES;
-const SETTING = "skycar-sound";
+// Until 30 December 2026 the choice was kept as "skycar-sound". One stray tap then left the opening silent for good, with
+// only a small cross to show it. So everyone starts with sound once more, and "Sound off" is now written out.
+const SETTING = "skycar-sound-2";
+// How much of the start may be missed while the file is still arriving. The rest then plays in step with the light.
+const MISSED: Record<SoundName, number> = { signature: 3, reply: 1 };
 
 let context: AudioContext | null = null;
 const loaded = new Map<SoundName, Promise<AudioBuffer | null>>();
@@ -26,9 +30,11 @@ export function prepareSound(name: SoundName): Promise<AudioBuffer | null> {
   if (ready) return ready;
   const loading = (async () => {
     try {
-      const response = await fetch(FILES[name]), ctx = audio();
-      return response.ok && ctx ? await ctx.decodeAudioData(await response.arrayBuffer()) : null;
-    } catch { loaded.delete(name); return null; }
+      const response = await fetch(FILES[name]);
+      // Unpacked apart from the audio that plays it, because that may be replaced in between.
+      if (response.ok && typeof OfflineAudioContext !== "undefined") return await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await response.arrayBuffer());
+    } catch { /* Tried again next time. */ }
+    loaded.delete(name); return null;
   })();
   loaded.set(name, loading);
   return loading;
@@ -56,12 +62,15 @@ export function stopSound() {
 
 /** Starts a sound. Call it straight from a tap; it never delays or stops what the tap does. */
 export async function playSound(name: SoundName): Promise<void> {
-  const ctx = audio();
-  if (!ctx || !soundOn()) return;
+  if (!soundOn()) return;
   const asked = performance.now();
+  // An iPhone can leave audio that was set up before the touch stuck, for example after a call. Set up in the touch, it plays.
+  if (context && context.state !== "running") { const old = context; context = null; playing = null; void old.close().catch(() => {}); }
+  const ctx = audio();
+  if (!ctx) return;
   if (ctx.state !== "running") void ctx.resume().catch(() => {});
   const buffer = await prepareSound(name), late = Math.max(0, performance.now() - asked) / 1000;
-  if (!buffer || late > 1 || !soundOn()) return;
+  if (!buffer || late > MISSED[name] || !soundOn() || ctx !== context) return;
   stopSound();
   const source = ctx.createBufferSource(), gain = ctx.createGain();
   source.buffer = buffer; source.connect(gain).connect(ctx.destination);
