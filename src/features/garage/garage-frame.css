@@ -10,7 +10,7 @@ body:has(.garage-app){background:#060708}
 .garage-app .garage-side :focus-visible,.garage-app .garage-top .skycar-home:focus-visible{outline-color:#fff}
 .garage-icon{flex:none;width:22px;height:22px}
 .garage-page{min-width:0}
-.garage-top{display:flex;align-items:center;gap:16px;min-height:64px;padding:0 32px;background:var(--panel);border-bottom:1px solid var(--line)}
+.garage-top{display:flex;align-items:center;gap:16px;min-height:64px;padding:0 32px;background:var(--bg);border-bottom:1px solid var(--line)}
 .garage-top .skycar-home{display:none}
 .garage-trail{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px}.garage-trail a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:var(--muted)}.garage-trail .garage-icon{width:14px;height:14px;color:var(--muted)}.garage-trail span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .garage-app .garage-shell{max-width:1320px;margin:0 auto;padding:28px 32px 56px}
