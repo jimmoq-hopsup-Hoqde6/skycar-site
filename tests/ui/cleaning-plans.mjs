@@ -158,7 +158,7 @@ try {
   await cards.first().getByText(/YOUR USUAL CLEANER/).waitFor();
   assert.equal(await cards.first().getAttribute('aria-label'), 'Quote from Synthetic Cleaner 1', 'the usual cleaner comes first, though someone else is free earlier');
   await look(page, 'plan-next-visit');
-  await cards.first().getByRole('button', { name: 'Choose a time →' }).click();
+  await cards.first().getByRole('button', { name: /^Book / }).click();
   const picker = page.locator('.cleaning-book');
   await picker.getByRole('button', { name: /^Book / }).waitFor();
   assert.equal(await picker.locator('.cleaning-times button[aria-pressed="true"]').count(), 1, 'the usual time is picked already');

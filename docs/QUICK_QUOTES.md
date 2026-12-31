@@ -20,7 +20,7 @@ and reason is still saved for the quoting AI (`care_quote_estimate_decisions`).
 
 ## Agreeing on the day and time
 
-Once a customer has chosen, both sides get the panel "Agree on a day and time", right above their chat. It works with the chat off too.
+Once a customer has chosen, both sides get the panel "Pick a day and time" ("Agree on a day and time" for the technician), right above their chat. It works with the chat off too.
 
 1. Either side suggests a time: one of the technician's next free times from their calendar with one tap, or their own day and start.
    The technician can also change how long the job takes. It starts at three hours for one damaged area, one more for each further

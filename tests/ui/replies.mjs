@@ -81,7 +81,7 @@ try {
     await pass(31);
     await note.getByRole('link', { name: 'See the quote' }).click();
     await page.waitForURL(`**/care/journey/${id}#quotes`);
-    await page.getByRole('heading', { name: 'Choose your technician' }).waitFor(); await pass(1);
+    await page.getByRole('heading', { name: /^(Book|Choose) your technician$/ }).waitFor(); await pass(1);
     assert.equal(await note.count(), 0, 'opened');
     assert.equal(await page.evaluate(() => localStorage.getItem('skycar-replies').includes('Studio')), false, 'only reply numbers are kept');
     await context.close();
