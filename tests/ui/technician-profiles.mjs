@@ -39,7 +39,7 @@ export async function verifyTechnicianProfiles(page, origin, screenshots) {
   await unverified.getByText('New paint and a new trim are needed.').waitFor();
   assert.equal(await experienced.getByText('Well above the AI estimate').count(), 0);
   assert.equal(await unverified.locator('.technician-facts').count(), 0, 'details that fail checks are left out');
-  await unverified.getByRole('button', { name: 'Choose a time →' }).waitFor();
+  await unverified.getByRole('button', { name: /^Book / }).waitFor();
   assert.equal(await experienced.getByRole('link', { name: 'Profile and reviews for Experienced Paint Co' }).getAttribute('href'),
     '/care/technicians/21111111-1111-4111-8111-111111111111/reviews');
   for (const width of [320, 390, 1440]) {
@@ -47,7 +47,7 @@ export async function verifyTechnicianProfiles(page, origin, screenshots) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     if (screenshots && width !== 320) await page.locator('.journey-section').first().screenshot({ path: `${screenshots}/quotes-${width}.png` });
   }
-  await experienced.getByRole('button', { name: 'Choose a time →' }).click();
-  await page.getByRole('heading', { name: /^Experienced Paint Co · \$565\.00 total/ }).waitFor();
+  await experienced.getByRole('button', { name: /^Book / }).click();
+  await page.getByRole('heading', { name: /^Book Experienced Paint Co · \$565\.00 total/ }).waitFor();
   console.log('PASS: quotes show rating, jobs and next free day; choosing a quote is unchanged');
 }

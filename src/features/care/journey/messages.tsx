@@ -7,7 +7,7 @@ import { PERSONAL_DETAILS_MESSAGE, personalDetails } from '@/domain/care/persona
 import { MAX_MESSAGE, readMessagesView } from '@/domain/care/messages.mjs';
 import { messageReply } from '@/domain/care/replies.mjs';
 import { announce, repliesChanged, REPLY_ARRIVED, REPLY_OPENED } from '@/features/care/replies/signals';
-import { api, JourneyApiError } from './types';
+import { api, JourneyApiError, shortName } from './types';
 import './messages.css';
 
 type View = ReturnType<typeof readMessagesView>;
@@ -132,15 +132,15 @@ export function Messages({ role, id, account, name, revision, expert, quoteId, o
   if (!view || !ready) return null;
   const technician = role === 'technician';
   const Heading = expert ? 'h4' : 'h2';
-  const heading = role === 'staff' ? 'Customer and technician messages' : `Messages with ${name}`;
-  const label = unread ? `Read ${unread} new message${unread === 1 ? '' : 's'}` : view.messages.length ? 'Open messages' : `Message ${name}`;
+  const heading = role === 'staff' ? 'Customer and technician messages' : `Messages with ${shortName(name)}`;
+  const label = unread ? `Read ${unread} new message${unread === 1 ? '' : 's'}` : view.messages.length ? 'Open messages' : `Message ${shortName(name)}`;
   return <section ref={section} id={expert ? undefined : 'messages'} className={`${technician ? 'technician-panel' : expert ? 'journey-quote-chat' : 'journey-panel'} journey-chat`} data-unread={unread > 0 || undefined} aria-label={expert ? heading : 'Messages'}>
     {!technician && !expert && <p className="eyebrow">MESSAGES</p>}
     <Heading>{heading}</Heading>
     {changed && <p role="status">{name} changed their quote. Check the price above.</p>}
     {!shown ? <>
-      <p role="status">{unread ? `You have ${unread} new message${unread === 1 ? '' : 's'}.` : view.messages.length ? `${view.messages.length} message${view.messages.length === 1 ? '' : 's'}.` : role === 'staff' ? 'No messages yet.' : quoting ? (technician ? 'Talk through the repair.' : 'Ask about the repair before you choose. You agree on the day and time afterwards.') : 'Ask about parking, access or the job.'}</p>
-      {(role !== 'staff' || view.messages.length > 0) && <button type="button" className={technician ? undefined : 'care-entry-button'} onClick={() => setShown(true)}>{label}</button>}
+      <p role="status">{unread ? `You have ${unread} new message${unread === 1 ? '' : 's'}.` : view.messages.length ? `${view.messages.length} message${view.messages.length === 1 ? '' : 's'}.` : role === 'staff' ? 'No messages yet.' : quoting ? (technician ? 'Talk through the repair.' : 'Ask about the repair before you book. You agree on the day and time afterwards.') : 'Ask about parking, access or the job.'}</p>
+      {(role !== 'staff' || view.messages.length > 0) && <button type="button" className={technician ? undefined : `care-entry-button${unread ? '' : ' journey-chat-open'}`} onClick={() => setShown(true)}>{label}</button>}
     </> : <>
       {view.messages.length > 0 && <ol ref={list} className="journey-chat-list" role="log" aria-label={heading} tabIndex={0}>
         {view.messages.map(item => <li key={item.id} data-mine={item.sender === role || (role === 'staff' && item.sender === 'technician') || undefined}>
