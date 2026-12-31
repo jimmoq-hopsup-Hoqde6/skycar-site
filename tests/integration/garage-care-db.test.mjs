@@ -39,6 +39,7 @@ import { verifyJobDispatch } from "./job-dispatch.acceptance.mjs";
 import { verifyTechnicianDistance } from "./technician-distance.acceptance.mjs";
 import { verifyTechnicianPhotos } from "./technician-photos.acceptance.mjs";
 import { seedMembershipBackfill, verifyMemberships } from "./memberships.acceptance.mjs";
+import { verifyJobMembership } from "./job-membership.acceptance.mjs";
 import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
 import { verifyQuotingLessons } from "./quoting-lessons.acceptance.mjs";
 import { verifyRainAlerts } from "./rain-alerts.acceptance.mjs";
@@ -241,6 +242,7 @@ before(() => {
     '20270203090000_care_garage_photo_requests.sql',
     '20270204090000_car_picture_library.sql',
     '20270205090000_care_guest_garage.sql',
+    '20270209090000_care_job_membership.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -546,6 +548,10 @@ test('Technicians need a checked photo before new jobs, and customers see the ID
 
 test('Preferred technicians ask to join, staff approve, and membership ends after six free months unless they agree to pay (20261225100000)', async () => {
   await verifyMemberships({ sql, quote, result });
+});
+
+test('After the trial, new jobs need the membership once the rule is on, and booked jobs carry on (20270209090000, D-044)', () => {
+  verifyJobMembership({ sql, quote });
 });
 
 test('A reported problem goes to a fix visit, then to staff, and only the customer can close it (20261225110000, #183)', () => {

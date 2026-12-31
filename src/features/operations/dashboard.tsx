@@ -35,7 +35,6 @@ function jobsForStaff({ now, waiting, complaints }: Dashboard) {
     [waiting.voucher_refunds, many(waiting.voucher_refunds, 'gift voucher refund') + ' not confirmed by Stripe yet', '/operations/vouchers'],
     [waiting.extras_to_refund, many(waiting.extras_to_refund, 'payment') + ' to refund for extra work that didn’t go ahead', requests],
     [waiting.applications, many(waiting.applications, 'technician') + ' applying to join Skycar', technicians],
-    [waiting.memberships, many(waiting.memberships, 'technician') + ' asking for preferred membership', technicians],
   ].filter(([count]) => count) as [number, string, string][];
 }
 

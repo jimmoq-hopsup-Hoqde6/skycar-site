@@ -1,13 +1,11 @@
-import { MEMBERSHIP_ACTIONS, MEMBERSHIP_DECISIONS, readMembership, readMemberships } from '../../domain/technician/membership.mjs';
+import { MEMBERSHIP_ACTIONS, readMembership, readMemberships } from '../../domain/technician/membership.mjs';
 import { readJson, strictObject } from '../auth/http.mjs';
 import { API_ROUTE_TEMPLATES, ApiFault, apiResult, withApiBoundary } from '../http/api-boundary.mjs';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const INVALID = 'Choose what to do with this membership.';
 const errors = {
   UNAUTHENTICATED: [401, 'Sign in to continue.'],
   FORBIDDEN: [403, 'This account can’t do that.'],
-  NOT_FOUND: [404, 'This technician is no longer available.'],
   VALIDATION_FAILED: [400, INVALID],
   MEMBERSHIP_CHANGED: [409, 'This membership has changed. Check it below, then try again.'],
 };
@@ -19,7 +17,7 @@ export function membershipFault(code) {
 
 /**
  * `read()` and `change(action, account)` return `{ account, data }` for the signed-in technician only.
- * `list()` and `decide(expert, decision)` are for Skycar staff.
+ * `list()` returns every technician, for Skycar staff.
  */
 export function createMembershipHandlers(dependencies, options = {}) {
   const boundary = async (request, route, action) => {
@@ -37,12 +35,6 @@ export function createMembershipHandlers(dependencies, options = {}) {
       if (!account || !MEMBERSHIP_ACTIONS.includes(body.action)) throw membershipFault('VALIDATION_FAILED');
       return own(await dependencies.change(body.action, account));
     }),
-    list: request => boundary(request, API_ROUTE_TEMPLATES.operationsMemberships, async () => apiResult({ memberships: checked(readMemberships, await dependencies.list()) })),
-    decide: request => boundary(request, API_ROUTE_TEMPLATES.operationsMemberships, async () => {
-      const body = strictObject(await readJson(request, INVALID), ['expert_id', 'decision'], INVALID);
-      if (typeof body.expert_id !== 'string' || !UUID.test(body.expert_id) || !MEMBERSHIP_DECISIONS.includes(body.decision)) throw membershipFault('VALIDATION_FAILED');
-      await dependencies.decide(body.expert_id, body.decision);
-      return apiResult({ saved: true });
-    }),
+    list: request => boundary(request, API_ROUTE_TEMPLATES.operationsMemberships, async () => apiResult({ technicians: checked(readMemberships, await dependencies.list()) })),
   };
 }

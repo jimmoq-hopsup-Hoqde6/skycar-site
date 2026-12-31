@@ -36,7 +36,7 @@ card" without an ABN. Phone number, address, policy number and the certificate a
 
 Applied by `20270127090000_care_technician_photos.sql`; run it before deploying. There is no setting. It renames the old
 `care_expert_can_be_asked` to `care_expert_fits_job` and puts the photo check in front. To add another rule about who is sent a
-job, replace `care_expert_fits_job`.
+job, replace `care_expert_fits_job`. The membership rule ([MEMBERSHIP.md](MEMBERSHIP.md)) sits next to the photo check.
 
 ## Not included
 

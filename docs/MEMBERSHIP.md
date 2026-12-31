@@ -1,39 +1,42 @@
-# Preferred technician membership
+# Technician membership
 
-Members' quotes are shown to the customer first, up to three, lowest price first
-([JOB_DISPATCH.md](JOB_DISPATCH.md)). Membership never changes who is sent a job.
+Every technician starts with a 6-month trial. After that they need the membership, $99 a month, to be sent new jobs (D-044).
+**The rule is off until technicians can pay in the app**, which isn't built. While it is off everyone is sent jobs.
 
-## How it works
+## How it works once it is on
 
-1. A technician asks to join at `/technician/membership`, where they also see what Skycar has brought them.
-2. Staff approve or decline at `/operations/technicians`. Staff can also make someone a member without a request.
-3. The first six months are free, counted from the day they first join. Leaving and coming back doesn't restart them.
-4. In the free months, the technician can choose to keep it for $99 a month. If they don't, it ends by itself. Their
-   job inbox reminds them for the last 30 days.
-5. They can change that choice or leave at any time. Coming back after the free months means agreeing to the price.
+1. The trial runs for six months from the day the technician was approved. Free months promised under the old membership still
+   count, and everyone gets at least 30 days from the day the rule is switched on.
+2. During the trial they can choose to stay. Their job inbox warns them for the last 60 days.
+3. Without that, new jobs stop when the trial ends, by every route: automatic, asked first by a customer, cleaning prices and
+   staff sending a job by hand. Jobs they already have carry on: they can finish them and are paid.
+4. They can stop at any time, and new jobs stop that day. They can join again at any time.
+
+Membership has nothing to do with the order customers see quotes in: see [JOB_DISPATCH.md](JOB_DISPATCH.md).
 
 ## What technicians see
 
-Jobs sent, quoted and won, and what the won jobs are worth at their own price before GST: in total, and from jobs that
-came in since they joined. A job counts as won once the booking is confirmed. Cancelled and refunded jobs don't count.
+- `/technician/apply` tells them the rule and the price before they join.
+- `/technician/membership` leads with "You focus on the job. We take care of the rest.", what Skycar does for them, what it has
+  brought them, then their trial. When jobs have stopped, that comes first.
+- Call it a "6-month trial", never "free for 6 months" (the owner's choice), and still say there is nothing to pay during it.
+- Results count jobs sent, quoted and won, and what won jobs are worth at their own price before GST. A job is won once the
+  booking is confirmed. Cancelled and refunded jobs don't count.
 
-The page leads with what membership does, then the 6-month trial, then the technician's own numbers. Members see their
-numbers first, then how long the trial has left. Call it a "6-month trial", never "free for 6 months" (the owner's choice),
-and still say there is nothing to pay during it. Don't promise more jobs: only the place in the customer's list changes.
+Staff see everyone's trial at `/operations/technicians`.
 
-## Payments are not built
-
-Nothing charges a technician. Someone who agreed to the price stays a member after the free months, and the staff page
-says they aren't being charged. Needed before the first free months end:
+## Before switching it on
 
 - the owner's approval to take these payments, and whether $99 includes GST
-- a way to pay each month, and what happens when a payment fails
-- an email before the free months end (today the reminder is only in the app)
+- a way to pay each month, what happens when a payment fails, and the fee in the dashboard figures ([DASHBOARD.md](DASHBOARD.md))
+- an email before the trial ends (today the warning is only in the app)
+- the rule in the technician contract, checked by the lawyer
 
-## Running it
+Then run `update public.care_membership_rule set required_from = now();`. Set it to `null` to switch it off again.
 
-Applied by `20261225100000_care_memberships.sql`. It needs no settings. Technicians who were switched on by hand become
-members, and their six months start when it is applied. Run it just before the release: until the new version is live,
-customers see one plain list of quotes, and the old membership button on the operations page fails.
+## Database
 
-The price is `care_membership_price_cents()`. A technician keeps the price they agreed to.
+`20270209090000_care_job_membership.sql`. Run it before the release: without it the membership page can't load. It replaces
+`care_expert_can_be_asked`. A technician keeps the price they agreed to; the price for new ones is `care_membership_price_cents()`
+and `MEMBERSHIP_PRICE_CENTS`. The tables and functions of the earlier membership (`20261225100000_care_memberships.sql`), which
+put members' quotes first, are no longer used by the app, except for free months already promised.

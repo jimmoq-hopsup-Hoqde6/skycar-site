@@ -78,7 +78,7 @@ try {
   const moves = [];
   let refuse = true;
   await staff.route('**/api/v1/operations/technician-applications', route => route.fulfill({ json: { data: { applications: [] } } }));
-  await staff.route('**/api/v1/operations/memberships', route => route.fulfill({ json: { data: { memberships: [] } } }));
+  await staff.route('**/api/v1/operations/memberships', route => route.fulfill({ json: { data: { technicians: [] } } }));
   await staff.route('**/api/v1/operations/reserves', route => {
     if (route.request().method() !== 'POST') return route.fulfill({ json: { data: { on: true, reserves: list } } });
     const body = route.request().postDataJSON(); moves.push(body);

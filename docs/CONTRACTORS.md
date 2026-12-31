@@ -11,7 +11,7 @@ A second way to apply at `/technician/apply`, for a sole trader with their own A
 - After booking and paying, the customer's [ID card](TECHNICIAN_PHOTOS.md) shows their full name and no business name.
 - Everything else is the same: photo, ABN, public liability insurance, staff approval, job sending, prices, payouts.
 - Staff see the full name and confirm that the ABN is active in the person's own name.
-- It is not the paid preferred technician membership ([MEMBERSHIP.md](MEMBERSHIP.md)). Don't show "premium" to customers: they
+- It is not the paid technician membership, which is the same for everyone ([MEMBERSHIP.md](MEMBERSHIP.md)). Don't show "premium" to customers: they
   could take it for a quality rating or for that membership.
 - Turning the setting off closes new contractor applications. People already approved keep working.
 

@@ -1,4 +1,4 @@
-// Technicians confirm which jobs they can do and how far they travel; customers see preferred technicians first (mock API).
+// Technicians confirm which jobs they can do and how far they travel; customers see the best-rated technicians nearby first (mock API).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
@@ -126,35 +126,31 @@ try {
   // ---- Customer ----
   const id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
   const later = hours => new Date(Date.now() + hours * 3600000).toISOString();
-  const quote = (n, member) => ({ id: `${n}0000000-0000-4000-8000-000000000000`, expert_id: `${n}1111111-1111-4111-8111-111111111111`, expert_name: `Repairer ${n}`,
+  const quote = (n, stars, km) => ({ id: `${n}0000000-0000-4000-8000-000000000000`, expert_id: `${n}1111111-1111-4111-8111-111111111111`, expert_name: `Repairer ${n}`,
     expert_description: 'Synthetic repairer', scope_summary: 'Repaint the rear bumper scratch.', total_price_cents: 40000 + n * 1000, currency: 'AUD', status: 'issued',
-    expires_at: later(24), starts_at: '2027-01-08T00:00:00Z', ends_at: '2027-01-08T04:00:00Z', member,
-    technician: { rating_average: 4.8, rating_count: 12, jobs_completed: 31, next_available: '2027-01-08' }, ...(n === 4 ? {} : { distance_km: n * 4 }) });
-  let quotes = [quote(1, false), quote(2, true), quote(3, true), quote(4, false), quote(5, true), quote(6, true)];
+    expires_at: later(24), starts_at: '2027-01-08T00:00:00Z', ends_at: '2027-01-08T04:00:00Z',
+    technician: { rating_average: stars, rating_count: stars ? 12 : 0, jobs_completed: 31, next_available: '2027-01-08' }, ...(km ? { distance_km: km } : {}) });
+  let quotes = [quote(1, 4.1, 4), quote(2, 4.9, 8), quote(3, null, 12), quote(4, 4.9), quote(5, 4.9, 40)];
   const customer = await open();
   await customer.route(`**/api/v1/care/journey/${id}`, route => route.fulfill({ headers: { 'X-Skycar-Account': `guest:${id}` }, json: { data: { id, kind: 'guest', state: 'quotes_ready', revision: 1,
     request: { vehicle: 'Synthetic Mazda 3', service: 'repair', description: 'Scratch on the rear bumper', created_at: later(-2) }, details: { name: 'Synthetic', phone: '0400000000', suburb: 'Adelaide', postcode: '5000' },
     quotes, selected_quote_id: null, appointment: null, events: [], photos: [], completion_photos: [], completion_review: { state: null } } } }));
   await customer.goto(`${origin}/care/journey/${id}`);
-  const preferred = customer.getByRole('region', { name: 'Preferred technicians' });
-  await preferred.waitFor();
   const names = scope => scope.getByRole('article').evaluateAll(cards => cards.map(card => card.getAttribute('aria-label').at(-1)).join(''));
-  assert.equal(await names(preferred), '235', 'three members, lowest price first');
-  assert.equal(await names(customer), '235', 'the rest wait behind the button');
-  await preferred.getByRole('article', { name: 'Quote from Repairer 2' }).getByText('About 8 km away').waitFor();
-  await preferred.getByRole('article').first().screenshot({ path: `${shots}/quote-distance.png` });
-  await customer.locator('.journey-section').first().screenshot({ path: `${shots}/preferred-technicians.png` });
-  await customer.getByText('Further technicians (3)').click();
-  assert.equal(await names(customer), '235146', 'every quote is there');
+  await customer.getByText('Best rated and closest first.').waitFor();
+  assert.equal(await names(customer), '24531', 'best rated and closest first, a new technician before a low rating, and every quote open');
+  const first = customer.getByRole('article', { name: 'Quote from Repairer 2' });
+  await first.getByText('About 8 km away').waitFor();
+  await first.screenshot({ path: `${shots}/quote-distance.png` });
+  await customer.locator('.journey-section').first().screenshot({ path: `${shots}/quote-order.png` });
   await fits(customer);
   await customer.getByRole('article', { name: 'Quote from Repairer 1' }).getByRole('button', { name: 'Choose a time →' }).click();
   await customer.getByRole('heading', { name: /^Repairer 1 · / }).waitFor();
-  quotes = [quote(1, false), quote(2, false)];
+  quotes = [quote(1, 4.8, 4)];
   await customer.reload();
   await customer.getByRole('article').first().waitFor();
-  assert.equal(await names(customer), '12');
-  assert.equal(await customer.getByText(/Preferred technicians|Further technicians/).count(), 0, 'one plain list without members');
+  assert.equal(await customer.getByText('Best rated and closest first.').count(), 0, 'nothing to sort with one quote');
 
   assert.deepEqual(errors, []);
-  console.log('PASS: technicians confirm their jobs and distance; three preferred technicians, then every other quote.');
+  console.log('PASS: technicians confirm their jobs and distance; every quote is shown, best rated and closest first.');
 } finally { await browser?.close(); server.kill('SIGTERM'); }

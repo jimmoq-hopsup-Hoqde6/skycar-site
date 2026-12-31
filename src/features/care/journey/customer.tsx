@@ -27,7 +27,7 @@ import {BookingInvoices} from '@/features/invoices/invoices';
 import {TechnicianIdCard} from './technician-id-card';
 import {TechnicianProfileFacts} from './technician-profile';
 import {api,readJourney,states,events,problemReported,confirmedBefore,money,dateRange,date,JourneyApiError,type Journey,type Quote} from './types';
-import {groupQuotes} from '@/domain/care/quote-groups.mjs';
+import {orderQuotes} from '@/domain/care/quote-order.mjs';
 import {readCustomerCompletionReviewResult} from '@/domain/care/completion-review.mjs';
 import '../request-form.css';
 import '../guest-request-form.css';
@@ -113,7 +113,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
   const opened=(event:Event)=>go((event as CustomEvent<string>).detail);
   window.addEventListener(REPLY_OPENED,opened);return()=>window.removeEventListener(REPLY_OPENED,opened);
  },[news]);
- const availableQuotes=data?.state==='quotes_ready'?data.quotes.filter(quote=>canSelectQuote(quote,quoteTime)):[];
+ const availableQuotes=data?.state==='quotes_ready'?orderQuotes(data.quotes.filter(quote=>canSelectQuote(quote,quoteTime))):[];
  const nextExpiry=availableQuotes.reduce((first,quote)=>Math.min(first,Date.parse(quote.expires_at)),Infinity);
  const updateQuoteTime=useCallback((now:number)=>{
   setQuoteTime(now);
@@ -165,7 +165,6 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  const reported=data?problemReported(data):false;const everConfirmed=data?confirmedBefore(data):false;const finishedItself=data?.events.findLast(event=>event.type==='completion_confirmed'||event.type==='completion_auto_confirmed')?.type==='completion_auto_confirmed';const reportedBefore=!!data?.events.some(event=>event.type==='completion_issue_reported');
  // The job is done, confirmed and paid, so ask for the rating first thing. Hidden while a problem or refund is open.
  const rate=data?.completion_review.state==='confirmed'&&data.payment.status==='held'&&(data.technician_review==='available'||data.technician_review==='submitted');
- const quoteGroups=groupQuotes(availableQuotes);
  const quoteCard=(q:Quote)=>data&&<article className="journey-quote journey-booking-card" key={q.expert_id??q.id} aria-label={`Quote from ${q.expert_name}`}>
     <div className="technician-quote-header"><p className="eyebrow">{q.from_price_list?'READY TO BOOK':'YOUR QUOTE'} · {q.expert_name}</p>
      {q.technician&&<TechnicianProfileFacts profile={q.technician} km={q.distance_km}/>}
@@ -218,10 +217,10 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    {rate&&<RateTechnician id={id} focus={justConfirmed&&!data.invoices?.length}/>}
    {data.asked_first&&account&&['review','quotes_ready'].includes(data.state)&&<AskedFirstPanel id={id} account={account} asked={data.asked_first} quoted={availableQuotes.length>0} onChanged={load}/>}
    {data.cleaning&&account&&!data.staff_view&&['review','quotes_ready'].includes(data.state)&&<ChooseCleaning id={id} account={account} cleaning={data.cleaning} onChanged={load}/>}
-   {data.state==='quotes_ready'&&<section id="quotes" className="journey-section"><div className="journey-section-title"><div><p className="eyebrow">YOUR OPTIONS</p><h2>Choose your technician</h2><QuotesAnswered data={data} quotes={availableQuotes.length}/></div></div>{!availableQuotes.length?<p role="status">There are no quotes to choose from right now. Refresh to check again.</p>:quoteGroups.members.length?<>
-    <section className="journey-quote-group" aria-labelledby="member-quotes"><h3 id="member-quotes">Preferred technicians</h3><p className="care-help">Selected by Skycar from its exclusive members.</p><div className="journey-quote-grid">{quoteGroups.members.map(quoteCard)}</div></section>
-    {!!quoteGroups.others.length&&<details className="journey-quote-group"><summary>Further technicians ({quoteGroups.others.length})</summary><div className="journey-quote-grid">{quoteGroups.others.map(quoteCard)}</div></details>}
-   </>:<div className="journey-quote-grid">{availableQuotes.map(quoteCard)}</div>}
+   {data.state==='quotes_ready'&&<section id="quotes" className="journey-section"><div className="journey-section-title"><div><p className="eyebrow">YOUR OPTIONS</p><h2>Choose your technician</h2><QuotesAnswered data={data} quotes={availableQuotes.length}/></div></div>{!availableQuotes.length?<p role="status">There are no quotes to choose from right now. Refresh to check again.</p>:<>
+    {availableQuotes.length>1&&<p className="care-help">Best rated and closest first.</p>}
+    <div className="journey-quote-grid">{availableQuotes.map(quoteCard)}</div>
+   </>}
    {/* True of every quote, so it is said once under them instead of on each card. */}
    {availableQuotes.length>0&&<div className="journey-every-quote"><AftercareNote warranty={warranty&&data.request.service==='repair'}/>
     <div><h3>{data.request.service==='cleaning'?'If your car needs more work':'If the damage is different in person'}</h3><p>{data.request.service==='cleaning'?'Your technician will explain why and ask you to approve a new price before any extra work starts.':'Your technician will explain what’s changed and ask you to approve a revised quote before any extra work starts.'}</p></div></div>}

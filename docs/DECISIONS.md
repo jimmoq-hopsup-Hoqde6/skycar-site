@@ -717,3 +717,15 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
 - A booking from another phone is asked about first ("Is this yours?"), because an email can be mistyped.
 - Saved car details that nobody claims are deleted after a year.
 - See `docs/GUEST_GARAGE.md`.
+
+## D-044 — Every technician needs the membership after the trial, and good work earns the top spot
+Date: 2026-12-31
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until technicians can pay in the app.
+
+- **After 6 months every technician needs to pay to keep receiving jobs.** $99 a month, stop at any time, as before.
+- **"You focus on the job. We take care of the rest."** leads the membership page.
+- **Customers see the best-rated technicians nearby first.** This replaces "Preferred technicians" and "Further technicians".
+- The trial starts on the day a technician is approved. Without the membership they get no new jobs, but finish booked ones and are paid.
+- Everyone gets at least 30 days' warning when the rule is switched on.
+- A technician without ratings counts as 4.5 stars. 10 km further away counts like a tenth of a star.
+- See `docs/MEMBERSHIP.md` and `docs/JOB_DISPATCH.md`.

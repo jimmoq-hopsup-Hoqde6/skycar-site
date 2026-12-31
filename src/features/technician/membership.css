@@ -8,23 +8,12 @@
 .membership-list li:first-child{border-top:0}
 .membership-list p{margin:4px 0 0}
 .membership-list li>div:first-child{flex:1 1 260px;min-width:0}
-.membership-actions{display:flex;flex-wrap:wrap;gap:10px}
+
 @media(max-width:700px){.membership-results{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* iPhones enlarge some paragraphs and not others when the page is turned sideways. */
 .membership-page{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-.membership-benefits{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:start}
-.membership-benefits>ul,.membership-steps{list-style:none;margin:0;padding:0}
-.membership-benefits>ul li+li{margin-top:16px;padding-top:16px;border-top:1px solid #e3e4e5}
-.membership-benefits>ul p,.membership-steps p{margin:4px 0 0;color:#5d5e5f}
-.membership-example{margin:0;padding:16px;border-radius:14px;background:#f1f2f3;font-size:14px}
-.membership-example figcaption{color:#5d5e5f}
-.membership-example p,.membership-example ul{margin:0;padding:0;list-style:none}
-.membership-example .membership-example-title{margin:12px 0 8px;font-size:16px;font-weight:700}
-.membership-example li,.membership-example-rest{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;padding:12px 14px;border-radius:10px;background:#fff}
-.membership-example li+li{margin-top:8px}
-.membership-example .membership-example-you{background:#15181b;color:#fff}
-.membership-example .membership-example-rest{margin-top:12px;padding:12px 14px;border:1px dashed #b9babb;background:none;color:#5d5e5f}
-.membership-steps{counter-reset:step;margin-bottom:20px}
+.membership-steps{counter-reset:step;list-style:none;margin:0;padding:0}
+.membership-steps p{margin:4px 0 0;color:#5d5e5f}
 .membership-steps li{counter-increment:step;position:relative;padding:0 0 18px 48px}
 .membership-steps li::before{content:counter(step);position:absolute;left:0;top:0;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:#15181b;color:#fff;font-size:14px;font-weight:700}
 .membership-steps li:not(:last-child)::after{content:"";position:absolute;left:15px;top:36px;bottom:4px;width:2px;background:#dedfe0}
@@ -35,4 +24,3 @@
 .membership-facts{margin:0;line-height:1.6}
 .membership-facts div+div{margin-top:14px;padding-top:14px;border-top:1px solid #e3e4e5}
 .membership-facts dt{font-weight:700}.membership-facts dd{margin:2px 0 0;color:#5d5e5f}
-@media(max-width:700px){.membership-benefits{grid-template-columns:minmax(0,1fr);gap:20px}}
