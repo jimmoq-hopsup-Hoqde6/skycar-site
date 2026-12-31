@@ -112,7 +112,7 @@ try {
     await page.goto(`${origin}/care/journey/${id}`);
     await page.getByText('Still opening your booking').waitFor(); await shot(page, '7-opening');
     open = 'ok';
-    await page.getByRole('button', { name: /Choose a time/ }).click();
+    await page.getByRole('button', { name: /^Book / }).click();
     await page.getByLabel('Service street address').fill('1 Test Street');
     await page.getByRole('button', { name: 'Request this appointment' }).click();
     await seen(page.getByText('Still checking your last step')); await shot(page, '8-choice-lost');

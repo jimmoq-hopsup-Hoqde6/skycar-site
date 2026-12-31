@@ -170,7 +170,7 @@ try {
   await page.getByLabel('Car size').selectOption('large'); await page.getByRole('button', { name: 'Update prices' }).click();
   await assertSoon(() => chosen?.size === 'large');
   await look(page, 'customer-compare', true);
-  await page.getByRole('article', { name: 'Quote from Synthetic Cleaner 1' }).getByRole('button', { name: 'Choose a time →' }).click();
+  await page.getByRole('article', { name: 'Quote from Synthetic Cleaner 1' }).getByRole('button', { name: /^Book / }).click();
   const booking = page.locator('.cleaning-book');
   await booking.getByRole('group', { name: 'Day' }).getByRole('button').nth(1).click();
   await booking.locator('.cleaning-times button').nth(2).click();

@@ -153,7 +153,7 @@ try {
   // The same promises are one tap away when choosing a quote.
   state = 'quotes_ready'; payment = { status: 'not_requested' };
   await page.goto(journey);
-  await page.getByRole('button', { name: /Choose a time|Choose/ }).first().click();
+  await page.getByRole('button', { name: /^Book / }).first().click();
   await page.getByText('How you’re protected when you pay upfront').click();
   await page.getByText('No extra costs.').waitFor(); await fits();
 

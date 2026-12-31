@@ -149,7 +149,7 @@ async function journeyWait(db:JourneyAccess['db'],id:string,kind:'quote'|'bookin
 export async function journeySnapshot(access:JourneyAccess) {
  // Price-list quotes (D-027) move to the next free time when theirs has gone. Staff only look.
  const priceLists=cleaningPricesOn()&&access.source.service==='cleaning';
- if(priceLists&&!access.privilegedReviewer)await refreshCleaning(access);
+ if(priceLists&&!access.admin)await refreshCleaning(access);
  const [cleaning,...results]=await Promise.all([
   priceLists?cleaningSummary(access):undefined,
   access.db.from('care_journeys').select('state,customer_details,selected_quote_id,starts_at,ends_at,completion_review_state,completion_issue_details,revision,updated_at').eq('id',access.id).maybeSingle(),
@@ -171,7 +171,7 @@ export async function journeySnapshot(access:JourneyAccess) {
   else if(rating.data?.eligible===true)technicianReview='available';
  }
  // When the guarantee and the warranty end (D-017). An extra: without an answer the page leaves them out.
- const aftercare=j?.state==='completed'&&!access.privilegedReviewer?await aftercareDates(access.db,access.id):null;
+ const aftercare=j?.state==='completed'&&!access.admin?await aftercareDates(access.db,access.id):null;
  const finishBy=j?.completion_review_state==='awaiting_review'&&paymentSummary(results[3].data).status==='held'?await finishDeadline(access.db,access.id):null;
  const cancelTogether=await readCancelTogether(access.db,access.id,j?.state,paymentSummary(results[3].data).status==='held');
  const visibleQuotes=quotes.filter(q=>q.status==='selected'||(q.status==='issued'&&Date.parse(q.expires_at)>now&&(!q.starts_at||Date.parse(q.starts_at)>now)));

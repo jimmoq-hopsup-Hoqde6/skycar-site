@@ -8,7 +8,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   return journeyBoundary(async () => {
     const a = await journeyAccess(request, (await params).id);
     const body = await commandBody(request);
-    if (a.privilegedReviewer || body.account !== a.account) throw new JourneyError('NOT_FOUND');
+    if (a.admin || body.account !== a.account) throw new JourneyError('NOT_FOUND');
     const { error } = await a.db.rpc('care_ask_everyone', { p_journey: a.id, p_actor: a.actor, p_guest_key: a.guestKey });
     if (error) throw new JourneyError(error.code === 'P0001' ? error.message : 'UNAVAILABLE');
     kickJobDispatch(a.id);

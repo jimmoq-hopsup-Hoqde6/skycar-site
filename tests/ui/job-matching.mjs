@@ -144,8 +144,8 @@ try {
   await first.screenshot({ path: `${shots}/quote-distance.png` });
   await customer.locator('.journey-section').first().screenshot({ path: `${shots}/quote-order.png` });
   await fits(customer);
-  await customer.getByRole('article', { name: 'Quote from Repairer 1' }).getByRole('button', { name: 'Choose a time →' }).click();
-  await customer.getByRole('heading', { name: /^Repairer 1 · / }).waitFor();
+  await customer.getByRole('article', { name: 'Quote from Repairer 1' }).getByRole('button', { name: /^Book / }).click();
+  await customer.getByRole('heading', { name: /^Book Repairer 1 · / }).waitFor();
   quotes = [quote(1, 4.8, 4)];
   await customer.reload();
   await customer.getByRole('article').first().waitFor();
