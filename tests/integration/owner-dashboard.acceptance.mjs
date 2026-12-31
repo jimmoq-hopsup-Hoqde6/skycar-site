@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-// 20270111090000_care_owner_dashboard.sql. Everything dated is put in last month, which no other test uses.
+// 20270111090000_care_owner_dashboard.sql. Everything dated is put in last month, which other tests only reach by a day
+// or two, at the start of a month.
 export function verifyOwnerDashboard({ sql, quote }) {
   const q = value => `${quote(value)}::uuid`;
   const service = statement => `begin;set local role service_role;${statement};commit;`;
@@ -22,7 +23,8 @@ export function verifyOwnerDashboard({ sql, quote }) {
   const mid = at('9 days 12 hours');
   const before = read('last_month');
   assert.deepEqual(before.money, { ...before.money, customers_paid_cents: 0, payments: 0, refunded_cents: 0, technicians_paid_cents: 0, kept_cents: 0, gst_cents: 0 });
-  assert.deepEqual(before.technicians, []);
+  const own = data => data.technicians.filter(item => item.name.startsWith('Dashboard '));
+  assert.deepEqual(own(before), []);
 
   const expert = name => {
     const id = randomUUID();
@@ -78,11 +80,11 @@ export function verifyOwnerDashboard({ sql, quote }) {
     // Waiting for payout, being refunded, and the booked job less its part refund.
     held_now_cents: 25300 + 25300 + 20000,
   });
-  assert.deepEqual(month.bookings, { requests: 8, confirmed: 8, finished: 6, cancelled: 1 });
+  assert.deepEqual(Object.fromEntries(Object.entries(month.bookings).map(([key, value]) => [key, value - before.bookings[key]])), { requests: 8, confirmed: 8, finished: 6, cancelled: 1 });
   assert.equal(month.now.to_confirm - before.now.to_confirm, 1);
   assert.equal(month.now.booked - before.now.booked, 1);
   assert.deepEqual([month.waiting.payouts - before.waiting.payouts, month.waiting.refunds - before.waiting.refunds], [1, 1]);
-  assert.deepEqual(month.technicians, [
+  assert.deepEqual(own(month), [
     { name: 'Dashboard best', jobs: 2, value_cents: 2 * 25300, rating: 5, ratings: 1, problems: 1 },
     { name: 'Dashboard other', jobs: 2, value_cents: 2 * 25300, rating: 2, ratings: 1, problems: 1 },
   ], 'refunded jobs and jobs being refunded don’t count; ratings break a tie');
