@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-// 20270111090000_care_owner_dashboard.sql. Everything dated is put in last month, which no other test uses.
+// 20270111090000_care_owner_dashboard.sql. Everything dated is put in last month, which is emptied first.
 export function verifyOwnerDashboard({ sql, quote }) {
   const q = value => `${quote(value)}::uuid`;
   const service = statement => `begin;set local role service_role;${statement};commit;`;
@@ -20,6 +20,8 @@ export function verifyOwnerDashboard({ sql, quote }) {
   // The 10th of last month at noon, and the last and first minutes around the month's edges, in Adelaide.
   const at = (text, months = 1) => `((date_trunc('month',now() at time zone 'Australia/Adelaide')-interval '${months} months'+interval '${text}') at time zone 'Australia/Adelaide')`;
   const mid = at('9 days 12 hours');
+  // Other tests finish jobs a few days ago, which is last month during a month's first days. Those count as today.
+  sql(`update public.care_journey_events set occurred_at=now() where occurred_at>=${at('0 minutes', 1)} and occurred_at<${at('0 minutes', 0)}`);
   const before = read('last_month');
   assert.deepEqual(before.money, { ...before.money, customers_paid_cents: 0, payments: 0, refunded_cents: 0, technicians_paid_cents: 0, kept_cents: 0, gst_cents: 0 });
   assert.deepEqual(before.technicians, []);
