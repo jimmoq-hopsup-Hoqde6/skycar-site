@@ -15,6 +15,8 @@ type Props = { role: 'customer' | 'technician'; id: string; account: string; nam
   /** For the customer: when to expect the technician's answer. */
   wait?: Wait; onAgreed: () => void; children?: ReactNode };
 const REFRESH_MS = 8000;
+/** Until the times load, both can still suggest one themselves. The server checks it like any other. */
+const UNKNOWN: View = { open: true, offer: null, minutes: 180, suggestions: [] };
 const STARTS = Array.from({ length: 29 }, (_, index) => `${String(6 + Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '30' : '00'}`);
 const startLabel = (value: string) => { const hour = Number(value.slice(0, 2)); return `${hour % 12 || 12}:${value.slice(3)} ${hour < 12 ? 'am' : 'pm'}`; };
 const lengthLabel = (minutes: number) => { const hours = minutes / 60; return minutes < 60 ? `${minutes} minutes` : `${hours} hour${hours === 1 ? '' : 's'}`; };
@@ -58,7 +60,7 @@ export function AgreeTime({ role, id, account, name, revision, wait, onAgreed, c
   const [view, setView] = useState<View | null>(null);
   const [now, setNow] = useState(0);
   const [picking, setPicking] = useState(false), [busy, setBusy] = useState(false), [unsure, setUnsure] = useState(false);
-  const [error, setError] = useState(''), [failed, setFailed] = useState(false);
+  const [error, setError] = useState(''), [failed, setFailed] = useState<'' | 'signal' | 'refused'>('');
   // Kept until the answer is known, so trying again never suggests a second time.
   const attempt = useRef<Command | null>(null), locked = useRef(false), order = useRef(0);
 
@@ -68,12 +70,12 @@ export function AgreeTime({ role, id, account, name, revision, wait, onAgreed, c
     if (result.account !== account) throw new JourneyApiError('Your account changed. Refresh before continuing.', 403, false);
     const next = readTimeView(result.data);
     if (signal?.aborted || turn !== order.current) return;
-    setView(next); setNow(Date.now()); setFailed(false);
+    setView(next); setNow(Date.now()); setFailed('');
     if (!next.open) onAgreed();
   }, [url, account, onAgreed]);
   const refresh = useCallback(async (signal?: AbortSignal) => {
     if (locked.current) return;
-    try { await call(undefined, signal); } catch { if (!signal?.aborted) setFailed(true); }
+    try { await call(undefined, signal); } catch (caught) { if (!signal?.aborted) setFailed(caught instanceof JourneyApiError && !caught.retryable ? 'refused' : 'signal'); }
   }, [call]);
   useEffect(() => { const controller = new AbortController(); queueMicrotask(() => void refresh(controller.signal)); return () => controller.abort(); }, [refresh, revision]);
   useEffect(() => {
@@ -103,20 +105,25 @@ export function AgreeTime({ role, id, account, name, revision, wait, onAgreed, c
   const answer = !technician && offer && !mine ? offer.id : '';
   useEffect(() => { if (answer) repliesChanged(); }, [answer]);
   if (view && !view.open) return null;
+  // Never a dead end: without the times, the day and time can still be suggested.
+  const shown = view ?? (failed === 'signal' ? UNKNOWN : null);
   return <section id="time" className={`${technician ? 'technician-panel' : 'journey-panel'} agree-time`} data-answer={(offer && !mine) || undefined} aria-labelledby="agree-title">
     <h2 id="agree-title">Agree on a day and time</h2>
-    {!view ? <p role="status">{failed ? 'We couldn’t load the times just now. We’ll keep trying.' : 'Loading times…'}</p>
+    {!shown ? failed === 'refused'
+        ? <div role="status"><p>We can’t show the times here. Your sign-in on this device may have changed.</p><button type="button" className="agree-main" onClick={() => window.location.reload()}>Open this page again</button></div>
+        : <p role="status">Loading times…</p>
       : unsure ? <div role="status"><p>Your signal is weak. We’ll keep checking by ourselves whether that went through. It won’t be sent twice.</p><button type="button" className="agree-main" disabled={busy} onClick={() => void send()}>{busy ? 'Sending…' : 'Try now'}</button></div>
       : <>
         <div role="status">{offer ? <>
           <p>{mine ? 'You suggested' : `${name[0].toUpperCase()}${name.slice(1)} suggests`}</p><p className="agree-offer">{dateRange(offer.starts_at, offer.ends_at)}</p>
           {mine && <p>Waiting for {name} to answer.{!technician && wait && now < Date.parse(wait.due_at) && Date.parse(wait.due_at) < Date.parse(offer.starts_at) ? ` We expect an answer by ${waitTime(wait.due_at, now)}.` : ''}{!technician && wait?.chased ? ' It’s taking longer than it should, so Skycar staff have been told.' : ''}</p>}
-        </> : <p>{view.offer ? 'The last suggested time has passed. ' : ''}Suggest a time, or wait for {name} to suggest one. Talk it through in the messages below.</p>}</div>
+        </> : !view ? <p>We couldn’t load {technician ? 'your' : `${name}’s`} free times just now. You don’t have to wait: suggest a day and time yourself. We’ll keep checking.</p>
+          : <p>{view.offer ? 'The last suggested time has passed. ' : ''}Suggest a time, or wait for {name} to suggest one. Talk it through in the messages below.</p>}</div>
         {children}
         {error && <p role="alert">{error}</p>}
         {offer && !mine && !picking && <button type="button" className="agree-main" disabled={busy} onClick={() => void send({ action: 'accept', id: offer.id })}>{busy ? 'Sending…' : `Accept ${clock(offer.starts_at)}`}</button>}
         {offer && !picking ? <button type="button" className={mine ? 'agree-link' : 'agree-second'} disabled={busy} onClick={() => { setError(''); setPicking(true); }}>Suggest another time</button>
-          : <PickTime key={`${offer?.id}:${view.minutes}`} view={view} technician={technician} busy={busy} onSend={offerTime} onBack={offer ? () => setPicking(false) : undefined}/>}
+          : <PickTime key={`${offer?.id}:${shown.minutes}`} view={shown} technician={technician} busy={busy} onSend={offerTime} onBack={offer ? () => setPicking(false) : undefined}/>}
         <p className="agree-note">{technician ? 'Once you both agree, the booking is confirmed and the customer pays. You then see their name and address.' : 'Once you both agree, your booking is confirmed and you pay. Skycar holds your payment until the job is finished.'}</p>
       </>}
   </section>;

@@ -25,7 +25,7 @@ try {
     [3, 'Hyundai i30 2019', 'Deep scratch over two doors', estimate(line('Left front door', 60000, 70000), line('Left rear door', 30000, 50000)), 18],
     [4, 'Ford Ranger 2022', 'Tailgate scraped on a post', null, 25],
   ];
-  let state = 'review', agreed = null, loseNext = false, listDown = false, listTries = 0, detailLost = true; const quoted = {}, gone = new Set(), commands = [], times = [], stored = new Map();
+  let state = 'review', agreed = null, loseNext = false, listDown = false, listTries = 0, detailLost = true, timesDown = 0; const quoted = {}, gone = new Set(), commands = [], times = [], stored = new Map();
   const profile = { expert_id: expert, business_name: 'Coastline Paint Repair', description: 'Mobile paint repairs.', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' };
   const job = ([n, vehicle, description, , ago]) => { const chosen = n === 1 && !['review', 'quotes_ready'].includes(state);
     return { id: uuid(n), kind: 'guest', vehicle, service: 'repair', description, postcode: '5000', state: chosen ? state : quoted[n] ? 'quotes_ready' : 'review', access: chosen ? 'selected' : 'invited', created_at: iso(-60 + n), appointment: chosen ? agreed : null, contact: null, ago }; };
@@ -68,6 +68,7 @@ try {
   });
   await customer.route(/\/api\/v1\/care\/journey\//, route => {
     const path = new URL(route.request().url()).pathname, headers = theirs;
+    if (path.endsWith('/time') && timesDown) return route.fulfill({ status: timesDown, json: { error: { message: 'Not now', retryable: timesDown >= 500 } } });
     if (path.endsWith('/time')) return time(route, 'customer', headers);
     if (path.endsWith('/messages')) return chat(route, headers);
     if (!path.endsWith(id)) return route.fulfill({ status: 503, json: { error: { message: 'Not part of this test', retryable: false } } });
@@ -126,8 +127,16 @@ try {
   await quote.getByText('You agree on it together after you choose').waitFor(); await fits(customer); await quote.screenshot({ path: '.garage-qa/quick-customer-quote.png' });
   await quote.getByRole('button', { name: 'Choose this technician →' }).click();
   await customer.getByLabel('Service street address').fill('1 Test Street');
-  await customer.getByRole('button', { name: 'Choose Coastline Paint Repair' }).click();
   const theirTime = customer.locator('#time'), myTime = tech.locator('#time');
+  // The times can't be loaded: the customer can still suggest a day and time, and what they typed stays when the times arrive.
+  timesDown = 503; await customer.getByRole('button', { name: 'Choose Coastline Paint Repair' }).click();
+  await theirTime.getByText('You don’t have to wait: suggest a day and time yourself.', { exact: false }).waitFor();
+  await theirTime.getByRole('button', { name: 'Suggest this time' }).waitFor(); await fits(customer); await theirTime.screenshot({ path: '.garage-qa/quick-time-down.png' });
+  await theirTime.getByLabel('Day').fill('2027-01-16'); timesDown = 0; await customer.clock.runFor(9000);
+  await theirTime.getByRole('button', { name: /^Wed 13 Jan, 9:00 am to 12:00 pm/ }).waitFor(); assert.equal(await theirTime.getByLabel('Day').inputValue(), '2027-01-16');
+  // This device may no longer open them: say so, with a way on.
+  timesDown = 403; await customer.reload(); await theirTime.getByText('Your sign-in on this device may have changed.', { exact: false }).waitFor(); await theirTime.screenshot({ path: '.garage-qa/quick-time-refused.png' });
+  timesDown = 0; await theirTime.getByRole('button', { name: 'Open this page again' }).click();
   await theirTime.getByText('Suggest a time, or wait for Coastline Paint Repair to suggest one.', { exact: false }).waitFor();
   await customer.getByRole('region', { name: 'Messages' }).getByLabel('Your message').waitFor();
   assert.equal(await customer.getByText('Skycar confirms').count(), 0); assert.equal(await customer.getByRole('button', { name: /^Pay/ }).count(), 0);
