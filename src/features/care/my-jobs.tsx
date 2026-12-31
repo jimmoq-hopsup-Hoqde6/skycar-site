@@ -10,6 +10,7 @@ import "./my-jobs.css";
 import { YourRequest } from "@/features/care/your-request";
 import { GuestBookings, type AddedBooking } from "@/features/garage/guest-bookings";
 import { SkycarHome } from "@/components/skycar-logo";
+import { GoalsCard } from "@/features/goals/goals";
 import { date as displayDate } from "@/domain/care/when.mjs";
 
 class JobsError extends Error {
@@ -203,6 +204,7 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
         ? <details className="jobs-group" key={group}><summary>{heading}</summary>{list}</details>
         : <section className="jobs-group" key={group} aria-labelledby={`jobs-${group}`}>{heading}{list}</section>;
     })}
+    {checked && access === "ready" && !loading && <GoalsCard side="customer"/>}
     {invite && access === "ready" && !loading && <p className="jobs-boundary"><Link href="/garage/invite">Invite a friend, and you both get money off</Link></p>}
     {nextCursor && access === "ready" && <button className="jobs-load-more" type="button" disabled={loadingMore} onClick={() => void load({ cursor: nextCursor })}>{loadingMore ? "Loading more…" : "Load more requests"}</button>}
     <p className="jobs-boundary"><Link href="/auth/sign-out">Sign out on this device</Link></p>
