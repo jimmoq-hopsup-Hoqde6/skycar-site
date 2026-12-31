@@ -242,7 +242,7 @@ before(() => {
     '20270203090000_care_garage_photo_requests.sql',
     '20270204090000_car_picture_library.sql',
     '20270205090000_care_guest_garage.sql',
-    '20270209090000_care_job_membership.sql',
+    '20270210090000_care_job_membership.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -550,7 +550,7 @@ test('Preferred technicians ask to join, staff approve, and membership ends afte
   await verifyMemberships({ sql, quote, result });
 });
 
-test('After the trial, new jobs need the membership once the rule is on, and booked jobs carry on (20270209090000, D-044)', () => {
+test('After the trial, new jobs need the membership once the rule is on, and booked jobs carry on (20270210090000, D-044)', () => {
   verifyJobMembership({ sql, quote });
 });
 

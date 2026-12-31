@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { MEMBERSHIP_PRICE_CENTS, readMembership } from '../../src/domain/technician/membership.mjs';
 import { OPEN_WEEK, publishAvailability } from './availability-fixture.mjs';
 
-// 20270209090000_care_job_membership.sql: a 6-month trial, then the paid membership is needed for new jobs. Off to begin with.
+// 20270210090000_care_job_membership.sql: a 6-month trial, then the paid membership is needed for new jobs. Off to begin with.
 export function verifyJobMembership({ sql, quote }) {
   const q = value => `${quote(value)}::uuid`;
   const service = statement => `begin;set local role service_role;${statement};commit;`;

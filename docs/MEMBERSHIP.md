@@ -36,7 +36,7 @@ Then run `update public.care_membership_rule set required_from = now();`. Set it
 
 ## Database
 
-`20270209090000_care_job_membership.sql`. Run it before the release: without it the membership page can't load. It replaces
+`20270210090000_care_job_membership.sql`. Run it before the release: without it the membership page can't load. It replaces
 `care_expert_can_be_asked`. A technician keeps the price they agreed to; the price for new ones is `care_membership_price_cents()`
 and `MEMBERSHIP_PRICE_CENTS`. The tables and functions of the earlier membership (`20261225100000_care_memberships.sql`), which
 put members' quotes first, are no longer used by the app, except for free months already promised.
