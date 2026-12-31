@@ -50,3 +50,12 @@ export const freeMonthsUsed = (membership, now = Date.now()) => membership.free_
 /** The free months end within 30 days and the technician hasn't chosen to stay. */
 export const membershipEndingSoon = (membership, now = Date.now()) => membership.state === 'free' && membership.agreed_price_cents === null &&
   Date.parse(membership.free_until) - now <= REMIND_DAYS * 86_400_000;
+
+/**
+ * How far through the 6-month trial a member is.
+ * @param {{ joined_at: string | null, free_until: string | null }} membership
+ */
+export function trialProgress({ joined_at, free_until }, now = Date.now()) {
+  const start = Date.parse(joined_at ?? ''), end = Date.parse(free_until ?? '');
+  return { daysLeft: Math.max(0, Math.ceil((end - now) / 86_400_000)), percent: Math.round(Math.min(1, Math.max(0, (now - start) / (end - start))) * 100) };
+}

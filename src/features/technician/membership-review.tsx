@@ -16,10 +16,10 @@ function summary(item: Item) {
   const price = perMonth(item.agreed_price_cents ?? item.price_cents);
   const status = {
     none: 'Not a member.',
-    requested: `Asked on ${day(item.requested_at)}${item.agreed_price_cents ? ` and agreed to ${price}, as their free months are used` : ''}.`,
+    requested: `Asked on ${day(item.requested_at)}${item.agreed_price_cents ? ` and agreed to ${price}, as their trial is used` : ''}.`,
     declined: 'Request declined.',
-    free: `Free until ${day(item.free_until)}. ${item.agreed_price_cents ? `Has chosen to stay for ${price} after that.` : 'Ends then unless they choose to stay.'}`,
-    continuing: `Agreed to ${price}. Free months ended ${day(item.free_until)}. Not being charged: Skycar can’t take membership payments yet.`,
+    free: `On trial until ${day(item.free_until)}. ${item.agreed_price_cents ? `Has chosen to stay for ${price} after that.` : 'Ends then unless they choose to stay.'}`,
+    continuing: `Agreed to ${price}. Trial ended ${day(item.free_until)}. Not being charged: Skycar can’t take membership payments yet.`,
     ended: 'Membership ended.',
   }[item.state];
   return `${status} ${brought}`;
@@ -68,7 +68,7 @@ export function MembershipReview() {
   if (!list && !error) return null;
   return <section className="technician-panel" aria-labelledby="membership-review-title">
     <h2 id="membership-review-title">Preferred technician membership</h2>
-    <p>Members’ quotes are shown to customers first. Free for 6 months, then it ends unless they choose to pay monthly.</p>
+    <p>Members’ quotes are shown to customers first. It starts with a 6-month trial, then ends unless they choose to pay monthly.</p>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {list && <>

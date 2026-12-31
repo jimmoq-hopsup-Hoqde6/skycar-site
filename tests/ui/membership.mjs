@@ -45,23 +45,27 @@ try {
 
   await tech.goto(`${origin}/technician/jobs`);
   await tech.getByRole('link', { name: 'See how it works' }).click();
-  await tech.getByRole('heading', { name: 'What Skycar has brought you' }).waitFor();
+  await tech.getByRole('heading', { name: 'Your Skycar jobs so far' }).waitFor();
   await tech.getByText('$980', { exact: true }).waitFor();
+  const order = await tech.locator('.membership-page h2').allTextContents();
+  assert.deepEqual(order, ['What you’d get as a member', 'Try it for 6 months', 'Your Skycar jobs so far', 'Good to know']);
+  assert.doesNotMatch(await tech.locator('main').innerText(), /\bfree\b/i);
   await fits(tech);
   await tech.screenshot({ path: `${shots}/membership-join.png`, fullPage: true });
-  await tech.getByRole('button', { name: 'Ask to join for free' }).click();
+  await tech.getByRole('button', { name: 'Ask for my 6-month trial' }).click();
   await tech.getByRole('heading', { name: 'Waiting for Skycar' }).waitFor();
 
   saved = joined;
   await tech.reload();
   await tech.getByRole('heading', { name: 'Since you became a member' }).waitFor();
+  await tech.getByText('122 days left').waitFor();
   await tech.getByText(/9 of 31 jobs won, worth \$5,120\./).waitFor();
   await fits(tech);
   await tech.screenshot({ path: `${shots}/membership-member.png`, fullPage: true });
-  await tech.getByRole('button', { name: 'Keep it for $99 a month' }).click();
-  await tech.getByRole('button', { name: 'Don’t keep it after the free months' }).click();
+  await tech.getByRole('button', { name: 'Stay for $99 a month' }).click();
+  await tech.getByRole('button', { name: 'Don’t stay after the trial' }).click();
   refuse = true;
-  await tech.getByRole('button', { name: 'Keep it for $99 a month' }).click();
+  await tech.getByRole('button', { name: 'Stay for $99 a month' }).click();
   await tech.getByText('This membership has changed.').waitFor();
   await tech.getByRole('heading', { name: 'Your membership has ended' }).waitFor();
   assert.deepEqual(actions, ['ask', 'keep', 'stop', 'keep']);
@@ -72,7 +76,7 @@ try {
 
   saved = { ...joined, free_until: days(20) };
   await tech.goto(`${origin}/technician/jobs`);
-  await tech.getByRole('heading', { name: /^Your free membership ends on/ }).waitFor();
+  await tech.getByRole('heading', { name: /^Your membership trial ends on/ }).waitFor();
   await fits(tech);
 
   // ---- Staff ----

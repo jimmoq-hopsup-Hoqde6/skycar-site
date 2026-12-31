@@ -17,6 +17,10 @@ Members' quotes are shown to the customer first, up to three, lowest price first
 Jobs sent, quoted and won, and what the won jobs are worth at their own price before GST: in total, and from jobs that
 came in since they joined. A job counts as won once the booking is confirmed. Cancelled and refunded jobs don't count.
 
+The page leads with what membership does, then the 6-month trial, then the technician's own numbers. Members see their
+numbers first, then how long the trial has left. Call it a "6-month trial", never "free for 6 months" (the owner's choice),
+and still say there is nothing to pay during it. Don't promise more jobs: only the place in the customer's list changes.
+
 ## Payments are not built
 
 Nothing charges a technician. Someone who agreed to the price stays a member after the free months, and the staff page

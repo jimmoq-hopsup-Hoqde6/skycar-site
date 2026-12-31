@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMembershipHandlers, membershipFault } from '../../src/server/technician/membership-http.mjs';
-import { freeMonthsUsed, membershipEndingSoon, readMembership } from '../../src/domain/technician/membership.mjs';
+import { freeMonthsUsed, membershipEndingSoon, readMembership, trialProgress } from '../../src/domain/technician/membership.mjs';
 
 const none = { jobs_sent: 0, jobs_quoted: 0, jobs_won: 0, value_cents: 0 };
 const free = { state: 'free', requested_at: null, joined_at: '2027-01-01T00:00:00Z', free_until: '2027-07-01T00:00:00Z', agreed_price_cents: null, price_cents: 9900, results: none, member_results: none };
@@ -14,6 +14,12 @@ test('the reminder shows only in the last 30 days, and not once they chose to st
   assert.equal(membershipEndingSoon({ ...free, agreed_price_cents: 9900 }, at('2027-06-10T00:00:00Z')), false);
   assert.equal(freeMonthsUsed(free, at('2027-07-01T00:00:00Z')), true);
   assert.equal(freeMonthsUsed({ ...free, free_until: null }), false);
+});
+
+test('the trial counts whole days left and never leaves 0 to 100 percent', () => {
+  assert.deepEqual(trialProgress(free, Date.parse('2027-01-01T00:00:00Z')), { daysLeft: 181, percent: 0 });
+  assert.deepEqual(trialProgress(free, Date.parse('2027-06-30T12:00:00Z')), { daysLeft: 1, percent: 100 });
+  assert.deepEqual(trialProgress(free, Date.parse('2027-08-01T00:00:00Z')), { daysLeft: 0, percent: 100 });
 });
 
 test('a membership that does not add up is refused', () => {
