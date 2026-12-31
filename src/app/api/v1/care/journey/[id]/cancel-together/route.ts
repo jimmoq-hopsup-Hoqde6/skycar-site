@@ -8,7 +8,7 @@ type Context = { params: Promise<{ id: string }> };
 export async function POST(request: Request, { params }: Context) {
   return journeyBoundary(async () => {
     const found = await journeyAccess(request, (await params).id);
-    if (found.admin || found.privilegedReviewer) throw new JourneyError('FORBIDDEN');
+    if (found.admin) throw new JourneyError('FORBIDDEN');
     return journeyJson(await runCancelTogether(request, found.db, found.id, null), 200, found.account);
   });
 }

@@ -17,7 +17,7 @@ function failed(error: { code?: string; message: string }): never {
   throw new JourneyError(error.code === 'P0001' ? error.message : 'UNAVAILABLE');
 }
 const customer = (access: JourneyAccess) => {
-  if (!cleaningPricesOn() || access.source.service !== 'cleaning' || access.privilegedReviewer) throw new JourneyError('NOT_FOUND');
+  if (!cleaningPricesOn() || access.source.service !== 'cleaning' || access.admin) throw new JourneyError('NOT_FOUND');
   return { p_journey: access.id, p_actor: access.actor, p_guest_key: access.guestKey };
 };
 
