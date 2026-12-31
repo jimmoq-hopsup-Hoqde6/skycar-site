@@ -76,7 +76,7 @@ try {
   await page.getByText('1 of 4 technicians has sent a quote. Choose now, or wait for more.').waitFor();
   await page.waitForTimeout(700);
   await shot('5-first-quote', page.locator('.journey-section'));
-  await page.getByRole('button', { name: 'Choose a time →' }).click();
+  await page.getByRole('button', { name: /^Book / }).click();
   await page.getByLabel('Service street address').fill('1 Example Street');
   await next({ state: 'quotes_ready', quotes: [one, two], wait: wait() });
   await page.getByText('2 of 4 technicians have sent a quote.').waitFor();

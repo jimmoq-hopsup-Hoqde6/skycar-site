@@ -6,7 +6,7 @@ import { adelaideInstant, adelaideWall, JOB_LENGTHS, LAST_DAY_MS, readTimeView, 
 import { waitTime, type Wait } from '@/domain/care/wait.mjs';
 import { useKeepChecking } from '@/features/care/keep-checking';
 import { repliesChanged } from '@/features/care/replies/signals';
-import { api, clock, dateRange, JourneyApiError } from './types';
+import { api, clock, dateRange, JourneyApiError, shortName } from './types';
 import './agree-time.css';
 
 type View = ReturnType<typeof readTimeView>;
@@ -54,7 +54,8 @@ function PickTime({ view, technician, busy, onSend, onBack }: { view: View; tech
   </div>;
 }
 
-export function AgreeTime({ role, id, account, name, revision, wait, onAgreed, children }: Props) {
+export function AgreeTime({ role, id, account, name: fullName, revision, wait, onAgreed, children }: Props) {
+  const name = shortName(fullName);
   const url = role === 'technician' ? `/api/v1/technician/jobs/${id}/time` : `/api/v1/care/journey/${id}/time`;
   const technician = role === 'technician';
   const [view, setView] = useState<View | null>(null);
@@ -108,7 +109,7 @@ export function AgreeTime({ role, id, account, name, revision, wait, onAgreed, c
   // Never a dead end: without the times, the day and time can still be suggested.
   const shown = view ?? (failed === 'signal' ? UNKNOWN : null);
   return <section id="time" className={`${technician ? 'technician-panel' : 'journey-panel'} agree-time`} data-answer={(offer && !mine) || undefined} aria-labelledby="agree-title">
-    <h2 id="agree-title">Agree on a day and time</h2>
+    <h2 id="agree-title">{technician ? 'Agree on a day and time' : 'Pick a day and time'}</h2>
     {!shown ? failed === 'refused'
         ? <div role="status"><p>We can’t show the times here. Your sign-in on this device may have changed.</p><button type="button" className="agree-main" onClick={() => window.location.reload()}>Open this page again</button></div>
         : <p role="status">Loading times…</p>

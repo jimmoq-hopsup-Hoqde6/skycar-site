@@ -65,8 +65,8 @@ try {
   await page.goto(`${origin}/care/journey/${id}`); await check('booked', true, 'Before your technician arrives');
   journey = { state: 'quotes_ready', appointment: null, request: { vehicle: 'Synthetic Mazda 3', service: 'repair', description: 'Scratch on the left door', created_at: at(-20) },
     quotes: [{ id: '11111111-1111-4111-8111-111111111111', expert_id: expert, expert_name: 'Repairer 1', expert_description: 'Synthetic', scope_summary: 'Repaint the left door.', total_price_cents: 65000, currency: 'AUD', status: 'issued', expires_at: at(20), ...appointment }] };
-  await page.reload(); await page.getByRole('button', { name: /Choose a time/ }).waitFor(); assert.equal(await box.count(), 0);
-  await page.getByRole('button', { name: /Choose a time/ }).click(); await check('address', false);
+  await page.reload(); await page.getByRole('button', { name: /^Book / }).waitFor(); assert.equal(await box.count(), 0);
+  await page.getByRole('button', { name: /^Book / }).click(); await check('address', false);
   for (const quiet of [{ state: 'completed', completion_review: { state: 'awaiting_review' } }, { payment: { status: 'refunded', amount_cents: 65000, refunded_at: at(-1) } }]) {
     journey = quiet; await page.reload(); await page.getByRole('heading', { name: 'Your request' }).waitFor();
     assert.equal(await box.count(), 0, 'no reminder once the job is over');

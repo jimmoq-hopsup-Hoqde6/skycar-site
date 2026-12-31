@@ -147,8 +147,8 @@ try {
   await customer.getByText('Further technicians (3)').click();
   assert.equal(await names(customer), '235146', 'every quote is there');
   await fits(customer);
-  await customer.getByRole('article', { name: 'Quote from Repairer 1' }).getByRole('button', { name: 'Choose a time →' }).click();
-  await customer.getByRole('heading', { name: /^Repairer 1 · / }).waitFor();
+  await customer.getByRole('article', { name: 'Quote from Repairer 1' }).getByRole('button', { name: /^Book / }).click();
+  await customer.getByRole('heading', { name: /^Book Repairer 1 · / }).waitFor();
   quotes = [quote(1, false), quote(2, false)];
   await customer.reload();
   await customer.getByRole('article').first().waitFor();

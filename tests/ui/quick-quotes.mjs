@@ -124,12 +124,12 @@ try {
   // The customer sees the technician and the price straight away, and chooses.
   await customer.bringToFront(); await customer.goto(`${origin}/care/journey/${id}`);
   const quote = customer.getByRole('article', { name: 'Quote from Coastline Paint Repair' });
-  await quote.getByText('You agree on it together after you choose').waitFor(); await fits(customer); await quote.screenshot({ path: '.garage-qa/quick-customer-quote.png' });
-  await quote.getByRole('button', { name: 'Choose this technician →' }).click();
+  await quote.getByText('You agree on it together after you book').waitFor(); await fits(customer); await quote.screenshot({ path: '.garage-qa/quick-customer-quote.png' });
+  await quote.getByRole('button', { name: 'Book Coastline Paint Repair' }).click();
   await customer.getByLabel('Service street address').fill('1 Test Street');
   const theirTime = customer.locator('#time'), myTime = tech.locator('#time');
   // The times can't be loaded: the customer can still suggest a day and time, and what they typed stays when the times arrive.
-  timesDown = 503; await customer.getByRole('button', { name: 'Choose Coastline Paint Repair' }).click();
+  timesDown = 503; await customer.getByRole('button', { name: 'Continue to day and time' }).click();
   await theirTime.getByText('You don’t have to wait: suggest a day and time yourself.', { exact: false }).waitFor();
   await theirTime.getByRole('button', { name: 'Suggest this time' }).waitFor(); await fits(customer); await theirTime.screenshot({ path: '.garage-qa/quick-time-down.png' });
   await theirTime.getByLabel('Day').fill('2027-01-16'); timesDown = 0; await customer.clock.runFor(9000);
