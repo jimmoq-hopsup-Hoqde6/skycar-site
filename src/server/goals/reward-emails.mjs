@@ -1,13 +1,13 @@
-// The email that says a technician has unlocked their reward (docs/GOALS.md). It doesn't say what the reward is.
+// The email that says a technician has unlocked their gift (docs/GOALS.md). It doesn't say what it is or mention turnover.
 // The database decides who is due one, and hands the same person out again after 10 minutes until it went out.
 import { emailHtml } from '../notifications/templates.mjs';
 
 /** @param {string} baseUrl */
 export function renderRewardEmail(baseUrl) {
-  const heading = 'You’ve unlocked a reward', action = 'Collect your reward';
-  const body = ['You’ve reached your first $5,000 of turnover with Skycar. Thank you for the great work.', 'We’ll send your reward to your home. What’s inside is a surprise.', 'Open Skycar and tell us where to send it.'];
+  const heading = 'You’ve unlocked a gift', action = 'Collect your gift';
+  const body = ['We have a gift for you. Thank you for your great work.', 'We’ll send it to your home. What’s inside is a surprise.', 'Open Skycar and tell us where to send it.'];
   const link = new URL('/technician/goals', baseUrl).toString();
-  return { subject: 'You’ve unlocked a reward from Skycar', text: [heading, '', ...body, '', `${action}: ${link}`, '', '— Skycar car care'].join('\n'),
+  return { subject: 'A gift from Skycar for you', text: [heading, '', ...body, '', `${action}: ${link}`, '', '— Skycar car care'].join('\n'),
     html: emailHtml({ heading, body, link, action, footer: 'You’re receiving this because you’re a Skycar technician.' }) };
 }
 

@@ -70,7 +70,7 @@ try {
   await fits(tech); await tech.screenshot({ path: `${shots}/goals-technician.png`, fullPage: true });
 
   // ---- The surprise reward, while it is switched on ----
-  let pack = { turnover_cents: 324050, target_cents: 500000, earned: false, address: null, sent_at: null }, refusal = true;
+  let pack = { percent: 64, earned: false, address: null, sent_at: null }, refusal = true;
   const asked = [];
   await tech.unroute('**/api/v1/technician/goals');
   await tech.route('**/api/v1/technician/goals', route => {
@@ -81,16 +81,16 @@ try {
   });
   await tech.reload();
   const parcel = tech.locator('.goals-pack');
-  await tech.getByRole('region', { name: 'Your next reward' }).getByText('$3,240 of $5,000 turnover').waitFor();
-  assert.equal(await parcel.getByRole('progressbar').getAttribute('value'), '3240'); assert.equal(await parcel.locator('li[data-passed]').count(), 3);
+  await tech.getByRole('region', { name: 'A gift from Skycar' }).getByText('The bar fills as you finish jobs.').waitFor();
+  assert.equal(await parcel.getByRole('progressbar').getAttribute('value'), '64'); assert.equal(await parcel.locator('.reward-step[data-passed]').count(), 3);
   assert.equal(await parcel.getByRole('button').count(), 0, 'nothing to collect yet');
   await fits(tech); await tech.screenshot({ path: `${shots}/pack-locked.png`, fullPage: true });
-  await tech.goto(`${origin}/technician/jobs`); await tech.locator('.goals-card').getByText('$3,240 of $5,000 turnover').waitFor(); await fits(tech);
+  await tech.goto(`${origin}/technician/jobs`); await tech.locator('.goals-card').getByText('A gift from Skycar').waitFor(); await fits(tech);
   await tech.locator('.goals-card').screenshot({ path: `${shots}/pack-inbox.png` });
-  pack = { ...pack, turnover_cents: 512000, earned: true };
-  await tech.goto(`${origin}/technician/jobs`); await tech.getByText('You’ve unlocked a reward').waitFor(); await fits(tech);
+  pack = { ...pack, percent: 100, earned: true };
+  await tech.goto(`${origin}/technician/jobs`); await tech.getByText('You’ve unlocked a gift').waitFor(); await fits(tech);
   await tech.locator('.goals-card').click();
-  await tech.getByRole('region', { name: 'You’ve unlocked a reward' }).waitFor(); assert.equal(await parcel.locator('li[data-passed]').count(), 5);
+  await tech.getByRole('region', { name: 'You’ve unlocked a gift' }).waitFor(); assert.equal(await parcel.locator('.reward-step[data-passed]').count(), 4);
   await fits(tech); await tech.screenshot({ path: `${shots}/pack-ready.png`, fullPage: true });
   await parcel.getByRole('button', { name: 'Collect' }).click();
   await parcel.getByRole('button', { name: 'Send it here' }).click();
@@ -108,6 +108,7 @@ try {
   await parcel.getByRole('button', { name: 'Change the address' }).click(); assert.equal(await parcel.getByLabel('Suburb').inputValue(), 'Adelaide');
   pack = { ...pack, address: null, sent_at: '2027-01-05T02:00:00Z' };
   await tech.reload(); await tech.getByText('We posted it on 5 January 2027.').waitFor();
+  assert.doesNotMatch(await tech.locator('main').innerText(), /turnover|\$/i);
 
   // ---- Staff ----
   const staff = await open(), at = '2027-01-04T02:00:00.123456+00:00', marks = [];

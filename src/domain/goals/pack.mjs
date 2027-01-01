@@ -1,15 +1,17 @@
 // The surprise reward (the "pack") for a technician's first $5,000 (docs/GOALS.md). The database decides who has earned it.
-// Never write here or on any page what it is: this code is public.
+// Never write here or on any page what it is: this code is public. Technicians see a gift, and never a word about turnover.
 
 /** Off until the owner's lawyer and accountant have answered. @param {Record<string, string | undefined>} env */
 export const packOn = env => env.TECHNICIAN_PACK === 'on';
 
-/** The numbered steps on the reward bar, and how much of it is filled. A reward that was earned stays full, also after a refund.
- * @param {{ turnover_cents: number, target_cents: number, earned: boolean }} pack */
-export function rewardTrack({ turnover_cents, target_cents, earned }) {
-  const done = earned ? target_cents : Math.min(turnover_cents, target_cents);
-  return { done: Math.floor(done / 100), target: target_cents / 100, percent: done / target_cents * 100,
-    steps: [1, 2, 3, 4, 5].map(step => ({ dollars: target_cents * step / 500, passed: done >= target_cents * step / 5 })) };
+/** What the technician's own page gets: how full the bar is, never turnover or a dollar amount. Full only once it is earned, and
+ * then it stays full, also after a refund. @param {ReturnType<typeof readPack>} pack */
+export const giftFor = ({ turnover_cents, target_cents, earned, address, sent_at }) => ({ percent: earned ? 100 : Math.min(99, Math.floor(turnover_cents / target_cents * 100)), earned, address, sent_at });
+
+/** @param {any} value */
+export function readGift(value) {
+  if (!Number.isSafeInteger(value?.percent) || value.percent < 0 || value.percent > 100 || typeof value.earned !== 'boolean' || !(value.sent_at === null || time(value.sent_at))) fail();
+  return { percent: /** @type {number} */ (value.percent), earned: /** @type {boolean} */ (value.earned), address: readAddress(value.address), sent_at: /** @type {string | null} */ (value.sent_at) };
 }
 
 export const STATES = ['SA', 'VIC', 'NSW', 'QLD', 'WA', 'TAS', 'ACT', 'NT'];

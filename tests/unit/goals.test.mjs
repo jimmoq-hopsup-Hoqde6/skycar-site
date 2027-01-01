@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { goalList, readGoalFacts } from '../../src/domain/goals/goals.mjs';
 import { sendRewardEmails, renderRewardEmail } from '../../src/server/goals/reward-emails.mjs';
-import { checkAddress, packOn, rewardTrack } from '../../src/domain/goals/pack.mjs';
+import { checkAddress, giftFor, packOn, readGift } from '../../src/domain/goals/pack.mjs';
 import { createPackHandlers, packFault } from '../../src/server/goals/pack-http.mjs';
 import { createGoalsHandlers, goalsFault } from '../../src/server/goals/goals-http.mjs';
 
@@ -48,15 +48,15 @@ test('the reward is only there while it is switched on, and its bar stays full o
     return (await (await api.technician(new Request('https://skycar.test/api/v1/technician/goals'))).json()).data;
   };
   const pack = { turnover_cents: 499999, target_cents: 500000, earned: false, address: null, sent_at: null };
-  assert.deepEqual(await read(undefined), technician); assert.deepEqual(await read(pack), { ...technician, pack });
-  const track = rewardTrack(pack);
-  assert.deepEqual([track.done, track.target, track.steps.map(step => step.dollars), track.steps.map(step => step.passed)], [4999, 5000, [1000, 2000, 3000, 4000, 5000], [true, true, true, true, false]]);
-  assert.equal(rewardTrack({ ...pack, turnover_cents: 900000, earned: true }).percent, 100);
-  assert.equal(rewardTrack({ ...pack, turnover_cents: 1200, earned: true }).percent, 100, 'a later refund takes nothing back');
+  const gift = { percent: 99, earned: false, address: null, sent_at: null };
+  assert.deepEqual(await read(undefined), technician); assert.deepEqual(await read(pack), { ...technician, pack: gift }, 'no turnover or dollar amount goes to the technician');
+  assert.deepEqual(readGift(gift), gift); assert.throws(() => readGift({ ...gift, percent: 101 }));
+  assert.deepEqual([0, 324050, 900000].map(turnover_cents => giftFor({ ...pack, turnover_cents }).percent), [0, 64, 99]);
+  assert.equal(giftFor({ ...pack, turnover_cents: 1200, earned: true }).percent, 100, 'a later refund takes nothing back');
 });
 
-test('technicians are told that a surprise reward is unlocked', async () => {
-  assert.match(renderRewardEmail('https://skycar.test').text, /What’s inside is a surprise/);
+test('technicians are told about a surprise gift, without a word about turnover', async () => {
+  assert.match(renderRewardEmail('https://skycar.test').text, /What’s inside is a surprise/); assert.doesNotMatch(JSON.stringify(renderRewardEmail('https://skycar.test')), /turnover|\$\d/i);
   assert.match(renderRewardEmail('https://skycar.test').text, /https:\/\/skycar\.test\/technician\/goals/);
   const calls = [], mails = [], warn = console.warn; console.warn = () => {};
   const db = { rpc: async (name, args) => { calls.push([name, args]); return { data: name === 'technician_packs_to_tell' ? [{ expert_id: 'one', email: 'one@skycar.test' }, { expert_id: 'two', email: 'two@skycar.test' }] : null, error: null }; } };

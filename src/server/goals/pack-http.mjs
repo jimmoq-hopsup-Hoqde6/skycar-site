@@ -8,8 +8,8 @@ const errors = {
   UNAUTHENTICATED: [401, 'Sign in to continue.'],
   FORBIDDEN: [403, 'This account can’t do that.'],
   NOT_FOUND: [404, 'This technician hasn’t asked for a pack.'],
-  NOT_EARNED: [409, 'This reward isn’t unlocked yet.'],
-  ALREADY_SENT: [409, 'Your reward has been sent already.'],
+  NOT_EARNED: [409, 'This gift isn’t unlocked yet.'],
+  ALREADY_SENT: [409, 'Your gift has been sent already.'],
   ADDRESS_CHANGED: [409, 'The address has changed. Check the new one before you post the pack.'],
   VALIDATION_FAILED: [400, INVALID],
 };

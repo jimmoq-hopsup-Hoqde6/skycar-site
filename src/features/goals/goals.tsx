@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { AppIcon, type AppIconName } from '@/components/app-icon';
 import { goalList, readGoalFacts } from '@/domain/goals/goals.mjs';
-import { readPack } from '@/domain/goals/pack.mjs';
+import { readGift } from '@/domain/goals/pack.mjs';
 import { api, JourneyApiError } from '@/features/care/journey/types';
 import { GarageFrame } from '@/features/garage/garage-frame';
 import { TechnicianNav } from '@/features/technician/nav';
@@ -24,7 +24,7 @@ const SIDES = {
 async function load(side: Side, signal?: AbortSignal) {
   const { account, data } = await api(SIDES[side].api, { signal });
   if (!account) throw new Error('Your account could not be verified. Please try again.');
-  return { account, list: goalList(side, readGoalFacts(side, data)), pack: data.pack ? readPack(data.pack) : null };
+  return { account, list: goalList(side, readGoalFacts(side, data)), pack: data.pack ? readGift(data.pack) : null };
 }
 
 // Which badges this device has shown on the goals page. Without storage they only stay marked as new.

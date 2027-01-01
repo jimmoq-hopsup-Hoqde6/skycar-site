@@ -1,5 +1,5 @@
 import { readGoalFacts } from '../../domain/goals/goals.mjs';
-import { readPack } from '../../domain/goals/pack.mjs';
+import { giftFor, readPack } from '../../domain/goals/pack.mjs';
 import { API_ROUTE_TEMPLATES, ApiFault, apiResult, withApiBoundary } from '../http/api-boundary.mjs';
 
 const errors = {
@@ -19,7 +19,7 @@ export function createGoalsHandlers(read, options = {}) {
       const { account, data, pack: saved } = await read(side);
       let facts, pack;
       try {
-        pack = saved && readPack(saved);
+        pack = saved && giftFor(readPack(saved));
         facts = readGoalFacts(side, data);
       } catch { throw goalsFault('UNAVAILABLE'); }
       return apiResult(pack ? { ...facts, pack } : facts, { headers: { 'X-Skycar-Account': account } });

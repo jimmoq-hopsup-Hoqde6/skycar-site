@@ -27,7 +27,8 @@ Customers open theirs from My Jobs (`/garage/goals`), technicians from their job
 
 Marcel's decisions: a technician gets one reward, sent to their home, after their first $5,000 turnover, measured on
 the technician's own turnover without GST and the 15% fee. **The technician doesn't know what it is.** They see a bar with a locked
-reward, and are told that a reward will be sent to their home once it is unlocked.
+gift, and are told that it will be sent to their home once it is unlocked. **Turnover is not mentioned to them: it is a gift.** So their
+pages, the answers those pages load and the email carry no turnover, dollar amount or target, only how full the bar is.
 
 **It is off** until the lawyer and accountant have answered the questions below. While off, nobody sees it, no address is asked for and
 no email goes out. To switch it on: run `20270211090000_technician_packs.sql`, then set `TECHNICIAN_PACK=on`.
@@ -37,10 +38,11 @@ no email goes out. To switch it on: run `20270211090000_technician_packs.sql`, t
   reserve is not taken off.
 - **The secret:** this repository is public, and so is the code of every page. So nothing in it says what the reward is: not the pages, the
   staff page, the emails, these docs or a commit message. Marcel knows.
-- **The bar** is on the goals page and, in one line, on the job inbox. Once unlocked, "Collect" asks where to send the reward. The address
+- **The bar** is on the goals page and, in one line, on the job inbox. Once unlocked, "Collect" asks where to send it. The address
   can be changed until it is sent.
 - **The message** is an email from the scheduled call, once per technician. It needs `NOTIFICATIONS_EMAIL=on`; the app shows the unlocked
   reward either way.
+- **If a technician asks how it is earned:** say it follows from the work they finish with Skycar. Never that it is random or a number of jobs.
 - **One each, once.** Jobs finished before it was switched on count too. Once the email is due or an address is given, a later refund
   doesn't take the reward back.
 - **Staff:** "Rewards to post" on `/operations/technicians` lists who has earned one and where it goes. "Mark as sent" is refused
@@ -49,7 +51,7 @@ no email goes out. To switch it on: run `20270211090000_technician_packs.sql`, t
 
 Questions before switching it on:
 
-- Lawyer: must technicians be told what the reward is or its value? Does a gift tied to turnover affect technicians being independent contractors? Which conditions must be shown with it
+- Lawyer: must technicians be told what the reward is, its value, or that it follows from their turnover? Does a gift tied to turnover affect technicians being independent contractors? Which conditions must be shown with it
   (one each, how turnover is counted, while stocks last, how it can end)?
 - Accountant: is the pack income for the technician, does fringe benefits tax or GST apply, and how is its cost recorded?
 

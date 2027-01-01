@@ -35,7 +35,7 @@ export function PackReview() {
   const open = packs.filter(item => !item.sent_at), done = packs.filter(item => item.sent_at);
   return <section className="technician-panel" id="packs" aria-labelledby="packs-title">
     <h2 id="packs-title">Rewards to post</h2>
-    <p>One reward for each technician, after their first $5,000 of turnover, before GST and the Skycar fee. It’s a surprise: don’t tell technicians what it is.</p>
+    <p>One reward for each technician, after their first $5,000 of turnover, before GST and the Skycar fee. It’s a surprise: technicians see a gift, not what it is or that it follows from turnover.</p>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {!open.length && !error && <p>Nothing to post right now.</p>}
