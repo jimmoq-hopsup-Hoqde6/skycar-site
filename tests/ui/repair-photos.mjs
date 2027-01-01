@@ -26,6 +26,8 @@ const stub = createServer(async (req, res) => {
   if (path === '/auth/v1/user') return who ? reply(sessionFor(who).user) : reply({ message: 'no session' }, 401);
   if (path.startsWith('/storage/')) {
     if (req.method === 'DELETE') { removed.push(...JSON.parse(body).prefixes); for (const name of JSON.parse(body).prefixes) files.delete(name); return reply([]); }
+    // Only photos that arrived completely count (D-019).
+    if (path.endsWith('/object/list/private-media')) return reply(/^care-(arrival|completion)\//.test(JSON.parse(body).prefix) ? [{ name: 'manifest.json' }, { name: 'photo-1' }] : []);
     const name = path.split('/private-media/')[1];
     if (req.method === 'POST') { files.set(name, body); return reply({ Key: name, Id: name }); }
     const side = name?.startsWith(`care-arrival/${id}`) ? 'before' : name?.startsWith(`care-completion/${id}`) ? 'after' : null;
