@@ -39,9 +39,9 @@ create table public.care_rush_settings (
   technician_cents integer not null default 8000 check (technician_cents between 1000 and 100000),
   hours integer not null default 24 check (hours between 1 and 72),
   top_minutes integer not null default 60 check (top_minutes between 0 and 600),
-  top_jobs integer not null default 10 check (top_jobs >= 0),
+  top_jobs integer not null default 50 check (top_jobs >= 0),
   top_ratings integer not null default 5 check (top_ratings >= 0),
-  top_average numeric(2,1) not null default 4.7 check (top_average between 1 and 5)
+  top_average numeric(2,1) not null default 4.8 check (top_average between 1 and 5)
 );
 insert into public.care_rush_settings default values;
 

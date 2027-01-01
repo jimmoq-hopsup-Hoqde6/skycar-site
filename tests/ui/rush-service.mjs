@@ -72,7 +72,7 @@ try {
   const jobs = [job(id, 0), job(calm, 1)];
   await tech.route(/\/api\/v1\/technician\//, route => {
     const request = route.request(), path = new URL(request.url()).pathname, headers = { 'X-Skycar-Account': account }, found = jobs.find(item => path.endsWith(item.id));
-    if (path === '/api/v1/technician/jobs') return route.fulfill({ headers, json: { data: { profile, jobs, has_more: false, top: { top: false, jobs: 4, ratings: 3, average: 4.9, need_jobs: 10, need_ratings: 5, need_average: 4.7 },
+    if (path === '/api/v1/technician/jobs') return route.fulfill({ headers, json: { data: { profile, jobs, has_more: false, top: { top: false, jobs: 4, ratings: 3, average: 4.9, need_jobs: 50, need_ratings: 5, need_average: 4.8 },
       requests: jobs.map(item => ({ id: item.id, estimate, scope: 'Repair: Front bumper.', quote: sent?.[item.id] ?? null, plan: plans[item.id] })) } } });
     if (!found) return route.fulfill({ status: 404, json: { error: { message: 'Not part of this test', retryable: false } } });
     if (request.method() === 'POST') { const body = request.postDataJSON(); commands.push(body); sent = { ...sent, [found.id]: { price_cents: body.payload.total_price_cents, expires_at: at(19, 9) } }; plans[found.id].offered = body.payload.times ?? [];

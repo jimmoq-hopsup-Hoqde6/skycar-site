@@ -51,7 +51,7 @@ test('the technician’s list carries when the customer needs it, and how far th
   assert.equal(readQuickRequests([request], [id])[0].plan, plan);
   assert.ok(!Object.hasOwn(quickRequest({ id, description: 'A scratch on the bumper' }, null, null), 'plan'));
   for (const wrong of [{ ...plan, minutes: 5 }, { ...plan, day: 'Tuesday' }, { ...plan, more: 1 }, { ...plan, times: [{}] }]) assert.throws(() => readPlan(wrong));
-  const top = { top: false, jobs: 4, ratings: 2, average: null, need_jobs: 10, need_ratings: 5, need_average: 4.7 };
+  const top = { top: false, jobs: 4, ratings: 2, average: null, need_jobs: 50, need_ratings: 5, need_average: 4.8 };
   const profile = { expert_id: id, business_name: 'Example', description: 'Example', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-01-01' };
   readTechnicianInbox({ profile, jobs: [], has_more: false, top }); assert.throws(() => readTopProgress({ ...top, jobs: '4' }));
 });
