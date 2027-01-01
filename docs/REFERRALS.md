@@ -25,8 +25,8 @@ The points are in `customer_bonus()` (`20270211100000_customer_rewards.sql`) and
 
 ## What it costs
 
-A dollar spent is one point and the reward takes 2,000, so one referral is an eighth of a reward: about $3 while a reward costs $24 with
-postage. Skycar's fee on a $90 cleaning is about $11.
+A dollar spent is one point and the reward takes 2,000, so one referral is an eighth of a reward: about $3 with
+postage. Five friends also unlock a second surprise (`GOALS.md`). Skycar's fee on a $90 cleaning is about $11.
 
 ## Money given before
 
