@@ -61,8 +61,8 @@ export async function takeInstant(userId: string, input: Send) {
   return { outcome, ...(await show(deps)) };
 }
 
+/** The technician's own Stripe page: bank account, debit card and payouts. Skycar never sees what they enter there. */
 export async function technicianStripeLink(userId: string) {
-  if (!instantPayoutsOn(process.env)) throw new PayoutError('SWITCHED_OFF');
   const { url } = await createTechnicianLoginLink((await setup(userId)).account);
   if (typeof url !== 'string' || !url.startsWith('https://connect.stripe.com/')) throw new PayoutError('UNAVAILABLE');
   return { url };
