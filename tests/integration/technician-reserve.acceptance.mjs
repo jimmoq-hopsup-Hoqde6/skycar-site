@@ -95,7 +95,7 @@ export async function verifyTechnicianReserve({ sql, quote, result }) {
   const listed = () => JSON.parse(service(`select public.care_list_reserves(${quote(staff)})`)).find(item => item.expert_id === expert);
   assert.deepEqual([listed().open_jobs, listed().jobs.map(item => item.id)], [1, [second.id]]);
   await refused(move('released', 1000, null), 'RESERVE_STILL_NEEDED');
-  sql(`update public.care_work_problems set status='closed',outcome='fixed',closed_at=clock_timestamp() where journey_id=${quote(second.id)}`);
+  sql(`update public.care_work_problems set status='closed',outcome='fixed',before_evidence='[{}]',after_evidence='[{}]',closed_at=clock_timestamp() where journey_id=${quote(second.id)}`);
   assert.equal(listed().open_jobs, 0);
   await refused(move('released', 1000, null), 'RESERVE_STILL_NEEDED');
   assert.ok(Date.parse(listed().release_from) > Date.now() + 700 * 86400000, 'two years after the last repair');

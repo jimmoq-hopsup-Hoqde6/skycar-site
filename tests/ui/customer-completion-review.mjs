@@ -30,12 +30,12 @@ try{
  });
  await page.route(/\/api\/v1\/care\/journey\/[^/]+\/extra-work$/,route=>route.fulfill({json:{data:{enabled:false,items:[]}},headers:{'X-Skycar-Account':activeAccount}}));
  // The reported problem (#183): the technician offers a fix visit, the customer accepts it, then checks the car again.
- let problem={open:null,last:null},loseProblemReply=true;const problemCommands=[];
+ let problem={open:null,last:null,visits:[]},loseProblemReply=true;const problemCommands=[];
  await page.route(/\/api\/v1\/care\/journey\/[^/]+\/problem$/,async route=>{
   const request=route.request();
   if(request.method()==='POST'){
    const body=request.postDataJSON();problemCommands.push({key:request.headers()['idempotency-key'],body});
-   if(body.action==='accept_time')problem={open:{...problem.open,status:'booked'},last:null};
+   if(body.action==='accept_time')problem={open:{...problem.open,status:'booked'},last:null,visits:[]};
    if(loseProblemReply){loseProblemReply=false;return route.abort('failed');}
    return route.fulfill({json:{data:{status:problem.open?.status}},headers:{'X-Skycar-Account':activeAccount}});
   }
@@ -61,7 +61,7 @@ try{
  activeAccount=accountA;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await tell('Private concern removed after denied write');postDenial=403;await page.getByRole('button',{name:'Reschedule technician'}).click();await page.getByRole('alert').filter({hasText:'Customer access denied'}).waitFor();assert.equal(await page.getByText('Private concern removed after denied write',{exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Check again'}).count(),0);
  postDenial=0;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await finish.waitFor();await tell('  Paint edge needs a closer manual inspection.  ');await page.getByRole('button',{name:'Reschedule technician'}).click();await page.getByRole('heading',{name:'You reported a problem'}).waitFor();await page.getByText('Paint edge needs a closer manual inspection.',{exact:true}).waitFor();await page.locator('main').getByText(/Your payment stays held by Skycar/).waitFor();
  const visit={starts_at:new Date(Date.now()+86400000).toISOString(),ends_at:new Date(Date.now()+93600000).toISOString()};
- problem={open:{status:'time_offered',details:'Paint edge needs a closer manual inspection.',...visit},last:null};await page.reload();
+ problem={open:{round:1,status:'time_offered',details:'Paint edge needs a closer manual inspection.',...visit},last:null,visits:[]};await page.reload();
  await page.getByRole('heading',{name:'Your technician can come back to fix it'}).waitFor();
  if(process.env.SKYCAR_SHOTS)await page.screenshot({path:`${process.env.SKYCAR_SHOTS}/fix-offered.png`,fullPage:true});
  await page.getByRole('button',{name:'Accept this time'}).click();await page.getByRole('button',{name:'Try again'}).click();await page.getByRole('heading',{name:'Your fix visit is booked'}).waitFor();
@@ -72,7 +72,7 @@ try{
  // Satisfaction guarantee and repair warranty (D-017): work that was confirmed can still be reported while either lasts.
  await page.setViewportSize({width:390,height:844});
  const promise=page.getByRole('region',{name:'After the job'}),ask=promise.getByRole('button',{name:'Ask for it to be put right'});
- reviewState='confirmed';confirmedOnce=true;issueDetails=undefined;problem={open:null,last:null};stored.clear();await page.reload();
+ reviewState='confirmed';confirmedOnce=true;issueDetails=undefined;problem={open:null,last:null,visits:[]};stored.clear();await page.reload();
  await promise.getByRole('heading',{name:'7-day satisfaction guarantee'}).waitFor();assert.equal(await promise.getByText(/warranty/i).count(),0,'the warranty stays hidden');
  await promise.getByText('Full wording and your legal rights').click();await promise.getByText(/Our services come with guarantees that cannot be excluded/).waitFor();await shot('guarantee');
  aftercare={guarantee_until:new Date(Date.now()-day).toISOString(),warranty_until:null};await page.reload();await promise.getByText(/your rights under Australian Consumer Law haven’t/).waitFor();assert.equal(await ask.count(),0);

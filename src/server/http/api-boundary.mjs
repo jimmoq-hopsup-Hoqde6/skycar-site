@@ -38,6 +38,8 @@ export const API_ROUTE_TEMPLATES = Object.freeze({
   technicianArrivalPhoto: '/api/v1/technician/jobs/[jobId]/arrival-photos/[slot]',
   technicianCompletionPhotos: '/api/v1/technician/jobs/[jobId]/completion-photos',
   technicianCompletionPhoto: '/api/v1/technician/jobs/[jobId]/completion-photos/[slot]',
+  technicianFixPhotos: '/api/v1/technician/jobs/[jobId]/fix-photos/[set]',
+  technicianFixPhoto: '/api/v1/technician/jobs/[jobId]/fix-photos/[set]/[round]/[slot]',
   technicianJobPhoto: '/api/v1/technician/jobs/[jobId]/photos/[slot]',
   technicianMembership: '/api/v1/technician/membership',
   operationsDashboard: '/api/v1/operations/dashboard',

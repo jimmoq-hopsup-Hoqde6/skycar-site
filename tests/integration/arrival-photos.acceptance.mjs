@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 // One verified before photo, for fixtures of jobs that are about to start.
 export const ARRIVAL_EVIDENCE = [{ slot: 1, mime_type: 'image/jpeg', size_bytes: 256, sha256: 'b'.repeat(64) }];
 
-// Every job needs photos of the car on arrival before work can start, whoever records the start.
+// Every repair needs photos on arrival before work can start, and of the finished work, whoever records it. "Something
+// else" jobs are repairs too. For cleaning and detailing the photos are optional (Marcel, 2027-01-01).
 export function verifyArrivalPhotos({ sql, quote }) {
   let checks = 0;
   const equal = (actual, expected, label) => { assert.deepEqual(actual, expected, label); checks++; };
@@ -18,7 +19,7 @@ export function verifyArrivalPhotos({ sql, quote }) {
       (${quote(otherExpert)},'Other arrival expert','Synthetic other specialist',array['repair'],array['5000'],'2030-12-31');
     insert into public.care_technician_accounts(expert_id,user_id) values(${quote(expert)},${quote(tech)}),(${quote(otherExpert)},${quote(otherTech)});`);
 
-  function job({ service: kind = 'repair', state = 'scheduled', startsIn = '-1 hour' } = {}) {
+  function job({ service: kind = 'repair', other = false, state = 'scheduled', startsIn = '-1 hour' } = {}) {
     const id = randomUUID(), quoteId = randomUUID();
     sql(`insert into public.care_guest_requests(id,idempotency_key,fingerprint,payload) values(${quote(id)},gen_random_uuid(),${quote('f'.repeat(64))},
         ${quote(JSON.stringify({ name: 'Owner', phone: '0400000000', postcode: '5000', suburb: 'Adelaide', vehicle: 'Arrival fixture', service: kind, description: 'Synthetic arrival request' }))});
@@ -26,7 +27,8 @@ export function verifyArrivalPhotos({ sql, quote }) {
         values(${quote(id)},${quote(id)},'{"postcode":"5000"}',${quote(state)},${quote(expert)},clock_timestamp()+interval '${startsIn}',clock_timestamp()+interval '${startsIn}'+interval '3 hours');
       insert into public.care_reviewed_quotes(id,journey_id,expert_id,expert_name,expert_description,scope_summary,total_price_cents,status,expires_at,starts_at,ends_at)
         select ${quote(quoteId)},id,expert_id,'Arrival expert','Synthetic specialist','Inspect the synthetic work',49500,'selected',starts_at-interval '1 hour',starts_at,ends_at from public.care_journeys where id=${quote(id)};
-      update public.care_journeys set selected_quote_id=${quote(quoteId)} where id=${quote(id)};`);
+      update public.care_journeys set selected_quote_id=${quote(quoteId)} where id=${quote(id)};
+      ${other ? `insert into public.care_job_dispatches(request_id,needs) values(${quote(id)},array['other']) on conflict (request_id) do update set needs=array['other'];` : ''}`);
     return id;
   }
   const photos = (id, evidence, actor = tech) => service(`select public.care_arrival_photos(${quote(actor)},${quote(id)}${evidence === undefined ? '' : `,${quote(JSON.stringify(evidence))}::jsonb`})`);
@@ -36,9 +38,14 @@ export function verifyArrivalPhotos({ sql, quote }) {
 
   equal(sql(`select string_agg(has_function_privilege(r,'public.care_arrival_photos(uuid,uuid,jsonb)','execute')::text,',' order by r) from unnest(array['anon','authenticated','service_role']) r`), 'false,false,true', 'server only');
 
-  // Repairs and cleaning, started by the technician or by staff, all need the photos.
-  for (const kind of ['repair', 'cleaning']) for (const [begin, actor] of [[start, tech], [startByStaff, staff]]) {
-    const id = job({ service: kind });
+  const evidenceOf = list => quote(JSON.stringify({ evidence: list })) + '::jsonb';
+  const complete = (id, list = []) => service(`select public.care_technician_work_command(${quote(tech)},gen_random_uuid(),'complete',${quote(id)},${evidenceOf(list)})`);
+  const completeByStaff = (id, list = []) => service(`select public.care_journey_command('complete',${quote(id)}::uuid,${quote(staff)}::uuid,null,gen_random_uuid(),${evidenceOf(list)})`);
+  const signOff = id => service(`select public.care_customer_completion_review_command(null,(select idempotency_key from public.care_guest_requests where id=${quote(id)}),gen_random_uuid(),'confirm_completion',${quote(id)},'{}'::jsonb)`);
+
+  // Repairs and "Something else", started and finished by the technician or by staff, all need the photos.
+  for (const other of [false, true]) for (const [begin, finish, actor] of [[start, complete, tech], [startByStaff, completeByStaff, staff]]) {
+    const id = job({ other });
     fails(begin(id), 'ARRIVAL_PHOTOS_REQUIRED');
     equal(state(id), 'scheduled');
     equal(sql(`select count(*) from public.care_journey_events where journey_id=${quote(id)}`), '0');
@@ -47,7 +54,27 @@ export function verifyArrivalPhotos({ sql, quote }) {
     equal(sql(photos(id, ARRIVAL_EVIDENCE, actor)), 't');
     sql(begin(id));
     equal(state(id), 'in_progress');
+    fails(finish(id), 'EVIDENCE_REQUIRED');
+    equal(state(id), 'in_progress');
+    sql(finish(id, ARRIVAL_EVIDENCE));
+    equal(state(id), 'completed');
   }
+
+  // Cleaning starts, finishes and is signed off without photos. Photos that are added are still checked.
+  for (const [begin, finish] of [[start, complete], [startByStaff, completeByStaff]]) {
+    const id = job({ service: 'cleaning' });
+    sql(begin(id));
+    fails(finish(id, [{ ...ARRIVAL_EVIDENCE[0], slot: 2 }]), 'EVIDENCE_REQUIRED');
+    sql(finish(id));
+    equal(sql(`select state||completion_evidence::text from public.care_journeys where id=${quote(id)}`), 'completed[]');
+    sql(signOff(id));
+    equal(sql(`select completion_review_state from public.care_journeys where id=${quote(id)}`), 'confirmed');
+  }
+  const shiny = job({ service: 'cleaning' });
+  equal(sql(photos(shiny, ARRIVAL_EVIDENCE)), 't');
+  sql(start(shiny));
+  sql(complete(shiny, ARRIVAL_EVIDENCE));
+  equal(state(shiny), 'completed');
 
   const id = job();
   for (const actor of [customer, otherTech, randomUUID()]) { fails(photos(id, undefined, actor), actor === otherTech ? 'NOT_FOUND' : 'FORBIDDEN'); fails(photos(id, ARRIVAL_EVIDENCE, actor), actor === otherTech ? 'NOT_FOUND' : 'FORBIDDEN'); }
