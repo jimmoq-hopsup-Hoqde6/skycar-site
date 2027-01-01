@@ -7,6 +7,9 @@ const text = (value, max) => typeof value === 'string' && value.length > 0 && va
 export const MIN_REASON = 5;
 export const MAX_REASON = 500;
 
+/** The words a request was sent with, without the AI's price at the end. Once a job is booked, the technician only sees what they're paid (D-060). */
+export const withoutEstimate = value => value.replace(/\s*\b(?:AI|Preliminary) estimate A?\$\d[^]*?(?:\.(?=\s|$)|$)/g, '').trim();
+
 /** Main reason for a different price. Only the code reaches the quoting service (#204), never the technician's own words. */
 export const PRICE_REASONS = Object.freeze({
   more_damage: 'Worse than selected',

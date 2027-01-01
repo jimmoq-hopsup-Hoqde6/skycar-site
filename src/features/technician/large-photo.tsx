@@ -14,7 +14,9 @@ export function LargePhoto({ src, label, check, onClose }: { src: string; label:
   useEffect(() => {
     const node = dialog.current!; node.showModal();
     // The page hides the job while it checks the sign-in. An open dialog nobody can see would block the page, so it closes.
-    const hidden = new ResizeObserver(() => { if (!node.clientWidth) close.current(); }); hidden.observe(node);
+    const page = node.closest('.technician-private');
+    const hidden = new MutationObserver(() => { if (page!.hasAttribute('inert')) close.current(); });
+    if (page) hidden.observe(page, { attributes: true, attributeFilter: ['inert'] });
     return () => { hidden.disconnect(); node.close(); };
   }, []);
   useEffect(() => {

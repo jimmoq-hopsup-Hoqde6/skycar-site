@@ -176,7 +176,7 @@ for (const role of ['customer', 'technician']) {
       current.account = accountB;
       await f.refresh();
       assert.equal(await page.getByRole('button', {name:'Remove photo 1'}).count(), 0);
-      assert.equal(await save.isDisabled(), true);
+      if (role === 'customer') assert.equal(await save.isDisabled(), true); else assert.equal(await save.count(), 0);
       await f.deferPhoto();
       current.account = accountA;
       await f.refresh();

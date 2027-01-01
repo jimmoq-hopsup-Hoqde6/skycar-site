@@ -23,6 +23,10 @@ test('driving opens on the Adelaide day of the booking and closes when its time 
   assert.equal(window('2026-12-27T13:29:00Z'), 'too_early');
   assert.equal(window('2026-12-27T13:30:00Z'), 'ready');
   assert.equal(window('2026-12-28T00:30:00Z'), 'over');
+  // A job at 12:30 am can be set off for the evening before.
+  const night = now => tripWindow('2026-12-28T14:00:00Z', '2026-12-28T16:00:00Z', Date.parse(now));
+  assert.equal(night('2026-12-28T09:59:00Z'), 'too_early');
+  assert.equal(night('2026-12-28T10:00:00Z'), 'ready');
   assert.equal(isToday('2026-12-28', Date.parse('2026-12-27T14:00:00Z')), true);
 });
 
@@ -31,4 +35,10 @@ test('directions need a street address and are safely encoded', () => {
   assert.equal(url.origin + url.pathname, 'https://www.google.com/maps/dir/');
   assert.deepEqual(Object.fromEntries(url.searchParams), { api: '1', destination: '2/14 King & Queen St, Norwood 5067, Australia', travelmode: 'driving', dir_action: 'navigate' });
   for (const contact of [null, {}, { address: ' ', suburb: 'Norwood' }]) assert.equal(directionsUrl(contact), null);
+});
+
+test('the technician learns which other job is the next one', () => {
+  const view = { state: 'scheduled', trip: null, paid: true };
+  for (const other of [null, { id: 'a', starts_at: at }]) assert.ok(readTripView({ ...view, other }));
+  for (const other of [{ id: 'a' }, { id: 'a', starts_at: 'soon' }, 'a']) assert.throws(() => readTripView({ ...view, other }), /Unsupported/);
 });
