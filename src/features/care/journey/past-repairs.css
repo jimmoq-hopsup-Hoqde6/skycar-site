@@ -1,0 +1,14 @@
+.past-repairs { margin-top: 20px; scroll-margin-top: 20px; }
+.past-repairs :is(h2, h4) { margin: 0 0 12px; }
+.past-repairs h4 { font-size: 14px; font-weight: 500; color: var(--muted); }
+.past-repairs ul { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.past-repairs li > p { margin: 8px 0 0; font-size: 14px; color: var(--text); }
+.past-repair-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.past-repair-pair figure { position: relative; margin: 0; }
+.past-repair-pair img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: var(--inset); }
+.past-repair-pair figcaption { position: absolute; left: 8px; bottom: 8px; padding: 2px 10px; border-radius: 14px; background: #060708cc; color: #fff; font-size: 12px; }
+.past-repairs-note { font-size: 13px; color: var(--muted); }
+.past-repairs-reviews { margin: 30px 0 12px; }
+.share-repair h2 { margin-top: 0; }
+.share-repair .journey-text-button { min-height: 46px; padding: 10px 22px; }
+.share-repair .share-repair-note { margin: 12px 0 0; font-size: 13px; color: var(--muted); }

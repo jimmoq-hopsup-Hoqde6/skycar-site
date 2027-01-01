@@ -1,0 +1,12 @@
+.repair-cover{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:20px;margin:16px 0}
+.repair-cover figure{margin:0;min-width:0}
+.repair-cover figcaption{margin-bottom:6px;font-weight:600}
+.repair-cover canvas{display:block;width:100%;border-radius:14px;background:#edeeef;cursor:crosshair;touch-action:none}
+.repair-cover-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.technician-shell .repair-cover-tools button{min-height:44px;border:1px solid #d5d6d7;background:#fff;color:#15181b}
+.technician-shell .repair-cover-tools button[aria-pressed=true]{background:#15181b;color:#fff}
+.repair-shown{display:grid;gap:12px;margin:16px 0 0;padding:0;list-style:none}
+.repair-shown li{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.repair-shown img{width:72px;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:#edeeef}
+.repair-shown span{flex:1 1 140px}
+.technician-shell .repair-cover~.application-secondary{margin-top:12px}

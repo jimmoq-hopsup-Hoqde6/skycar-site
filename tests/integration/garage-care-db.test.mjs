@@ -37,6 +37,7 @@ import { verifyCarePayments } from "./care-payments.acceptance.mjs";
 import { verifyTechnicianReviews } from "./technician-reviews.acceptance.mjs";
 import { verifyJobDispatch } from "./job-dispatch.acceptance.mjs";
 import { verifyTechnicianDistance } from "./technician-distance.acceptance.mjs";
+import { verifyRepairPhotos } from "./repair-photos.acceptance.mjs";
 import { verifyTechnicianPhotos } from "./technician-photos.acceptance.mjs";
 import { seedMembershipBackfill, verifyMemberships } from "./memberships.acceptance.mjs";
 import { verifyJobMembership } from "./job-membership.acceptance.mjs";
@@ -261,6 +262,7 @@ before(() => {
     '20270212090000_care_referral_points_only.sql',
     '20270213090000_care_rush_service.sql',
     '20270214090000_care_technician_week.sql',
+    '20270215090000_care_repair_photos.sql',
     '20270220090000_care_technician_levels.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
@@ -563,6 +565,10 @@ test('A job only goes to technicians who travel that far, from their postcode or
 
 test('Technicians need a checked photo before new jobs, and customers see the ID card only once booked and paid (20270127090000)', () => {
   verifyTechnicianPhotos({ sql, quote });
+});
+
+test('A past repair is public only with the customer’s yes, covered copies and a job that still counts (20270215090000)', () => {
+  verifyRepairPhotos({ sql, quote });
 });
 
 test('Preferred technicians ask to join, staff approve, and membership ends after six free months unless they agree to pay (20261225100000)', async () => {

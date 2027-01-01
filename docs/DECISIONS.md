@@ -807,3 +807,14 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
 - The level in between, Pro, takes 10 finished jobs, 3 ratings and an average of 4.5.
 - Declined jobs and the membership never count, and levels don't reset.
 - Off until `TECHNICIAN_LEVELS=on`. See `docs/TECHNICIAN_LEVELS.md`.
+
+
+## D-049 — Past repairs on a technician's profile
+Date: 2027-01-01
+Status: The rule in bold is Marcel's decision. The details are defaults Marcel can change. Off until `FEATURE_REPAIR_PHOTOS=true`.
+
+- **Customers see a technician's rating and photos of their past repairs before they book.**
+- A repair is shown only if its customer said yes after the job. They can take it back at any time.
+- Skycar staff cover number plates, people and house numbers on a copy, and check it, before it is public.
+- It goes by itself when the job is refunded or a problem is open. Cleaning photos are never used.
+- See `docs/REPAIR_PHOTOS.md`.
