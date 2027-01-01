@@ -46,7 +46,9 @@ try {
   await tech.getByRole('heading', { name: 'You focus on the job. We take care of the rest.' }).waitFor();
   await tech.getByText('$5,120', { exact: true }).waitFor();
   await tech.getByText('122 days left').waitFor();
-  assert.deepEqual(await tech.locator('.membership-page h2').allTextContents(), ['What we take care of', 'What Skycar has brought you', 'Your 6-month trial', 'Good to know']);
+  assert.deepEqual(await tech.locator('.membership-page h2').allTextContents(), ['What we take care of', 'Every payment goes through Skycar', 'What Skycar has brought you', 'Your 6-month trial', 'Good to know']);
+  const rule = tech.getByRole('region', { name: 'Every payment goes through Skycar' });
+  assert.deepEqual(await rule.getByRole('listitem').allTextContents(), ['Your account will be paused or blocked.', 'Skycar won’t handle any warranty for that work.']);
   await tech.getByText(/you need the membership to keep receiving jobs\. It’s \$99 a month/).waitFor();
   assert.equal(await tech.locator('.membership-page button').count(), 0);
   assert.doesNotMatch(await tech.locator('main').innerText(), /\bfree\b|preferred|shown first/i);

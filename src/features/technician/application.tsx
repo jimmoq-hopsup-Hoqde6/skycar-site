@@ -6,6 +6,7 @@ import { applicationApi, ApplicationApiError, isApplication, type Application } 
 import { loadPhotoState, PHOTO_ADVICE, PHOTO_USE, PhotoPicker, uploadPhoto } from './profile-photo';
 import { MEMBERSHIP_PRICE_CENTS } from '@/domain/technician/membership.mjs';
 import { perMonth } from './membership';
+import { PaymentRule } from './payment-rule';
 import './inbox.css';
 import './application.css';
 import { SkycarHome } from '@/components/skycar-logo';
@@ -103,8 +104,8 @@ export function TechnicianApplication({ contractors = false }: { contractors?: b
     {contractors && status === 401 && <section className="technician-panel"><h2>Two ways to join</h2>
       <ul className="application-ways">{KINDS.map(([value, title, detail]) => <li key={value}><strong>{title}</strong><span>{detail}</span></li>)}</ul>
       <p>Skycar checks your ABN and insurance either way.</p></section>}
-    {(status === 401 || showForm) && <section className="technician-panel"><h2>You focus on the job. We take care of the rest.</h2>
-      <p>Your first 6 months are a trial, with nothing to pay. After that, you need the Skycar membership to keep receiving jobs. It’s {perMonth(MEMBERSHIP_PRICE_CENTS)}, and you can stop at any time.</p></section>}
+    {(status === 401 || showForm) && <><section className="technician-panel"><h2>You focus on the job. We take care of the rest.</h2>
+      <p>Your first 6 months are a trial, with nothing to pay. After that, you need the Skycar membership to keep receiving jobs. It’s {perMonth(MEMBERSHIP_PRICE_CENTS)}, and you can stop at any time.</p></section><PaymentRule /></>}
     {status === 401 && <section className="technician-panel"><h2>First, create an account</h2><p>Use an email just for your technician work. It can’t be one you book Skycar repairs with.</p>
       <p className="application-actions"><Link className="application-primary" href="/auth/sign-up?next=%2Ftechnician%2Fapply">Create an account</Link><Link href="/auth/sign-in?next=%2Ftechnician%2Fapply">I already have one</Link></p></section>}
     {own?.technician && <section className="technician-panel"><h2>You’re approved</h2><p>Set the days you work and your bank details, then watch for jobs.</p>

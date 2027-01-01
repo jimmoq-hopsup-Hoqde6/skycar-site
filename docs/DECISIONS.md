@@ -882,3 +882,14 @@ Status: The rule in bold is Marcel's decision. The details are defaults Marcel c
 - With a preferred day, the three times are a morning, a midday and an afternoon on that day. Otherwise they are on the next free days.
 - A customer who suggests their own time can start at 8 am or later. Cleaning price lists still show every free time in the cleaner's hours.
 - See `docs/RUSH_SERVICE.md`.
+
+## D-058 — Payments outside Skycar aren't accepted
+Date: 2027-01-01
+Status: The rule in bold is Marcel's decision. The details are defaults Marcel can change.
+
+- **Technicians may not take payment for a Skycar job outside Skycar. If they do and don't declare it, their account is paused or
+  blocked, and Skycar handles no warranty for that work.**
+- It is about jobs that came through Skycar, extra work included. Work they find themselves isn't affected.
+- It is wording only, on the membership page and where technicians apply. Staff decide each case; nothing happens by itself.
+- It says what Skycar does for the technician. It doesn't take away the customer's rights under Australian Consumer Law.
+- It also belongs in the technician contract, once the lawyer has answered question 8 in `docs/CONTRACTORS.md`.

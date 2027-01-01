@@ -5,6 +5,7 @@ import { api, JourneyApiError, money } from '@/features/care/journey/types';
 import { readMembership, trialEndingSoon, trialProgress } from '@/domain/technician/membership.mjs';
 import { TechnicianNav } from './nav';
 import './inbox.css';
+import { PaymentRule } from './payment-rule';
 import './membership.css';
 
 type Membership = ReturnType<typeof readMembership>;
@@ -119,6 +120,7 @@ export function TechnicianMembership() {
         <h2 id="membership-help-title">What we take care of</h2>
         <ol className="membership-steps">{HELP.map(([title, detail]) => <li key={title}><strong>{title}</strong><p>{detail}</p></li>)}</ol>
       </section>
+      <PaymentRule />
       <section className="technician-panel" aria-labelledby="membership-results-title">
         <h2 id="membership-results-title">What Skycar has brought you</h2>
         <ResultTiles results={saved.results} />
