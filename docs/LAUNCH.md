@@ -14,6 +14,8 @@ its own address, such as `app.skycar.au`.
 - [ ] **Stripe live mode.** Business verified, Connect enabled, both live webhooks created.
 - [ ] **Stripe pays Skycar by hand.** Set the live account's own payout schedule to manual. On an automatic schedule Stripe
       sends the whole balance to Skycar's bank, including money held for unfinished jobs. Stripe holds money for 90 days at most.
+- [ ] **Instant payouts, only if wanted.** Off until `INSTANT_PAYOUTS=on`. The steps in Stripe and the contract are in
+      `docs/INSTANT_PAYOUTS.md`.
 - [ ] **Practice refund in Stripe test mode.** On the test site: pay, refund, then press "Check refund status" on a stale
       page, and confirm in Stripe that only one refund exists. The automated refund tests use a stand-in for Stripe.
 - [ ] **Email.** Sending domain verified in Resend, and `NOTIFICATIONS_*` set ([details](NOTIFICATIONS.md)).

@@ -833,3 +833,17 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
 - The customer keeps control: only they sign off or cancel. A refund goes back to the card that paid.
 - The other person sees a first name, the car, the work, the technician, the time and the price. Nothing else about the customer.
 - See `docs/PAYER_LINKS.md`.
+
+
+## D-054 — Instant payouts for technicians
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until `INSTANT_PAYOUTS` is set. Real payouts need Marcel's yes and `on`.
+
+- **The normal payout is free and arrives in a couple of days. An instant payout costs the technician 1%, what Stripe
+  charges, with no margin for Skycar.**
+- **Top technicians get one free instant payout a week.** After that they pay the fee, like everyone else. "Top" is the same rule
+  as for the 24-hour service (`care_top_technicians`), and a week runs Monday to Sunday in Adelaide.
+- The normal payout still happens by itself, so nobody has to tap anything to be paid.
+- An instant payout sends everything that is ready, up to Stripe's limit of $9,999. The technician sees the fee before they tap.
+- If the bank sends it back, the free one is given back, or the next one has no fee.
+- See `docs/INSTANT_PAYOUTS.md`.

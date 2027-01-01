@@ -48,6 +48,7 @@ import { verifyOwnerDashboard } from "./owner-dashboard.acceptance.mjs";
 import { verifyCancelTogether } from './cancel-together.acceptance.mjs';
 import { verifyFinishOnTheDay } from './finish-on-the-day.acceptance.mjs';
 import { verifyExtraWork } from "./extra-work.acceptance.mjs";
+import { verifyInstantPayouts } from './instant-payouts.acceptance.mjs';
 import { verifyTechnicianReserve } from './technician-reserve.acceptance.mjs';
 import { verifyWorkProblems } from "./work-problems.acceptance.mjs";
 import { verifyMessages } from "./messages.acceptance.mjs";
@@ -269,6 +270,7 @@ before(() => {
     '20270218090000_care_payer_links.sql',
     '20270219090000_care_job_photo_rules.sql',
     '20270220090000_care_technician_levels.sql',
+    '20270221090000_care_instant_payouts.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -643,6 +645,10 @@ test('An unanswered job finishes by itself after its day, and never while someth
 
 test('Part of each payout is kept for the warranty reserve, up to its cap, only from technicians who agreed (20270120090000, D-025)', async () => {
   await verifyTechnicianReserve({ sql, quote, result });
+});
+
+test('An instant payout costs the fee the technician saw, and top technicians get one free each week (20270221090000, D-054)', async () => {
+  await verifyInstantPayouts({ sql, quote, result });
 });
 
 test('Cleaning prices are booked at once, paid within the hour or let go, and never double-booked (20270121090000, D-027)', async () => {
