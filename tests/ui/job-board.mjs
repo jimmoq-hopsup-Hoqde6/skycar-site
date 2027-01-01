@@ -19,7 +19,7 @@ try {
 
   const profile = { expert_id: uuid('c'), business_name: 'Coastline Paint Repair', description: 'Mobile paint repairs.', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' };
   const job = (n, vehicle, description, state, start = null, access = 'selected') => ({ id: uuid(n), kind: 'guest', vehicle, service: 'repair', description, postcode: '5000', state, access, created_at: at(-20 + n / 10), appointment: start === null ? null : { starts_at: at(start), ends_at: at(start + 3) }, contact: null });
-  const mark = extra => ({ rush: null, paid: null, time_from: null, answer: null, fix: null, fix_at: null, ...extra });
+  const mark = extra => ({ rush: null, paid: null, trip: null, time_from: null, answer: null, fix: null, fix_at: null, ...extra });
   const jobs = [
     job(1, 'Mazda 3 2021', 'Scratch along the front bumper', 'review', null, 'invited'), job(2, 'Kia Cerato 2022', 'Scraped rear bumper, needed before a trip', 'review', null, 'invited'),
     job(3, 'Toyota Corolla 2020', 'Dent in the left front guard', 'booking_requested'), job(4, 'Hyundai i30 2019', 'Deep scratch over two doors', 'scheduled', 2),
@@ -31,7 +31,7 @@ try {
   const plan = deadline => ({ last_day: null, day: null, deadline, extra_cents: deadline ? 8000 : 0, minutes: 180, times: [], offered: [] });
   const request = (n, deadline) => ({ id: uuid(n), estimate, scope: 'Repair: Bumper.', quote: null, plan: plan(deadline) });
   let inbox = { profile, jobs, has_more: false, requests: [request(1, null), request(2, at(20))], distances: { [uuid(4)]: 12, [uuid(5)]: 6 }, new_messages: [uuid(3)], rain_jobs: [uuid(6)],
-    marks: { [uuid(3)]: mark({ time_from: 'customer' }), [uuid(4)]: mark({ paid: true, rush: at(6) }), [uuid(5)]: mark({ paid: true }), [uuid(6)]: mark({ paid: false }), [uuid(7)]: mark({ answer: 'waiting' }), [uuid(8)]: mark({ answer: 'finished' }) } };
+    marks: { [uuid(3)]: mark({ time_from: 'customer' }), [uuid(4)]: mark({ paid: true, trip: 'none', rush: at(6) }), [uuid(5)]: mark({ paid: true, trip: 'none' }), [uuid(6)]: mark({ paid: false }), [uuid(7)]: mark({ answer: 'waiting' }), [uuid(8)]: mark({ answer: 'finished' }) } };
   await page.route(/\/api\/v1\/technician\//, route => {
     const headers = { 'X-Skycar-Account': uuid('b') }, path = new URL(route.request().url()).pathname, found = jobs.find(item => path.endsWith(`/jobs/${item.id}`));
     if (path === '/api/v1/technician/jobs') return route.fulfill({ headers, json: { data: inbox } });
@@ -58,6 +58,7 @@ try {
   assert.match(await booked.innerText(), /Today[\s\S]*11:00[\s\S]*i30[\s\S]*Confirmed and paid[\s\S]*2:00[\s\S]*Ranger[\s\S]*Wednesday 13 January[\s\S]*CX-5[\s\S]*Not paid yet[\s\S]*Rain likely/);
   assert.equal(await border(booked.locator('.board-job').first()), gold);
   assert.equal(await booked.getByText('✓').count(), 2); // Never for the unpaid one.
+  assert.equal(await page.getByText('Leaving now?', { exact: false }).count(), 1); await booked.getByRole('link', { name: /i30.*Leaving now\?/ }).waitFor(); // Only the first one today.
   await fits(); await mkdir(shots, { recursive: true }); await page.screenshot({ path: `${shots}/job-board.png`, fullPage: true });
   await booked.scrollIntoViewIfNeeded(); await booked.screenshot({ path: `${shots}/job-board-booked.png` });
 
@@ -73,6 +74,13 @@ try {
   // When the payments can't be read, nothing is called paid.
   inbox = { ...inbox, marks: undefined }; await page.setViewportSize({ width: 390, height: 844 }); await page.goto(`${origin}/technician/jobs`);
   await booked.getByText('Booked', { exact: true }).first().waitFor(); assert.equal(await page.getByText('Confirmed and paid').count(), 0);
+  // A page from before an update can't read the new answer: it opens itself again, once (docs/APP_VERSION.md).
+  let asked = 0; inbox = { ...inbox, from_the_future: [] };
+  await page.route('**/api/v1/technician/jobs', route => { asked++; if (asked === 2) { delete inbox.from_the_future; } return route.fulfill({ headers: { 'X-Skycar-Account': uuid('b'), 'X-Skycar-Version': 'newer' }, json: { data: inbox } }); });
+  await page.getByRole('button', { name: 'Refresh jobs' }).click(); await page.waitForEvent('load'); await booked.waitFor(); assert.equal(asked, 2);
+  // Never in a circle: when the new page can't read it either, it says so.
+  inbox = { ...inbox, from_the_future: [] };
+  await page.getByRole('button', { name: 'Refresh jobs' }).click(); await page.getByRole('heading', { name: 'We couldn’t load your jobs' }).waitFor(); assert.equal(asked, 3);
   assert.deepEqual(errors, []);
   console.log('PASS: jobs sorted by what comes next → 24-hour jobs first in gold → green tick only when paid → finished work in the profile by month → plain words when payments can’t be read (mock API).');
 } finally { await browser?.close(); server.kill('SIGTERM'); }

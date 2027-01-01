@@ -1,5 +1,6 @@
 "use client";
 // The technician's week: what it pays, every booked job, and free or blocked time. One tap blocks a day (docs/TECHNICIAN_CALENDAR.md).
+import { reloadOldPage } from '@/features/app-version';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from 'react';
 import { api, JourneyApiError, money } from '@/features/care/journey/types';
@@ -56,6 +57,7 @@ export function WeekCalendar() {
       owner.current = who; setAccount(who); setError(''); setStatus(0);
     } catch (caught) {
       if (signal?.aborted || read !== reads.current) return;
+      if (!(caught instanceof JourneyApiError) && reloadOldPage()) return;
       if (caught instanceof JourneyApiError) { setStatus(caught.status); if ([401, 403, 404].includes(caught.status)) forget(); }
       setError(caught instanceof Error ? caught.message : 'Your calendar could not be loaded.');
     }

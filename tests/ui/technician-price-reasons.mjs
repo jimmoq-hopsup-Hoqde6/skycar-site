@@ -47,12 +47,12 @@ try{
   assert.deepEqual(sent[0].body.payload,{scope_summary:'Repair: Left front guard.',total_price_cents:80000,estimate_reason:'The dent is deeper than it looks',estimate_reason_code:'more_damage'});
 
   state='in_progress';sent.length=0;await page.reload();
-  await page.getByLabel('I’ve finished the work and saved my after photos.').check();
+  await page.getByLabel('I’ve finished the work.').check();
   assert.equal(await page.getByLabel('What the job was worth, before GST (AUD)').count(),0,'optional and closed by default');
   await page.getByLabel('This job was worth a different price than I quoted.').check();
   await page.getByLabel('What the job was worth, before GST (AUD)').fill('950.50');await reason.selectOption('more_panels');await words.fill('The door edge needed paint too');
   await fits();await page.locator('section').filter({has:reason}).screenshot({path:'.garage-qa/technician-onsite-price.png'});
-  failOnce=true;await page.getByRole('button',{name:'Complete work',exact:true}).click();
+  failOnce=true;await page.getByRole('button',{name:'Repair completed',exact:true}).click();
   await page.getByRole('button',{name:'Try again'}).click();await page.getByText('Work completion is recorded.').waitFor();
   assert.deepEqual(sent[0],sent[1],'a retry sends the same details');
   assert.deepEqual(sent[0].body,{action:'complete',payload:{onsite:{price_cents:95050,reason_code:'more_panels',reason:'The door edge needed paint too'}}});

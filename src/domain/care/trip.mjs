@@ -17,19 +17,24 @@ export function readTripCommand(value) {
   return value;
 }
 
-/** Whether the technician may set off now. The database checks the day again. @returns {'ready' | 'too_early' | 'over'} */
+// A job soon after midnight can be set off for the evening before. The longest drive a technician can give is four hours.
+const EARLIEST_MS = 4 * 3_600_000;
+/** Whether the technician may set off now. The database checks it again. @returns {'ready' | 'too_early' | 'over'} */
 export function tripWindow(startsAt, endsAt, now = Date.now()) {
   if (now >= Date.parse(endsAt)) return 'over';
-  return day(now) < day(Date.parse(startsAt)) ? 'too_early' : 'ready';
+  const starts = Date.parse(startsAt);
+  return day(now) < day(starts) && now < starts - EARLIEST_MS ? 'too_early' : 'ready';
 }
 
 /**
- * `trip` is null until the technician sets off. `paid` is only sent to the technician on the job.
- * @returns {{ state: string, paid?: boolean, trip: null | { status: 'driving' | 'paused' | 'arrived', set_off_at: string, expected_at: string | null, arrived_at: string | null } }}
+ * `trip` is null until the technician taps that they're on their way, or already there. `paid` and `other`, the job that
+ * is their next one right now when it isn't this one, are only sent to the technician on the job.
+ * @returns {{ state: string, paid?: boolean, other?: null | { id: string, starts_at: string }, trip: null | { status: 'driving' | 'paused' | 'arrived', set_off_at: string, expected_at: string | null, arrived_at: string | null } }}
  */
 export function readTripView(value) {
   const trip = value?.trip;
   if (!record(value) || typeof value.state !== 'string' || (value.paid !== undefined && typeof value.paid !== 'boolean')
+    || !(value.other == null || (record(value.other) && typeof value.other.id === 'string' && instant(value.other.starts_at)))
     || !(trip === null || (record(trip) && ['driving', 'paused', 'arrived'].includes(trip.status) && instant(trip.set_off_at)
       && (trip.expected_at === null || (trip.status === 'driving' && instant(trip.expected_at)))
       && (trip.status === 'arrived' ? instant(trip.arrived_at) : trip.arrived_at === null)))) throw new Error('Unsupported trip');

@@ -18,6 +18,18 @@ html body .technician-pages .technician-shell .damage-photo-card{background:var(
 html body .technician-pages .technician-shell .repair-card{color-scheme:dark;background:var(--inset);border-color:var(--line)}
 html body .technician-pages .technician-shell .price-save{background:var(--bg)}
 
+/* The job's steps. */
+html body .technician-pages .technician-shell .job-steps>ol>li{color:var(--muted)}
+html body .technician-pages .technician-shell .job-steps>ol>li+li::before{background:var(--line)}
+html body .technician-pages .technician-shell .job-steps>ol>li>span:first-child{border-color:#6b737b}
+html body .technician-pages .technician-shell .job-steps>ol>li[data-step=past]>span:first-child{background:var(--raised);border-color:var(--raised);color:var(--text)}
+html body .technician-pages .technician-shell .job-steps>ol>li[data-step=now]{color:var(--text)}
+html body .technician-pages .technician-shell .job-steps>ol>li[data-step=now]>span:first-child{background:var(--solid);border-color:var(--solid);color:var(--on-solid)}
+html body .technician-pages .technician-shell .job-steps-notice{background:var(--inset)}
+html body .technician-pages .technician-shell .job-steps-now .technician-panel{border-color:var(--line)}
+html body .technician-pages .technician-shell .technician-checking{background:var(--raised);color:var(--text)}
+html body .technician-pages .technician-shell .job-steps :is(.job-step-main,form button[type=submit]){background:var(--solid);border-color:var(--solid);color:var(--on-solid)}
+
 /* Lines. */
 html body .technician-pages .technician-shell :is(form+form,.technician-saved-quote,.availability-day,fieldset.price-row,.price-save,.membership-list li,.application-ways li,.application-kind,.quick-reasons span,.damage-upload,.journey-quote-chat,.price-split-line,.price-split-row,.membership-facts div,.offer-times>label){border-color:var(--line)}
 html body .technician-pages .technician-shell blockquote{border-color:var(--muted)}
@@ -47,7 +59,7 @@ html body .technician-pages .technician-shell :is(.profile-photo-pick,.technicia
 html body .technician-pages .technician-shell fieldset:disabled button{opacity:1}
 
 /* Careful and wrong. */
-html body .technician-pages .technician-shell :is(.technician-error,.technician-price-check,.quick-error,.calendar-problem,.agree-time p[role=alert],.journey-chat p[role=alert],.booking-weather[data-rain=likely],.rain-label){background:var(--warn);border-color:var(--warn-line);color:var(--warn-text)}
+html body .technician-pages .technician-shell :is(.technician-error,.job-mismatch,.job-missing,.technician-price-check,.quick-error,.calendar-problem,.agree-time p[role=alert],.journey-chat p[role=alert],.booking-weather[data-rain=likely],.rain-label){background:var(--warn);border-color:var(--warn-line);color:var(--warn-text)}
 html body .technician-pages .technician-shell .booking-weather:not([data-rain=likely]){background:var(--inset);border-color:var(--line);color:var(--text)}
 html body .technician-pages .technician-shell .booking-weather :is(a,.booking-weather-source){color:inherit}
 

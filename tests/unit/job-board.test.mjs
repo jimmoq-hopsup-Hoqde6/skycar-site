@@ -53,3 +53,17 @@ test('the inbox only takes marks for the technician’s own jobs', () => {
   assert.ok(readTechnicianInbox(inbox('selected')));
   assert.throws(() => readTechnicianInbox(inbox('invited')), /Unsupported/);
 });
+
+test('the job a technician is on the way to comes first, and only without one is the next one pointed at', () => {
+  const booked = job('a', 'scheduled', 1);
+  assert.deepEqual(says(booked, { paid: true, trip: 'driving' }), ['you', 'blue', 'Your next job: you’re on your way']);
+  assert.deepEqual(says(job('a', 'scheduled', -5), { paid: true, trip: 'arrived' }), ['you', 'blue', 'Your next job: you’ve arrived']);
+  assert.deepEqual(says(booked, { paid: true, trip: 'paused' }), ['booked', 'amber', 'Trip paused']);
+  const mark = (trip, paid = true) => ({ ...NO_MARK, paid, trip });
+  const tap = marks => jobBoard([job('later', 'scheduled', 30), job('b', 'scheduled', 4), booked], { later: mark('none'), b: mark('none'), ...marks }, now).tap;
+  assert.equal(tap({ a: mark('none') }), 'a');
+  assert.equal(tap({ a: mark('paused') }), 'b');
+  assert.equal(tap({ a: mark('none', false) }), 'b', 'nobody is sent to an unpaid job');
+  for (const marks of [{ a: mark('driving') }, { a: mark('arrived') }, { a: mark(null), b: mark(null) }]) assert.equal(tap(marks), null);
+  assert.equal(jobBoard([job('a', 'in_progress', -1), job('b', 'scheduled', 4)], { a: mark('arrived'), b: mark('none') }, now).tap, 'b', 'a started job no longer counts');
+});
