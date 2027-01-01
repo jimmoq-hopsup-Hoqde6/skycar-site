@@ -58,6 +58,8 @@ import { verifyGaragePhotoRequests } from "./garage-photo-requests.acceptance.mj
 import { verifyEarlyAccess } from './early-access.acceptance.mjs';
 import { verifyGuestGarage } from "./guest-garage.acceptance.mjs";
 import { verifyTechnicianNews } from './technician-news.acceptance.mjs';
+import { verifyTechnicianPacks } from './technician-packs.acceptance.mjs';
+import { verifyCustomerRewards } from './customer-rewards.acceptance.mjs';
 import { verifyGoals } from './goals.acceptance.mjs';
 import { verifySavedCars } from "./saved-cars.acceptance.mjs";
 import { verifyGarageCarPage } from "./garage-car-page.acceptance.mjs";
@@ -251,6 +253,8 @@ before(() => {
     '20270208090000_technician_news.sql',
     '20270209090000_goals.sql',
     '20270210090000_care_job_membership.sql',
+    '20270211090000_technician_packs.sql',
+    '20270211100000_customer_rewards.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -653,4 +657,12 @@ test('Technicians read the news for where they work, and only staff write it (20
 
 test('Goals count only this person’s finished jobs (20270209090000)', () => {
   verifyGoals({ sql, quote });
+});
+
+test('A technician earns a first and a second gift, and only staff see where to post it (20270211090000)', () => {
+  verifyTechnicianPacks({ sql, quote });
+});
+
+test('A customer unlocks one reward by what they spent and another by five friends, and only staff see where to post it (20270211100000)', () => {
+  verifyCustomerRewards({ sql, quote });
 });

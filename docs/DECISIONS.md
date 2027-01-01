@@ -756,5 +756,13 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
 
 - **Customers and technicians each have a list of goals, like a reward unlock list.**
 - Each goal unlocks a badge. No reward worth money is shown until Marcel has chosen one.
+- **At $5,000 turnover a technician is sent a surprise gift, and a second at $15,000. Turnover is the technician's
+  own, without GST and the 15% fee. The technician sees a bar with a locked gift, not what it is or that it follows from turnover, and is told when
+  it is unlocked.**
+  It stays off (`TECHNICIAN_PACK`) until the lawyer and accountant have answered.
+- **A customer unlocks one surprise reward at $2,000 spent in total, on the same kind of bar, with a note when they are close. The amount is never
+  mentioned to them. The bar lives in the Garage, and setting up the Garage opens it.
+  An extra car gives 50 bonus points and a referred friend 250. The bar has a dot every 250 points. Five friends who each finished a first job
+  unlock a second surprise.** It stays off (`CUSTOMER_REWARD`) until the reward exists and the lawyer and accountant have answered.
 - Only real, finished jobs count, and any rating counts, high or low.
 - See `docs/GOALS.md`.

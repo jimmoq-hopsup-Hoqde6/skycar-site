@@ -6,6 +6,8 @@ import { featureEnabled } from '@/server/env';
 import { autoFinishOn } from '@/domain/care/finish-job.mjs';
 import { createResendSender } from './email-sender.mjs';
 import { dispatchJourneyNotifications, supabaseNotificationStore } from './dispatcher.mjs';
+import { packOn } from '@/domain/goals/pack.mjs';
+import { sendRewardEmails } from '@/server/goals/reward-emails.mjs';
 import { invoicesOn, issueInvoices, sendInvoiceEmails } from '@/server/care/invoices';
 import { remindCleans } from '@/server/care/cleaning-reminders.mjs';
 import { followUpWaits } from '@/server/care/waits.mjs';
@@ -69,6 +71,12 @@ export function kickJourneyNotifications() {
     try { await runJourneyNotifications(10); } catch { console.warn(JSON.stringify({ event: 'notification_dispatch_failed' })); }
     try { await runInvoices(); } catch { console.error(JSON.stringify({ event: 'invoice_run_failed' })); }
   });
+}
+
+// Tell technicians who have unlocked their reward (docs/GOALS.md).
+export async function runRewardEmails(limit = 10) {
+  if (!emailNotificationsEnabled() || !packOn(process.env)) return { disabled: true };
+  return sendRewardEmails({ db: createSupabaseTrustedServerClient(), send: emailSender(), baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '', limit });
 }
 
 // Tell the other side about chat messages they haven't read (docs/MESSAGES.md).

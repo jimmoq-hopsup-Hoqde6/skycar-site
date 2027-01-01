@@ -16,6 +16,7 @@ import { garageYears } from '@/domain/garage/car-looks';
 import { PhotoPreview } from './photo-preview';
 import { useOwnPhoto } from './own-photo';
 import type { CarScanMode } from '@/server/vehicle/identify-http';
+import { useGarageReward } from '@/features/goals/reward';
 import { GarageInvoices } from '@/features/invoices/invoices';
 
 type Command = { kind: 'save' | 'archive'; vehicle: Vehicle | null; accountId: string; key: string; body: string; path: string; method: 'POST' | 'PATCH'; inFlight: boolean };
@@ -151,14 +152,17 @@ export function Garage({ plateLookup = 'off', cleaningPlans = false }: { plateLo
   const saving = visibleMutation?.status === 'pending' || visibleMutation?.status === 'success';
   const closeEditor = () => { setEditor(null); setByHand(null); resetPlate(); setMutation(null); refresh(); };
   const locked = loading || !accountId || !!mutation && ['pending', 'uncertain', 'success'].includes(mutation.status);
+  const addCar = () => { setNotice(''); setMutation(null); setByHand(null); setEditor('new'); };
+  const reward = useGarageReward(archived || editor || error || loading && !page.items.length ? null : accountId, !!page.items.length, first ? undefined : addCar);
   return <GarageFrame>
     <header className="garage-header"><div><h1>Your Garage</h1><p>Your cars, their dates and their story.</p></div>
-      {!error && !loading && !archived && !open && <button className="primary-button" disabled={locked} onClick={() => { setNotice(''); setMutation(null); setByHand(null); setEditor('new'); }}><AppIcon name="plus"/><span>Add a vehicle</span></button>}
+      {!error && !loading && !archived && !open && <button className="primary-button" disabled={locked} onClick={addCar}><AppIcon name="plus"/><span>Add a vehicle</span></button>}
     </header>
     {/* A request sent from this phone shows here even when nobody is signed in. */}
     {!editor && <YourRequest/>}
     {accountId && !error && !archived && !editor && <GuestBookings key={`bookings-${accountId}`} onLoaded={() => setBookingsFor(accountId)} onAdded={() => refresh()}/>}
     {accountId && !loading && !error && !archived && !editor && bookingsFor === accountId && <AddScannedCar key={accountId} className="primary-button" onAdded={() => refresh()}/>}
+    {reward.invitation}
     {notice && <p className="garage-notice" role="status">{notice}</p>}
     {ownPhoto.field}{plateLookup === 'on' && plate.photo.field}{ownPhoto.status}
     {open && accountId && !loading && !error && (byPlate
@@ -172,7 +176,7 @@ export function Garage({ plateLookup = 'off', cleaningPlans = false }: { plateLo
       {archiveError && <div className="form-error" role="alert"><p>{archiveError.message}</p>{archiveError.retryable ? <button className="secondary-button" disabled={!!archiving} onClick={() => void archive(visibleMutation!.command.vehicle!)}>Retry same archive</button> : <button className="secondary-button" onClick={() => { setMutation(null); refresh(); }}>Reload vehicles</button>}</div>}
       {error && <section className="garage-empty" role="alert"><h2>{error.code === 'UNAUTHENTICATED' ? 'Your Garage is private' : 'We couldn’t load your Garage'}</h2><p>{error.message}</p>{mutation && <p>Your last change is still unresolved. New changes are paused. Verify the original account to recover the same attempt.</p>}{error.code === 'UNAUTHENTICATED' ? <Link className="secondary-button" href="/auth/sign-in?next=%2Fgarage">Sign in</Link> : <button className="secondary-button" onClick={() => revalidate()}>Try again</button>}</section>}
       {loading && !page.items.length && <div className="garage-loading" role="status">Loading your vehicles…<div className="vehicle-skeleton" /></div>}
-      {!loading && !error && !page.items.length && !first && (archived || bookingsFor === accountId) && <section className="garage-empty"><div className="empty-symbol" aria-hidden="true">{archived ? '↗' : '+'}</div><h2>{archived ? 'No archived vehicles' : 'Every car has a story'}</h2><p>{archived ? 'Cars you archive will appear here with their saved history.' : 'Start yours by adding a vehicle to your Garage.'}</p>{!archived && <button className="primary-button" disabled={locked} onClick={() => { setMutation(null); setEditor('new'); }}>Add your first vehicle</button>}</section>}
+      {!loading && !error && !page.items.length && !first && (archived || bookingsFor === accountId && !reward.invitation) && <section className="garage-empty"><div className="empty-symbol" aria-hidden="true">{archived ? '↗' : '+'}</div><h2>{archived ? 'No archived vehicles' : 'Every car has a story'}</h2><p>{archived ? 'Cars you archive will appear here with their saved history.' : 'Start yours by adding a vehicle to your Garage.'}</p>{!archived && <button className="primary-button" disabled={locked} onClick={() => { setMutation(null); setEditor('new'); }}>Add your first vehicle</button>}</section>}
       {!error && <div className="vehicles-grid">{page.items.map(vehicle => <article className="vehicle-card" key={vehicle.id}>
         {accountId && !loading && <PhotoPreview key={accountId} vehicleId={vehicle.id} accountId={accountId} version={ownPhoto.version(vehicle.id)} empty={<div className="own-photo"><SamplePicture vehicle={vehicle} id={vehicle.id}/>
           {!vehicle.archived_at && <button type="button" className="secondary-button" aria-label={`Add your own photo of the ${vehicle.make} ${vehicle.model}`} disabled={ownPhoto.busy} onClick={() => ownPhoto.choose(vehicle)}>Add your own photo</button>}</div>}/>}
@@ -184,6 +188,7 @@ export function Garage({ plateLookup = 'off', cleaningPlans = false }: { plateLo
       </article>)}</div>}
       {page.nextCursor && !error && <button className="secondary-button load-more" disabled={loading} onClick={() => refresh(page.nextCursor)}>{loading ? 'Loading…' : 'Load more vehicles'}</button>}
     </>}
+    {reward.bar}
     {cleaningPlans && accountId && !loading && !error && !editor && !archived && !!page.items.length && <CleaningAdvert place="garage" car={page.items.length === 1 ? page.items[0].id : undefined}/>}
     {accountId && !loading && !error && !editor && <GarageInvoices key={accountId} accountId={accountId} />}
     {!loading && !error && !editor && <div className="garage-quick-actions"><Link href="/care/request/garage"><AppIcon name="care"/><span>Request car care</span><AppIcon name="arrow"/></Link><Link href="/garage/jobs"><AppIcon name="jobs"/><span>Follow your requests</span><AppIcon name="arrow"/></Link></div>}
