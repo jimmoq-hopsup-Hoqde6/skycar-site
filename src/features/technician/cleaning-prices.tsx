@@ -147,7 +147,7 @@ export function TechnicianCleaningPrices() {
   </main>;
 }
 
-/** On "My work": the way in, with what is set so far. Shows nothing while price lists are off or for repair technicians. */
+/** On the Profile page: the way in, with what is set so far. Shows nothing while price lists are off or for repair technicians. */
 export function CleaningPricesPanel({ account }: { account: string }) {
   const [list, setList] = useState<List | null>(null);
   useEffect(() => {
