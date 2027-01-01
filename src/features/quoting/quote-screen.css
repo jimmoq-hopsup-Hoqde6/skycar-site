@@ -170,3 +170,5 @@
 @media(prefers-reduced-motion:reduce){.quote-screen .ev-scene,.quote-screen .panel-sign,.quote-screen .tap-finger{animation:none}.quote-screen .tap-ripple{animation:none;opacity:1}.quote-screen .scan-light{animation:none;top:40%}}
 .quote-screen .estimate-fees{margin:4px 0 0;text-align:right}
 @media(min-width:900px){.quote-screen article{width:min(100%,640px)}}
+/* The cleaning menu names the phone's own font in cleaning-menu.css; here it gets the same one as the rest. */
+html .quote-screen :is(.menu-head h2, .menu-price strong, .menu-note textarea) { font-family: var(--font); }
