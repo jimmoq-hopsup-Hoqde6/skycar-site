@@ -1,7 +1,7 @@
 /* The shared finish: one button shape, one heading style and one set of small details on every page.
    "html body" makes these win over the older styles of single pages, so a new page gets them without doing anything. */
 
-/* Headings are light, like the opening screen and the first page. White pages (Garage, technician, staff) keep their bold ones. */
+/* Headings are light, like the opening screen and the first page. White pages (Garage, staff) keep their bold ones; technician pages are in src/app/technician/technician.css. */
 html body :is(.jobs-shell, .care-entry-shell, .journey-shell, .start-shell, .business-shell, .voucher-shell, .invite-shell, .auth-card)[class] h1 { font-weight: 400; letter-spacing: -.045em; line-height: 1.06; text-wrap: balance; }
 html body :is(.jobs-shell, .care-entry-shell, .journey-shell)[class] h2 { font-weight: 400; letter-spacing: -.03em; line-height: 1.2; text-wrap: balance; }
 html body p { text-wrap: pretty; }
@@ -55,7 +55,7 @@ html body .availability-window > button { margin: 4px 0 12px; }
 }
 
 /* Depth on dark pages, chosen by the owner: page, card (--panel), box inside a card (--inset) and what matters most (--raised) each have their own grey.
-   Boxes to type in stay as dark as the page. White pages (Garage, technician, staff menus) keep their own colours. */
+   Boxes to type in stay as dark as the page. White pages (Garage, staff menus) keep their own colours. */
 html body :is(.start-tile, .home-service-card, .home-garage-section, .care-entry-form:not(.guest-form) fieldset, .care-entry-state, .auth-card, .business-shell .garage-editor, .business-shell .garage-empty, .jobs-empty, .job-card, .booking-summary, .rating-form, .operations-queue button) { background: var(--panel); }
 html body :is(.journey-shell, .guest-form) :is(.journey-quote, .journey-panel) { background: var(--panel); border-color: var(--line); }
 html body :is(.home-service-icon, .home-garage-mark, .job-next-action, .jobs-archive-note, .guest-reference, .guest-success-icon, .guest-form .damage-photos, .care-entry-form .damage-photos, .journey-shell .damage-photos, .journey-shell .technician-facts, .journey-private-photos figure, .booking-vehicle-choice > div) { background: var(--inset); }
