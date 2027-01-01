@@ -54,8 +54,8 @@ try {
     await seen(page.getByText('Your connection is slow', { exact: false })); await shot(page, '1-slow');
     await seen(page.getByRole('heading', { name: 'Your request is in.' })); await shot(page, '2-request-is-in');
     assert.equal(sent, 1);
-    await page.goto(origin);
-    await page.getByRole('region', { name: 'Your requests' }).getByRole('link', { name: /2015 Test Hatch, grey/ }).waitFor(); await shot(page, '3-first-page');
+    await page.goto(`${origin}/garage/jobs`);
+    await page.getByRole('region', { name: 'Your requests' }).getByRole('link', { name: /2015 Test Hatch, grey/ }).waitFor(); await shot(page, '3-my-jobs');
     const kept = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
     const { 'skycar-requests': savedRequests, ...otherStorage } = kept;
     assert.deepEqual(JSON.parse(savedRequests), [

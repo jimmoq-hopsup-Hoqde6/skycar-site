@@ -5,8 +5,8 @@ import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { nextLook, readReplies, replyNote } from '@/domain/care/replies.mjs';
 import { prepareSound, setSoundOn, soundOn, unlockSound } from '@/features/opening/sounds';
-import { readSent } from '../sent-requests';
-import { announce, isDone, REPLIES_CHANGED, replyDone, REPLY_ARRIVED, REPLY_OPENED } from './signals';
+import { needsCustomer, readSent, stateOf } from '../sent-requests';
+import { announce, isDone, MY_TURN, REPLIES_CHANGED, replyDone, REPLY_ARRIVED, REPLY_OPENED } from './signals';
 import './reply-note.css';
 
 type Answer = ReturnType<typeof readReplies>;
@@ -64,6 +64,7 @@ export function ReplyNote() {
       answers.current.set(url, answer);
       if (!answer.waiting) resting.current.add(url);
     });
+    window.dispatchEvent(new CustomEvent(MY_TURN, { detail: [...answers.current.values()].some(answer => needsCustomer(stateOf(answer))) }));
     failures.current = found.includes(null) ? failures.current + 1 : 0;
     // Someone who opens a booking sees what is there. Only what comes after that is news.
     const job = jobOf(page);

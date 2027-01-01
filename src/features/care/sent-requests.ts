@@ -29,12 +29,16 @@ const STATUS: Record<string, string> = {
   in_progress: 'Service in progress', completed: 'Service finished', cancellation_requested: 'Cancellation requested', cancelled: 'Request cancelled',
 };
 export const sentStatus = (state?: string) => state && Object.hasOwn(STATUS, state) ? STATUS[state] : null;
+/** Held until it's paid is never the same as confirmed. */
+export const stateOf = (data?: { state?: unknown; pay?: unknown } | null) => typeof data?.state !== 'string' ? null : data.pay === true ? 'to_pay' : data.state;
+/** The next step is the customer's: choose, pay or sign off. */
+export const needsCustomer = (state: string | null) => state !== null && ['quotes_ready', 'to_pay', 'completed'].includes(state);
 /** Where a request sent from this phone stands. Null when there is no answer. */
 export async function sentState(id: string): Promise<string | null> {
   try {
     const response = await fetch(`/api/v1/care/journey/${encodeURIComponent(id)}/replies`, { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(20_000) });
     const data = response.ok ? (await response.json()).data : null;
-    return typeof data?.state !== 'string' ? null : data.pay === true ? 'to_pay' : data.state;
+    return stateOf(data);
   } catch { return null; }
 }
 export function rememberSent(id: string, vehicle: string, at: string) {

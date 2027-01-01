@@ -159,7 +159,7 @@ export function Garage({ plateLookup = 'off', cleaningPlans = false }: { plateLo
       {!error && !loading && !archived && !open && <button className="primary-button" disabled={locked} onClick={addCar}><AppIcon name="plus"/><span>Add a vehicle</span></button>}
     </header>
     {/* A request sent from this phone shows here even when nobody is signed in. */}
-    {!editor && <YourRequest/>}
+    {!editor && <YourRequest sendingOnly/>}
     {accountId && !error && !archived && !editor && <GuestBookings key={`bookings-${accountId}`} onLoaded={() => setBookingsFor(accountId)} onAdded={() => refresh()}/>}
     {accountId && !loading && !error && !archived && !editor && bookingsFor === accountId && <AddScannedCar key={accountId} className="primary-button" onAdded={() => refresh()}/>}
     {reward.invitation}
