@@ -69,6 +69,7 @@ function Figures({ data }: { data: Dashboard }) {
       </dl>
       <p className="technician-note">“Skycar keeps” only counts jobs once the technician is paid, so these amounts don’t add up to “Customers paid”. The GST is an estimate. Check it with your accountant.</p>
       <div className="dashboard-held"><h3>Held right now: {money(sums.held_now_cents)}</h3><p>Paid by customers for jobs that aren’t settled yet. Most of it will go to technicians, or back to customers if a job is refunded, so don’t count it as Skycar’s.</p></div>
+      {sums.instant_fees_cents > 0 && <div className="dashboard-held"><h3>Instant payout fees: {money(sums.instant_fees_cents)}</h3><p>Paid by technicians who didn’t want to wait, including GST and before Stripe’s own fee. “Skycar keeps” doesn’t include it.</p></div>}
       {sums.reserves_cents > 0 && <div className="dashboard-held"><h3>Technicians’ warranty reserves: {money(sums.reserves_cents)}</h3><p>Kept from their payouts to pay for redoing faulty work. It’s owed back to them if it isn’t needed, so don’t count it as Skycar’s. <Link href="/operations/technicians#reserves">See each technician</Link></p></div>}
       {sums.vouchers_unused_cents > 0 && <div className="dashboard-held"><h3>Gift vouchers not used yet: {money(sums.vouchers_unused_cents)}</h3><p>Skycar has this money but still owes the work, so don’t count it as Skycar’s until the vouchers are used.</p></div>}
     </section>

@@ -717,3 +717,16 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
 - A booking from another phone is asked about first ("Is this yours?"), because an email can be mistyped.
 - Saved car details that nobody claims are deleted after a year.
 - See `docs/GUEST_GARAGE.md`.
+
+## D-054 — Instant payouts for technicians
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until `INSTANT_PAYOUTS` is set. Real payouts need Marcel's yes and `on`.
+
+- **The normal payout is free and arrives in a couple of days. An instant payout costs the technician 1%, what Stripe
+  charges, with no margin for Skycar.**
+- **Top technicians get one free instant payout a week.** After that they pay the fee, like everyone else. "Top" is the same rule
+  as for the 24-hour service (`care_top_technicians`), and a week runs Monday to Sunday in Adelaide.
+- The normal payout still happens by itself, so nobody has to tap anything to be paid.
+- An instant payout sends everything that is ready, up to Stripe's limit of $9,999. The technician sees the fee before they tap.
+- If the bank sends it back, the free one is given back, or the next one has no fee.
+- See `docs/INSTANT_PAYOUTS.md`.

@@ -22,14 +22,14 @@ function fail(error: { message?: string } | null): never {
   throw new PayoutError(error?.message && RPC_ERRORS.has(error.message) ? error.message : 'UNAVAILABLE');
 }
 
-async function expertFor(db: Db, userId: string) {
+export async function expertFor(db: Db, userId: string) {
   const result = await db.rpc('care_payout_expert_for_user', { p_user: userId });
   if (result.error) fail(result.error);
   if (typeof result.data !== 'string') throw new PayoutError('FORBIDDEN');
   return result.data;
 }
 
-async function readAccount(db: Db, expertId: string) {
+export async function readAccount(db: Db, expertId: string) {
   const result = await db.rpc('care_payout_account_read', { p_expert: expertId });
   if (result.error) fail(result.error);
   return ((result.data as AccountRow[] | null) ?? [])[0] ?? null;

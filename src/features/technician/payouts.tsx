@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, JourneyApiError } from "@/features/care/journey/types";
 import { TechnicianNav } from "./nav";
+import { InstantPayout } from "./instant-payout";
 import { Reserve } from "./reserve";
 import "./inbox.css";
 
@@ -59,6 +60,7 @@ export function TechnicianPayouts() {
         </fieldset>
       </form>}
     </section>
+    {status?.state === "ready" && <InstantPayout />}
     <Reserve />
   </main>;
 }

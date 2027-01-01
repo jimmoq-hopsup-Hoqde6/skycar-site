@@ -13,7 +13,7 @@ type CheckoutSession = { id: string; client_secret?: string | null; status?: str
 // Stripe's v2 endpoints take JSON and must name an API version. The v1 calls keep the account's own version.
 const STRIPE_V2_VERSION = '2026-12-16.endive';
 
-async function stripe<T>(method: 'GET' | 'POST', path: string, params?: Record<string, unknown>, idempotencyKey?: string, api: 'v1' | 'v2' = 'v1'): Promise<T> {
+async function stripe<T>(method: 'GET' | 'POST', path: string, params?: Record<string, unknown>, idempotencyKey?: string, api: 'v1' | 'v2' = 'v1', account?: string): Promise<T> {
   const key = stripeSecretKey(process.env.STRIPE_SECRET_KEY, getPublicEnvironment());
   const body = params ? (api === 'v2' ? JSON.stringify(params) : stripeForm(params)) : undefined;
   const response = await fetch(`https://api.stripe.com/${api}/${path}${method === 'GET' && body ? `?${body}` : ''}`, {
@@ -22,6 +22,8 @@ async function stripe<T>(method: 'GET' | 'POST', path: string, params?: Record<s
       Authorization: `Bearer ${key}`,
       ...(method === 'POST' ? { 'Content-Type': api === 'v2' ? 'application/json' : 'application/x-www-form-urlencoded' } : {}),
       ...(api === 'v2' ? { 'Stripe-Version': STRIPE_V2_VERSION } : {}),
+      // Acts on a technician's own Stripe account instead of Skycar's.
+      ...(account ? { 'Stripe-Account': account } : {}),
       ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
     },
     body: method === 'POST' ? body : undefined,
@@ -125,4 +127,52 @@ export function createVoucherRefund(input: { voucherId: string; paymentIntent: s
   return stripe<StripeRefund>('POST', 'refunds', {
     payment_intent: input.paymentIntent, reason: 'requested_by_customer', metadata: { skycar_voucher_id: input.voucherId },
   });
+}
+
+// D-054: instant payouts from a technician's own Stripe balance to their debit card or bank account.
+export function retrieveTechnicianBalance(account: string) {
+  return stripe<{ instant_available?: { currency: string; amount: number }[] }>('GET', 'balance', undefined, undefined, 'v1', account);
+}
+
+export async function listTechnicianDestinations(account: string) {
+  const page = await stripe<{ data: unknown[] }>('GET', `accounts/${encodeURIComponent(account)}/external_accounts`, { limit: 100 });
+  if (!Array.isArray(page?.data)) throw new StripeRequestError(502);
+  return page.data;
+}
+
+export function createInstantPayout(input: { id: string; account: string; amountCents: number; destination: string }) {
+  return stripe<{ id: string }>('POST', 'payouts', {
+    amount: input.amountCents, currency: 'aud', method: 'instant', destination: input.destination, metadata: { skycar_instant_payout_id: input.id },
+  }, `care-instant:${input.id}`, 'v1', input.account);
+}
+
+/** The payout Stripe already has for this tap, if any. Throws when Stripe can't say for certain. */
+export async function findInstantPayout(input: { id: string; account: string; since: string }) {
+  const page = await stripe<{ data: { id: string; metadata?: Record<string, string> }[]; has_more?: boolean }>('GET', 'payouts', {
+    created: { gte: Math.floor(Date.parse(input.since) / 1000) - 300 }, limit: 100,
+  }, undefined, 'v1', input.account);
+  if (!Array.isArray(page?.data)) throw new StripeRequestError(502);
+  const found = page.data.find(payout => payout?.metadata?.skycar_instant_payout_id === input.id);
+  if (!found && page.has_more) throw new StripeRequestError(502);
+  return found ?? null;
+}
+
+const instantFeeGroup = (id: string) => `care-instant-fee-${id}`;
+type FeePayment = { id: string; status: string };
+/** Skycar's fee, taken from the technician's Stripe balance: https://docs.stripe.com/connect/account-debits */
+export function chargeInstantFee(input: { id: string; account: string; amountCents: number }) {
+  return stripe<FeePayment>('POST', 'charges', {
+    amount: input.amountCents, currency: 'aud', source: input.account, description: 'Skycar instant payout fee',
+    transfer_group: instantFeeGroup(input.id), metadata: { skycar_instant_payout_id: input.id },
+  }, `care-instant-fee:${input.id}`);
+}
+export async function findInstantFee(id: string) {
+  const page = await stripe<{ data: FeePayment[] }>('GET', 'charges', { transfer_group: instantFeeGroup(id), limit: 100 });
+  if (!Array.isArray(page?.data)) throw new StripeRequestError(502);
+  return page.data.find(payment => payment?.status === 'succeeded') ?? null;
+}
+
+/** A one-time link to the technician's own Stripe page, where they can add a debit card. */
+export function createTechnicianLoginLink(account: string) {
+  return stripe<{ url: string }>('POST', `accounts/${encodeURIComponent(account)}/login_links`, {});
 }

@@ -84,3 +84,18 @@ test("a failure while recording refunds returns 500 so Stripe retries", async ()
   await assert.rejects(handleStripeWebhook({ raw: body, signature: sign(body, platformSecret), source: "platform", secret: platformSecret, expectLive: false,
     handlers: { checkoutPaid: async () => {}, refundActivity: async () => { throw new Error("Stripe unreadable"); } } }), /Stripe unreadable/);
 });
+
+test("a sent-back instant payout reaches its handler only from the technician's own account", async () => {
+  const id = "33333333-3333-4333-8333-333333333333";
+  const payout = { object: "payout", id: "po_1", livemode: false, metadata: { skycar_instant_payout_id: id } };
+  const send = async (body, source = "connect") => {
+    const seen = [], secret = source === "connect" ? connectSecret : platformSecret;
+    assert.equal(await handleStripeWebhook({ raw: body, signature: sign(body, secret), source, secret, expectLive: false, handlers: { instantPayoutFailed: async input => seen.push(input) } }), 200);
+    return seen;
+  };
+  assert.deepEqual(await send(evt("payout.failed", payout, { account: "acct_tech1" })), [{ id, account: "acct_tech1", payoutId: "po_1" }]);
+  assert.deepEqual(await send(evt("payout.failed", { ...payout, metadata: {} }, { account: "acct_tech1" })), [], "Stripe's own free payouts are not Skycar's");
+  assert.deepEqual(await send(evt("payout.failed", payout)), []);
+  assert.deepEqual(await send(evt("payout.paid", payout, { account: "acct_tech1" })), []);
+  assert.deepEqual(await send(evt("payout.failed", payout), "platform"), []);
+});

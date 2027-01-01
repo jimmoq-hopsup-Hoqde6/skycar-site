@@ -15,9 +15,9 @@ export const dashboard = createDashboardHandler({
     const db = createSupabaseTrustedServerClient();
     const { data, error } = await db.rpc('care_owner_dashboard', { p_actor: auth.data.user.id, p_period: period });
     if (error) throw dashboardFault(error.code === 'P0001' ? error.message : 'UNAVAILABLE');
-    const reserves = await db.rpc('care_reserves_total');
-    if (reserves.error) throw dashboardFault('UNAVAILABLE');
-    return { ...data, money: { ...data.money, reserves_cents: reserves.data } };
+    const [reserves, instant] = await Promise.all([db.rpc('care_reserves_total'), db.rpc('care_instant_fees', { p_period: period })]);
+    if (reserves.error || instant.error) throw dashboardFault('UNAVAILABLE');
+    return { ...data, money: { ...data.money, reserves_cents: reserves.data, instant_fees_cents: instant.data } };
   },
   practice: () => !process.env.STRIPE_SECRET_KEY?.startsWith('sk_live_'),
 });
