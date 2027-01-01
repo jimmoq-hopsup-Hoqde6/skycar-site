@@ -19,8 +19,10 @@ export function emailNotificationsEnabled() {
   return process.env.NOTIFICATIONS_EMAIL === 'on' && Boolean(process.env.RESEND_API_KEY) && Boolean(process.env.SKYCAR_PUBLIC_URL);
 }
 
-export function emailSender() {
+/** `timeoutMs`: longer for an email with photos in it. */
+export function emailSender(timeoutMs?: number) {
   return createResendSender({
+    timeoutMs,
     apiKey: process.env.RESEND_API_KEY ?? '',
     from: process.env.NOTIFICATIONS_FROM || 'Skycar <info@skycar.au>',
     replyTo: process.env.NOTIFICATIONS_REPLY_TO || 'info@skycar.au',
@@ -116,13 +118,15 @@ function emailNow(kind: string, journeyId: string, key: string, address: () => P
   });
 }
 
+export async function customerEmail(db: Db, journeyId: string): Promise<string | null | undefined> {
+  const guest = await db.from('care_guest_requests').select('payload').eq('id', journeyId).maybeSingle();
+  if (guest.data) return guest.data.payload?.email;
+  const request = await db.from('care_requests').select('customer_id').eq('id', journeyId).single();
+  return (await db.auth.admin.getUserById(request.data?.customer_id)).data.user?.email;
+}
+
 export function emailCustomerNow(db: Db, kind: string, journeyId: string, itemId: string) {
-  emailNow(kind, journeyId, `skycar-${kind.replaceAll('_', '-')}-${itemId}`, async () => {
-    const guest = await db.from('care_guest_requests').select('payload').eq('id', journeyId).maybeSingle();
-    if (guest.data) return guest.data.payload?.email;
-    const request = await db.from('care_requests').select('customer_id').eq('id', journeyId).single();
-    return (await db.auth.admin.getUserById(request.data?.customer_id)).data.user?.email;
-  });
+  emailNow(kind, journeyId, `skycar-${kind.replaceAll('_', '-')}-${itemId}`, () => customerEmail(db, journeyId));
 }
 
 /** The technician doing the job. */

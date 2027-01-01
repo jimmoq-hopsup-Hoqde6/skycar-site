@@ -5,6 +5,7 @@ import { lookupKeepDays } from "@/server/vehicle/lookup-results";
 import { carScanMode } from "@/server/vehicle/identify-http";
 import { cleaningPricesOn } from "@/server/care/cleaning";
 import { cleaningPlansOn } from "@/server/care/cleaning-plans";
+import { invoicesOn } from "@/server/care/invoices";
 import { featureEnabled } from "@/server/env";
 import { LegalPage } from "@/features/legal/legal-page";
 import { vouchersOnSale } from "@/server/vouchers/vouchers";
@@ -33,6 +34,7 @@ export default async function PrivacyPage() {
       <li>Your quotes, bookings, messages about a job, payments, invoices, refunds, reviews and the technicians you keep for next time.</li>
       {customerRewardOn(process.env) && <li>If you’ve unlocked a reward from us: the postal address you want it sent to. We only use it for the parcel, and delete it once it’s sent.</li>}
       {cleaningPlansOn() && <li>If you have a regular cleaning plan: how often, and which cleans you booked or skipped. We use your email to remind you of the next one until you stop the plan.</li>}
+      {invoicesOn() && <li>If you claim a repair back: your claim number and number plate, if you add them to the itemised invoice{featureEnabled("INVOICE_SENDING") && ", and the email address you ask us to send it to"}. Your technician doesn’t see these.</li>}
       {featureEnabled("CHAT") && <li>The messages you and the technicians who quote for you send each other about a job. Personal details such as phone numbers, emails and addresses are blocked there. If we email you about a new message, the email doesn’t include what it says.</li>}
       {vouchersOnSale() && <li>If you buy a gift voucher: your name and email, the name of the person it’s for, your message, and their email if you ask us to send it. We only use their email to send the voucher.</li>}
       {referralsOn() && <li>If you use a friend’s code, whose code it was. We compare your account, email and phone number with earlier bookings to check that you’re new. Your friend sees that someone used their code, not who.</li>}
@@ -58,6 +60,7 @@ export default async function PrivacyPage() {
       {cleaningPricesOn() && <li><strong>Anyone looking for a clean</strong> can see the business name, rating, prices and next free time of technicians who publish cleaning prices.</li>}
       <li><strong>Customers who have booked and paid</strong> see their technician’s Skycar ID card: photo, name, business name, ABN, insurance company, insurance expiry, rating and finished jobs. They don’t see the photo before that. We look at a technician’s photo ID to check it’s them, and don’t keep a copy.</li>
       {featureEnabled("REPAIR_PHOTOS") && <li><strong>The public, only if you say yes,</strong> can see before and after photos of your repair on your technician’s profile. We ask once the job is finished. Skycar staff cover number plates on a copy and check it before it’s shown, and we don’t show your name, address, car details or booking with it. You can take your yes back on your booking at any time. We then delete those copies.</li>}
+      {invoicesOn() && <li><strong>Your insurer, or whoever pays you back,</strong> if you give them your itemised invoice{featureEnabled("INVOICE_SENDING") && " or ask us to email it to them"}. It shows your name, your car, any claim number and number plate you added, what was done and paid, the before and after photos, and your technician’s business name and ABN.{featureEnabled("INVOICE_SENDING") && " If we email it, they also get your email address, so they can reply to you."}</li>}
       <li><strong>The public</strong> can see the star rating and comment you leave for a technician. Leave out anything private.</li>
       <li>Authorities, where the law requires it.</li>
     </ul>

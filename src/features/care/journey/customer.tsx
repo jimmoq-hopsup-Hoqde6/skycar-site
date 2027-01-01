@@ -29,6 +29,7 @@ import {CleaningPlanPanel} from './cleaning-plan';
 import {CleaningAdvert} from '../cleaning-advert';
 import {BookingWeather,QuoteWeather} from './booking-weather';
 import {BookingInvoices} from '@/features/invoices/invoices';
+import {InsurerInvoicePanel} from '@/features/invoices/insurer-invoice';
 import {TechnicianIdCard} from './technician-id-card';
 import {TechnicianProfileFacts} from './technician-profile';
 import {shortName,api,readJourney,states,events,problemReported,confirmedBefore,money,dateRange,date,JourneyApiError,type Journey,type Quote} from './types';
@@ -258,6 +259,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    {deciding&&<FinishJob journey={data} paidBefore={everConfirmed} reportedBefore={reportedBefore} details={issueDetails} disabled={busy||uncertain} onDetails={setIssueDetails} onFinish={()=>void send('confirm_completion',{})} onReport={()=>void send('report_completion_issue',{details:issueDetails})}/>}
    {deciding&&jobPhotos}
    {!!data.invoices?.length&&account&&<BookingInvoices id={id} account={account} invoices={data.invoices} guest={data.kind==='guest'} focus={justConfirmed} onSaved={load}/>}
+   {!!data.invoices?.length&&account&&data.request.service==='repair'&&<InsurerInvoicePanel key={`${account}:insurer`} id={id} account={account} revision={photoRevision} staff={data.staff_view===true}/>}
    {rate&&<RateTechnician id={id} focus={justConfirmed&&!data.invoices?.length}/>}
    {data.repair_share&&account&&!data.staff_view&&<ShareRepair key={`${account}:share`} id={id} account={account} share={data.repair_share}/>}
    {data.asked_first&&account&&['review','quotes_ready'].includes(data.state)&&<AskedFirstPanel id={id} account={account} asked={data.asked_first} quoted={availableQuotes.length>0} onChanged={load}/>}
