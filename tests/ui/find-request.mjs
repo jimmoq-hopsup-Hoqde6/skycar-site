@@ -23,7 +23,7 @@ try {
     const live = { state, broken: false };
     const refuse = route => route.fulfill({ status: 401, json: { error: { code: 'UNAUTHENTICATED', message: 'Sign in to open your Garage.', fieldErrors: {}, retryable: false } } });
     await page.route('**/api/v1/care/replies', route => route.fulfill({ json: { data: { signed_in: who !== 'out', waiting: false, replies: [] } } }));
-    await page.route(`**/api/v1/care/journey/${id}/replies`, route => live.broken ? route.abort() : route.fulfill({ json: { data: { state: live.state, signed_in: false, waiting: true, replies: [] } } }));
+    await page.route(`**/api/v1/care/journey/${id}/replies`, route => live.broken ? route.abort() : route.fulfill({ json: { data: { state: live.state, ...(live.pay ? { pay: true } : {}), signed_in: false, waiting: true, replies: [] } } }));
     await page.route('**/api/v1/garage/invoices', route => route.fulfill({ json: { data: { on: false, invoices: [] } }, headers: { 'X-Skycar-Account': account } }));
     await page.route(`**/api/v1/garage/vehicles/${vehicle}/**`, route => route.fulfill({ status: 204, headers: { 'X-Skycar-Account': account } }));
     await page.route('**/api/v1/garage/vehicles?*', route => who === 'out' ? refuse(route) : route.fulfill({ json: { data: { items: route.request().url().includes('archived=true') ? [] : cars, nextCursor: null }, meta: { accountId: account } } }));
@@ -52,6 +52,9 @@ try {
     await go('/garage/jobs'); await page.getByRole('heading', { name: 'Have an account?' }).waitFor(); await found('jobs-guest');
     // It follows what happens, and still shows when the status can't be read.
     live.state = 'quotes_ready'; await go('/garage'); await found('garage-guest-quotes', 'Quotes ready');
+    // A time that is only held until it's paid is never called confirmed.
+    live.state = 'scheduled'; live.pay = true; await go('/'); await found('home-guest-unpaid', 'Pay to keep your time'); assert.equal(await page.getByText('Appointment confirmed').count(), 0);
+    live.pay = false; await go('/'); await found('home-guest-paid', 'Appointment confirmed');
     live.broken = true; await go('/garage/jobs'); await found('jobs-weak-signal', null); assert.equal(await page.getByText('Waiting for quotes').count(), 0);
     await page.getByRole('region', { name: 'Your requests' }).getByRole('link').click(); await page.waitForURL(`**/care/journey/${id}`);
     await context.close();

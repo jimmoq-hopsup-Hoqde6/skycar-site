@@ -214,7 +214,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  const quoteCard=(q:Quote)=>data&&<article className="journey-quote journey-booking-card" key={q.expert_id??q.id} aria-label={`Quote from ${q.expert_name}`}>
     <div className="technician-quote-header"><p className="eyebrow">{usualCleaner(q)?'YOUR USUAL CLEANER':q.from_price_list?'READY TO BOOK':'YOUR QUOTE'} · {q.expert_name}</p>
      {(q.top||levelLabel(q.level))&&<p className="journey-top">{levelLabel(q.top?3:q.level)}</p>}
-     {q.technician&&<TechnicianProfileFacts profile={q.technician} km={q.distance_km}/>}
+     {q.technician&&<TechnicianProfileFacts profile={q.technician} km={q.distance_km} first={(q.times??[]).map(item=>item.starts_at).sort((a,b)=>Date.parse(a)-Date.parse(b))[0]}/>}
      {q.expert_id&&<Link className="technician-profile-link" href={'/care/technicians/'+q.expert_id+'/reviews'} aria-label={`Profile and reviews for ${q.expert_name}`}>Profile and reviews</Link>}
     </div>
     <div className="journey-booking-total"><strong className="journey-price">{money(q.total_price_cents)} total</strong><span>All fees included{!!q.extra_cents&&`, with ${wholeDollars(q.extra_cents)} for the 24-hour service`}</span></div>
