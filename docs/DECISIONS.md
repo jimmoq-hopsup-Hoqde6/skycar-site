@@ -775,3 +775,13 @@ Status: The rule in bold is Marcel's decision. The details are defaults Marcel c
 - The friend's first finished job counts at any price, and the friend can refer others the same way. Nothing for a friend's friends.
 - Inviting shows only while the reward bar is on, so nobody is promised points they can't see. Money already given stays.
 - See `docs/REFERRALS.md`.
+
+## D-050 — The technician's own calendar
+Date: 2027-01-01
+Status: The rules in bold are Marcel's. The details are defaults Marcel can change.
+
+- **Each technician has their own Skycar calendar with every booked job, week by week, opened from the bar at the bottom. They block days in the same place.**
+- **It has to feel premium and simple, and show that the work makes them good money without surprise costs.** So the week opens with what the booked jobs pay, and every job shows its own amount.
+- The amounts are what really arrives (their price, GST if they charge it, less an agreed reserve), from confirmed jobs only. No forecasts.
+- The calendar is black and silver. The other technician pages stay white for now.
+- See `docs/TECHNICIAN_CALENDAR.md`.

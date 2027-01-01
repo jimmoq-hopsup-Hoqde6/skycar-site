@@ -1,9 +1,8 @@
 import { isTrustedWriteOrigin } from '../http/request-origin.mjs';
 import { ApiFault, API_ROUTE_TEMPLATES, apiResult, withApiBoundary } from '../http/api-boundary.mjs';
-import { readCalendarCommand, readTechnicianCalendar } from '../../domain/technician/calendar.mjs';
+import { readCalendarCommand, readTechnicianWeek } from '../../domain/technician/calendar.mjs';
 
 const MAX_BODY = 1024;
-export const CALENDAR_DAYS = [14, 28, 56, 91];
 
 export function calendarFault(code) {
   const errors = {
@@ -19,29 +18,29 @@ export function calendarFault(code) {
   return new ApiFault(Object.hasOwn(errors, code) ? code : 'TECHNICIAN_UNAVAILABLE', status, message);
 }
 
-/** `read(days)` and `change(command, account, days)` return `{ account, data }` for the signed-in technician only.
- * Both answer with the calendar as it now stands. */
+/** `read(date)` and `change(command, account, date)` return `{ account, data }` for the signed-in technician only.
+ * Both answer with the week that has `date` in it, as it now stands; without a date, this week. */
 export function createCalendarHandlers(dependencies, options = {}) {
   const boundary = async (request, action) => {
     const response = await withApiBoundary(request, API_ROUTE_TEMPLATES.technicianCalendar, action, options);
     response.headers.set('Vary', 'Cookie');
     return response;
   };
-  const days = request => {
-    const value = Number(new URL(request.url).searchParams.get('days') ?? CALENDAR_DAYS[0]);
-    if (!CALENDAR_DAYS.includes(value)) throw calendarFault('VALIDATION_FAILED');
+  const shown = request => {
+    const value = new URL(request.url).searchParams.get('week');
+    if (value !== null && !(/^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)))) throw calendarFault('VALIDATION_FAILED');
     return value;
   };
   const reply = result => {
     let data;
-    try { data = readTechnicianCalendar(result.data); } catch { throw calendarFault('UNAVAILABLE'); }
+    try { data = readTechnicianWeek(result.data); } catch { throw calendarFault('UNAVAILABLE'); }
     return apiResult(data, { headers: { 'X-Skycar-Account': result.account } });
   };
   return {
-    read: request => boundary(request, async () => reply(await dependencies.read(days(request)))),
+    read: request => boundary(request, async () => reply(await dependencies.read(shown(request)))),
     change: request => boundary(request, async () => {
       if (!isTrustedWriteOrigin(request, options.origin)) throw calendarFault('CSRF_FAILED');
-      const shown = days(request), account = request.headers.get('x-skycar-account');
+      const week = shown(request), account = request.headers.get('x-skycar-account');
       if (!account || request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json' ||
         Number(request.headers.get('content-length') ?? 0) > MAX_BODY) throw calendarFault('VALIDATION_FAILED');
       let command;
@@ -50,7 +49,7 @@ export function createCalendarHandlers(dependencies, options = {}) {
         if (body.length > MAX_BODY) throw new Error();
         command = readCalendarCommand(JSON.parse(body));
       } catch { throw calendarFault('VALIDATION_FAILED'); }
-      return reply(await dependencies.change(command, account, shown));
+      return reply(await dependencies.change(command, account, week));
     }),
   };
 }

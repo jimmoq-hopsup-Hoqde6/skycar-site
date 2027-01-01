@@ -43,7 +43,7 @@ function fromSchedule(schedule: Schedule) {
   return { week, exceptions };
 }
 
-export function TechnicianAvailability({ children, onSaved }: { children?: React.ReactNode; onSaved?: () => void } = {}) {
+export function TechnicianAvailability({ children }: { children?: React.ReactNode } = {}) {
   const [week, setWeek] = useState<WindowDraft[][]>(() => dayNames.map(() => []));
   const [exceptions, setExceptions] = useState<ExceptionDraft[]>([]);
   const [revision, setRevision] = useState(0);
@@ -243,7 +243,6 @@ export function TechnicianAvailability({ children, onSaved }: { children?: React
       setUncertain(false);
       await load();
       if (version === authority.current) setSaved(result.data.replayed ? "The same hours were already saved." : "Hours saved. Confirmed jobs are unchanged.");
-      onSaved?.();
     } catch (caught) {
       if (version !== authority.current) return;
       if (caught instanceof JourneyApiError && [401, 403, 404].includes(caught.status)) {
@@ -267,7 +266,7 @@ export function TechnicianAvailability({ children, onSaved }: { children?: React
 
   return <main className="technician-shell">
     <TechnicianNav current="/technician/availability" />
-    <header><p className="technician-eyebrow">TECHNICIAN AVAILABILITY</p><h1>When you can work</h1><p>Skycar only sends you jobs and offers your time inside your usual hours, minus anything you block. Jobs already booked stay booked. All times are Adelaide time.</p></header>
+    <header><p className="technician-eyebrow">USUAL HOURS</p><h1>When you can work</h1><p>Skycar only sends you jobs and offers your time inside your usual hours, minus anything you block. Jobs already booked stay booked. All times are Adelaide time.</p><p><Link href="/technician/calendar">See your jobs and block days in your calendar</Link></p></header>
     {children}
     <div className="technician-toolbar"><span role="status">{loading ? "Checking your saved hours…" : verified ? "Up to date" : ""}</span><button type="button" disabled={loading || busy} onClick={refresh}>Refresh</button></div>
     {message && <section className="technician-error" role="alert"><h2>{status === 401 ? "Sign in required" : status === 403 ? "Technician access required" : status === 404 ? "Technician profile not found" : "Hours not saved"}</h2><p>{message}</p>{[401, 403].includes(status) && <Link href="/auth/sign-in?next=%2Ftechnician%2Favailability">Sign in as a technician</Link>}</section>}
@@ -285,7 +284,7 @@ export function TechnicianAvailability({ children, onSaved }: { children?: React
           <button type="button" disabled={week[day].length >= 4} onClick={() => { changed(); setWeek(current => current.map((windows, dayIndex) => dayIndex === day ? [...windows, { starts_at: "09:00", ends_at: "17:00" }] : windows)); }}>Add hours</button>
         </div>)}
       </section>
-      <section className="technician-panel"><h2>Different hours on one date</h2><p className="technician-note">For a day you start earlier or finish later than usual. To take time off, use your calendar above.</p>
+      <section className="technician-panel"><h2>Different hours on one date</h2><p className="technician-note">For a day you start earlier or finish later than usual. To take time off, block it in your <Link href="/technician/calendar">calendar</Link>.</p>
         {exceptions.map((exception, index) => <div className="availability-day" key={index}><label>Date<input type="date" required value={exception.date} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? withOffsets({ ...item, date: event.target.value }) : item)); }} /></label><label className="technician-check"><input type="checkbox" checked={exception.closed} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, closed: event.target.checked } : item)); }} /> Closed that day</label>
           {exception.preserved.length > 1 && <p className="technician-note">This date has {exception.preserved.length} separate times. They stay as they are unless you change the time below, which replaces them all.</p>}
           {!exception.closed && <div className="availability-window"><label>Starts<input type="time" required step={60} value={exception.starts_at} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? withOffsets({ ...item, starts_at: event.target.value.slice(0, 5) }) : item)); }} /></label>{validOffsets(exception.date, exception.starts_at).length > 1 && <label>Which {exception.starts_at}?<select value={exception.starts_at_offset} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, starts_at_offset: event.target.value as Offset } : item)); }}><option value="+10:30">{summerTime["+10:30"]}</option><option value="+09:30">{summerTime["+09:30"]}</option></select></label>}<label>Ends<input type="time" required step={60} value={exception.ends_at} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? withOffsets({ ...item, ends_at: event.target.value.slice(0, 5) }) : item)); }} /></label>{validOffsets(exception.date, exception.ends_at).length > 1 && <label>Which {exception.ends_at}?<select value={exception.ends_at_offset} onChange={event => { changed(); setExceptions(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, ends_at_offset: event.target.value as Offset } : item)); }}><option value="+10:30">{summerTime["+10:30"]}</option><option value="+09:30">{summerTime["+09:30"]}</option></select></label>}</div>}
