@@ -1,4 +1,5 @@
 "use client";
+import { reloadOldPage } from '@/features/app-version';
 import Link from 'next/link';
 import {levelLabel} from '@/domain/technician/levels.mjs';
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
@@ -98,7 +99,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    else if(next.photos.length&&!recovering.current){setFiles([]);setPreparing(false);}
    verifiedScope.current=scope;
    setUnread(false);setPhotoRevision(value=>value+1);setData(next);setAccount(result.account);canAct.current=true;setVerified(true);
-  }catch(e){if(version!==epoch.current||controller.signal.aborted)return;if(e instanceof JourneyApiError&&e.retryable){setUnread(e.status?'server':'signal');return;}setUnread(false);setError(e instanceof Error?e.message:'Unable to load request.');if(!(e instanceof JourneyApiError)||[401,403,404].includes(e.status))clearPrivate();}
+  }catch(e){if(version!==epoch.current||controller.signal.aborted)return;if(!(e instanceof JourneyApiError)&&reloadOldPage())return;if(e instanceof JourneyApiError&&e.retryable){setUnread(e.status?'server':'signal');return;}setUnread(false);setError(e instanceof Error?e.message:'Unable to load request.');if(!(e instanceof JourneyApiError)||[401,403,404].includes(e.status))clearPrivate();}
   finally{if(version===epoch.current)setLoading(false);}
  },[id,clearPrivate,setPhotoRecovery]);
  const invalidate=useCallback(()=>{authority.current++;canAct.current=false;epoch.current++;read.current?.abort();},[]);

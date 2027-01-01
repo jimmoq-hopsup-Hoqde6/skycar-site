@@ -17,6 +17,7 @@ import {aboutKm} from '@/domain/technician/travel.mjs';
 import {MembershipNotice} from './membership';
 import {NewsNotice} from '@/features/news/technician-news';
 import {LevelCard} from './level';
+import {reloadOldPage} from '@/features/app-version';
 import {TechnicianNav} from './nav';
 import {GoalsCard} from '@/features/goals/goals';
 import type {readCustomerAnswer} from '@/domain/care/finish-job.mjs';
@@ -195,6 +196,7 @@ export function TechnicianInbox({id}:{id?:string}){
         if(photosFor.current!==next.job.state){photosFor.current=next.job.state;setFiles([]);setPreparing(false);}}else{setDetail(null);setInbox(next);}
       cancelling.current=!!id&&next.cancel_together?.offer?.status==='open';verifiedScope.current=scope;setPhotoRevision(value=>value+1);setError('');setStatus(0);setLost(false);setFresh({});setAccount(result.account);setCheckedAt(Date.now());canAct.current=true;setVerified(true);
     }catch(caught){if(version!==epoch.current||controller.signal.aborted)return;
+      if(!(caught instanceof JourneyApiError)&&reloadOldPage())return;
       // A cancelled job can't be opened any more, so say why it's gone (D-028).
       if(cancelling.current&&caught instanceof JourneyApiError&&caught.status===404){clearPrivate();setVerified(true);setNotice('This job is cancelled. Don’t do any more work on it. The customer gets a full refund.');return;}
       setError(caught instanceof Error?caught.message:'Technician jobs could not be loaded.');setLost(caught instanceof JourneyApiError&&caught.retryable);if(caught instanceof JourneyApiError){setStatus(caught.status);if([401,403,404].includes(caught.status))clearPrivate();}else clearPrivate();}

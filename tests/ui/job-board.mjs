@@ -73,6 +73,13 @@ try {
   // When the payments can't be read, nothing is called paid.
   inbox = { ...inbox, marks: undefined }; await page.setViewportSize({ width: 390, height: 844 }); await page.goto(`${origin}/technician/jobs`);
   await booked.getByText('Booked', { exact: true }).first().waitFor(); assert.equal(await page.getByText('Confirmed and paid').count(), 0);
+  // A page from before an update can't read the new answer: it opens itself again, once (docs/APP_VERSION.md).
+  let asked = 0; inbox = { ...inbox, from_the_future: [] };
+  await page.route('**/api/v1/technician/jobs', route => { asked++; if (asked === 2) { delete inbox.from_the_future; } return route.fulfill({ headers: { 'X-Skycar-Account': uuid('b'), 'X-Skycar-Version': 'newer' }, json: { data: inbox } }); });
+  await page.getByRole('button', { name: 'Refresh jobs' }).click(); await page.waitForEvent('load'); await booked.waitFor(); assert.equal(asked, 2);
+  // Never in a circle: when the new page can't read it either, it says so.
+  inbox = { ...inbox, from_the_future: [] };
+  await page.getByRole('button', { name: 'Refresh jobs' }).click(); await page.getByRole('heading', { name: 'We couldn’t load your jobs' }).waitFor(); assert.equal(asked, 3);
   assert.deepEqual(errors, []);
   console.log('PASS: jobs sorted by what comes next → 24-hour jobs first in gold → green tick only when paid → finished work in the profile by month → plain words when payments can’t be read (mock API).');
 } finally { await browser?.close(); server.kill('SIGTERM'); }
