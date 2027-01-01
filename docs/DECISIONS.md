@@ -871,6 +871,17 @@ Status: The rule in bold is Marcel's decision. The details are defaults Marcel c
 - "Booking confirmed" and the technician's "New job" emails are sent once it is paid.
 - See `docs/QUICK_QUOTES.md`.
 
+## D-057 — Suggested times are spread over the day
+Date: 2027-01-01
+Status: The rule in bold is Marcel's decision. The details are defaults Marcel can change.
+
+- **Skycar suggests no time before 8 am, unless the technician chooses to start earlier.** They do that by adding the time to their price,
+  or by having hours that never fit a start from 8 am.
+- Suggested work is also done by 6 pm. A 24-hour job can be earlier or later when nothing else fits.
+- With a preferred day, the three times are a morning, a midday and an afternoon on that day. Otherwise they are on the next free days.
+- A customer who suggests their own time can start at 8 am or later. Cleaning price lists still show every free time in the cleaner's hours.
+- See `docs/RUSH_SERVICE.md`.
+
 ## D-058 — Payments outside Skycar aren't accepted
 Date: 2027-01-01
 Status: The rule in bold is Marcel's decision. The details are defaults Marcel can change.

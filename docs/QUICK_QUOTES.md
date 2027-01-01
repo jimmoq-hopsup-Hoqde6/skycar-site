@@ -23,7 +23,7 @@ and reason is still saved for the quoting AI (`care_quote_estimate_decisions`).
 
 When a customer chooses without tapping an offered time, both sides get the panel "Pick a day and time" ("Agree on a day and time" for the technician), right above their chat. It works with the chat off too.
 
-The customer also sees the technician's next free times. **Tapping one books it at once, and paying is next** (D-056). It is held for an
+The customer also sees the technician's free times, spread over the day from 8 am to 6 pm (D-057). **Tapping one books it at once, and paying is next** (D-056). It is held for an
 hour. Unpaid, the time opens again and the customer keeps the technician and the price (`care_time_book`, `care_time_release`). For any
 other time:
 

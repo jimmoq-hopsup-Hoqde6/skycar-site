@@ -52,7 +52,7 @@ export const messageReply = (job, number) => `message:${job}:${number}`;
 
 /**
  * @typedef {{ id: string, kind: 'quote' | 'message' | 'time' | 'agreed' | 'paid', job: string, name: string, at: string }} Reply
- * @returns {{ signed_in: boolean, waiting: boolean, replies: Reply[] }}
+ * @returns {{ signed_in: boolean, waiting: boolean, replies: Reply[], state?: string, pay?: boolean }} `state` and `pay` only for a request sent without an account
  */
 export function readReplies(value) {
   if (typeof value?.signed_in !== 'boolean' || typeof value.waiting !== 'boolean' || !Array.isArray(value.replies)
