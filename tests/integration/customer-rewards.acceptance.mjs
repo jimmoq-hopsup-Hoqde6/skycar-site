@@ -77,7 +77,8 @@ export function verifyCustomerRewards({ sql, quote }) {
     insert into public.care_referrals(journey_id,referrer_user_id,friend_credit_id) values(${quote(friend.id)},${quote(two)},${quote(used)})`);
   assert.deepEqual(points(two), [17000, 2, 0], 'not before the friend’s job is confirmed');
   sql(`update public.care_referrals set settled_at=now(),reward_credit_id=${quote(earned)} where journey_id=${quote(friend.id)}`); assert.deepEqual(points(two), [42000, 2, 1]);
-  sql(`update public.care_credits set voided_at=now() where id=${quote(earned)}`); assert.deepEqual(points(two), [17000, 2, 0], 'the friend got their money back');
+  sql(`update public.care_referrals set reward_credit_id=null where journey_id=${quote(friend.id)}`); assert.deepEqual(points(two), [42000, 2, 1], 'also without a discount for it');
+  assert.match(service(`select public.care_refund_sync('pi_${friend.token}',jsonb_build_array(jsonb_build_object('id','re_${friend.token}','status','succeeded','amount',60000)))`), /refunded/); assert.deepEqual(points(two), [17000, 2, 0], 'the friend got their money back');
   const plated = randomUUID(); sql(`insert into public.vehicles(id,owner_id,make,model,registration) values(${quote(plated)},${quote(worker)},'Kia','One','TST009')`);
   assert.equal(sql(`select public.customer_bonus(${quote(worker)})->>'cars'`), '0', 'one car with a plate is the first car');
   reject(sent({ person_id: two, asked_at: done.asked_at }), 'NOT_FOUND');

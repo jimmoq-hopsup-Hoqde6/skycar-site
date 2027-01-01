@@ -79,8 +79,9 @@ These are defaults Marcel can change:
 
 - **Extra car:** the first car sets up the Garage, the next two give 50 points each. Each needs a number plate, and a plate counts once,
   also when the car is removed and added again. The numbers are in `customer_bonus()`.
-- **Referred friend:** by the rules in `REFERRALS.md`, on top of the $25: new to Skycar, with the customer's code, first job finished and confirmed, ten a year.
-  The points go again if that job is refunded. Shown only while `REFERRALS=on`.
+- **Referred friend:** the friend's first job counts at any price, also a small cleaning (Marcel's decision). They must be new to Skycar, enter the
+  customer's code before they pay, and confirm the finished work. The points go again if that job is refunded. They come on top of the referral
+  discount, which has its own rules (`REFERRALS.md`). Small jobs need `20270212090000`, a separate change: until it is run, codes are refused under $200. Shown only while `REFERRALS=on`.
 - **Spent** is what the customer paid by card, GST included, for finished and confirmed jobs, with extra work, less what was refunded.
   Credit and vouchers don't count. Bookings made without an account count once they are in the customer's Garage. Earlier jobs count too.
 - **Once per customer.** Once an address is given, a later refund doesn't take it back. Before that, it does.

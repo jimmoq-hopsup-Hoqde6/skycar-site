@@ -38,7 +38,7 @@ function Bonuses({ bonus, onAddCar }: { bonus: NonNullable<Pack['bonus']>; onAdd
   const car = <><AppIcon name="garage"/><span><strong>{carsLeft > 0 ? 'Add another car' : 'Your extra cars count'}</strong><small>{carsLeft > 0 ? bonus.cars ? 'One counts already. One more can.' : 'Up to two, with their number plates.' : `${bonus.cars * bonus.car_points} bonus points are yours.`}</small></span>{carsLeft > 0 && <b>+{bonus.car_points} points</b>}</>;
   return <section className="reward-bonus" aria-labelledby="reward-bonus"><h3 id="reward-bonus">Get there sooner</h3>
     {carsLeft > 0 && onAddCar ? <button type="button" onClick={onAddCar}>{car}</button> : <div>{car}</div>}
-    {bonus.invite && <Link href="/garage/invite"><AppIcon name="person"/><span><strong>Invite a friend</strong><small>{bonus.friends ? `${bonus.friends} ${bonus.friends === 1 ? 'friend counts' : 'friends count'} already.` : 'Once their first job is finished.'}</small></span><b>+{bonus.friend_points} points</b></Link>}
+    {bonus.invite && <Link href="/garage/invite"><AppIcon name="person"/><span><strong>Invite a friend</strong><small>{bonus.friends ? `${bonus.friends} ${bonus.friends === 1 ? 'friend counts' : 'friends count'} already.` : 'Any first job counts, once it’s finished.'}</small></span><b>+{bonus.friend_points} points</b></Link>}
   </section>;
 }
 

@@ -34,17 +34,16 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Bonus points, never by chance. An extra car is every number plate after the first car, two at most: a plate counts once, so removing a
--- car and adding it again gives nothing. A friend counts by the referral rules (docs/REFERRALS.md): new to Skycar, first job finished,
--- at most ten a year, and not once that job is refunded.
+-- car and adding it again gives nothing. A friend counts once the referral is settled: new to Skycar, first job finished, and not once
+-- that job is refunded. Whether it also earned a discount doesn't matter. 20270212090000 settles a first job of any price.
 create function public.customer_bonus(p_user uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('car_points', 50, 'cars_max', 2, 'friend_points', 250,
     'cars', (select greatest(0, least(2, count(distinct plate) + least(count(*) filter (where plate is null), 1) - 1, count(distinct plate)))
       from (select nullif(regexp_replace(upper(registration), '[^A-Z0-9]', '', 'g'), '') as plate from public.vehicles where owner_id = p_user) cars),
     'friends', (select count(*) from public.care_referrals f
-      join public.care_credits c on c.id = f.reward_credit_id and c.voided_at is null
       join public.care_payments p on p.journey_id = f.journey_id and p.status = 'held'
-      where f.referrer_user_id = p_user))
+      where f.referrer_user_id = p_user and f.settled_at is not null and not public.care_referral_is_technician(f.journey_id, p_user)))
 $$;
 
 -- How far the bar is, with each bonus point worth one dollar.
