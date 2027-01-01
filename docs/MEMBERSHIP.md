@@ -23,6 +23,7 @@ Membership has nothing to do with the order customers see quotes in: see [JOB_DI
 - Results count jobs sent, quoted and won, and what won jobs are worth at their own price before GST. A job is won once the
   booking is confirmed. Cancelled and refunded jobs don't count.
 
+- Skycar's rules for technicians, on payments and behaviour, have their own page: see [TECHNICIAN_RULES.md](TECHNICIAN_RULES.md).
 - Both pages say that every payment for a Skycar job goes through Skycar, and what happens otherwise (D-058). Nothing in the app
   detects, pauses or blocks by itself: staff decide.
 

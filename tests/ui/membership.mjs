@@ -36,6 +36,12 @@ try {
     }
     return route.fulfill({ headers, json: { data: saved } });
   });
+  let agreedAt = null; const agreedTo = [];
+  await tech.route('**/api/v1/technician/rules', route => {
+    const request = route.request();
+    if (request.method() === 'POST') { assert.equal(request.headers()['x-skycar-account'], account); agreedTo.push(request.postDataJSON().version); agreedAt = new Date().toISOString(); }
+    return route.fulfill({ headers, json: { data: { agreed_at: agreedAt } } });
+  });
   await tech.route('**/api/v1/technician/job-types', route => route.fulfill({ headers, json: { data: { services: ['repair'], job_types: ['paint'] } } }));
   await tech.route('**/api/v1/technician/jobs', route => route.fulfill({ headers, json: { data: { jobs: [], has_more: false,
     profile: { expert_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', business_name: 'Synthetic Panel Care', description: 'Repairs', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' } } } }));
@@ -87,15 +93,34 @@ try {
   await tech.getByRole('heading', { name: 'New jobs have stopped' }).waitFor();
   assert.deepEqual(actions, ['stay', 'stop', 'stay', 'stay', 'stop']);
 
+  // A technician who joined before the rules is asked once, and keeps their jobs meanwhile.
+  await tech.goto(`${origin}/technician/jobs`);
+  await tech.getByRole('heading', { name: 'Please agree to our rules' }).waitFor(); await fits(tech);
+  await tech.getByRole('link', { name: 'Read and agree' }).click();
+  await tech.getByRole('heading', { name: 'We don’t tolerate inappropriate behaviour' }).waitFor();
+  await tech.getByRole('button', { name: 'I agree' }).click(); assert.deepEqual(agreedTo, [], 'the box must be ticked first');
+  await tech.getByLabel(/I’ve read Skycar’s rules/).check(); await fits(tech);
+  await tech.screenshot({ path: `${shots}/rules-agree.png`, fullPage: true });
+  await tech.getByRole('button', { name: 'I agree' }).click();
+  await tech.getByRole('heading', { name: 'You’ve agreed to these rules' }).waitFor();
+  assert.equal(agreedTo.length, 1);
+  await tech.getByRole('link', { name: 'Go to my jobs' }).click();
+  await tech.getByRole('heading', { name: 'New jobs have stopped' }).waitFor(); await tech.waitForLoadState('networkidle');
+  assert.equal(await tech.getByRole('link', { name: 'Read and agree' }).count(), 0);
+
   // ---- Staff ----
   const staff = await open();
   const row = (n, name, membership) => ({ expert_id: `${n}1111111-1111-4111-8111-111111111111`, business_name: name, ...membership });
   let list = [row(1, 'Synthetic Panel Care', trial), row(2, 'Synthetic Dent Studio', { ...trial, state: 'finished', trial_until: days(-5) })];
   await staff.route('**/api/v1/operations/technician-applications', route => route.fulfill({ json: { data: { applications: [] } } }));
   await staff.route('**/api/v1/operations/memberships', route => route.fulfill({ json: { data: { technicians: list } } }));
+  await staff.route('**/api/v1/operations/technician-rules', route => route.fulfill({ json: { data: { technicians: [
+    { expert_id: '1', business_name: 'Synthetic Dent Studio', agreed_at: null }, { expert_id: '2', business_name: 'Synthetic Panel Care', agreed_at: days(-1) }] } } }));
   await staff.goto(`${origin}/operations/technicians`);
   const panel = staff.getByRole('region', { name: 'Technician membership' });
   await panel.getByText(/Not being sent new jobs\./).waitFor();
+  const ruled = staff.getByRole('region', { name: 'Technician rules' });
+  await ruled.getByText('Hasn’t agreed yet.').waitFor(); await ruled.getByText(/^Agreed on /).waitFor();
   await fits(staff);
   await panel.screenshot({ path: `${shots}/membership-staff.png` });
   list = list.map(item => ({ ...item, required: false }));

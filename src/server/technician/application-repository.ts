@@ -4,6 +4,7 @@ import { featureEnabled } from '@/server/env';
 import { createSupabaseServerClient, createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import type { TechnicianApplicationInput } from '@/features/technician/application-api';
 import { applicationFault } from './application-http.mjs';
+import { agreement } from './rules-repository';
 
 type Role = 'admin' | 'technician' | 'customer';
 const APPLICANT_FIELDS = 'status,contact_name,phone,abn,business_name,description,services,postcodes,insurer,insurance_policy_number,insurance_valid_until,revision,submitted_at,decision_note';
@@ -38,6 +39,8 @@ export async function submitApplication({ applicant_kind: kind, ...payload }: Te
   const { actor, db } = await account();
   if (!featureEnabled('ACCOUNTS')) throw applicationFault('ACCOUNTS_CLOSED');
   if (kind === 'contractor' && !featureEnabled('CONTRACTORS')) throw applicationFault('CONTRACTORS_CLOSED');
+  // Checked by the handler: they ticked the box on this version. Saved first, so no application is without it.
+  result(await db.rpc('care_technician_rules_agree', { p_actor: actor, ...agreement }));
   return result(await db.rpc(kind === 'contractor' ? 'care_submit_contractor_application' : 'care_submit_technician_application', { p_actor: actor, p_payload: payload }));
 }
 export async function listApplications() {

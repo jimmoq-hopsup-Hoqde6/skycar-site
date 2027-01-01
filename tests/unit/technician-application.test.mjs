@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { contractorPublicName, isAbn, readTechnicianApplication } from '../../src/domain/technician/application.mjs';
+import { TECHNICIAN_RULES } from '../../src/domain/technician/rules.mjs';
 import { applicationFault, createApplicationHandlers } from '../../src/server/technician/application-http.mjs';
 
 const now = new Date('2026-12-23T14:00:00Z'); // Already 24 December in Adelaide.
@@ -45,8 +46,14 @@ test('a contractor needs no business name and customers see a short one', () => 
 
 test('submissions are same-site and return field errors', async () => {
   const { calls, handlers } = setup();
-  assert.equal((await handlers.submit(request(valid))).status, 200);
-  assert.equal((await handlers.submit(request(valid, 'https://evil.test'))).status, 403);
+  const agreed = { ...valid, rules_version: TECHNICIAN_RULES.version };
+  assert.equal((await handlers.submit(request(agreed))).status, 200);
+  assert.ok(!('rules_version' in calls[0][1]));
+  assert.equal((await handlers.submit(request(agreed, 'https://evil.test'))).status, 403);
+  for (const body of [valid, { ...valid, rules_version: '2020-01-01' }, { ...valid, rules_version: true }]) {
+    const refused = await handlers.submit(request(body));
+    assert.equal(refused.status, 400); assert.ok((await refused.json()).error.fieldErrors.rules, 'nobody applies without agreeing');
+  }
   const bad = await handlers.submit(request({ ...valid, abn: '1' }));
   assert.equal(bad.status, 400); assert.ok((await bad.json()).error.fieldErrors.abn);
   assert.equal(calls.length, 1);

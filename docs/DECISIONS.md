@@ -893,3 +893,16 @@ Status: The rule in bold is Marcel's decision. The details are defaults Marcel c
 - It is wording only, on the membership page and where technicians apply. Staff decide each case; nothing happens by itself.
 - It says what Skycar does for the technician. It doesn't take away the customer's rights under Australian Consumer Law.
 - It also belongs in the technician contract, once the lawyer has answered question 8 in `docs/CONTRACTORS.md`.
+
+## D-064 — Technicians agree to Skycar's rules, and inappropriate behaviour isn't tolerated
+Date: 2027-01-02
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **Skycar doesn't tolerate inappropriate behaviour, and the technician sign-up agreement says so, to protect customers.**
+- It covers harassment, threats and insults, sexual comments or advances, discrimination, turning up affected by alcohol or drugs, and
+  using a customer's details for anything but the job.
+- Breaking it gets the account paused while Skycar looks into it, and can mean removal for good. People decide; nothing happens by itself.
+- Nobody can apply without ticking that they agree to this rule and the payment rule (D-058). Existing technicians are asked on their job
+  page. They keep getting jobs until they agree.
+- Each agreement is saved with the version, the date and the exact words. New words need a new version, and everyone is asked again.
+- See `docs/TECHNICIAN_RULES.md`. Needs `20270228090000_care_technician_rules.sql`, just before the website that uses it.

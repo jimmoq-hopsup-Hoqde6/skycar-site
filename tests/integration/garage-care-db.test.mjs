@@ -40,6 +40,7 @@ import { verifyTechnicianDistance } from "./technician-distance.acceptance.mjs";
 import { verifyRepairPhotos } from "./repair-photos.acceptance.mjs";
 import { verifyTechnicianPhotos } from "./technician-photos.acceptance.mjs";
 import { seedMembershipBackfill, verifyMemberships } from "./memberships.acceptance.mjs";
+import { verifyTechnicianRules } from "./technician-rules.acceptance.mjs";
 import { verifyJobMembership } from "./job-membership.acceptance.mjs";
 import { verifyRequestEstimates } from "./request-estimates.acceptance.mjs";
 import { verifyQuotingLessons } from "./quoting-lessons.acceptance.mjs";
@@ -275,6 +276,7 @@ before(() => {
     '20270221090000_care_instant_payouts.sql',
     '20270222090000_care_google_review_reminders.sql',
     '20270223090000_care_book_free_time.sql',
+    '20270228090000_care_technician_rules.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -588,6 +590,10 @@ test('Preferred technicians ask to join, staff approve, and membership ends afte
 
 test('After the trial, new jobs need the membership once the rule is on, and booked jobs carry on (20270210090000, D-044)', () => {
   verifyJobMembership({ sql, quote });
+});
+
+test('Technicians agree to the rules once for each version, with the date and the exact words (20270228090000, D-064)', () => {
+  verifyTechnicianRules({ sql, quote });
 });
 
 test('A reported problem goes to a fix visit, then to staff, and only the customer can close it (20261225110000, #183)', () => {

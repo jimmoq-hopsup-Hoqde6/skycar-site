@@ -8,6 +8,7 @@ import { RepairPhotoReview } from './repair-photo-review';
 import { PhotoReview } from './photo-review';
 import { photoUrl } from './profile-photo';
 import { MembershipReview } from './membership-review';
+import { RulesReview } from './rules';
 import { ReserveReview } from './reserve-review';
 import { PackReview } from '@/features/goals/pack-review';
 import './inbox.css';
@@ -90,6 +91,7 @@ export function TechnicianApplications({ businesses = false }: { businesses?: bo
     {list && <><PackReview kind="technicians"/><PackReview kind="customers"/></>}
     {list && <RepairPhotoReview />}
     {list && <MembershipReview />}
+    {list && <RulesReview />}
     {list && <ReserveReview />}
   </main>;
 }
