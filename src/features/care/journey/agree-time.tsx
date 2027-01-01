@@ -13,7 +13,9 @@ type View = ReturnType<typeof readTimeView>;
 type Command = { action: 'offer'; id: string; starts_at: string; ends_at: string } | { action: 'accept'; id: string };
 type Props = { role: 'customer' | 'technician'; id: string; account: string; name: string; revision: number;
   /** For the customer: when to expect the technician's answer. */
-  wait?: Wait; onAgreed: () => void; children?: ReactNode };
+  wait?: Wait;
+  /** For the customer: the price they pay as soon as the time is agreed. */
+  price?: string; onAgreed: () => void; children?: ReactNode };
 const REFRESH_MS = 8000;
 /** Until the times load, both can still suggest one themselves. The server checks it like any other. */
 const UNKNOWN: View = { open: true, offer: null, minutes: 180, suggestions: [] };
@@ -54,7 +56,7 @@ function PickTime({ view, technician, busy, onSend, onBack }: { view: View; tech
   </div>;
 }
 
-export function AgreeTime({ role, id, account, name: fullName, revision, wait, onAgreed, children }: Props) {
+export function AgreeTime({ role, id, account, name: fullName, revision, wait, price, onAgreed, children }: Props) {
   const name = shortName(fullName);
   const url = role === 'technician' ? `/api/v1/technician/jobs/${id}/time` : `/api/v1/care/journey/${id}/time`;
   const technician = role === 'technician';
@@ -108,8 +110,11 @@ export function AgreeTime({ role, id, account, name: fullName, revision, wait, o
   if (view && !view.open) return null;
   // Never a dead end: without the times, the day and time can still be suggested.
   const shown = view ?? (failed === 'signal' ? UNKNOWN : null);
+  // Where the customer is on the way to paying, so a missing Pay button never looks like a fault.
+  const step = mine ? 2 : 1, steps = price ? [offer && !mine ? `Say yes to ${name}’s time, or suggest another` : 'Pick a day and time', `${name} says yes`, `You pay ${price}. The Pay button opens here by itself`] : [];
   return <section id="time" className={`${technician ? 'technician-panel' : 'journey-panel'} agree-time`} data-answer={(offer && !mine) || undefined} aria-labelledby="agree-title">
-    <h2 id="agree-title">{technician ? 'Agree on a day and time' : 'Pick a day and time'}</h2>
+    <h2 id="agree-title">{technician ? 'Agree on a day and time' : mine ? `Waiting for ${name} to say yes` : 'Pick a day and time'}</h2>
+    {steps.length > 0 && <ol className="agree-steps" aria-label="Steps until you pay">{steps.map((label, index) => <li key={index} aria-current={index + 1 === step ? 'step' : undefined} data-done={index + 1 < step || undefined}><span aria-hidden="true">{index + 1 < step ? '✓' : index + 1}</span>{label}</li>)}</ol>}
     {!shown ? failed === 'refused'
         ? <div role="status"><p>We can’t show the times here. Your sign-in on this device may have changed.</p><button type="button" className="agree-main" onClick={() => window.location.reload()}>Open this page again</button></div>
         : <p role="status">Loading times…</p>
@@ -117,7 +122,7 @@ export function AgreeTime({ role, id, account, name: fullName, revision, wait, o
       : <>
         <div role="status">{offer ? <>
           <p>{mine ? 'You suggested' : `${name[0].toUpperCase()}${name.slice(1)} suggests`}</p><p className="agree-offer">{dateRange(offer.starts_at, offer.ends_at)}</p>
-          {mine && <p>Waiting for {name} to answer.{!technician && wait && now < Date.parse(wait.due_at) && Date.parse(wait.due_at) < Date.parse(offer.starts_at) ? ` We expect an answer by ${waitTime(wait.due_at, now)}.` : ''}{!technician && wait?.chased ? ' It’s taking longer than it should, so Skycar staff have been told.' : ''}</p>}
+          {mine && <p>{technician ? `Waiting for ${name} to answer.` : 'You can’t pay just yet. Keep this page open, or come back any time.'}{!technician && wait && now < Date.parse(wait.due_at) && Date.parse(wait.due_at) < Date.parse(offer.starts_at) ? ` We expect an answer by ${waitTime(wait.due_at, now)}.` : ''}{!technician && wait?.chased ? ' It’s taking longer than it should, so Skycar staff have been told.' : ''}</p>}
         </> : !view ? <p>We couldn’t load {technician ? 'your' : `${name}’s`} free times just now. You don’t have to wait: suggest a day and time yourself. We’ll keep checking.</p>
           : <p>{view.offer ? 'The last suggested time has passed. ' : ''}Suggest a time, or wait for {name} to suggest one. Talk it through in the messages below.</p>}</div>
         {children}
@@ -125,7 +130,7 @@ export function AgreeTime({ role, id, account, name: fullName, revision, wait, o
         {offer && !mine && !picking && <button type="button" className="agree-main" disabled={busy} onClick={() => void send({ action: 'accept', id: offer.id })}>{busy ? 'Sending…' : `Accept ${clock(offer.starts_at)}`}</button>}
         {offer && !picking ? <button type="button" className={mine ? 'agree-link' : 'agree-second'} disabled={busy} onClick={() => { setError(''); setPicking(true); }}>Suggest another time</button>
           : <PickTime key={`${offer?.id}:${shown.minutes}`} view={shown} technician={technician} busy={busy} onSend={offerTime} onBack={offer ? () => setPicking(false) : undefined}/>}
-        <p className="agree-note">{technician ? 'Once you both agree, the booking is confirmed and the customer pays. You then see their name and address.' : 'Once you both agree, your booking is confirmed and you pay. Skycar holds your payment until the job is finished.'}</p>
+        <p className="agree-note">{technician ? 'Once you both agree, the booking is confirmed and the customer pays. You then see their name and address.' : 'Skycar holds your payment until the job is finished.'}</p>
       </>}
   </section>;
 }
