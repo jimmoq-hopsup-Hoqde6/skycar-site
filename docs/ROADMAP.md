@@ -54,6 +54,8 @@ Must finish:
 - #54: payment by Stripe link (simple version first)
 - #52: email or SMS when a quote arrives and when a job is confirmed
 - #8: release gate, then production site and domain
+- #192: pilot ops console in the Care command centre — refunds, payment release,
+  technician payout setup, problem tickets (#183)
 - #90, #100: one real booking tested on real phones
 
 Known engineering debt to fix along the way: #114 (flaky test), #133 (lock-order test gap).
@@ -77,7 +79,7 @@ Known engineering debt to fix along the way: #114 (flaky test), #133 (lock-order
 
 ### Later
 
-Fleet (#6), admin control panel (#7), community (#15), reports (#32),
+Fleet (#6), full admin control panel (#7 — the pilot essentials moved to #192 in Phase A), community (#15), reports (#32),
 technician cards (#38), payments/notifications design drafts (PR #65).
 
 ## Working rules
