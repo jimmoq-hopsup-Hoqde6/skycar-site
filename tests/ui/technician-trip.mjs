@@ -116,7 +116,7 @@ try {
   await panel.getByRole('button', { name: 'I’ve arrived' }).and(tech.locator(':enabled')).click();
   await panel.getByText('You’ve arrived, and the customer can see it.').waitFor();
   await panel.getByRole('link', { name: 'Next: take your before photos' }).click();
-  assert.equal(await tech.getByRole('heading', { name: 'Before photos' }).evaluate(node => node.getBoundingClientRect().top < innerHeight), true);
+  assert.equal(await tech.getByRole('heading', { name: 'Your before photos' }).evaluate(node => node.getBoundingClientRect().top < innerHeight), true);
   await shoot(tech, 'technician-before-photos-open');
   assert.deepEqual(commands.slice(2).map(item => item.command.action), ['pause', 'resume', 'arrive']);
   await customer.bringToFront(); await customer.clock.runFor(31000);
