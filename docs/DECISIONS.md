@@ -717,3 +717,13 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
 - A booking from another phone is asked about first ("Is this yours?"), because an email can be mistyped.
 - Saved car details that nobody claims are deleted after a year.
 - See `docs/GUEST_GARAGE.md`.
+
+## D-046 — The technician's own calendar
+Date: 2027-01-01
+Status: The rules in bold are Marcel's. The details are defaults Marcel can change.
+
+- **Each technician has their own Skycar calendar with every booked job, week by week, opened from the bar at the bottom. They block days in the same place.**
+- **It has to feel premium and simple, and show that the work makes them good money without surprise costs.** So the week opens with what the booked jobs pay, and every job shows its own amount.
+- The amounts are what really arrives (their price, GST if they charge it, less an agreed reserve), from confirmed jobs only. No forecasts.
+- The calendar is black and silver. The other technician pages stay white for now.
+- See `docs/TECHNICIAN_CALENDAR.md`.

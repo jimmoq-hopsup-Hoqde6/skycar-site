@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/features/care/journey/types';
 import { readGoogleCalendar, type GoogleCalendar as Google } from '@/domain/technician/google-calendar.mjs';
+import './google-calendar.css';
 
 const outcomes: Record<string, string> = {
   connected: 'Your Google Calendar is connected.',
@@ -11,8 +12,8 @@ const outcomes: Record<string, string> = {
 };
 const time = new Intl.DateTimeFormat('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Adelaide' });
 
-/** Shown only where Skycar has Google Calendar switched on. `onChange` refreshes the calendar next to it. */
-export function GoogleCalendar({ onChange }: { onChange: () => void }) {
+/** Shown only where Skycar has Google Calendar switched on. */
+export function GoogleCalendar() {
   const [google, setGoogle] = useState<Google | null>(null);
   const [account, setAccount] = useState('');
   const [busy, setBusy] = useState(false);
@@ -37,7 +38,7 @@ export function GoogleCalendar({ onChange }: { onChange: () => void }) {
       const result = await api('/api/v1/technician/google-calendar', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Skycar-Account': account }, body: JSON.stringify({ action }) });
       const next = readGoogleCalendar(result.data);
       if (next.url) { window.location.assign(next.url); return; }
-      setGoogle(next); setNotice(done); onChange();
+      setGoogle(next); setNotice(done);
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Google Calendar could not be changed.'); }
     setBusy(false);
   }

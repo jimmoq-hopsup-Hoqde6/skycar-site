@@ -1,0 +1,4 @@
+.google-calendar .calendar-actions{display:flex;gap:8px;flex-wrap:wrap}
+.technician-shell .google-calendar .calendar-main{background:#151617;border-color:#151617;color:#fff}
+.google-calendar .calendar-problem{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#fff6e8}
+.google-calendar .calendar-notice{min-height:24px;margin:12px 0;font-weight:650;color:#15181b}

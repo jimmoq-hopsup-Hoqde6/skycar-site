@@ -50,6 +50,7 @@ import { verifyTechnicianReserve } from './technician-reserve.acceptance.mjs';
 import { verifyWorkProblems } from "./work-problems.acceptance.mjs";
 import { verifyMessages } from "./messages.acceptance.mjs";
 import { verifyTechnicianTrips } from "./technician-trips.acceptance.mjs";
+import { verifyTechnicianWeek } from "./technician-week.acceptance.mjs";
 import { verifyTechnicianBlockedTimes } from "./technician-blocked-times.acceptance.mjs";
 import { verifyGoogleCalendar } from "./google-calendar.acceptance.mjs";
 import { verifyRequestPhotoChecks } from "./request-photo-checks.acceptance.mjs";
@@ -241,6 +242,7 @@ before(() => {
     '20270203090000_care_garage_photo_requests.sql',
     '20270204090000_car_picture_library.sql',
     '20270205090000_care_guest_garage.sql',
+    '20270214090000_care_technician_week.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -579,6 +581,10 @@ test('The dashboard adds up bookings, money, technicians and complaints for staf
 
 test('Technicians block days and times, and nothing can be sent, quoted or booked over them (20270107090000)', async () => {
   await verifyTechnicianBlockedTimes({ sql, quote, result });
+});
+
+test('The technician’s week lists every booked job with what it really pays (20270214090000)', async () => {
+  await verifyTechnicianWeek({ sql, quote });
 });
 
 test('A connected Google Calendar only blocks time and lists Skycar jobs, and disconnecting forgets it (20270107100000)', () => {

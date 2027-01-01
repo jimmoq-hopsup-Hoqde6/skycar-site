@@ -1,14 +1,27 @@
 # Technician calendar
 
-At `/technician/availability` a technician sets their usual hours once, then blocks whatever they can't work:
-their own jobs, holidays, appointments. This is what Skycar goes by for bookings.
+At `/technician/calendar` a technician sees their week: what it pays, every booked job, and what is free or blocked. This is
+what Skycar goes by for bookings. Usual hours are set once at `/technician/availability`. On phones, the bar at the bottom of
+every technician page opens Jobs, Calendar and Payouts.
 
 ## What a technician can do
 
-- Set usual hours for each day of the week. "Use weekdays, 8 am to 4 pm" fills them in with one tap.
+- See the week's pay, then each job with its time, kind of work, car, suburb and pay. A tap opens the job. Swipe, or use the
+  arrows, for other weeks. In this week, today comes first and earlier days open with a tap.
 - **Block day**: one tap. **Open again** undoes it, also for a single day in the middle of a holiday.
-- **Block a time** on one day, or **Block several days** together.
-- See their Skycar jobs, fix visits and the times they have offered customers, next to what is still open.
+- Tap a free time to block part of it, or **Block several days** together.
+- See bookings that still need a time, and how many customers are waiting for a price.
+- Set usual hours for each day of the week. "Use weekdays, 8 am to 4 pm" fills them in with one tap.
+
+## What the pay shows (D-046)
+
+The amount is what the technician receives for the job, never an estimate or a forecast:
+
+- their own price, plus GST if they told Skycar they charge it, plus extra work the customer has paid for. Skycar's 15% fee
+  is added to the customer's price, so nothing comes off for it;
+- with the warranty reserve on and agreed to (D-025), less what is or can be kept, so it is never more than what arrives;
+- the week adds up confirmed and finished jobs only. What a customer hasn't paid yet is counted and named. Offers, bookings
+  still to be confirmed and refunded jobs aren't counted. Fix visits are free, so they show no pay.
 
 Blocks sit on top of the usual hours, so changing those hours later never loses a block. All times are Adelaide time.
 
@@ -24,10 +37,11 @@ Blocks sit on top of the usual hours, so changing those hours later never loses 
 
 ## API
 
-`GET /api/v1/technician/calendar?days=14` (14, 28, 56 or 91) lists each day from today: `works`, `open`, `blocks` and
-`jobs`, with Adelaide `HH:MM` times and `24:00` for midnight at the end of the day. No customer details are included.
+`GET /api/v1/technician/calendar?week=2027-02-01` returns the Monday to Sunday with that day in it (today's without one): for each
+day `works`, `open`, `blocks` and `jobs`, with Adelaide `HH:MM` times and `24:00` for midnight at the end of the day. Never the
+customer's name, phone or address. The suburb comes with a confirmed booking; before that it is the postcode.
 
-`POST` to the same address, with `X-Skycar-Account` and a same-origin `Origin`, answers with the updated calendar:
+`POST` to the same address, with `X-Skycar-Account` and a same-origin `Origin`, answers with the updated week:
 
 - `{"action":"block","id":"<new uuid>","from":"2027-02-01","to":"2027-02-05","starts":null,"ends":null}` for whole days,
   or one day with `"starts":"10:00","ends":"12:00"`. Repeating an id is safe.
@@ -37,13 +51,17 @@ Limits: from today up to 18 months ahead, one year per block, 300 upcoming block
 
 ## For other features
 
+- `care_technician_week_jobs(expert)`: everything with a time that belongs in the calendar. Add new kinds of appointments here.
+  It reads the times offered with the 24-hour service (`care_quote_times`) once that table exists.
+- `care_technician_job_pay(expert, journeys, reserve)`: what each job pays. Change it together with the payout rules.
+- `care_technician_calendar(actor, days)`: the older day list, still used to suggest times in the chat.
 - `care_technician_open_gaps(expert, from, to)`: open hours with blocked time taken out. Bookings are not taken out.
 - `care_technician_availability_check(expert, starts, ends)`: `AVAILABLE`, `SLOT_UNAVAILABLE` or `AVAILABILITY_REQUIRED`.
 - `care_technician_next_available(expert)`: first day with two free hours, bookings taken out.
 
 ## Google Calendar (optional, off)
 
-A technician can connect their own Google Calendar on the same page.
+A technician can connect their own Google Calendar on the usual hours page.
 
 - **Busy there, blocked here.** Skycar reads their main calendar's busy times for the next 60 days, about every 10 minutes
   and on **Check now**. A new Google event can take that long to block a booking. All-day events only count if they are
@@ -83,6 +101,6 @@ Sources: [app audience](https://support.google.com/cloud/answer/15549945),
 
 ## Running it
 
-Applied by `20270107090000_care_technician_blocked_times.sql` and `20270107100000_care_google_calendar.sql`, before the new
-screens go live. Blocking time needs no settings. Until the scripts are applied the calendar shows an error, and usual
+Applied by `20270107090000_care_technician_blocked_times.sql`, `20270107100000_care_google_calendar.sql` and
+`20270214090000_care_technician_week.sql`, before the new screens go live. Blocking time needs no settings. Until the scripts are applied the calendar shows an error, and usual
 hours work as before.

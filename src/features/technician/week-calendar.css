@@ -1,0 +1,85 @@
+/* The technician's week: Skycar's black and silver. The metal card and the metal bars are the only bright things, and both mean booked work. */
+.week-page{--logo-top:#fff;--logo-bottom:#9aa2aa;--metal:linear-gradient(135deg,#fbfcfc 0%,#c3c8cd 38%,#eef0f1 62%,#a9afb5 100%);--hatch:repeating-linear-gradient(135deg,#3b4147 0 2px,transparent 2px 8px);max-width:760px;min-height:100vh;margin:0 auto;padding:24px 20px 60px;color:var(--text);overflow-x:clip;touch-action:pan-y pinch-zoom}
+.week-page .technician-nav{margin-bottom:28px}
+html body .week-page .technician-menu a:not(.skycar-home){background:transparent;border-color:var(--line);color:var(--muted)}
+html body .week-page .technician-menu a[aria-current=page]{background:var(--raised);border-color:var(--raised);color:var(--text)}
+.week-page :is(a,button,input):focus-visible{outline:3px solid #fff;outline-offset:3px}
+.week-page button{cursor:pointer;color:inherit}.week-page button:disabled{cursor:default;opacity:.6}
+.week-page ol,.week-page ul{list-style:none;margin:0;padding:0}
+
+.week-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.week-header h1{margin:0;font-size:clamp(23px,6.6vw,40px);font-weight:400;letter-spacing:-.045em;line-height:1.1}
+.week-header>div{display:flex;gap:8px;flex:none}
+.week-pill,.week-arrow{min-height:44px;border:1px solid var(--line);border-radius:28px;background:transparent;font-size:15px;font-weight:500}
+.week-pill{padding:8px 18px;white-space:nowrap}.week-arrow{display:grid;place-items:center;width:44px;padding:0}
+.week-pill.is-main{background:var(--text);border-color:var(--text);color:#0b0d0f}
+
+.week{animation:week-in .22s ease-out}.week.is-next{--from:28px}.week.is-previous{--from:-28px}
+@keyframes week-in{from{opacity:0;transform:translateX(var(--from,0))}}
+.week-loading{padding:80px 0;text-align:center;color:var(--muted)}
+
+.week-pay{padding:16px 22px;border-radius:22px;background:var(--metal);color:#15181b;box-shadow:inset 0 1px #fff,0 18px 40px #0009}
+.week-pay p{margin:0;font-size:15px;font-weight:600}
+.week-pay strong{display:block;margin:2px 0 4px;font-size:clamp(42px,12vw,60px);font-weight:600;letter-spacing:-.055em;line-height:1.05}
+.week-pay small{display:block;margin-top:8px;font-size:14px;line-height:1.45;color:#2f353a}
+.week-pay a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+.week-pay.is-empty{background:var(--panel);color:var(--text);box-shadow:none}.week-pay.is-empty p{font-size:18px;font-weight:500}.week-pay.is-empty small{color:var(--muted)}
+
+.week-strip-box{margin:14px 0;padding:14px 8px 12px;border-radius:22px;background:var(--panel)}
+.week-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.week-strip button{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;padding:4px 0;border:0;background:none;border-radius:14px}
+.week-strip span{font-size:12px;color:var(--muted)}
+.week-strip b{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font-size:17px;font-weight:500}
+.week-strip [aria-current=date] b{background:var(--metal);color:#0b0d0f;font-weight:700}.week-strip [aria-current=date] span{color:var(--text)}
+.week-strip button>i{position:relative;display:block;width:26px;height:52px;border-radius:8px;background:#0c0e10;overflow:hidden}
+.week-strip i>i{position:absolute;left:0;right:0;border-radius:4px}
+.week-page i.is-job{background:var(--metal)}.week-page i.is-free{background:#33383e}.week-page i.is-blocked{background:repeating-linear-gradient(135deg,#6a7178 0 2px,transparent 2px 6px),#0c0e10}
+.week-strip .is-past{opacity:.5}
+.week-key{display:flex;justify-content:center;gap:20px;margin:12px 0 0;font-size:12px;color:var(--muted)}
+.week-key span{display:flex;align-items:center;gap:7px}.week-key i{width:14px;height:14px;border-radius:4px}.week-key i.is-free{background:#50575e}
+
+.week-line{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0;padding:1px 18px;min-height:46px;border:1px solid #4b5258;border-radius:18px;font-size:15px;line-height:1.35}
+.week-line a{display:flex;align-items:center;flex:none;min-height:44px;font-weight:600;text-underline-offset:3px}
+.week-toast{position:fixed;z-index:30;left:50%;bottom:28px;width:max-content;max-width:calc(100vw - 32px);margin:0;padding:12px 20px;border-radius:28px;background:#eef0f1;color:#0b0d0f;font-size:15px;font-weight:600;transform:translateX(-50%);box-shadow:0 10px 30px #000c}
+.week-toast.is-empty{visibility:hidden}.week-toast.week-problem{border-radius:16px;background:#2a2115;color:#f6e3c3}
+.week-earlier{margin-top:8px}.week-earlier summary{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;color:var(--muted);font-size:15px;cursor:pointer;list-style:none}.week-earlier summary::after{content:"";width:7px;height:7px;margin:-4px 0 0 10px;border:solid;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.week-earlier[open] summary::after{margin-top:4px;transform:rotate(225deg)}.week-earlier summary::-webkit-details-marker{display:none}
+.week-earlier+.week-days>li:first-child{padding-top:6px}
+.week-problem{margin:10px 0 0;padding:12px 16px;border:1px solid #8a6c3c;border-radius:14px;background:#2a2115;color:#f6e3c3;font-size:15px}
+.week-problem p{margin:0}.week-problem :is(a,button){display:inline-flex;align-items:center;min-height:44px;margin-top:6px}
+
+.week-days>li{scroll-margin-top:12px;padding:18px 0;border-top:1px solid #25292d}.week-days>li:first-child{border-top:0}
+.week-day-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.week-day-head h2{display:flex;align-items:center;gap:8px;margin:0;font-size:20px;font-weight:500;letter-spacing:-.02em}
+.week-day-head h2 span{color:var(--muted);font-weight:400}
+.week-day-head h2 em{padding:3px 10px;border-radius:20px;background:var(--metal);color:#0b0d0f;font-size:12px;font-style:normal;font-weight:700;letter-spacing:0}
+.week-day-head .week-pill{border-color:transparent;padding:8px 4px 8px 12px;color:var(--muted);font-size:14px}
+.week-days ul{display:grid;gap:8px;margin-top:8px}
+.week-off{margin:2px 0 0;color:var(--muted);font-size:15px}
+.week-off.is-blocked,.week-blocked{border-radius:16px;background:var(--hatch),#131517;background-size:auto}
+.week-off.is-blocked{margin-top:8px;padding:14px 18px;color:var(--text);text-shadow:0 0 6px #000,0 0 6px #000,0 0 10px #000}
+.week-blocked,.week-free{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:6px 18px;text-align:left;font-size:15px}
+.week-blocked{text-shadow:0 0 6px #000,0 0 6px #000,0 0 10px #000}
+.week-blocked b,.week-free b{margin-right:10px;font-weight:600}
+.week-blocked button{flex:none;min-height:44px;border:0;background:none;font-size:14px;font-weight:600;text-shadow:inherit}
+.week-blocked>span{display:flex;flex-wrap:wrap}
+.week-page .week-free{min-height:44px;border:0;border-radius:16px;background:transparent;color:var(--muted)}.week-free b{color:var(--text)}
+.week-free em{flex:none;font-size:14px;font-style:normal}
+
+.week-job{position:relative;display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;align-items:start;padding:16px 16px 16px 22px;border-radius:18px;background:var(--panel);text-decoration:none;overflow:hidden}
+.week-job::before{content:"";position:absolute;inset:0 auto 0 0;width:6px;background:var(--metal)}
+.week-job span{min-width:0}.week-job b{display:block;font-size:17px;font-weight:600;letter-spacing:-.01em;line-height:1.3}
+.week-job small{display:block;margin-top:2px;font-size:13px;color:var(--muted)}
+.week-what>span{display:block;font-size:15px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.week-what em{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:20px;background:var(--raised);font-size:12px;font-style:normal;font-weight:600}
+.week-amount{text-align:right}.week-amount b{font-size:19px}.week-amount small{white-space:nowrap}
+.week-job:is(.is-requested,.is-offered){background:transparent;box-shadow:inset 0 0 0 1px #4b5258}.week-job:is(.is-requested,.is-offered)::before{background:#4b5258}
+.week-job.is-done{opacity:.72}
+.week-days>.is-past .week-day-head h2{color:var(--muted)}
+
+.week-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px;padding:16px;border-radius:18px;background:var(--inset)}
+.week-form label{display:grid;gap:6px;font-size:14px;font-weight:600}.week-form input{width:100%;min-width:0;min-height:48px;padding:10px 12px;border:1px solid #5b6168;border-radius:12px;background:var(--bg);color:var(--text);color-scheme:dark}
+.week-form>div{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.week-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-top:20px;border-top:1px solid #25292d}
+.week-footer>form{flex:1 1 100%}.week-footer>a{display:inline-flex;align-items:center;min-height:44px;color:var(--muted);font-size:15px}
+@media(max-width:720px){.week-toast{bottom:calc(98px + env(safe-area-inset-bottom))}.week-page{padding:max(14px,env(safe-area-inset-top)) 16px 28px}.week-page .technician-nav{margin-bottom:10px}.week-page .technician-menu a:not(.skycar-home){display:none!important}}
+@media(max-width:380px){.week-job{grid-template-columns:62px minmax(0,1fr) auto;gap:8px;padding:14px 12px 14px 18px}}
