@@ -6,6 +6,7 @@ import { autoFinishOn } from "@/domain/care/finish-job.mjs";
 import { LegalPage } from "@/features/legal/legal-page";
 import { PAY_WITHIN_MINUTES } from "@/domain/care/cleaning.mjs";
 import { cleaningPricesOn } from "@/server/care/cleaning";
+import { payerLinksOn } from "@/domain/care/payer-link.mjs";
 import { featureEnabled } from "@/server/env";
 
 export const metadata: Metadata = { title: "Terms of service | Skycar", description: "How quotes, bookings, payments and refunds work with Skycar." };
@@ -25,6 +26,7 @@ export default async function TermsPage() {
     <p>You buy the service from Skycar. Independent technicians carry it out for us.</p>
     <h2>Paying</h2>
     <p>You pay after the booking is confirmed and before the work starts. Stripe processes the payment to Skycar. We pay the technician only after the job is finished, as described below.</p>
+    {payerLinksOn(process.env) && <p>You can ask someone else to pay by sending them your booking’s payment link. The booking stays yours: you agree on the time, look over the work and sign it off, and you can cancel it. They pay only the amount shown. If we refund the booking, the money goes back to the card they paid with.</p>}
     <h2>Checking the work</h2>
     <p>When the technician is done, look over the work and the photos that day. Then sign off the work in your booking, or tell us what is wrong so the technician can come back. While an issue is open, the technician isn’t paid.</p>
     {autoFinishOn(process.env) && <p>If you do neither by the end of that day, Adelaide time, the job finishes by itself and we pay the technician. If the work is done after 8 pm, you have until the end of the next day. We don’t do this while an issue is open. Your satisfaction guarantee and your rights under Australian Consumer Law stay the same.</p>}

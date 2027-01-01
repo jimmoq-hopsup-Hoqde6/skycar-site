@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { lookupKeepDays } from "@/server/vehicle/lookup-results";
 import { carScanMode } from "@/server/vehicle/identify-http";
 import { cleaningPricesOn } from "@/server/care/cleaning";
+import { payerLinksOn } from "@/domain/care/payer-link.mjs";
 import { featureEnabled } from "@/server/env";
 import { LegalPage } from "@/features/legal/legal-page";
 import { vouchersOnSale } from "@/server/vouchers/vouchers";
@@ -30,6 +31,7 @@ export default async function PrivacyPage() {
       <li>Your quotes, bookings, messages about a job, payments, invoices, refunds, reviews and the technicians you keep for next time.</li>
       {featureEnabled("CHAT") && <li>The messages you and the technicians who quote for you send each other about a job. Personal details such as phone numbers, emails and addresses are blocked there. If we email you about a new message, the email doesn’t include what it says.</li>}
       {vouchersOnSale() && <li>If you buy a gift voucher: your name and email, the name of the person it’s for, your message, and their email if you ask us to send it. We only use their email to send the voucher.</li>}
+      {payerLinksOn(process.env) && <li>If you ask someone else to pay for your booking: the name you give them. Whoever opens your payment link sees your first name, the car, the work, the technician, the time and the price. They don’t see your contact details, address, photos or messages. If you were sent a link, Stripe collects your card details, and we keep a record that you paid.</li>}
       {referralsOn() && <li>If you use a friend’s code, whose code it was. We compare your account, email and phone number with earlier bookings to check that you’re new. Your friend sees that someone used their code, not who.</li>}
       <li>For technicians: name, a photo of themselves, business details, service area, insurance details, working hours, blocked times,{cleaningPricesOn() && ' cleaning prices,'} payout status, any warranty reserve, and when they set off, pause and arrive for a booking. If they choose “Use my location”, their latest location to about 100 metres, so we can send them jobs nearby. We only get it while they have Skycar open, keep only the latest one, and delete it after 12 hours or when they turn it off. Customers never see it.</li>
       {featureEnabled("BUSINESS") && <li>For business accounts: the business name, ABN, and the name and phone number of the person we deal with. Skycar staff use them to check the business.</li>}

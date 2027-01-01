@@ -717,3 +717,14 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
 - A booking from another phone is asked about first ("Is this yours?"), because an email can be mistyped.
 - Saved car details that nobody claims are deleted after a year.
 - See `docs/GUEST_GARAGE.md`.
+
+## D-052 — Someone else pays for the booking
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until `PAYER_LINKS` is set.
+
+- **The customer makes the booking and sends the payment to someone else. Skycar holds the money until the job is done.**
+- **The customer is told as soon as the other person has paid.**
+- The link works for 48 hours, and never into the last 2 hours before the appointment.
+- The customer keeps control: only they sign off or cancel. A refund goes back to the card that paid.
+- The other person sees a first name, the car, the work, the technician, the time and the price. Nothing else about the customer.
+- See `docs/PAYER_LINKS.md`.

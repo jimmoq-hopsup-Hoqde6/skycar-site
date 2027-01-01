@@ -9,6 +9,7 @@ The note's button opens the answer. It works on every customer page, not on the 
 | A chat message | "Paint Studio sent you a message" | That conversation |
 | A suggested day and time | "Paint Studio suggested a day and time" | The panel to accept it |
 | A yes to the customer's own time | "Paint Studio accepted your time" | The booking |
+| Someone else paid ([PAYER_LINKS.md](PAYER_LINKS.md)) | "Dad paid for your booking" | The booking |
 
 ## Rules
 

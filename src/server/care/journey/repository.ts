@@ -1,6 +1,8 @@
 import 'server-only';
 import {emailNotificationsEnabled} from '@/server/notifications/run';
 import {finishDeadline} from '@/server/care/finish-job';
+import {payerLinkState} from '@/server/care/payer-links';
+import {payerLinksOn} from '@/domain/care/payer-link.mjs';
 import {readCancelTogether} from '@/server/care/cancel-together';
 import {aftercareCover,readAftercare,warrantyOffered} from '@/domain/care/aftercare.mjs';
 import { createHash } from 'node:crypto';
@@ -170,6 +172,8 @@ export async function journeySnapshot(access:JourneyAccess) {
   else if(rating.data?.submitted===true)technicianReview='submitted';
   else if(rating.data?.eligible===true)technicianReview='available';
  }
+ // Someone else may be paying (docs/PAYER_LINKS.md). An extra: without it the customer can still pay.
+ const payer=j&&[...BOOKED,'cancelled','cancellation_requested'].includes(j.state)?await payerLinkState(access):null;
  // When the guarantee and the warranty end (D-017). An extra: without an answer the page leaves them out.
  const aftercare=j?.state==='completed'&&!access.admin?await aftercareDates(access.db,access.id):null;
  const finishBy=j?.completion_review_state==='awaiting_review'&&paymentSummary(results[3].data).status==='held'?await finishDeadline(access.db,access.id):null;
@@ -230,7 +234,7 @@ export async function journeySnapshot(access:JourneyAccess) {
   ...(aftercare?{aftercare}:{}),...(finishBy?{finish_by:finishBy}:{}),...(idCard?{technician_card:idCard}:{}),...(cancelTogether?{cancel_together:cancelTogether}:{}),
   assessment:{mode:'expert_review'},payment:results[3].error?{status:'unavailable' as const}:paymentSummary(results[3].data),
   // An extra: without it the booking shows the full price, and the card is still charged the right amount.
-  ...(!results[5].error&&results[5].data?{credit:results[5].data}:{}),...(access.admin?{staff_view:true}:{}),friend_codes:referralsOn(),gift_vouchers:featureEnabled('VOUCHERS'),...(invoices.length?{invoices}:{}),
+  ...(!results[5].error&&results[5].data?{credit:results[5].data}:{}),...(access.admin?{staff_view:true}:{}),friend_codes:referralsOn(),...(payerLinksOn(process.env)&&!access.admin?{payer_links:true}:{}),...(payer?{payer}:{}),gift_vouchers:featureEnabled('VOUCHERS'),...(invoices.length?{invoices}:{}),
   // The invoice comes with the sign-off (D-023).
   ...(invoicesOn()&&j?.completion_review_state==='awaiting_review'&&!invoices.length&&results[3].data?.status==='held'&&!results[3].data.partial_refunded_cents?{invoice_next:true}:{}),
   ...(access.admin?{payout:results[4].error||results[6].error?{status:'unavailable' as const}:payoutRow(results[4].data,results[6].data)}:{})};

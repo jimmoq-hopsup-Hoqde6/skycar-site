@@ -44,6 +44,12 @@ const errors: Record<string,[number,string]> = {
  VOUCHER_NOT_FOUND:[404,'We don’t recognise that code. Check it and try again.'],
  VOUCHER_EXPIRED:[409,'This voucher has expired.'],
  VOUCHER_EMPTY:[409,'There’s nothing left on this voucher, or another booking is using it.'],
+ // docs/PAYER_LINKS.md
+ PAYER_NAME:[400,'Enter who is paying, up to 40 letters.'],
+ PAYER_TOO_LATE:[409,'Your appointment is too soon to wait for someone else. Please pay it yourself, and ask them to pay you back.'],
+ PAYER_LIMIT:[409,'You’ve made a lot of payment links today. Send the last one again, or pay it yourself.'],
+ PAYER_LINK_UNKNOWN:[404,'This payment link isn’t complete. Open the whole link from the message you got.'],
+ PAYER_LINK_CLOSED:[409,'This payment link no longer works. Nothing has been charged. Ask the person who sent it for a new one.'],
  // docs/MESSAGES.md
  PERSONAL_DETAILS:[422,PERSONAL_DETAILS_MESSAGE],
  MESSAGE_LIMIT:[409,'You’ve sent a lot of messages. Wait a few minutes, then try again.'],
