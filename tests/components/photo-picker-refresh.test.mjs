@@ -57,7 +57,8 @@ const flush = () => act(async () => { await new Promise(resolve => setTimeout(re
 const buttons = () => [...document.querySelectorAll('button')];
 const button = name => buttons().find(element => element.textContent === name);
 const privateArea = () => document.querySelector('.journey-description, .technician-description');
-const concealed = element => !element || !!element.closest('[hidden]');
+// The technician's page is hidden in place, so it keeps its scroll position (D-060).
+const concealed = element => { if (!element) return true; for (let node = element; node; node = node.parentElement) if (node.hidden || (node.style?.visibility === 'hidden' && node.hasAttribute('inert'))) return true; return false; };
 async function mount(role, initial = {}) {
   const current = {account:accountA, expert:accountA, id, status:200, revision:0, hold:null, nextRead:null, readCalls:0, postHold:null, postStatus:200, postAccount:null, description:'Private damage', requestPhotos:[], completionPhotos:[], photoStatus:200, photoFetches:[], malformed:false, missingAccount:false, posts:[], state:role === 'customer' ? 'review' : 'in_progress', ...initial};
   const snapshot = () => role === 'customer' ? {
@@ -298,7 +299,8 @@ for (const role of ['customer', 'technician']) {
     f.current.account = accountB;
     await f.refresh(); await decoded();
     assert.equal(document.querySelectorAll('button[aria-label="Remove photo 1"]').length, 0, 'late decode cannot enter a replacement account');
-    assert.equal(f.save().disabled, true);
+    // The technician's page says what is missing instead of showing a button that can't work.
+    if (role === 'customer') assert.equal(f.save().disabled, true); else assert.equal(f.save(), undefined);
     globalThis.createImageBitmap = async () => ({width:96, height:64, close(){}});
     for (const status of [401, 403, 404, 'malformed', 'missing-account']) {
       await f.choose();

@@ -15,8 +15,6 @@ html body .technician-shell .job-steps .job-step-main~button{display:block;width
 .job-mismatch{margin-top:16px;padding:2px 16px;border:1px solid #e6cba3;border-radius:12px;background:#fff6e8}
 .job-mismatch a{color:inherit;font-weight:700}
 .job-pay{font-size:30px;font-weight:600;letter-spacing:-.02em}
-/* While the sign-in is checked: hidden, but the page keeps its length and its place. */
-.technician-private[data-hidden]{visibility:hidden}
 .technician-checking{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;margin:0;padding:12px 20px;border-radius:28px;background:#15181b;color:#fff;animation:technician-checking .2s .5s both}
 @keyframes technician-checking{from{opacity:0}}
 @media(max-width:700px){.technician-shell[data-steps]>header .technician-eyebrow{display:none}.technician-shell[data-steps]>header h1{font-size:28px;margin:0}.technician-shell[data-steps] .technician-toolbar{margin:8px 0}.technician-shell[data-steps] .technician-nav{margin-bottom:12px}}
