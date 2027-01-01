@@ -11,7 +11,7 @@ export function cleaningPricesFault(code) {
     VALIDATION_FAILED: [400, 'Check your prices. Each one must be between $20 and $5,000.'],
     CSRF_FAILED: [403, 'Save your prices from Skycar.'],
   };
-  const [status, message] = errors[code] || [503, 'Your prices could not be loaded or saved. Please retry.'];
+  const [status, message] = errors[code] || [503, 'Your prices could not be loaded or saved. Please try again.'];
   return new ApiFault(Object.hasOwn(errors, code) ? code : 'TECHNICIAN_UNAVAILABLE', status, message);
 }
 

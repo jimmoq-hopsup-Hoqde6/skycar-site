@@ -11,7 +11,7 @@ export function jobTypesFault(code) {
     VALIDATION_FAILED: [400, 'Choose at least one kind of job you can do.'],
     CSRF_FAILED: [403, 'Save your jobs from Skycar.'],
   };
-  const [status, message] = errors[code] || [503, 'Your job types could not be loaded or saved. Please retry.'];
+  const [status, message] = errors[code] || [503, 'Your job types could not be loaded or saved. Please try again.'];
   return new ApiFault(Object.hasOwn(errors, code) ? code : 'TECHNICIAN_UNAVAILABLE', status, message);
 }
 

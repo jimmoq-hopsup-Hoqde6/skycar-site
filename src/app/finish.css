@@ -30,7 +30,8 @@ html body .care-saved-technician:empty { display: none; }
 .journey-every-quote .aftercare-note { padding: 0 0 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
 
 /* Room to tap. */
-html body :is(.home-legal a, .legal-shell nav a, .auth-shell .auth-nav a, .auth-form > a) { display: inline-flex; align-items: center; min-height: 40px; }
+html body :is(.home-legal a, .legal-shell nav a, .film-shell nav a, .auth-shell .auth-nav a, .auth-form > a) { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+html body :is(.legal-shell, .film-shell) nav a:last-child { justify-content: flex-end; }
 html body .quote-screen :is(.primary, .secondary, .cam-file) { border-radius: 28px; }
 html body .garage-app .garage-tabs button { white-space: nowrap; }
 html body .damage-photo-card > div > span { overflow-wrap: normal; }

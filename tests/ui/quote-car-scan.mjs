@@ -42,6 +42,20 @@ try {
   const page = await open(practice.origin);
   const calls = []; page.on('request', request => { if (request.url().includes('/vehicles/')) calls.push(request.url()); });
   assert.equal(await page.locator('.home-actions a[href^="/care"]:not(.home-example)').count(), 1, 'one way to book on the first page');
+  // On a small phone the bottom bar never cuts the main button, with and without the demo's second button.
+  for (const origin of [practice.origin, off.origin]) {
+    const small = await open(origin);
+    for (const [width, height] of [[320, 568], [360, 640], [375, 553], [375, 667], [390, 664]]) {
+      await small.setViewportSize({ width, height });
+      const room = await small.evaluate(() => document.querySelector('.app-dock').getBoundingClientRect().top - document.querySelector('.home-primary').getBoundingClientRect().bottom);
+      assert.ok(room >= 8, `main button clears the bottom bar at ${width}x${height}, ${Math.round(room)}px`);
+    }
+    await small.close();
+  }
+  // A phone in light mode gets the same black quote screen.
+  const light = await open(`${practice.origin}/care/quote`), card = () => light.locator('.quote-screen article').evaluate(item => getComputedStyle(item).backgroundColor);
+  await light.emulateMedia({ colorScheme: 'light' }); const inLight = await card();
+  await light.emulateMedia({ colorScheme: 'dark' }); assert.equal(inLight, await card()); assert.equal(inLight, 'rgb(19, 20, 21)'); await light.close();
   await page.getByRole('link', { name: 'Book a service' }).click();
   await heading(page, 'How can we help?'); await shot(page, '1-services');
   assert.equal(await page.getByRole('navigation', { name: 'App navigation' }).getByRole('link', { name: 'Care' }).getAttribute('href'), '/care/start', 'Care in the bottom bar starts in the same place');

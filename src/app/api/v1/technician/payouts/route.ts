@@ -15,7 +15,7 @@ function fault(error:unknown):never{
  if(error instanceof ApiFault)throw error;
  const code=error instanceof PayoutError&&error.code in errors?error.code:null;
  if(code){const [status,message]=errors[code];throw new ApiFault(code,status,message);}
- throw new ApiFault('PAYOUTS_UNAVAILABLE',503,'Payout setup could not be checked. Please retry.');
+ throw new ApiFault('PAYOUTS_UNAVAILABLE',503,'Payout setup could not be checked. Please try again.');
 }
 function appOrigin(request:Request){const configured=process.env.SKYCAR_APP_ORIGIN;if(configured)return configured.replace(/\/$/,'');if((process.env.SKYCAR_ENV??'demo')!=='demo')throw new PayoutError('UNAVAILABLE');return new URL(request.url).origin;}
 async function boundary(request:Request,action:()=>Promise<unknown>){const response=await withApiBoundary(request,API_ROUTE_TEMPLATES.technicianPayouts,action);response.headers.set('Vary','Cookie');return response;}

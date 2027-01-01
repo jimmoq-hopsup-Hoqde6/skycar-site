@@ -15,7 +15,7 @@ export function calendarFault(code) {
     IDEMPOTENCY_CONFLICT: [409, 'Your calendar has changed. Refresh and try again.'],
     TOO_MANY_BLOCKS: [409, 'You have too many blocked times saved. Block several days together, or change your usual hours.'],
   };
-  const [status, message] = errors[code] || [503, 'Your calendar could not be loaded or saved. Please retry.'];
+  const [status, message] = errors[code] || [503, 'Your calendar could not be loaded or saved. Please try again.'];
   return new ApiFault(Object.hasOwn(errors, code) ? code : 'TECHNICIAN_UNAVAILABLE', status, message);
 }
 

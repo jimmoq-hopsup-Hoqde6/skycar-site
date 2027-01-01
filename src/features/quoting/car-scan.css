@@ -7,8 +7,8 @@
 .quote-screen .car-photo-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .quote-screen .car-photo-actions .cam-file{min-height:48px;text-align:center}
 .quote-screen .car-field{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:550}
-.quote-screen .car-field input{flex:0 1 63%;min-width:0;min-height:44px;padding:6px 10px;font:650 18px system-ui;letter-spacing:.08em;text-transform:uppercase;border:1px solid light-dark(#c8c9ca,#4f5051);border-radius:8px;background:light-dark(#fff,#1e1f20);color:inherit}
-.quote-screen .car-field input.plain{font:16px system-ui;letter-spacing:0;text-transform:none}
+.quote-screen .car-field input{flex:0 1 63%;min-width:0;min-height:44px;padding:6px 10px;font:650 18px var(--font);letter-spacing:.08em;text-transform:uppercase;border:1px solid light-dark(#c8c9ca,#4f5051);border-radius:8px;background:light-dark(#fff,#1e1f20);color:inherit}
+.quote-screen .car-field input.plain{font:16px var(--font);letter-spacing:0;text-transform:none}
 .quote-screen .car-scan .coverage-notice{margin-top:0}
 .quote-screen .car-scan .coverage-field-error{color:light-dark(#8a2c12,#ffb4a8)}
 .quote-screen .car-note{color:light-dark(#8a2c12,#ffc2ae)}
@@ -26,7 +26,7 @@
 
 /* Cars from the customer's Garage */
 .quote-screen .car-saved{display:grid;gap:8px}
-.quote-screen .car-saved button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:56px;padding:10px 14px;border:1px solid light-dark(#c9cacb,#626364);border-radius:11px;background:light-dark(#f4f5f6,#252627);color:inherit;font:15px system-ui;text-align:left;cursor:pointer}
+.quote-screen .car-saved button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:56px;padding:10px 14px;border:1px solid light-dark(#c9cacb,#626364);border-radius:11px;background:light-dark(#f4f5f6,#252627);color:inherit;font:15px var(--font);text-align:left;cursor:pointer}
 .quote-screen .car-saved span{font-size:13px;opacity:.8}
 .quote-screen .garage-add button{width:100%}
 .quote-screen .garage-add p.garage-private{color:inherit;font-size:13px}

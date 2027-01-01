@@ -649,7 +649,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
         </main>}</>}
       </section>}
 
-      {stage === "scanning" && <section className="analysis-stage" aria-label="Preparing your estimate">
+      {stage === "scanning" && <section className="analysis-stage" role="main" aria-label="Preparing your estimate">
         <div className="analysis-heading"><h1>{unsurePanel ? "Checking your photos." : "Preparing your estimate."}</h1><p role="status">{unsurePanel ? "This takes a few seconds." : photoScan ? "Using the parts you selected and the damage in your photos." : "Using the panels and damage types you selected."}</p></div>
         <figure className="scan-figure">
           {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the customer's own photo */}
@@ -659,7 +659,7 @@ export function QuoteScreen({ demo = false, photoScan = false, carScan = "off", 
         <div className="scan-footer"><span className="scan-mark" aria-hidden="true"/><span>{unsurePanel ? "A technician looks at your photos and sends you a price." : photoScan ? "If the AI can’t see the damage clearly, the price comes from the parts you selected." : "Example of the AI photo scan. The price doesn’t use your photos yet."}</span></div>
       </section>}
 
-      {stage === "estimate" && <section className="assessment" aria-labelledby="estimate-title">
+      {stage === "estimate" && <section className="assessment" role="main" aria-labelledby="estimate-title">
         {outcome?.kind === "technician" ? <div className="cam-title"><h1 id="estimate-title" tabIndex={-1}>A technician will price this</h1><p>They look at your photos, work out which panel it is and send you a price.</p></div>
           : <div className="cam-title"><p className="preliminary-badge">Preliminary estimate</p><h1 id="estimate-title" tabIndex={-1}>Your repair estimate</h1><p>For the damage you selected.</p></div>}
         <div className="estimate-content">

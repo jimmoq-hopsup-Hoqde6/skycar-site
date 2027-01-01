@@ -16,7 +16,7 @@ export function googleFault(code) {
     VALIDATION_FAILED: [400, 'Choose connect, check or disconnect.'],
     SWITCHED_OFF: [409, 'Google Calendar isn’t available yet.'],
   };
-  const [status, message] = errors[code] || [503, 'Google Calendar could not be reached. Please retry.'];
+  const [status, message] = errors[code] || [503, 'Google Calendar could not be reached. Please try again.'];
   return new ApiFault(Object.hasOwn(errors, code) ? code : 'GOOGLE_CALENDAR_UNAVAILABLE', status, message);
 }
 

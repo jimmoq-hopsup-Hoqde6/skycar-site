@@ -15,7 +15,7 @@ const PHOTOS = [
   ["repair-damage.webp", "Before: scuffed bumper"],
   ["repair-finish-wide.webp", "After: bumper repainted"],
   ["repair-guard-before.webp", "Before: small guard scratch"],
-  ["repair-finish-detail.webp", "After brush touch: a fine line remains up close"],
+  ["repair-finish-detail.webp", "After: a fine line remains"],
 ] as const;
 
 export function RepairExample({ photoBase }: { photoBase: string | null }) {
@@ -24,7 +24,7 @@ export function RepairExample({ photoBase }: { photoBase: string | null }) {
   const job = useMemo(() => repairExampleJob(choice), [choice]);
   return <div className="quote-screen"><article>
     <header><SkycarLogo/><span>Real repair example</span></header>
-    {isDemoStep(step) ? <DemoJourney job={job} step={step} go={go} onRestart={() => go("")}/> : <section aria-labelledby="repair-title">
+    {isDemoStep(step) ? <DemoJourney job={job} step={step} go={go} onRestart={() => go("")}/> : <section role="main" aria-labelledby="repair-title">
       <div className="cam-title"><h1 id="repair-title">A real repair, start to finish</h1><p>Silver Subaru, front right corner. Example prices.</p></div>
       <div className="demo-body">
         <div className="repair-photos">{PHOTOS.map(([file, caption]) => <figure key={file}><RepairPhoto src={photoBase && `${photoBase}/${file}`} alt={caption}/><figcaption>{caption}</figcaption></figure>)}</div>

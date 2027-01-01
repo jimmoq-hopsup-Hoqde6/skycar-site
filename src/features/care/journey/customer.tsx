@@ -56,7 +56,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  const[data,setData]=useState<Journey|null>(null);const[account,setAccount]=useState('');const[loading,setLoading]=useState(true);
  const[error,setError]=useState('');const[busy,setBusy]=useState(false);const[uncertain,setUncertain]=useState(false);
  // The page couldn't be read over a weak signal. It is tried again by itself.
- const[unread,setUnread]=useState(false);const[wentThrough,setWentThrough]=useState(false);
+ const[unread,setUnread]=useState<false|'signal'|'server'>(false);const[wentThrough,setWentThrough]=useState(false);
  // Manifest slots may exist before every image has uploaded. Recovery resends the original set.
  const[recoveringPhotos,setRecoveringPhotos]=useState(false);const recovering=useRef(false);
  const setPhotoRecovery=useCallback((value:boolean)=>{recovering.current=value;setRecoveringPhotos(value);},[]);
@@ -82,7 +82,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    else if(next.photos.length&&!recovering.current){setFiles([]);setPreparing(false);}
    verifiedScope.current=scope;
    setUnread(false);setPhotoRevision(value=>value+1);setData(next);setAccount(result.account);canAct.current=true;setVerified(true);
-  }catch(e){if(version!==epoch.current||controller.signal.aborted)return;if(e instanceof JourneyApiError&&e.retryable){setUnread(true);return;}setUnread(false);setError(e instanceof Error?e.message:'Unable to load request.');if(!(e instanceof JourneyApiError)||[401,403,404].includes(e.status))clearPrivate();}
+  }catch(e){if(version!==epoch.current||controller.signal.aborted)return;if(e instanceof JourneyApiError&&e.retryable){setUnread(e.status?'server':'signal');return;}setUnread(false);setError(e instanceof Error?e.message:'Unable to load request.');if(!(e instanceof JourneyApiError)||[401,403,404].includes(e.status))clearPrivate();}
   finally{if(version===epoch.current)setLoading(false);}
  },[id,clearPrivate,setPhotoRecovery]);
  const invalidate=useCallback(()=>{authority.current++;canAct.current=false;epoch.current++;read.current?.abort();},[]);
@@ -166,7 +166,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  // A step that went through brings the next one into view, but never while somebody is typing.
  const status=useRef<HTMLElement>(null),lastState=useRef<string|undefined>(undefined);const stateNow=data?.state;
  useEffect(()=>{const before=lastState.current;lastState.current=stateNow;if(before&&stateNow&&before!==stateNow&&['booking_requested','scheduled'].includes(stateNow)&&!document.activeElement?.matches('textarea'))bringIntoView(status.current);},[stateNow]);
- useKeepChecking(unread,load);useKeepChecking(uncertain,()=>send());
+ useKeepChecking(!!unread,load);useKeepChecking(uncertain,()=>send());
  useEffect(()=>{if(!wentThrough)return;const timer=window.setTimeout(()=>setWentThrough(false),10000);return()=>window.clearTimeout(timer);},[wentThrough]);
  const slow=useSlow(busy),slowRead=useSlow(loading);
  const refunded=data?.payment.status==='refunded'&&['booking_requested','scheduled'].includes(data.state);
@@ -213,7 +213,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
   <header className="journey-header"><p className="eyebrow">YOUR BOOKING</p><h1>{visible?data.request.vehicle:'Your booking'}</h1><p>Your quotes, your technician and every update, in one place.</p></header>
   <div className="journey-toolbar"><span>{loading||unread?'Opening your booking…':visible?'Up to date':'Request unavailable'}</span><button type="button" disabled={loading||busy} onClick={()=>void load()}>Refresh</button></div>
   {error&&!uncertain&&<div className="care-entry-warning" role="alert"><p>{error}</p>{!visible&&<Link href={`/auth/sign-in?next=${encodeURIComponent(`/care/journey/${id}`)}`}>Sign in for a Garage request</Link>}{!visible&&<p>Booked without an account on another phone? Sign in with the email you used and <Link href="/garage">open your Garage</Link>.</p>}</div>}
-  {(unread||slowRead)&&<SignalNote title="Still opening your booking">Your signal is weak. Everything you’ve sent is saved. Keep this page open and it will appear by itself.</SignalNote>}
+  {(unread||slowRead)&&<SignalNote title="Still opening your booking">{unread==='server'?'Skycar is taking longer than usual.':'Your signal is weak.'} Everything you’ve sent is saved. Keep this page open and it will appear by itself.</SignalNote>}
   {uncertain&&<div className="signal-note" role="status"><strong>Still checking your last step</strong><p>We haven’t had an answer yet. Keep this page open and we’ll keep trying by ourselves. Nothing is sent twice.</p><button className="journey-text-button" disabled={busy||!visible||!account} onClick={()=>void send()}>Check again</button></div>}
   {!uncertain&&slow&&<SignalNote title="Still sending">Your connection is slow. Please keep this page open.</SignalNote>}
   {wentThrough&&visible&&<SignalNote title="That went through">Your last step is saved. This page shows where things are now.</SignalNote>}

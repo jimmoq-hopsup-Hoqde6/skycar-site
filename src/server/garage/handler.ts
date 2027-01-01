@@ -13,7 +13,7 @@ import { collectPictures, createLibrary, createSamplePictureHandler, samplePictu
 
 async function garageContext() {
   if (!featureEnabled('GARAGE') || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
-    throw new GarageError('GARAGE_UNAVAILABLE', 503, 'Garage is not available yet. Please try again later.');
+    throw new GarageError('GARAGE_UNAVAILABLE', 503, 'We can’t reach your Garage just now. Please try again in a moment.');
   }
   const client = await createSupabaseServerClient();
   const { data, error } = await client.auth.getClaims();
@@ -59,6 +59,6 @@ export const handleGaragePhoto = createGaragePhotoHandler(async () => {
     if (error instanceof SecretConfigurationError) {
       throw new GarageError('CONFIGURATION_UNAVAILABLE', 503, 'Photo uploads are unavailable right now. This upload was not saved. Please try again later.');
     }
-    throw new GarageError('GARAGE_UNAVAILABLE', 503, 'Garage is not available yet. Please try again later.');
+    throw new GarageError('GARAGE_UNAVAILABLE', 503, 'We can’t reach your Garage just now. Please try again in a moment.');
   }
 });
