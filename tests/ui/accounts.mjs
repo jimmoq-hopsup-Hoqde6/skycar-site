@@ -16,7 +16,7 @@ const people = {
 };
 const [applicant, staff] = Object.keys(people);
 const sent = []; let links = 0; const passwords = { [staff]: 'staff synthetic password' }; let application = null; const verified = [];
-let photo = null; const files = new Map(); // One drawn picture stands in for the applicant's photo.
+let photo = null; const agreed = {}; const files = new Map(); // One drawn picture stands in for the applicant's photo.
 const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
 function session(id, method) {
   const now = Math.floor(Date.now() / 1000);
@@ -48,6 +48,7 @@ const stub = createServer(async (req, res) => {
   if (url.pathname === '/rest/v1/rpc/care_technician_photo_state') return reply({ latest: photo ? { id: photo, status: 'pending', note: null } : null, live: null, required: false });
   if (url.pathname === '/rest/v1/rpc/care_technician_photo_owner') return reply(body.p_id === photo ? applicant : null);
   if (url.pathname === '/rest/v1/rpc/care_technician_photo_queue') return reply([]);
+  if (url.pathname === '/rest/v1/rpc/care_technician_rules_agree') { assert.match(body.p_wording, /We don’t tolerate inappropriate behaviour/); agreed[body.p_actor] = body.p_version; return reply({ agreed_at: new Date().toISOString() }); }
   if (url.pathname === '/rest/v1/care_technician_applications') return reply(application ? [application] : []);
   if (/care_submit_(technician|contractor)_application$/.test(url.pathname)) { application = { ...body.p_payload, applicant_kind: url.pathname.includes('contractor') ? 'contractor' : 'business', id: '33333333-3333-4333-8333-333333333333', email: people[body.p_actor].email, photo_id: photo, status: 'pending', revision: (application?.revision ?? 0) + 1, submitted_at: new Date().toISOString(), decision_note: null }; return reply({ status: 'pending' }); }
   if (url.pathname === '/rest/v1/rpc/care_list_technician_applications') { assert.equal(body.p_actor, staff); return reply(application ? [application] : []); }
@@ -100,6 +101,8 @@ try {
   await page.getByLabel('Scratch and dent repair').check(); await page.getByRole('button', { name: 'Send application' }).click(); assert.equal(application, null, 'only the photo is missing');
   const drawn = await drawPortrait(browser);
   await page.getByLabel('Add your photo').setInputFiles({ name: 'me.jpg', mimeType: 'image/jpeg', buffer: drawn }); await page.getByAltText('Your new photo').waitFor();
+  await page.getByText('Tick the box to agree to Skycar’s rules.').waitFor(); await page.getByRole('button', { name: 'Send application' }).click(); assert.equal(application, null, 'no application without agreeing');
+  await page.getByLabel(/I’ve read Skycar’s rules/).check();
   assert.equal(await page.locator('.application-error').count(), 0, 'corrected fields clear their messages'); await shot(page, 'apply');
   await page.getByRole('button', { name: 'Send application' }).click();
   await page.getByRole('heading', { name: 'We’re reviewing your application' }).waitFor(); await shot(page, 'pending');
@@ -131,7 +134,8 @@ try {
   await desk.goto(`${origin}/auth/update-password`); await desk.getByLabel('New password').fill('stolen browser change'); await desk.getByRole('button', { name: 'Save password and continue' }).click();
   await desk.getByText('Open a fresh link from your email before choosing a password.').waitFor(); assert.equal(passwords[applicant], 'a different long password');
   // The second way to join, for a sole trader without a business name (D-033). Its own setting opens it.
-  const contractorBody = { contact_name: 'Sam Example', phone: '0400 000 000', abn: '51 824 753 556', description: 'Mobile scratch repair', services: ['repair'], postcodes: ['5000'], insurer: 'Example Insurance', insurance_policy_number: 'PL-1', insurance_valid_until: '2099-12-31', applicant_kind: 'contractor' };
+  const contractorBody = { contact_name: 'Sam Example', phone: '0400 000 000', abn: '51 824 753 556', description: 'Mobile scratch repair', services: ['repair'], postcodes: ['5000'], insurer: 'Example Insurance', insurance_policy_number: 'PL-1', insurance_valid_until: '2099-12-31', applicant_kind: 'contractor', rules_version: agreed[applicant] };
+  assert.match(agreed[applicant], /^\d{4}-\d{2}-\d{2}$/);
   application = null; photo = null; files.clear(); people[applicant].roles = ['customer']; passwords[applicant] = 'correct horse battery';
   const both = 'http://127.0.0.1:3199'; const solo = await open();
   await solo.goto(`${both}/technician/apply`); await solo.getByRole('heading', { name: 'Two ways to join' }).waitFor(); await shot(solo, 'two-ways');
@@ -143,7 +147,7 @@ try {
   for (const [label, value] of [['Your full name', 'Sam Example'], ['Phone', '0400 000 000'], ['ABN, in your own name', '51 824 753 556'], ['What you do', 'Mobile bumper and scratch repair'], ['Postcodes you’ll travel to', '5000, 5006'], ['Insurance company', 'Example Insurance'], ['Policy number', 'PL-1'], ['Insured until', '2099-12-31']]) await solo.getByLabel(label).fill(value);
   await solo.getByLabel('Scratch and dent repair').check(); await solo.getByText('Customers will see you as Sam E.').waitFor();
   await solo.getByLabel('Add your photo').setInputFiles({ name: 'me.jpg', mimeType: 'image/jpeg', buffer: drawn }); await solo.getByAltText('Your new photo').waitFor(); await shot(solo, 'contractor-apply');
-  await solo.getByRole('button', { name: 'Send application' }).click(); await solo.getByRole('heading', { name: 'We’re reviewing your application' }).waitFor();
+  await solo.getByLabel(/I’ve read Skycar’s rules/).check(); await solo.getByRole('button', { name: 'Send application' }).click(); await solo.getByRole('heading', { name: 'We’re reviewing your application' }).waitFor();
   assert.equal(application.applicant_kind, 'contractor'); assert.equal(application.business_name, 'Sam E.'); assert.ok(photo); assert.equal(application.photo_id, photo);
   await solo.getByRole('button', { name: 'Change my details' }).click(); assert.ok(await solo.getByLabel(/Become a premium Skycar contractor/).isChecked());
   const crew = await open();

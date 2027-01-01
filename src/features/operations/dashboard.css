@@ -31,3 +31,8 @@
 .dashboard-months dd{margin:0;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;white-space:nowrap}
 .dashboard-bar{flex:0 1 60%}
 .dashboard-bar i{display:block;height:16px;border-radius:0 4px 4px 0;background:#15181b}
+.technician-shell .dashboard-urgent{border:2px solid #a3261c}
+.dashboard-words{white-space:pre-wrap;overflow-wrap:anywhere}
+.dashboard-close{display:grid;gap:10px;margin-top:8px}
+.dashboard-close button{justify-self:start}
+#reports summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}

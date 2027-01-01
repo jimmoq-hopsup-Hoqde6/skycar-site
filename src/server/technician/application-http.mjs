@@ -1,4 +1,5 @@
 import { ApplicationInputError, readTechnicianApplication } from '../../domain/technician/application.mjs';
+import { TECHNICIAN_RULES } from '../../domain/technician/rules.mjs';
 import { readJson, strictObject } from '../auth/http.mjs';
 import { API_ROUTE_TEMPLATES, ApiFault, apiResult, withApiBoundary } from '../http/api-boundary.mjs';
 
@@ -19,6 +20,9 @@ const errors = {
   LINK_CONFLICT: [409, 'This account is already linked to a technician.'],
 };
 
+// A list or plain text is refused by the application reader, as before.
+const strictBody = body => body && typeof body === 'object' && !Array.isArray(body) ? body : { '': body };
+
 export function applicationFault(code) {
   const known = errors[code];
   return known ? new ApiFault(code, ...known)
@@ -34,13 +38,15 @@ export function createApplicationHandlers(dependencies, options = {}) {
   return {
     read: request => boundary(request, API_ROUTE_TEMPLATES.technicianApplication, async () => apiResult(await dependencies.read())),
     submit: request => boundary(request, API_ROUTE_TEMPLATES.technicianApplication, async () => {
-      const body = await readJson(request, INVALID);
+      const { rules_version: agreed, ...body } = strictBody(await readJson(request, INVALID));
       let application;
       try { application = readTechnicianApplication(body); }
       catch (error) {
         if (!(error instanceof ApplicationInputError)) throw error;
         throw new ApiFault('VALIDATION_FAILED', 400, error.message, { fieldErrors: error.fieldErrors });
       }
+      // Nobody applies without agreeing to the rules as they are now.
+      if (agreed !== TECHNICIAN_RULES.version) throw new ApiFault('VALIDATION_FAILED', 400, 'Refresh this page, read Skycar’s rules and tick the box to agree.', { fieldErrors: { rules: 'Agree to Skycar’s rules.' } });
       return apiResult(await dependencies.submit(application));
     }),
     list: request => boundary(request, API_ROUTE_TEMPLATES.operationsTechnicianApplications, async () => apiResult({ applications: await dependencies.list() })),

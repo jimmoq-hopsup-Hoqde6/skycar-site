@@ -6,6 +6,7 @@ import {DamagePhotos} from '../damage-photos';
 import {forgetCheckedPostcode,readCheckedPostcode} from '../checked-postcode';
 import {PrivateJourneyPhoto} from './private-photo';
 import {JourneyPayment} from './payment';
+import {ReportTechnician} from './report-technician';
 import {WaitingForPayer} from '@/features/payer/payer-link';
 import {REFERRAL_POINTS} from '@/domain/care/credit.mjs';
 import {wholeDollars} from '@/features/referrals/dollars';
@@ -288,6 +289,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    {account&&data.cancel_together&&<CancelTogether role="customer" id={id} account={account} view={data.cancel_together} state={data.state} onChanged={load}/>}
    {selected&&<section className="journey-panel"><p className="eyebrow">YOUR TECHNICIAN</p><h2>{selected.expert_name}</h2><strong className="journey-price">{money(selected.total_price_cents)}</strong><p>{selected.scope_summary}</p><p>{data.details.address} {data.details.suburb} {data.details.postcode}</p>{(data.payment.status==='not_requested'||data.payment.status==='awaiting_payment')&&<p className="care-help">{otherPays?`Waiting for ${otherPays.name} to pay.`:data.state==='scheduled'?held?'Pay above to keep your time.':'Your booking is confirmed. Pay above to secure it and see your technician’s Skycar ID card.':'No payment has been taken through Skycar.'}</p>}</section>}
    {selected?.expert_id&&<Link className="technician-profile-link" href={'/care/technicians/'+selected.expert_id+'/reviews'}>Verified reviews for {selected.expert_name}</Link>}
+   {account&&!data.staff_view&&<ReportTechnician key={`${account}:report`} id={id} account={account} quotes={data.quotes} selected={selected?.expert_id??null}/>}
    {!payNow&&payment}
    <div className="journey-columns"><section className="journey-panel"><p className="eyebrow">THE WORK</p><h2>Your request</h2><p className="journey-description">{data.request.description}</p><div className="journey-private-photos">{data.photos.map(slot=><PrivateJourneyPhoto key={`${account}:${slot}:${photoRevision}`} id={id} slot={slot} account={account}/>)}</div>
    {['review','quotes_ready'].includes(data.state)&&<>

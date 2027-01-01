@@ -120,6 +120,32 @@ try {
   await buyer.page.getByText('You said no.').waitFor();
   assert.equal(await buyer.panel.count() + await worker.panel.count(), 0);
 
+  // A guest reports the technician to Skycar only (D-065): after a lost answer the same report goes again, and the technician's page stays the same.
+  const reports = []; let lost = true;
+  await context.route(/\/api\/v1\/care\/journey\/[^/]+\/report-technician$/, route => {
+    reports.push([route.request().headers()['idempotency-key'], route.request().postData()]);
+    if (lost) { lost = false; return route.abort('failed'); }
+    return route.fulfill({ headers: { 'X-Skycar-Account': customer }, json: { data: { saved: true } } });
+  });
+  await worker.page.reload(); await worker.page.getByText(/stop and contact Skycar before you go on/).waitFor();
+  const quiet = await worker.page.locator('main').innerText(), report = buyer.page.getByRole('region', { name: 'Report your technician' });
+  await report.getByText('Report your technician').click();
+  assert.equal(await report.getByRole('link', { name: '000' }).getAttribute('href'), 'tel:000');
+  await report.getByLabel('What happened?').selectOption({ label: 'Rude, threatening or harassing' });
+  await report.getByLabel(/Anything you want to add/).fill('Shouted at me in the driveway.');
+  await fits(buyer); await shot(report, 'report-form');
+  await report.getByRole('button', { name: 'Send to Skycar' }).click();
+  await report.getByRole('button', { name: 'Send again' }).click();
+  await report.getByRole('heading', { name: 'Skycar has your report' }).waitFor();
+  await shot(report, 'report-sent');
+  assert.equal(reports.length, 2); assert.deepEqual(reports[0], reports[1], 'the same report, so it is saved once');
+  assert.deepEqual(JSON.parse(reports[0][1]), { expert_id: expert, reason: 'behaviour', details: 'Shouted at me in the driveway.' });
+  await worker.page.reload(); await worker.page.getByText(/stop and contact Skycar before you go on/).waitFor();
+  assert.equal(await worker.page.locator('main').innerText(), quiet);
+  // Opened again, the booking doesn't say that a report was made.
+  await buyer.page.reload(); await report.getByText('Report your technician').waitFor();
+  assert.equal(await buyer.page.getByText('Skycar has your report').count(), 0);
+
   assert.deepEqual(errors, []);
   console.log('PASS: cancel together asked by either side, refused, agreed with a full refund, live on both pages, read-only for staff, hidden when off, phone to desktop widths (mock API).');
 } finally { await browser?.close(); server.kill('SIGTERM'); }

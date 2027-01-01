@@ -45,6 +45,14 @@ Someone who gets all their work through Skycar can look like an employee, whatev
    - What does Skycar still owe the customer, who may not have known the rule? They keep their Australian Consumer Law rights, so
      must customers be told too, and may the technician be made to cover the cost?
    - Does it make technicians look more like employees? It is limited to jobs that came through Skycar for that reason.
+9. For every technician too: the rule against inappropriate behaviour, and pausing or removing an account for it (D-064,
+   [TECHNICIAN_RULES.md](TECHNICIAN_RULES.md)).
+   - Is the rule clear and complete, and may Skycar pause an account straight away while it looks into a report?
+   - What must the technician be told, how long do they get to answer, and can they ask for a second look before they are removed?
+   - What does Skycar have to do for the customer, and when must it go to the police or another authority?
+   - How long may Skycar keep a report, and who may see it?
+   - Is ticking a box enough, with the version, date and exact words saved, or must each technician sign the contract? May Skycar
+     stop sending jobs to existing technicians who don't agree?
 
 ## Questions for the accountant
 

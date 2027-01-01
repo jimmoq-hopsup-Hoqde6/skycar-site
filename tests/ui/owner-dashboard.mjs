@@ -31,6 +31,20 @@ try {
   const none = value => Array.isArray(value) ? [] : typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, none(inner)])) : 0;
   const empty = { ...none(sample), period: 'week', generated_at: sample.generated_at, practice: false, months: sample.months.map(item => ({ ...item, cents: 0 })), complaints: { ...none(sample.complaints), rating: null } };
   let status = 200;
+  // Reports about technicians (D-065) come from their own API.
+  const expertId = 'ffffffff-ffff-4fff-8fff-ffffffffffff', pausing = [];
+  let pauses = [{ expert_id: expertId, business_name: 'Example Dent Repair', paused: null, before: [], jobs: [{ request_id: request, customer: 'Test Customer', starts_at: '2027-01-12T02:00:00Z', state: 'scheduled' }] }];
+  await page.route('**/api/v1/operations/technician-pauses', route => {
+    if (route.request().method() === 'POST') { const body = route.request().postDataJSON(); pausing.push(body); pauses = [{ ...pauses[0], paused: body.paused ? { at: '2027-01-11T02:00:00Z', by: 'staff@skycar.test', reason: body.reason } : null }]; }
+    return route.fulfill({ json: { data: { technicians: pauses } } });
+  });
+  const reportId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', closing = [];
+  let reports = { open: 0, items: [] }, reportsDown = false;
+  await page.route('**/api/v1/operations/technician-reports', route => {
+    if (status === 403 || reportsDown) return route.fulfill({ status: status === 403 ? 403 : 503, json: { error: { message: 'Reports about technicians could not be checked. Please try again.' } } });
+    if (route.request().method() === 'POST') { const body = route.request().postDataJSON(); closing.push(body); reports = { open: 0, items: [{ ...reports.items[0], closed_at: sample.generated_at, note: body.note }] }; }
+    return route.fulfill({ json: { data: reports } });
+  });
   await page.route('**/api/v1/operations/dashboard?**', async route => {
     const period = new URL(route.request().url()).searchParams.get('period'); asked.push(period);
     if (status !== 200) return route.fulfill({ status, json: { error: { message: status === 403 ? 'Only Skycar staff can open the dashboard.' : 'The dashboard could not be loaded. Please try again.' } } });
@@ -70,6 +84,48 @@ try {
   await page.getByRole('button', { name: 'Try again' }).click();
   await page.getByRole('link', { name: 'Sign in with a Skycar staff account' }).waitFor();
   assert.equal(await page.getByText('Held right now').count(), 0, 'figures are cleared once access is refused');
+
+  // A new report about a technician is the first thing staff see, with where to look and who to call.
+  status = 200;
+  reports = { open: 1, items: [{ id: reportId, request_id: request, expert_id: expertId, technician: 'Example Dent Repair', reason: 'behaviour', details: 'Shouted at me in the driveway.', reported_at: '2027-01-10T02:00:00Z', others: 1, closed_at: null, note: null }] };
+  await page.reload();
+  const panel = page.locator('#reports');
+  await panel.getByRole('heading', { name: '1 customer report about a technician' }).waitFor();
+  await page.getByRole('heading', { name: 'Needs you now' }).waitFor();
+  assert.equal(await page.locator('.dashboard-todo a').first().textContent(), '1 customer report about a technician');
+  for (const text of ['Shouted at me in the driveway.', 'There is 1 other report about this technician', 'New reports show up only here']) await panel.getByText(text).waitFor();
+  assert.equal(await panel.getByRole('link', { name: /Open this job/ }).getAttribute('href'), `/operations/care?request=${request}`);
+  for (const width of [320, 1440, 390]) { await page.setViewportSize({ width, height: 844 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `reports fit ${width}`); }
+  await page.screenshot({ path: `${shots}/report-staff.png` });
+  // Pausing shows the booked jobs first, asks for a reason, and can be undone.
+  await panel.getByText('Pause this technician').click();
+  await panel.getByText('1 booked job', { exact: true }).waitFor();
+  assert.equal(await panel.getByRole('link', { name: /^Test Customer, Tue/ }).getAttribute('href'), `/operations/care?request=${request}`);
+  await panel.getByRole('button', { name: 'Yes, pause Example Dent Repair' }).click();
+  assert.equal(pausing.length, 0, 'not without a reason');
+  await panel.getByLabel('Why? Only staff see this.').fill('Shouted at a customer.');
+  await page.setViewportSize({ width: 320, height: 844 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'pause fits 320'); await page.setViewportSize({ width: 390, height: 844 });
+  await panel.locator('.pause-control').screenshot({ path: `${shots}/pause-confirm.png` });
+  await panel.getByRole('button', { name: 'Yes, pause Example Dent Repair' }).click();
+  const paused = page.getByRole('region', { name: 'Paused technicians' });
+  await paused.getByText('Why: Shouted at a customer.').waitFor(); await paused.getByRole('link', { name: /^Test Customer/ }).waitFor();
+  await panel.getByText('Example Dent Repair is paused.').waitFor();
+  await paused.screenshot({ path: `${shots}/pause-on.png` });
+  await paused.getByText('Undo the pause', { exact: true }).click();
+  await paused.getByRole('button', { name: 'Yes, undo the pause' }).click();
+  await panel.getByText('Pause this technician').waitFor();
+  assert.deepEqual(pausing, [{ expert_id: expertId, paused: true, reason: 'Shouted at a customer.' }, { expert_id: expertId, paused: false }]);
+  await panel.getByLabel('What did you do about it?').fill('Called the customer, paused the technician.');
+  await panel.getByRole('button', { name: 'Mark as dealt with' }).click();
+  await panel.getByText('No open reports.').waitFor();
+  assert.deepEqual(closing, [{ id: reportId, note: 'Called the customer, paused the technician.' }]);
+  await page.locator('.dashboard-todo').waitFor();
+  assert.equal(await page.locator('.dashboard-todo a', { hasText: 'report' }).count(), 0);
+  // Trouble with reports is said out loud, and never hides the figures.
+  reportsDown = true;
+  await page.reload();
+  await panel.getByText('could not be checked').waitFor();
+  await page.getByRole('heading', { name: 'Money this month' }).waitFor();
 
   // A complaint opens its own job on the requests page.
   const opened = [];

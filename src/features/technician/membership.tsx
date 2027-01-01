@@ -5,7 +5,7 @@ import { api, JourneyApiError, money } from '@/features/care/journey/types';
 import { readMembership, trialEndingSoon, trialProgress } from '@/domain/technician/membership.mjs';
 import { TechnicianNav } from './nav';
 import './inbox.css';
-import { PaymentRule } from './payment-rule';
+import { Rule } from './rules';
 import './membership.css';
 
 type Membership = ReturnType<typeof readMembership>;
@@ -120,7 +120,7 @@ export function TechnicianMembership() {
         <h2 id="membership-help-title">What we take care of</h2>
         <ol className="membership-steps">{HELP.map(([title, detail]) => <li key={title}><strong>{title}</strong><p>{detail}</p></li>)}</ol>
       </section>
-      <PaymentRule />
+      <Rule id="payment" />
       <section className="technician-panel" aria-labelledby="membership-results-title">
         <h2 id="membership-results-title">What Skycar has brought you</h2>
         <ResultTiles results={saved.results} />
@@ -133,6 +133,7 @@ export function TechnicianMembership() {
           <div><dt>If you stop</dt><dd>You get no new jobs. You can finish the ones you’ve already booked, and you’ll still be paid for them.</dd></div>
           <div><dt>Where your quotes appear</dt><dd>Customers see the best-rated technicians nearby first. Good work moves you up, and nobody can pay for a better place.</dd></div>
           <div><dt>Paying</dt><dd>{saved.required ? 'You' : 'Skycar can’t take membership payments yet, so nothing is charged and your jobs keep coming. You'}’ll be told how to pay, and whether the price includes GST, before any payment is taken.</dd></div>
+          <div><dt>Our rules</dt><dd>How technicians treat customers and take payments. <Link href="/technician/rules">Read the rules</Link></dd></div>
         </dl>
       </section>
     </>}

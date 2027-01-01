@@ -6,7 +6,8 @@ import { applicationApi, ApplicationApiError, isApplication, type Application } 
 import { loadPhotoState, PHOTO_ADVICE, PHOTO_USE, PhotoPicker, uploadPhoto } from './profile-photo';
 import { MEMBERSHIP_PRICE_CENTS } from '@/domain/technician/membership.mjs';
 import { perMonth } from './membership';
-import { PaymentRule } from './payment-rule';
+import { AgreeBox, Rule } from './rules';
+import { TECHNICIAN_RULES } from '@/domain/technician/rules.mjs';
 import './inbox.css';
 import './application.css';
 import { SkycarHome } from '@/components/skycar-logo';
@@ -82,11 +83,12 @@ export function TechnicianApplication({ contractors = false }: { contractors?: b
       setError('Check the highlighted details.');
       return;
     }
+    if (!form.get('rules')) { setFields({ ...noPhoto, rules: 'Tick the box to agree to Skycar’s rules.' }); setError('Check the highlighted details.'); return; }
     if (noPhoto.photo) { setError('Check the highlighted details.'); return; }
     setBusy(true);
     try {
       if (photo) { const { latest } = await uploadPhoto(photo); setSavedPhoto(latest?.id ?? null); setPhoto(null); }
-      await applicationApi('/api/v1/technician/application', body); setEditing(false); await load();
+      await applicationApi('/api/v1/technician/application', { ...body, rules_version: TECHNICIAN_RULES.version }); setEditing(false); await load();
     }
     catch (caught) { fail(caught); }
     setBusy(false);
@@ -105,7 +107,7 @@ export function TechnicianApplication({ contractors = false }: { contractors?: b
       <ul className="application-ways">{KINDS.map(([value, title, detail]) => <li key={value}><strong>{title}</strong><span>{detail}</span></li>)}</ul>
       <p>Skycar checks your ABN and insurance either way.</p></section>}
     {(status === 401 || showForm) && <><section className="technician-panel"><h2>You focus on the job. We take care of the rest.</h2>
-      <p>Your first 6 months are a trial, with nothing to pay. After that, you need the Skycar membership to keep receiving jobs. It’s {perMonth(MEMBERSHIP_PRICE_CENTS)}, and you can stop at any time.</p></section><PaymentRule /></>}
+      <p>Your first 6 months are a trial, with nothing to pay. After that, you need the Skycar membership to keep receiving jobs. It’s {perMonth(MEMBERSHIP_PRICE_CENTS)}, and you can stop at any time.</p></section><Rule id="payment" /></>}
     {status === 401 && <section className="technician-panel"><h2>First, create an account</h2><p>Use an email just for your technician work. It can’t be one you book Skycar repairs with.</p>
       <p className="application-actions"><Link className="application-primary" href="/auth/sign-up?next=%2Ftechnician%2Fapply">Create an account</Link><Link href="/auth/sign-in?next=%2Ftechnician%2Fapply">I already have one</Link></p></section>}
     {own?.technician && <section className="technician-panel"><h2>You’re approved</h2><p>Set the days you work and your bank details, then watch for jobs.</p>
@@ -146,6 +148,8 @@ export function TechnicianApplication({ contractors = false }: { contractors?: b
       <label>Policy number<input {...field('insurance_policy_number')} defaultValue={application?.insurance_policy_number} />{note('insurance_policy_number')}</label>
       <label>Insured until<input {...field('insurance_valid_until')} type="date" defaultValue={application?.insurance_valid_until} />{note('insurance_valid_until')}</label>
       <p className="technician-note">Skycar uses these details to check your application, and will ask to see your photo ID. We don’t keep a copy of it. {contractor ? 'Customers see your first name, the first letter of your last name and what you do on your quotes.' : 'Customers see your business name and description on your quotes.'} Once they’ve booked and paid, your Skycar ID card also shows your {contractor ? 'full name' : 'name'}, photo, ABN, insurance company and when your insurance runs out. See our <Link href="/privacy">privacy policy</Link> and <Link href="/terms">terms</Link>.</p>
+      <Rule id="conduct" plain />
+      <AgreeBox disabled={busy} aria-invalid={fields.rules ? true : undefined} aria-describedby={fields.rules ? 'rules-error' : undefined} />{note('rules')}
       <button type="submit" className="application-submit" disabled={busy}>{busy ? 'Sending…' : 'Send application'}</button>
     </form>}
   </main>;

@@ -15,6 +15,8 @@ import {TechnicianFilterSummary} from './filters';
 import {ProfilePhotoPanel} from './profile-photo';
 import {aboutKm} from '@/domain/technician/travel.mjs';
 import {MembershipNotice} from './membership';
+import {RulesNotice} from './rules';
+import {PausedNotice} from './paused-notice';
 import {NewsNotice} from '@/features/news/technician-news';
 import {LevelCard} from './level';
 import {TechnicianNav} from './nav';
@@ -292,8 +294,10 @@ export function TechnicianInbox({id}:{id?:string}){
     {inbox&&account&&<LevelCard key={`level:${account}`} account={account}/>}
     {inbox?.top&&<section className="technician-panel"><h2>{inbox.top.top?'You’re a top technician':'Become a top technician'}</h2><p>{inbox.top.top?'You see 24-hour jobs an hour before anyone else, and customers see “Top technician” on your price.':`Top technicians see 24-hour jobs an hour before anyone else. It takes ${inbox.top.need_jobs} finished jobs, ${inbox.top.need_ratings} ratings and an average of ${inbox.top.need_average} stars.`}</p>{!inbox.top.top&&<p>You have {inbox.top.jobs} {inbox.top.jobs===1?'job':'jobs'} and {inbox.top.ratings} {inbox.top.ratings===1?'rating':'ratings'}{inbox.top.average!==null&&`, with an average of ${inbox.top.average}`}.</p>}</section>}
     {inbox&&account&&<ProfilePhotoPanel key={`photo:${account}`}/>}
+    {inbox&&account&&<PausedNotice key={`paused:${account}`} account={account}/>}
     {inbox&&account&&<><TechnicianFilterSummary key={account} account={account}/><CleaningPricesPanel key={`${account}:prices`} account={account}/></>}
     {inbox&&account&&<NewsNotice key={`news:${account}`} account={account}/>}
+    {inbox&&account&&<RulesNotice key={`rules:${account}`} account={account}/>}
     {inbox&&account&&<MembershipNotice key={`membership:${account}`} account={account}/>}
     {job&&<>
       <section className="technician-panel"><p className="technician-eyebrow">{job.access==='invited'?'NEW REQUEST · NOT BOOKED YET':'YOUR JOB'}</p><h2>{job.vehicle}</h2><h3>{states[job.state].title}</h3><p>{stateText}</p><p className="technician-description">{job.description}</p><p>Service postcode {job.postcode}{typeof detail?.distance_km==='number'&&` · ${aboutKm(detail.distance_km)} from where you start`}</p>{job.appointment&&<p><strong>{dateRange(job.appointment.starts_at,job.appointment.ends_at)}</strong><br/>{['scheduled','in_progress','completed'].includes(job.state)?'Confirmed appointment':'Not confirmed yet'}</p>}</section>
