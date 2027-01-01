@@ -55,6 +55,7 @@ import { verifyGoogleCalendar } from "./google-calendar.acceptance.mjs";
 import { verifyRequestPhotoChecks } from "./request-photo-checks.acceptance.mjs";
 import { verifyGaragePhotoRequests } from "./garage-photo-requests.acceptance.mjs";
 import { verifyGuestGarage } from "./guest-garage.acceptance.mjs";
+import { verifyTechnicianPacks } from './technician-packs.acceptance.mjs';
 import { verifyGoals } from './goals.acceptance.mjs';
 import { verifySavedCars } from "./saved-cars.acceptance.mjs";
 import { verifyGarageCarPage } from "./garage-car-page.acceptance.mjs";
@@ -243,6 +244,7 @@ before(() => {
     '20270204090000_car_picture_library.sql',
     '20270205090000_care_guest_garage.sql',
     '20270209090000_goals.sql',
+    '20270211090000_technician_packs.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -629,4 +631,8 @@ test('A booking sent without an account goes into the Garage of whoever owns its
 
 test('Goals count only this person’s finished jobs (20270209090000)', () => {
   verifyGoals({ sql, quote });
+});
+
+test('A technician earns one reward, and only staff see where to post it (20270211090000)', () => {
+  verifyTechnicianPacks({ sql, quote });
 });

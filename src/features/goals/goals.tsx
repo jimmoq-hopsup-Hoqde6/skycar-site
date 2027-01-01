@@ -5,9 +5,11 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { AppIcon, type AppIconName } from '@/components/app-icon';
 import { goalList, readGoalFacts } from '@/domain/goals/goals.mjs';
+import { readPack } from '@/domain/goals/pack.mjs';
 import { api, JourneyApiError } from '@/features/care/journey/types';
 import { GarageFrame } from '@/features/garage/garage-frame';
 import { TechnicianNav } from '@/features/technician/nav';
+import { Reward, RewardCard } from './reward';
 import '@/features/technician/inbox.css';
 import './goals.css';
 
@@ -22,7 +24,7 @@ const SIDES = {
 async function load(side: Side, signal?: AbortSignal) {
   const { account, data } = await api(SIDES[side].api, { signal });
   if (!account) throw new Error('Your account could not be verified. Please try again.');
-  return { account, list: goalList(side, readGoalFacts(side, data)) };
+  return { account, list: goalList(side, readGoalFacts(side, data)), pack: data.pack ? readPack(data.pack) : null };
 }
 
 // Which badges this device has shown on the goals page. Without storage they only stay marked as new.
@@ -43,14 +45,17 @@ function Progress({ done, target, label }: { done: number; target: number; label
 
 function Goals({ side }: { side: Side }) {
   const [list, setList] = useState<List | null>(null);
+  const [pack, setPack] = useState<Awaited<ReturnType<typeof load>>['pack']>(null);
+  const [account, setAccount] = useState('');
   const [fresh, setFresh] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [refused, setRefused] = useState(0);
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
-      const { account, list: next } = await load(side, signal);
+      const { account, list: next, pack: earned } = await load(side, signal);
       if (signal?.aborted) return;
       const seen = readSeen(side, account);
+      setPack(earned); setAccount(account);
       setFresh(next.goals.filter(goal => goal.unlocked && !seen.includes(goal.id)).map(goal => goal.id));
       setList(next); setError(''); setRefused(0); saveSeen(side, account, next);
     } catch (caught) {
@@ -68,6 +73,7 @@ function Goals({ side }: { side: Side }) {
       {refused ? <Link className="goals-button" href={`/auth/sign-in?next=${encodeURIComponent(SIDES[side].page)}`}>Sign in</Link> : <button type="button" className="goals-button" onClick={() => void refresh()}>Try again</button>}</section>}
     {!list && !error && <p role="status">Loading your goals…</p>}
     {list && <>
+      {pack && <Reward pack={pack} account={account} onSaved={() => refresh()}/>}
       <p className="goals-count"><strong>{list.unlocked} of {list.goals.length}</strong> badges unlocked</p>
       {next ? <section className="goals-next" aria-labelledby="goals-next">
         <Badge goal={next}/><div><p>Up next</p><h2 id="goals-next">{next.goal}</h2><p>Unlocks “{next.badge}”{next.target > 1 && <> · <span className="goals-number">{next.done} of {next.target}</span></>}</p></div>
@@ -88,18 +94,20 @@ export function TechnicianGoals() { return <main className="technician-shell"><T
 
 /** One line on My Jobs and on the technician's job inbox. Silent when it can't load: the jobs matter more. */
 export function GoalsCard({ side, account }: { side: Side; account?: string }) {
-  const [state, setState] = useState<{ list: List; fresh?: Goal } | null>(null);
+  const [state, setState] = useState<{ list: List; pack: Awaited<ReturnType<typeof load>>['pack']; fresh?: Goal } | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     void load(side, controller.signal).then(result => {
       if (controller.signal.aborted || (account && result.account !== account)) return;
       const seen = readSeen(side, result.account);
-      setState({ list: result.list, fresh: result.list.goals.findLast(goal => goal.unlocked && !seen.includes(goal.id)) });
+      setState({ list: result.list, pack: result.pack, fresh: result.list.goals.findLast(goal => goal.unlocked && !seen.includes(goal.id)) });
     }).catch(() => { /* the page works without it */ });
     return () => controller.abort();
   }, [side, account]);
   if (!state) return null;
-  const { list, fresh } = state, shown = fresh ?? list.next ?? list.goals[list.goals.length - 1];
+  const { list, pack, fresh } = state, shown = fresh ?? list.next ?? list.goals[list.goals.length - 1];
+  // A reward waiting for its address comes first, then a new badge, then the way to the reward.
+  if (pack && (pack.earned ? !pack.address && !pack.sent_at : !fresh)) return <RewardCard pack={pack} href={SIDES[side].page}/>;
   return <Link className="goals-card" href={SIDES[side].page}>
     <Badge goal={shown}/>
     <span><strong>{fresh ? `New badge: ${fresh.badge}` : 'Your goals'}</strong><small>{list.unlocked} of {list.goals.length} unlocked{!fresh && list.next && ` · Next: ${list.next.goal}`}</small></span>

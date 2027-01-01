@@ -69,6 +69,67 @@ try {
   assert.equal(await tech.locator('.goals-list li[data-locked]').count(), 2);
   await fits(tech); await tech.screenshot({ path: `${shots}/goals-technician.png`, fullPage: true });
 
+  // ---- The surprise reward, while it is switched on ----
+  let pack = { turnover_cents: 324050, target_cents: 500000, earned: false, address: null, sent_at: null }, refusal = true;
+  const asked = [];
+  await tech.unroute('**/api/v1/technician/goals');
+  await tech.route('**/api/v1/technician/goals', route => {
+    if (route.request().method() !== 'POST') return route.fulfill({ headers, json: { data: { photo: 1, hours: 5, jobs: 6, ratings: 4, pack } } });
+    if (refusal) { refusal = false; return route.fulfill(refuse(503, 'That could not be loaded or saved. Please try again.')); }
+    asked.push(route.request().postDataJSON()); pack = { ...pack, address: asked.at(-1) };
+    return route.fulfill({ headers, json: { data: { saved: true } } });
+  });
+  await tech.reload();
+  const parcel = tech.locator('.goals-pack');
+  await tech.getByRole('region', { name: 'Your next reward' }).getByText('$3,240 of $5,000 turnover').waitFor();
+  assert.equal(await parcel.getByRole('progressbar').getAttribute('value'), '3240'); assert.equal(await parcel.locator('li[data-passed]').count(), 3);
+  assert.equal(await parcel.getByRole('button').count(), 0, 'nothing to collect yet');
+  await fits(tech); await tech.screenshot({ path: `${shots}/pack-locked.png`, fullPage: true });
+  await tech.goto(`${origin}/technician/jobs`); await tech.locator('.goals-card').getByText('$3,240 of $5,000 turnover').waitFor(); await fits(tech);
+  await tech.locator('.goals-card').screenshot({ path: `${shots}/pack-inbox.png` });
+  pack = { ...pack, turnover_cents: 512000, earned: true };
+  await tech.goto(`${origin}/technician/jobs`); await tech.getByText('You’ve unlocked a reward').waitFor(); await fits(tech);
+  await tech.locator('.goals-card').click();
+  await tech.getByRole('region', { name: 'You’ve unlocked a reward' }).waitFor(); assert.equal(await parcel.locator('li[data-passed]').count(), 5);
+  await fits(tech); await tech.screenshot({ path: `${shots}/pack-ready.png`, fullPage: true });
+  await parcel.getByRole('button', { name: 'Collect' }).click();
+  await parcel.getByRole('button', { name: 'Send it here' }).click();
+  await parcel.getByText('Enter the 4-digit postcode.').waitFor(); assert.equal(asked.length, 0);
+  for (const [label, value] of [['Name on the parcel', 'Sam Example'], ['Street address or PO Box', '1 Test Street'], ['Suburb', 'Adelaide'], ['Postcode', '5000']]) await parcel.getByLabel(label).fill(value);
+  await parcel.getByLabel('State').selectOption('SA');
+  assert.equal(await parcel.locator('.pack-wrong').count(), 0, 'a hint goes away once its field is filled in');
+  await fits(tech); await tech.screenshot({ path: `${shots}/pack-earned.png`, fullPage: true });
+  await parcel.getByRole('button', { name: 'Send it here' }).click();
+  await parcel.getByRole('alert').getByText('Please try again.').waitFor();
+  assert.equal(await parcel.getByLabel('Suburb').inputValue(), 'Adelaide', 'a failed try keeps the address');
+  await parcel.getByRole('button', { name: 'Send it here' }).click();
+  await parcel.getByText('Adelaide SA 5000').waitFor();
+  assert.deepEqual(asked, [{ name: 'Sam Example', street: '1 Test Street', suburb: 'Adelaide', state: 'SA', postcode: '5000' }]);
+  await parcel.getByRole('button', { name: 'Change the address' }).click(); assert.equal(await parcel.getByLabel('Suburb').inputValue(), 'Adelaide');
+  pack = { ...pack, address: null, sent_at: '2027-01-05T02:00:00Z' };
+  await tech.reload(); await tech.getByText('We posted it on 5 January 2027.').waitFor();
+
+  // ---- Staff ----
+  const staff = await open(), at = '2027-01-04T02:00:00.123456+00:00', marks = [];
+  const item = (n, name, more) => ({ expert_id: `${n}1111111-1111-4111-8111-111111111111`, business_name: name, turnover_cents: 512000, address: null, asked_at: null, sent_at: null, ...more });
+  let packs = [item(1, 'Synthetic Panel Care', { address: asked[0], asked_at: at }), item(2, 'Synthetic Detailing', {}), item(3, 'Synthetic Wheels', { asked_at: at, sent_at: at })], on = true;
+  await staff.route('**/api/v1/operations/**', route => route.fulfill(refuse(503, 'Not in this test.')));
+  await staff.route('**/api/v1/operations/technician-applications', route => route.fulfill({ json: { data: { applications: [] } } }));
+  await staff.route('**/api/v1/operations/technician-packs', route => {
+    if (route.request().method() === 'POST') { marks.push(route.request().postDataJSON()); packs = packs.map(one => one.expert_id === marks[0].expert_id ? { ...one, address: null, sent_at: at } : one); return route.fulfill({ json: { data: { saved: true } } }); }
+    return route.fulfill({ json: { data: { on, packs } } });
+  });
+  await staff.goto(`${origin}/operations/technicians`);
+  const post = staff.getByRole('region', { name: 'Rewards to post' });
+  await post.getByText('Adelaide SA 5000').waitFor(); await post.getByText('Hasn’t given a postal address yet.', { exact: false }).waitFor();
+  await fits(staff); await post.screenshot({ path: `${shots}/pack-staff.png` });
+  await post.getByRole('button', { name: 'Mark as sent: Synthetic Panel Care' }).click(); assert.equal(marks.length, 0);
+  await post.getByRole('button', { name: 'Yes, it’s posted' }).click();
+  await post.getByText('Synthetic Panel Care’s reward is marked as sent.').waitFor(); await post.getByText('Sent already (2)').waitFor();
+  assert.deepEqual(marks, [{ expert_id: packs[0].expert_id, asked_at: at }]);
+  on = false; packs = [packs[1]]; await staff.reload(); await staff.getByRole('heading', { name: 'Nothing to review' }).waitFor(); await staff.waitForLoadState('networkidle');
+  assert.equal(await post.count(), 0, 'switched off, nobody is listed who hasn’t asked');
+
   assert.deepEqual(errors, []);
-  console.log('PASS: goals unlock badges for customers and technicians, and the job pages point to them.');
+  console.log('PASS: goals unlock badges for customers and technicians, the job pages point to them, and a technician’s surprise reward is collected and sent.');
 } finally { await browser?.close(); server.kill('SIGTERM'); }

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { goalList, readGoalFacts } from '../../src/domain/goals/goals.mjs';
+import { sendRewardEmails, renderRewardEmail } from '../../src/server/goals/reward-emails.mjs';
+import { checkAddress, packOn, rewardTrack } from '../../src/domain/goals/pack.mjs';
+import { createPackHandlers, packFault } from '../../src/server/goals/pack-http.mjs';
 import { createGoalsHandlers, goalsFault } from '../../src/server/goals/goals-http.mjs';
 
 const customer = { cars: 0, jobs: 0, services: 0, ratings: 0, saved: 0 }, technician = { photo: 0, hours: 0, jobs: 0, ratings: 0 };
@@ -33,4 +36,48 @@ test('the answer carries only whole numbers for the right side', async () => {
   const ok = await api.customer(new Request('https://skycar.test/api/v1/garage/goals'));
   assert.equal(ok.status, 200); assert.equal(ok.headers.get('X-Skycar-Account'), 'a'); assert.deepEqual((await ok.json()).data, customer);
   assert.equal((await api.technician(new Request('https://skycar.test/api/v1/technician/goals'))).status, 403);
+});
+
+const address = { name: 'Sam Example', street: '1 Test Street', suburb: 'Adelaide', state: 'SA', postcode: '5000' };
+const post = (body, headers = { 'x-skycar-account': 'a' }) => new Request('https://skycar.test/api/v1/technician/goals', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://skycar.test', ...headers }, body: JSON.stringify(body) });
+
+test('the reward is only there while it is switched on, and its bar stays full once earned', async () => {
+  assert.equal(packOn({}), false); assert.equal(packOn({ TECHNICIAN_PACK: 'practice' }), false); assert.equal(packOn({ TECHNICIAN_PACK: 'on' }), true);
+  const read = async pack => {
+    const api = createGoalsHandlers(async () => ({ account: 'a', data: technician, pack }), { logger: { info() {}, error() {}, warn() {} } });
+    return (await (await api.technician(new Request('https://skycar.test/api/v1/technician/goals'))).json()).data;
+  };
+  const pack = { turnover_cents: 499999, target_cents: 500000, earned: false, address: null, sent_at: null };
+  assert.deepEqual(await read(undefined), technician); assert.deepEqual(await read(pack), { ...technician, pack });
+  const track = rewardTrack(pack);
+  assert.deepEqual([track.done, track.target, track.steps.map(step => step.dollars), track.steps.map(step => step.passed)], [4999, 5000, [1000, 2000, 3000, 4000, 5000], [true, true, true, true, false]]);
+  assert.equal(rewardTrack({ ...pack, turnover_cents: 900000, earned: true }).percent, 100);
+  assert.equal(rewardTrack({ ...pack, turnover_cents: 1200, earned: true }).percent, 100, 'a later refund takes nothing back');
+});
+
+test('technicians are told that a surprise reward is unlocked', async () => {
+  assert.match(renderRewardEmail('https://skycar.test').text, /What’s inside is a surprise/);
+  assert.match(renderRewardEmail('https://skycar.test').text, /https:\/\/skycar\.test\/technician\/goals/);
+  const calls = [], mails = [], warn = console.warn; console.warn = () => {};
+  const db = { rpc: async (name, args) => { calls.push([name, args]); return { data: name === 'technician_packs_to_tell' ? [{ expert_id: 'one', email: 'one@skycar.test' }, { expert_id: 'two', email: 'two@skycar.test' }] : null, error: null }; } };
+  const send = async mail => { mails.push(mail); return { outcome: mail.to.startsWith('one') ? 'sent' : 'retry' }; };
+  assert.deepEqual(await sendRewardEmails({ db, send, baseUrl: 'https://skycar.test', limit: 5 }), { claimed: 2, sent: 1 }); console.warn = warn;
+  assert.deepEqual(mails.map(mail => mail.idempotencyKey), ['skycar-reward-one', 'skycar-reward-two']);
+  assert.deepEqual(calls, [['technician_packs_to_tell', { p_limit: 5 }], ['technician_pack_told', { p_expert: 'one' }]], 'a failed one is tried again');
+});
+
+test('a postal address is checked, and nobody can ask while the pack is switched off', async () => {
+  assert.deepEqual(checkAddress({ ...address, street: '  1   Test Street ' }).address, address);
+  assert.deepEqual(Object.keys(checkAddress({ state: 'Bavaria', postcode: '50' }).errors), ['name', 'street', 'suburb', 'state', 'postcode']);
+  const saved = [], logger = { info() {}, error() {}, warn() {} };
+  let on = true;
+  const api = createPackHandlers({ on: () => on, ask: async (...args) => { saved.push(args); }, list: async () => { throw packFault('FORBIDDEN'); }, sent: async () => { throw packFault('ADDRESS_CHANGED'); } }, { logger });
+  assert.equal((await api.ask(post(address))).status, 200); assert.deepEqual(saved, [['a', address]]);
+  assert.equal((await api.ask(post({ ...address, postcode: '50' }))).status, 400);
+  assert.equal((await api.ask(post({ ...address, extra: 1 }))).status, 400);
+  assert.equal((await api.ask(post(address, {}))).status, 400);
+  on = false; assert.equal((await api.ask(post(address))).status, 400);
+  assert.equal(saved.length, 1);
+  assert.equal((await api.list(new Request('https://skycar.test/x'))).status, 403);
+  assert.equal((await api.sent(post({ expert_id: '11111111-1111-4111-8111-111111111111', asked_at: '2027-01-01T00:00:00Z' }))).status, 409);
 });

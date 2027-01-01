@@ -23,7 +23,37 @@ Customers open theirs from My Jobs (`/garage/goals`), technicians from their job
 - Badges are private. Customers don't see a technician's badges, and technicians don't see a customer's.
 - "New badge" is remembered on the device only.
 
-## Rewards worth money
+## The surprise reward for technicians
+
+Marcel's decisions: a technician gets one reward, sent to their home, after their first $5,000 turnover, measured on
+the technician's own turnover without GST and the 15% fee. **The technician doesn't know what it is.** They see a bar with a locked
+reward, and are told that a reward will be sent to their home once it is unlocked.
+
+**It is off** until the lawyer and accountant have answered the questions below. While off, nobody sees it, no address is asked for and
+no email goes out. To switch it on: run `20270211090000_technician_packs.sql`, then set `TECHNICIAN_PACK=on`.
+
+- **Turnover** is the technician's own price for each job, with extra work, before the Skycar fee and GST. $5,000 is about $6,325 in
+  customer prices. Only jobs that were paid for, finished and confirmed count. A part refund takes off the same share. The 10% warranty
+  reserve is not taken off.
+- **The secret:** this repository is public, and so is the code of every page. So nothing in it says what the reward is: not the pages, the
+  staff page, the emails, these docs or a commit message. Marcel knows.
+- **The bar** is on the goals page and, in one line, on the job inbox. Once unlocked, "Collect" asks where to send the reward. The address
+  can be changed until it is sent.
+- **The message** is an email from the scheduled call, once per technician. It needs `NOTIFICATIONS_EMAIL=on`; the app shows the unlocked
+  reward either way.
+- **One each, once.** Jobs finished before it was switched on count too. Once the email is due or an address is given, a later refund
+  doesn't take the reward back.
+- **Staff:** "Rewards to post" on `/operations/technicians` lists who has earned one and where it goes. "Mark as sent" is refused
+  if the address changed in the meantime. Nothing orders or posts the pack: staff do that by hand.
+- **The address** is seen by that technician and staff only, is used for the parcel only and is deleted when the pack is marked as sent.
+
+Questions before switching it on:
+
+- Lawyer: must technicians be told what the reward is or its value? Does a gift tied to turnover affect technicians being independent contractors? Which conditions must be shown with it
+  (one each, how turnover is counted, while stocks last, how it can end)?
+- Accountant: is the pack income for the technician, does fringe benefits tax or GST apply, and how is its cost recorded?
+
+## Other rewards worth money
 
 None are decided, so none are shown. The goals, badges and numbers are in `src/domain/goals/goals.mjs`; a reward would be one more
 field there. Money off a booking must use the existing credit (`CREDITS.md`), never a second system. Before paying anything out:

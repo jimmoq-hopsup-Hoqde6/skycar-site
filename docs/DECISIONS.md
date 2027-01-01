@@ -724,5 +724,8 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
 
 - **Customers and technicians each have a list of goals, like a reward unlock list.**
 - Each goal unlocks a badge. No reward worth money is shown until Marcel has chosen one.
+- **After their first $5,000 turnover, a technician is sent one surprise reward. Turnover is the technician's
+  own, without GST and the 15% fee. The technician sees a bar with a locked reward, not what it is, and is told when it is unlocked.**
+  It stays off (`TECHNICIAN_PACK`) until the lawyer and accountant have answered.
 - Only real, finished jobs count, and any rating counts, high or low.
 - See `docs/GOALS.md`.

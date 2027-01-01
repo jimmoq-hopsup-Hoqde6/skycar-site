@@ -32,3 +32,24 @@ html body .goals .goals-list h2{margin:12px 0 0;font-size:16px;font-weight:650;l
 .goals-card>span:not(.goal-badge){flex:1;min-width:0}.goals-card strong,.goals-card small{display:block}.goals-card small{margin-top:2px;color:var(--goal-muted);font-size:14px;line-height:1.4}.goals-card>svg{flex:none;width:20px;color:var(--goal-muted)}
 .goals-number{white-space:nowrap}
 @media(max-width:520px){.goals-list li:last-child:nth-child(odd){grid-column:1/-1}}
+.goals-pack{display:grid;gap:12px;margin:0 0 14px;padding:20px;border:1px solid var(--goal-line);border-radius:18px;background:var(--goal-card)}
+.goals-pack :is(form,fieldset){display:grid;gap:14px}
+html body .goals .goals-pack h2{margin:0;font-size:21px;font-weight:600;letter-spacing:-.02em;line-height:1.25}
+.technician-shell .goals-pack label{margin:0;gap:6px;font-weight:600}
+.pack-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.pack-wrong{color:#a3261b;font-size:14px;font-weight:600}
+.goals-pack address,.pack-address{display:grid;font-style:normal;line-height:1.5}.pack-address{margin-top:6px}
+html body .goals .goals-button.goals-quiet{border:1px solid var(--goal-line);background:transparent;color:var(--goal-text)}
+.goals-pack[data-ready]{border-color:var(--goal-solid)}
+.goals-card .goal-progress{display:block;margin:8px 0 6px}
+/* One tile over each part of the bar, with the reward over the last. A tile is ticked once its part is full. */
+.reward-track{position:relative;padding:6px 0 2px}
+.reward-track>progress{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.reward-track ol{display:grid;grid-template-columns:repeat(5,1fr);margin:0 0 8px;padding:0;list-style:none}
+.reward-track li{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;color:var(--goal-muted);font-size:13px;font-weight:600}
+.reward-track li[data-passed]{color:var(--goal-text)}
+.reward-track .goal-badge{width:50px;height:50px}.reward-track .goal-badge>svg{width:22px;height:22px}.reward-track .goal-lock{width:22px;height:22px}
+.reward-step{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--goal-empty)}.reward-step svg{width:14px;height:14px}
+.reward-track li[data-passed] .reward-step{background:var(--goal-solid);color:var(--goal-on-solid)}
+.reward-bar{height:14px;border-radius:14px;overflow:hidden;background:linear-gradient(90deg,transparent calc(100% - 2px),var(--goal-card) 0) 0 0/20% 100%,var(--goal-empty)}
+.reward-bar i{display:block;height:100%;border-radius:14px;background:linear-gradient(90deg,#4a5056,var(--goal-solid))}

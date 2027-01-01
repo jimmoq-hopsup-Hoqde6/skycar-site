@@ -8,6 +8,7 @@ import { PhotoReview } from './photo-review';
 import { photoUrl } from './profile-photo';
 import { MembershipReview } from './membership-review';
 import { ReserveReview } from './reserve-review';
+import { PackReview } from '@/features/goals/pack-review';
 import './inbox.css';
 import './profile-photo.css';
 import './application.css';
@@ -85,6 +86,7 @@ export function TechnicianApplications({ businesses = false }: { businesses?: bo
     </article>)}
     {!!decided.length && <section className="technician-panel"><h2>Already decided</h2><ul>{decided.map(item => <li key={item.id}>{applicantName(item)}{item.applicant_kind === 'contractor' && ' (contractor)'}: {item.status}{item.decision_note && ` (${item.decision_note})`}</li>)}</ul></section>}
     {list && <PhotoReview />}
+    {list && <PackReview />}
     {list && <MembershipReview />}
     {list && <ReserveReview />}
   </main>;
