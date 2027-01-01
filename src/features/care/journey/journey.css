@@ -573,3 +573,15 @@ html body .journey-shell .journey-chat-open { border: 1px solid var(--line); bac
 .journey-protection-details { margin: 14px 0; }
 .journey-protection-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .journey-problem .journey-finish-problem { border-top: 0; margin-top: 4px; padding-top: 0; }
+
+/* On a phone, the next thing to do shows without scrolling, above the menu at the bottom. */
+@media (max-width: 720px) {
+  .journey-nav { min-height: 60px; }
+  html body .journey-shell .journey-header { padding: 16px 0 0; }
+  .journey-header h1 { margin: 6px 0; font-size: 28px; }
+  .journey-header > p:last-child { display: none; }
+  .journey-toolbar { margin: 0 0 10px; }
+  .journey-progress { margin: 10px 0 16px; }
+  .journey-status { margin-top: 0; }
+  .journey-status > .eyebrow { display: none; }
+}
