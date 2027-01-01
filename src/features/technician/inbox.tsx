@@ -58,7 +58,8 @@ const states:Record<string,{title:string;detail:string}>={
   cancellation_requested:{title:'Cancellation requested',detail:'Skycar is checking a cancellation. Keep the time free until it is settled.'},
   cancelled:{title:'Cancelled',detail:'This job will not go ahead.'},
 };
-// Matches the database rule: before photos can be saved from one hour before the appointment.
+// Matches the database rule. The hour only lets a technician who arrives early start on the photos, so the page never
+// mentions it: a photo belongs to the arrival (Marcel, 2027-01-01).
 const BEFORE_PHOTOS_OPEN_MS=3_600_000;
 // How long a price can be chosen (20270131090000). The list from the server has the exact time.
 const QUOTE_DAYS=7;
@@ -296,10 +297,10 @@ export function TechnicianInbox({id}:{id?:string}){
       {job.access==='selected'&&job.state==='scheduled'&&<section className="technician-panel"><h2>Before photos{!needsPhotos&&' (optional)'}</h2>
         {detail?.arrival_photos?.length?<><p>Saved. The customer sees them once work starts.</p><div className="technician-photos">{detail.arrival_photos.map(slot=><PrivatePhoto key={`${account}:${id}:arrival:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot} set="arrival"/>)}</div></>
         :job.appointment&&Date.parse(job.appointment.starts_at)-BEFORE_PHOTOS_OPEN_MS<=checkedAt?<>
-          <p>{needsPhotos?'Every repair needs one to three photos of what you’ll work on when you arrive. Save them before you start work.':'For cleaning and detailing you can add up to three photos before you start, if you like.'} Saved photos can’t be replaced.</p>
+          <p>{needsPhotos?'When you arrive, take one to three photos of what you’ll work on. Save them before you start work.':'When you arrive, you can take up to three photos before you start, if you like.'} Saved photos can’t be replaced.</p>
           <DamagePhotos key={`${account}:${id}:arrival`} purpose="arrival" optional={!needsPhotos} files={files} disabled={busy||uncertain} onChange={setFiles} onProcessing={setPreparing}/>
           <button disabled={!files.length||busy||uncertain||loading||preparing} onClick={()=>void send('upload',{photos:'arrival'})}>Save before photos</button>
-        </>:<p>{needsPhotos?'Every repair needs photos of what you’ll work on when you arrive.':'For cleaning and detailing photos are optional.'} You can add them from one hour before the appointment.</p>}
+        </>:<p>{needsPhotos?'When you arrive, take photos of what you’ll work on, before you start work.':'When you arrive, you can take photos before you start, if you like.'} You’ll add them here on the day.</p>}
       </section>}
       {job.access==='selected'&&job.state==='scheduled'&&<section className="technician-panel"><h2>Start work</h2><p>You can start at the booked time, once the customer has paid. Skycar holds their payment until the job is finished.</p>{job.appointment&&Date.parse(job.appointment.starts_at)<=checkedAt?<form key={`${account}:${id}:start`} onSubmit={event=>{event.preventDefault();void send('start',{});}}>{needsPhotos?!detail?.arrival_photos?.length&&<p>Save your before photos first.</p>:unsaved&&<p>Save or remove the photos you chose first.</p>}<fieldset disabled={(needsPhotos&&!detail?.arrival_photos?.length)||unsaved||busy||uncertain||loading||preparing}><label className="technician-check"><input type="checkbox" required/> I’m here and ready to start.</label><button type="submit">Start work</button></fieldset></form>:<p>This opens at the booked time.</p>}</section>}
       {job.access==='selected'&&['in_progress','completed'].includes(job.state)&&!!detail?.arrival_photos?.length&&<section className="technician-panel"><h2>Before photos</h2><div className="technician-photos">{detail.arrival_photos.map(slot=><PrivatePhoto key={`${account}:${id}:arrival:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot} set="arrival"/>)}</div></section>}
