@@ -31,7 +31,7 @@ try {
         assert.equal(request.headers()['x-skycar-account'], account); sent.push(body);
         if (body.action === 'hide') mine = { ...mine, hidden_since: '2027-01-01T00:00:00Z', stopped_by: ['hidden'] };
         if (body.action === 'show') mine = { ...mine, hidden_since: null, stopped_by: [] };
-        if (body.action === 'save') mine = { ...mine, description: body.description, application: { ...mine.application, phone: body.phone } };
+        if (body.action === 'save') mine = { ...mine, description: body.description };
         if (body.action === 'send') mine = { ...mine, change: { status: 'pending', submitted_at: '2027-01-01T00:00:00Z', note: null, details: body.details } };
       }
       return route.fulfill({ headers, json: { data: mine } });
@@ -75,13 +75,13 @@ try {
   await page.getByRole('link', { name: /Update my profile/ }).click(); await page.getByRole('heading', { name: 'About you' }).waitFor();
   await page.getByLabel('What customers read about you').fill('Call 0400 000 000 for a better price.'); await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.locator('#description-error').waitFor(); assert.equal(sent.length, 2);
-  await page.getByLabel('What customers read about you').fill('Careful paint repairs at your home.'); await page.getByLabel('Your phone number').fill('0411 111 111'); await page.getByRole('button', { name: 'Save', exact: true }).click(); await page.getByText('Saved.').waitFor();
+  await page.getByLabel('What customers read about you').fill('Careful paint repairs at your home.'); await page.getByRole('button', { name: 'Save', exact: true }).click(); await page.getByText('Saved.').waitFor();
   await page.getByText('Change my business or insurance').click(); await page.getByLabel('ABN').fill('123'); await page.getByRole('button', { name: 'Send to Skycar' }).click(); await page.locator('#abn-error').waitFor(); assert.equal(await page.getByLabel('Insurance company').inputValue(), 'Example Insurance', 'nothing typed is lost');
   await page.getByLabel('ABN').fill('51 824 753 556'); await page.getByLabel('Insured until').fill('2031-06-30'); await fits(); await shot('details'); await page.getByRole('button', { name: 'Send to Skycar' }).click();
   await page.getByText('Skycar is checking your change.').waitFor(); await page.getByText('30 June 2031').waitFor(); assert.equal(await page.getByLabel('ABN').isVisible(), false, 'the form closes once it is sent'); assert.equal(sent.at(-1).details.insurance_valid_until, '2031-06-30'); await fits(); await shot('checking');
   mine = { ...mine, change: { ...mine.change, status: 'declined', note: 'Please send us the new certificate.' } };
   await page.goto(`${origin}/technician/profile`); await page.getByText('We couldn’t accept your last change').click(); await page.getByText('Please send us the new certificate.').waitFor(); await page.getByLabel('ABN').waitFor();
-  mine = { ...mine, application: null, change: null }; await page.reload(); await page.getByRole('heading', { name: 'About you' }).waitFor(); assert.equal(await page.getByLabel('Your phone number').count(), 0, 'added by Skycar, without an application');
+  mine = { ...mine, application: null, change: null }; await page.reload(); await page.getByRole('heading', { name: 'About you' }).waitFor(); assert.equal(await page.getByText('Full name').count(), 0, 'added by Skycar, without an application');
   mine = settings();
 
   // ---- Payment details are changed at Stripe, never here. ----

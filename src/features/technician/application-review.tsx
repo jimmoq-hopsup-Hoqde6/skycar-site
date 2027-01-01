@@ -6,6 +6,7 @@ import { date } from '@/features/care/journey/types';
 import { applicationApi, ApplicationApiError, isApplication, serviceNames, type ReviewApplication } from './application-api';
 import { RepairPhotoReview } from './repair-photo-review';
 import { ChangeReview } from './change-review';
+import { loadPhoneQueue, PhoneReview, type PhoneQueue } from './phone-review';
 import { PhotoReview } from './photo-review';
 import { photoUrl } from './profile-photo';
 import { MembershipReview } from './membership-review';
@@ -31,13 +32,15 @@ export function TechnicianApplications({ businesses = false }: { businesses?: bo
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [denied, setDenied] = useState(false);
+  const [phones, setPhones] = useState<PhoneQueue | null>(null);
   const fail = (caught: unknown) => {
     setError(caught instanceof Error ? caught.message : 'Please try again.');
-    if (caught instanceof ApplicationApiError && [401, 403].includes(caught.status)) { setList(null); setDenied(true); setNotice(''); }
+    if (caught instanceof ApplicationApiError && [401, 403].includes(caught.status)) { setList(null); setPhones(null); setDenied(true); setNotice(''); }
   };
   const load = useCallback(async () => {
     try { setList(readList(await applicationApi('/api/v1/operations/technician-applications'))); setDenied(false); }
-    catch (caught) { fail(caught); }
+    catch (caught) { fail(caught); return; }
+    try { setPhones(await loadPhoneQueue()); } catch (caught) { setError(caught instanceof Error ? caught.message : 'The mobile numbers could not be loaded.'); }
   }, []);
   useEffect(() => {
     const refresh = () => void load();
@@ -73,7 +76,7 @@ export function TechnicianApplications({ businesses = false }: { businesses?: bo
       <dl className="application-details">
         {item.applicant_kind === 'contractor' && <><dt>Applying as</dt><dd>Premium Skycar contractor, no business name. Customers will see “{item.business_name}”.</dd></>}
         <dt>Name</dt><dd>{item.contact_name}</dd><dt>Phone</dt><dd>{item.phone}</dd><dt>Email</dt><dd>{item.email}</dd>
-        <dt>ABN</dt><dd>{item.abn} · <a href={`https://abr.business.gov.au/ABN/View?abn=${encodeURIComponent(item.abn)}`} target="_blank" rel="noreferrer">Check on the ABN register</a></dd>
+        <dt>ABN</dt><dd>{item.abn} · <a href={`https://abr.business.gov.au/ABN/View?abn=${encodeURIComponent(item.abn)}`} target="_blank" rel="noreferrer">Check on the ABN register</a>{phones?.same_abn[item.id] && <><br/><strong>Same ABN as {phones.same_abn[item.id].join(', ')}.</strong> That’s fine for two people in one business. Ask, if it could be the same person again.</>}</dd>
         <dt>Services</dt><dd>{serviceNames(item.services)}</dd><dt>Postcodes</dt><dd>{item.postcodes.join(', ')}</dd>
         <dt>Insurance</dt><dd>{item.insurer}, policy {item.insurance_policy_number}, until {item.insurance_valid_until}</dd>
       </dl>
@@ -87,6 +90,7 @@ export function TechnicianApplications({ businesses = false }: { businesses?: bo
       </form>
     </article>)}
     {!!decided.length && <section className="technician-panel"><h2>Already decided</h2><ul>{decided.map(item => <li key={item.id}>{applicantName(item)}{item.applicant_kind === 'contractor' && ' (contractor)'}: {item.status}{item.decision_note && ` (${item.decision_note})`}</li>)}</ul></section>}
+    {list && phones && <PhoneReview queue={phones} reload={load} />}
     {list && <ChangeReview />}
     {list && <PhotoReview />}
     {list && <><PackReview kind="technicians"/><PackReview kind="customers"/></>}

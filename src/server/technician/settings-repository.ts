@@ -7,7 +7,7 @@ import { createSupabaseServerClient, createSupabaseTrustedServerClient } from '@
 import { finishClosedAccounts } from './closed-accounts.mjs';
 import { createSettingsHandlers, settingsFault } from './settings-http.mjs';
 
-type Command = { action: 'hide' | 'show' } | { action: 'save'; description: string; phone: string | null } | { action: 'send'; details: Record<string, string> };
+type Command = { action: 'hide' | 'show' } | { action: 'save'; description: string } | { action: 'send'; details: Record<string, string> };
 
 async function signedIn(expected?: string) {
   if (!featureEnabled('CARE')) throw settingsFault('UNAVAILABLE');
@@ -29,7 +29,7 @@ async function read() {
 }
 async function save(command: Command, account: string) {
   const { actor, email, db } = await signedIn(account);
-  const saved = command.action === 'save' ? await db.rpc('care_technician_details_save', { p_actor: actor, p_description: command.description, p_phone: command.phone })
+  const saved = command.action === 'save' ? await db.rpc('care_technician_details_save', { p_actor: actor, p_description: command.description, p_phone: null })
     : command.action === 'send' ? await db.rpc('care_technician_change_send', { p_actor: actor, p_details: command.details })
     : await db.rpc('care_technician_visibility', { p_actor: actor, p_hidden: command.action === 'hide' });
   return { account: actor, data: { ...result(saved), email } };

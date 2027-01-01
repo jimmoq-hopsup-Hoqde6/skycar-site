@@ -61,20 +61,19 @@ const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Adel
 /**
  * One change from the Profile page. `details` holds only what Skycar checks first; the rest is saved straight away.
  * @param {any} value
- * @returns {{ action: 'hide' | 'show' } | { action: 'save', description: string, phone: string | null } | { action: 'send', details: Record<string, string> }}
+ * @returns {{ action: 'hide' | 'show' } | { action: 'save', description: string } | { action: 'send', details: Record<string, string> }}
  */
 export function readSettingsCommand(value) {
   if (keysAre(value, ['action']) && ['hide', 'show'].includes(value.action)) return { action: value.action };
   /** @type {Record<string, string>} */
   const errors = {};
-  if (value?.action === 'save' && keysAre(value, ['action', 'description', 'phone']) && text(value.description) && (value.phone === null || text(value.phone))) {
-    const description = value.description.trim(), phone = value.phone === null ? null : value.phone.trim();
+  if (value?.action === 'save' && keysAre(value, ['action', 'description']) && text(value.description)) {
+    const description = value.description.trim();
     if (description.length < 10 || description.length > 1000) errors.description = 'Describe your work in 10 to 1,000 characters.';
     // Customers read this while they compare prices, so the same rule as in the chat.
     else if (personalDetails(description)) errors.description = 'Please leave out phone numbers, emails, addresses, links and social media. Customers book you through Skycar.';
-    if (phone !== null && !/^[0-9+ ()-]{8,20}$/.test(phone)) errors.phone = 'Enter a phone number we can call.';
     if (Object.keys(errors).length) throw new SettingsInputError(errors);
-    return { action: 'save', description, phone };
+    return { action: 'save', description };
   }
   if (value?.action === 'send' && keysAre(value, ['action', 'kind', 'details']) && [null, 'business', 'contractor'].includes(value.kind) && object(value.details)) {
     const applied = value.kind !== null, fields = ['business_name', 'insurance_valid_until', ...(applied ? ['contact_name', 'abn', 'insurer', 'insurance_policy_number'] : [])];

@@ -8,7 +8,7 @@ type Props = { searchParams: Promise<{ flow?: string | string[]; next?: string |
 
 export default async function Page({ searchParams }: Props) {
   const { flow, next } = await searchParams;
-  return <AuthPage eyebrow="STAFF SIGN-IN" title="Your phone code" intro="A second check, so a stolen password isn’t enough to open Skycar’s staff pages.">
+  return <AuthPage eyebrow="SIGN IN" title="Your phone code" intro="A second check, so a stolen password isn’t enough to open your account.">
     <TwoStepForm flow={typeof flow === "string" ? flow : undefined} nextPath={next} />
   </AuthPage>;
 }

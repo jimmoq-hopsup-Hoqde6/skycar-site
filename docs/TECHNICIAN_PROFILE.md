@@ -17,9 +17,10 @@ shows the first of these in one line.
 
 | Detail | When it counts |
 | --- | --- |
-| Description, phone number | At once. The description can't hold contact details, as in the chat. |
+| Description | At once. It can't hold contact details, as in the chat. |
 | Photo | After staff approve it, as before. |
 | Full name, business name, ABN, insurance | After staff approve it on `/operations/technicians`. Until then the old ones count. |
+| Mobile number | After a code, or after staff call it ([rules](TECHNICIAN_PHONES.md)). |
 | Email | Staff only. |
 
 Technicians Skycar added by hand have no application, so they see only their description, business name and insurance date.

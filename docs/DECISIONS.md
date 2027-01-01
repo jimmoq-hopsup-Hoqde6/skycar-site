@@ -925,9 +925,24 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
 - **A Profile button in the technician's bottom bar. "Your profile", goals and the rest leave the job inbox.**
 - **Settings: turn off visibility, delete the account, update the profile, change the password, change payment information.**
 - Turning visibility off stops new jobs. Booked jobs carry on, and prices already sent can still be chosen.
-- The description and phone number change at once. Name, business name, ABN and insurance change after staff check them.
+- The description changes at once. The phone number too, until D-062. Name, business name, ABN and insurance change after staff check them.
 - Bank details are changed on Stripe's own page. Skycar never sees them.
 - An account can't be deleted while a job, sign-off, problem, payout, 7-day guarantee or warranty reserve is open. Records of finished
   jobs are kept for tax law and past customers.
 - See `docs/TECHNICIAN_PROFILE.md`, with three questions for the lawyer. Needs `20270225090000_care_technician_settings.sql`, just before
   the website that uses it.
+
+## D-062 — One technician account per mobile number, and a code at sign-in
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **Each technician's mobile number is verified with their account, so nobody can open several.** The database allows a number once.
+- **Signing in takes two methods.** Read as: technicians, with their password and a code by text. Staff have their own (D-035). Customers
+  aren't asked.
+- The code is asked once on each phone, then again after 180 days or when staff change the number. Bank details are changed at Stripe,
+  which has its own checks.
+- An ABN used twice is shown to staff, not refused: two technicians in one business share it.
+- An applicant isn't told that a number is taken until the code proves it's theirs. Staff move a number to its new owner.
+- Who has lost their number asks staff from the sign-in page. Staff call before they change it.
+- Texts go through Mobile Message. Off until `TECHNICIAN_PHONE_CHECK` is set. One account per number works without it.
+- See `docs/TECHNICIAN_PHONES.md`. Needs `20270226090000_care_technician_phones.sql`, just before the website that uses it.

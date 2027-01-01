@@ -61,13 +61,12 @@ export async function verifyTechnicianSettings({ sql, quote, result }) {
   assert.deepEqual(view(tech).stopped_by, ['insurance', 'photo', 'filters']);
   sql(`update public.care_experts set insurance_valid_until=current_date+60,photo_required=false,job_types=array['paint','pdr','wheels'] where id=${q(tech.expert)}`);
 
-  // ---- Saved at once: the description, and the phone for those who applied. ----
+  // ---- Saved at once: the description. The phone is never changed here (20270226090000). ----
   const save = (who, text, phone) => `select public.care_technician_details_save(${q(who.user)},${quote(text)},${phone ? quote(phone) : 'null'})`;
-  const saved = call(save(tech, '  Careful paint repairs at your home.  ', '0411 111 111'));
-  assert.deepEqual([saved.description, saved.application.phone], ['Careful paint repairs at your home.', '0411 111 111']);
+  const saved = call(save(tech, '  Careful paint repairs at your home.  ', null));
+  assert.deepEqual([saved.description, saved.application.phone], ['Careful paint repairs at your home.', '0400 000 000']);
   assert.equal(call(save(other, 'Careful dent repairs.', null)).application, null);
-  reject(save(tech, 'short', '0411 111 111'), 'VALIDATION_FAILED'); reject(save(tech, 'Careful paint repairs.', null), 'VALIDATION_FAILED'); reject(save(other, 'Careful dent repairs.', '0411 111 111'), 'VALIDATION_FAILED');
-  reject(save(tech, 'Careful paint repairs.', 'call me please'), 'VALIDATION_FAILED');
+  reject(save(tech, 'short', null), 'VALIDATION_FAILED'); reject(save(tech, 'Careful paint repairs.', '0411 111 111'), 'PHONE_NEEDS_CHECK'); reject(save(other, 'Careful dent repairs.', '0411 111 111'), 'PHONE_NEEDS_CHECK');
 
   // ---- Names, ABN and insurance wait for staff; until then the old ones count. ----
   const until = sql("select (current_date+400)::text"), details = { business_name: 'New Settings Studio', contact_name: 'Sam New', abn: '53004085616', insurer: 'New Insurance', insurance_policy_number: 'PL-2', insurance_valid_until: until };
@@ -88,7 +87,7 @@ export async function verifyTechnicianSettings({ sql, quote, result }) {
   reject(decide(asked.id, 'approved'), 'CHANGE_GONE');
   call(send(tech, details)); const again = mine('Settings Studio'); last(decide(again.id, 'approved')); last(decide(again.id, 'approved'));
   const after = view(tech);
-  assert.deepEqual([after.change, after.business_name, after.insurance_valid_until, after.application.contact_name, after.application.abn, after.application.insurer, after.application.phone], [null, 'New Settings Studio', until, 'Sam New', '53004085616', 'New Insurance', '0411 111 111']);
+  assert.deepEqual([after.change, after.business_name, after.insurance_valid_until, after.application.contact_name, after.application.abn, after.application.insurer, after.application.phone], [null, 'New Settings Studio', until, 'Sam New', '53004085616', 'New Insurance', '0400 000 000']);
   assert.equal(sql(`select previous->>'abn' from public.care_technician_changes where id=${q(again.id)}`), '51824753556', 'the old details stay on record');
   call(send(other, { business_name: 'Settings Other Two', insurance_valid_until: until })); last(decide(mine('Settings Other').id, 'approved')); assert.equal(view(other).business_name, 'Settings Other Two');
   for (let n = 0; n < 8; n++) last(send(tech, details));

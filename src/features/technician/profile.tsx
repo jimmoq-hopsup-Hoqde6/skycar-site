@@ -14,6 +14,7 @@ import { CleaningPricesPanel } from './cleaning-prices';
 import { TechnicianFilterSummary } from './filters';
 import { FinishedJobs, type BoardJob } from './job-board';
 import { LevelCard } from './level';
+import { PhoneNotice } from './phone-check';
 import { TechnicianNav } from './nav';
 import './inbox.css';
 import './profile.css';
@@ -118,6 +119,7 @@ export function TechnicianProfile() {
     {problem && <ProblemNotice problem={problem} page="/technician/profile" again={() => void load()}/>}
     {!settings && !problem && <p role="status">Loading your profile…</p>}
     {settings && account && <>
+      <PhoneNotice key={`phone:${account}`}/>
       <section className="technician-panel" aria-label="New jobs">
         <label className="profile-switch"><span><strong>Visible for new jobs</strong><small>{on ? 'Skycar sends you new jobs.' : 'Hidden. You get no new jobs.'}</small></span>
           <input type="checkbox" role="switch" checked={on} disabled={busy} onChange={event => void setVisible(event.currentTarget.checked)}/></label>
@@ -142,7 +144,7 @@ export function TechnicianProfile() {
 
       <h2 className="quick-title">Settings</h2>
       <ul className="profile-list">
-        <Row href="/technician/profile/details" icon="person" title="Update my profile" warn={settings.change?.status === 'declined'}>{settings.change?.status === 'pending' ? 'Skycar is checking your change' : settings.change ? 'We couldn’t accept your last change' : 'Photo, description, business and insurance'}</Row>
+        <Row href="/technician/profile/details" icon="person" title="Update my profile" warn={settings.change?.status === 'declined'}>{settings.change?.status === 'pending' ? 'Skycar is checking your change' : settings.change ? 'We couldn’t accept your last change' : 'Photo, mobile number, business and insurance'}</Row>
         <Row href="/technician/payouts" icon="payouts" title="Payment details">Your bank account, kept by Stripe</Row>
         <Row href="/technician/membership" icon="shield" title="Membership"/>
         <Row href="/technician/profile/password" icon="lock" title="Change password"/>

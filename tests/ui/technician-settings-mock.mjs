@@ -4,5 +4,7 @@ export const settings = (changed = {}) => ({
   application: { kind: 'business', contact_name: 'Sam Example', phone: '0400 000 000', abn: '51824753556', insurer: 'Example Insurance', insurance_policy_number: 'PL-1' },
   change: null, stopped_by: [], open: { bookings: 0, unfinished: 0, guarantee_until: null, unpaid: 0, reserve_cents: 0 }, ...changed,
 });
+/** ...and of /api/v1/technician/phone. */
+export const phoneState = (changed = {}) => ({ mode: 'off', technician: true, number: '+61400000000', checked: false, request: null, ...changed });
 /** Register this after any catch-all route: Playwright asks the newest route first. */
-export const mockSettings = (page, account, changed) => page.route('**/api/v1/technician/profile', route => route.fulfill({ headers: { 'X-Skycar-Account': account }, json: { data: settings(changed) } }));
+export const mockSettings = async (page, account, changed) => { await page.route('**/api/v1/technician/phone', route => route.fulfill({ json: { data: phoneState() } })); await page.route('**/api/v1/technician/profile', route => route.fulfill({ headers: { 'X-Skycar-Account': account }, json: { data: settings(changed) } })); };

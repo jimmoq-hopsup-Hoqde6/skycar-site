@@ -121,7 +121,8 @@ export function createAccountHandlers(dependencies, boundaryOptions = {}) {
           fault('LINK_INVALID', 410, 'This link has expired or was already used. Request a new one.');
         }
         // Supabase refuses a new password until the phone code is in, so ask for it first.
-        const codeFirst = verifiedFactor(data.session.user ?? data.user);
+        // Technicians also enter the code we text them, so an opened inbox isn't enough either.
+        const codeFirst = verifiedFactor(data.session.user ?? data.user) || await dependencies.textCodeNeeded?.(data);
         return apiResult({ redirectTo: codeFirst ? twoStepPath(next, input.flow) : passwordPath(input.flow, next) }, privateHeaders);
       }, boundaryOptions);
     },
@@ -142,6 +143,7 @@ export function createAccountHandlers(dependencies, boundaryOptions = {}) {
           || !recentlyProvedEmail(verified.data.claims, Math.floor(now() / 1000))) {
           fault('LINK_REQUIRED', 403, 'Open a fresh link from your email before choosing a password.');
         }
+        if (await dependencies.textCodeMissing?.(verified.data.claims)) fault('TWO_STEP_REQUIRED', 403, 'Open a fresh link from your email and enter the code we text you first.');
         const { data, error } = await client.auth.updateUser({ password });
         if (error?.code === 'weak_password') fault('WEAK_PASSWORD', 400, 'That password is too easy to guess. Try a longer or less common one.');
         if (error?.code === 'same_password') fault('SAME_PASSWORD', 400, 'That’s already your password. Choose a new one, or sign in.');

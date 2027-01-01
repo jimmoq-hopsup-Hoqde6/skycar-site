@@ -19,3 +19,4 @@ html body .technician-shell .profile-switch input:checked{background:#dfe3e6}.pr
 .profile-current{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:8px 18px;margin:14px 0}.profile-current dt{color:var(--muted)}.profile-current dd{margin:0;overflow-wrap:anywhere}
 html body .technician-pages .technician-shell button.profile-delete{background:#7d1f17;border-color:#7d1f17;color:#fff}
 @media(prefers-reduced-motion:reduce){.profile-switch input,.profile-switch input::after{transition:none}}
+.phone-number{font-size:20px}.phone-confirmed{margin:-4px 0 14px;font-weight:600}.phone-check{display:grid;gap:12px;margin:0 0 18px;justify-items:start}.phone-check label{width:100%}.phone-check p{margin:0}

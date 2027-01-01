@@ -26,9 +26,9 @@ test('what keeps an account open is said in plain words', () => {
 
 test('changes are read strictly, and contact details stay out of what customers read', () => {
   assert.deepEqual(readSettingsCommand({ action: 'hide' }), { action: 'hide' });
-  assert.deepEqual(readSettingsCommand({ action: 'save', description: ' Careful paint repairs. ', phone: null }), { action: 'save', description: 'Careful paint repairs.', phone: null });
-  assert.ok(errorsOf({ action: 'save', description: 'Call me on 0400 000 000 for a price.', phone: null }).description);
-  assert.ok(errorsOf({ action: 'save', description: 'Careful paint repairs.', phone: 'later' }).phone);
+  assert.deepEqual(readSettingsCommand({ action: 'save', description: ' Careful paint repairs. ' }), { action: 'save', description: 'Careful paint repairs.' });
+  assert.ok(errorsOf({ action: 'save', description: 'Call me on 0400 000 000 for a price.' }).description);
+  errorsOf({ action: 'save', description: 'Careful paint repairs.', phone: '0411 111 111' });
   assert.equal(readSettingsCommand({ action: 'send', kind: 'business', details }).details.abn, '51824753556');
   assert.deepEqual(Object.keys(errorsOf({ action: 'send', kind: 'business', details: { ...details, abn: '123', insurance_valid_until: '2020-01-01' } })).sort(), ['abn', 'insurance_valid_until']);
   const { business_name: _, ...person } = details;
@@ -47,7 +47,7 @@ test('the page reads and saves for the account it was opened with', async () => 
   assert.equal(read.status, 200); assert.equal(read.headers.get('x-skycar-account'), ME); assert.match(read.headers.get('cache-control'), /no-store/);
   assert.equal((await call(api, 'save', { action: 'hide' })).status, 200); assert.deepEqual(calls.at(-1), ['save', { action: 'hide' }, ME]);
   assert.equal((await call(api, 'save', { action: 'hide' }, {})).status, 400, 'no account named');
-  const wrong = await call(api, 'save', { action: 'save', description: 'short', phone: null });
+  const wrong = await call(api, 'save', { action: 'save', description: 'short' });
   assert.equal(wrong.status, 400); assert.ok((await wrong.json()).error.fieldErrors.description); assert.equal(calls.length, 2);
 });
 

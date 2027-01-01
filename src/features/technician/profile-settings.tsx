@@ -7,6 +7,7 @@ import { contractorPublicName } from '@/domain/technician/application.mjs';
 import { api } from '@/features/care/journey/types';
 import { TechnicianNav } from './nav';
 import { day } from './membership';
+import { MobileNumberPanel } from './phone-check';
 import { ProfilePhotoPanel } from './profile-photo';
 import { loadSettings, problemOf, ProblemNotice, sendSettings, type Own, type Problem } from './profile';
 import './inbox.css';
@@ -74,13 +75,13 @@ export function TechnicianDetails() {
     {settings && <>
       <ProfilePhotoPanel/>
       <section className="technician-panel" aria-labelledby="about-title"><h2 id="about-title">About you</h2>
-        <form noValidate onSubmit={event => { event.preventDefault(); setPart('save'); const given = values(event.currentTarget); void send({ action: 'save', description: given.description, phone: applied ? given.phone : null }, 'Saved.'); }}>
+        <form noValidate onSubmit={event => { event.preventDefault(); setPart('save'); const given = values(event.currentTarget); void send({ action: 'save', description: given.description }, 'Saved.'); }}>
           <Field name="description" label="What customers read about you" value={settings.description} errors={errors} multiline/>
-          {applied && <Field name="phone" label="Your phone number" type="tel" autoComplete="tel" value={applied.phone} errors={errors} hint="For Skycar only. Customers don’t see it here."/>}
           {settings.email && <p className="technician-note">You sign in with {settings.email}. To change your email, contact Skycar.</p>}
           {part === 'save' && message}
           <button type="submit" disabled={busy}>{busy && part === 'save' ? 'Saving…' : 'Save'}</button>
         </form></section>
+      <MobileNumberPanel/>
 
       <section className="technician-panel" aria-labelledby="business-title"><h2 id="business-title">Business and insurance</h2>
         {change?.status === 'pending' && <div role="status"><p><strong>Skycar is checking your change.</strong> Until then, customers see your details as they were.</p>

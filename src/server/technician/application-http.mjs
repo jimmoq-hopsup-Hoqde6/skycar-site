@@ -16,6 +16,9 @@ const errors = {
   ALREADY_APPROVED: [409, 'This application is already approved. Contact Skycar to change your details.'],
   ACCOUNT_HAS_BOOKINGS: [409, 'This account has customer bookings. Technician accounts must be separate, so apply with a different email.'],
   APPLICATION_CHANGED: [409, 'This application has changed. Refresh and read it again before deciding.'],
+  PHONE_NEEDS_CHECK: [409, 'Confirm your mobile number with the code before sending your application.'],
+  PHONE_IN_USE: [409, 'Another technician account has this mobile number. Sort it out under “Mobile numbers” first.'],
+  PHONE_NOT_MOBILE: [409, 'This application has no Australian mobile number. Decline it and ask for one.'],
   LINK_CONFLICT: [409, 'This account is already linked to a technician.'],
 };
 

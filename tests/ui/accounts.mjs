@@ -48,6 +48,8 @@ const stub = createServer(async (req, res) => {
   if (url.pathname === '/rest/v1/rpc/care_technician_photo_state') return reply({ latest: photo ? { id: photo, status: 'pending', note: null } : null, live: null, required: false });
   if (url.pathname === '/rest/v1/rpc/care_technician_photo_owner') return reply(body.p_id === photo ? applicant : null);
   if (url.pathname === '/rest/v1/rpc/care_technician_photo_queue') return reply([]);
+  if (url.pathname === '/rest/v1/rpc/care_technician_phone_state') return reply({ technician: false, number: null, how: null, request: null });
+  if (url.pathname === '/rest/v1/rpc/care_phone_queue') return reply({ requests: [], unchecked: [], same_abn: {} });
   if (url.pathname === '/rest/v1/care_technician_applications') return reply(application ? [application] : []);
   if (/care_submit_(technician|contractor)_application$/.test(url.pathname)) { application = { ...body.p_payload, applicant_kind: url.pathname.includes('contractor') ? 'contractor' : 'business', id: '33333333-3333-4333-8333-333333333333', email: people[body.p_actor].email, photo_id: photo, status: 'pending', revision: (application?.revision ?? 0) + 1, submitted_at: new Date().toISOString(), decision_note: null }; return reply({ status: 'pending' }); }
   if (url.pathname === '/rest/v1/rpc/care_list_technician_applications') { assert.equal(body.p_actor, staff); return reply(application ? [application] : []); }
@@ -94,7 +96,7 @@ try {
   assert.equal(await page.getByText(/contractor/i).count(), 0, 'the second way to join is switched off');
   await page.getByRole('button', { name: 'Send application' }).click();
   await page.getByText('Check your ABN. It has 11 digits.').waitFor(); assert.equal(application, null);
-  for (const [label, value] of [['Your full name', 'Sam Example'], ['Phone', '0400 000 000'], ['Business name', 'Example Repairs'], ['ABN', '51 824 753 556'], ['What you do', 'Mobile bumper and scratch repair'], ['Postcodes you’ll travel to', '5000, 5006'], ['Insurance company', 'Example Insurance'], ['Policy number', 'PL-1'], ['Insured until', '2099-12-31']]) await page.getByLabel(label).fill(value);
+  for (const [label, value] of [['Your full name', 'Sam Example'], ['Mobile number', '0400 000 000'], ['Business name', 'Example Repairs'], ['ABN', '51 824 753 556'], ['What you do', 'Mobile bumper and scratch repair'], ['Postcodes you’ll travel to', '5000, 5006'], ['Insurance company', 'Example Insurance'], ['Policy number', 'PL-1'], ['Insured until', '2099-12-31']]) await page.getByLabel(label).fill(value);
   await page.getByText('Add a clear photo of yourself.').waitFor();
   await page.getByRole('button', { name: 'Send application' }).click(); assert.equal(application, null, 'no application without a photo');
   await page.getByLabel('Scratch and dent repair').check(); await page.getByRole('button', { name: 'Send application' }).click(); assert.equal(application, null, 'only the photo is missing');
@@ -140,7 +142,7 @@ try {
   await solo.getByLabel(/I have a business/).check(); await solo.getByRole('textbox', { name: 'Business name' }).waitFor();
   await solo.getByLabel(/Become a premium Skycar contractor/).check(); assert.equal(await solo.getByRole('textbox', { name: 'Business name' }).count(), 0);
   await solo.getByText('Skycar can’t promise jobs or income.').waitFor();
-  for (const [label, value] of [['Your full name', 'Sam Example'], ['Phone', '0400 000 000'], ['ABN, in your own name', '51 824 753 556'], ['What you do', 'Mobile bumper and scratch repair'], ['Postcodes you’ll travel to', '5000, 5006'], ['Insurance company', 'Example Insurance'], ['Policy number', 'PL-1'], ['Insured until', '2099-12-31']]) await solo.getByLabel(label).fill(value);
+  for (const [label, value] of [['Your full name', 'Sam Example'], ['Mobile number', '0400 000 000'], ['ABN, in your own name', '51 824 753 556'], ['What you do', 'Mobile bumper and scratch repair'], ['Postcodes you’ll travel to', '5000, 5006'], ['Insurance company', 'Example Insurance'], ['Policy number', 'PL-1'], ['Insured until', '2099-12-31']]) await solo.getByLabel(label).fill(value);
   await solo.getByLabel('Scratch and dent repair').check(); await solo.getByText('Customers will see you as Sam E.').waitFor();
   await solo.getByLabel('Add your photo').setInputFiles({ name: 'me.jpg', mimeType: 'image/jpeg', buffer: drawn }); await solo.getByAltText('Your new photo').waitFor(); await shot(solo, 'contractor-apply');
   await solo.getByRole('button', { name: 'Send application' }).click(); await solo.getByRole('heading', { name: 'We’re reviewing your application' }).waitFor();

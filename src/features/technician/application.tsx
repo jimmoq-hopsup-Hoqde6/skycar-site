@@ -1,14 +1,17 @@
 "use client";
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import type { PhoneState } from '@/domain/technician/phone.mjs';
 import { ApplicationInputError, contractorPublicName, readTechnicianApplication } from '@/domain/technician/application.mjs';
 import { applicationApi, ApplicationApiError, isApplication, type Application } from './application-api';
 import { loadPhotoState, PHOTO_ADVICE, PHOTO_USE, PhotoPicker, uploadPhoto } from './profile-photo';
 import { MEMBERSHIP_PRICE_CENTS } from '@/domain/technician/membership.mjs';
 import { perMonth } from './membership';
+import { loadPhone, PhoneCode, phoneReady, PhoneWaiting } from './phone-check';
 import { PaymentRule } from './payment-rule';
 import './inbox.css';
 import './application.css';
+import './profile.css';
 import { SkycarHome } from '@/components/skycar-logo';
 
 type Own = { email: string | null; technician: boolean; application: Application | null };
@@ -29,6 +32,8 @@ export function TechnicianApplication({ contractors = false }: { contractors?: b
   const [editing, setEditing] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
   const [savedPhoto, setSavedPhoto] = useState<string | null>(null);
+  const [phoneState, setPhoneState] = useState<PhoneState | null>(null);
+  const [phone, setPhone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [chosen, setChosen] = useState<Kind | null>(null);
   const [name, setName] = useState<string | null>(null);
@@ -42,7 +47,7 @@ export function TechnicianApplication({ contractors = false }: { contractors?: b
   const load = useCallback(async () => {
     try {
       const next = readOwn(await applicationApi('/api/v1/technician/application'));
-      if (!next.technician) { const { latest } = await loadPhotoState(); setSavedPhoto(latest?.status === 'pending' ? latest.id : null); }
+      if (!next.technician) { const { latest } = await loadPhotoState(); setSavedPhoto(latest?.status === 'pending' ? latest.id : null); setPhoneState(await loadPhone()); }
       setOwn(next); setError(''); setStatus(200);
     }
     catch (caught) { fail(caught); }
@@ -68,8 +73,10 @@ export function TechnicianApplication({ contractors = false }: { contractors?: b
     const text = (name: string) => String(form.get(name) ?? '');
     setError(''); setFields({});
     let body: object;
-    const noPhoto: Record<string, string> = photo || savedPhoto ? {} : { photo: 'Add a clear photo of yourself.' };
-    setFields(noPhoto);
+    const missing: Record<string, string> = photo || savedPhoto ? {} : { photo: 'Add a clear photo of yourself.' };
+    const given = phone ?? application?.phone ?? '';
+    if (phoneState && !phoneReady(phoneState, given)) missing.phone = 'Confirm your mobile number with the code first.';
+    setFields(missing);
     try {
       body = readTechnicianApplication({
         ...Object.fromEntries(['contact_name', 'phone', 'abn', 'business_name', 'description', 'insurer', 'insurance_policy_number', 'insurance_valid_until'].map(name => [name, text(name)])),
@@ -78,11 +85,11 @@ export function TechnicianApplication({ contractors = false }: { contractors?: b
         postcodes: text('postcodes').split(/[\s,]+/).filter(Boolean),
       });
     } catch (caught) {
-      if (caught instanceof ApplicationInputError) setFields({ ...caught.fieldErrors, ...noPhoto });
+      if (caught instanceof ApplicationInputError) setFields({ ...missing, ...caught.fieldErrors });
       setError('Check the highlighted details.');
       return;
     }
-    if (noPhoto.photo) { setError('Check the highlighted details.'); return; }
+    if (Object.keys(missing).length) { setError('Check the highlighted details.'); return; }
     setBusy(true);
     try {
       if (photo) { const { latest } = await uploadPhoto(photo); setSavedPhoto(latest?.id ?? null); setPhoto(null); }
@@ -133,7 +140,8 @@ export function TechnicianApplication({ contractors = false }: { contractors?: b
       <PhotoPicker file={photo} saved={savedPhoto} disabled={busy} invalid={fields.photo} onChange={file => { setPhoto(file); setFields(({ photo: _fixed, ...rest }) => rest); }}/>
       <label>Your full name<input {...field('contact_name')} autoComplete="name" defaultValue={application?.contact_name} />{note('contact_name')}</label>
       {contractor && publicName && <p className="technician-note">Customers will see you as <strong>{publicName}</strong></p>}
-      <label>Phone<input {...field('phone')} type="tel" autoComplete="tel" defaultValue={application?.phone} />{note('phone')}</label>
+      <label>Mobile number<input {...field('phone')} type="tel" autoComplete="tel" value={phone ?? application?.phone ?? ''} onChange={event => setPhone(event.target.value)} />{note('phone')}</label>
+      {phoneState && phoneState.mode !== 'off' && <><PhoneCode state={phoneState} phone={phone ?? application?.phone ?? ''} onState={next => { setPhoneState(next); setFields(({ phone: _fixed, ...rest }) => rest); }}/><PhoneWaiting state={phoneState}/></>}
       {!contractor && <label>Business name<input {...field('business_name')} autoComplete="organization" defaultValue={application?.applicant_kind === 'contractor' ? '' : application?.business_name} />{note('business_name')}</label>}
       <label>{contractor ? 'ABN, in your own name' : 'ABN'}<input {...field('abn')} inputMode="numeric" defaultValue={application?.abn} />{note('abn')}</label>
       <label>What you do<textarea {...field('description')} rows={4} maxLength={1000} placeholder="For example: mobile scratch and bumper repair, 12 years’ experience" defaultValue={application?.description} />{note('description')}</label>

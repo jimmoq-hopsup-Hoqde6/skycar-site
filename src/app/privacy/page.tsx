@@ -14,6 +14,7 @@ import { vouchersOnSale } from "@/server/vouchers/vouchers";
 import { referralsOn } from "@/server/referrals/settings.mjs";
 import { rewardsTeaserOn } from "@/server/rewards/early-access-http.mjs";
 import { weatherMode } from "@/server/weather/met";
+import { technicianPhoneMode } from "@/server/auth/sign-in-code.mjs";
 import { googleCalendarMode } from "@/server/google/settings.mjs";
 import { photoScanEnabled } from "@/server/quoting/photo-scan-http";
 
@@ -23,7 +24,7 @@ export default async function PrivacyPage() {
   await connection();
   const guestGarage = featureEnabled("ACCOUNTS");
   const keepDays = lookupKeepDays();
-  const carLookup = carScanMode() === "on", googleCalendar = googleCalendarMode() === "on";
+  const carLookup = carScanMode() === "on", googleCalendar = googleCalendarMode() === "on", textCodes = technicianPhoneMode() === "on";
   return <LegalPage title="Privacy" other={{ href: "/terms", label: "Terms of service" }}>
     <p>This page explains what Skycar collects when you ask for a repair or clean, why we need it, and who sees it.</p>
     <h2>What we collect</h2>
@@ -44,6 +45,7 @@ export default async function PrivacyPage() {
       {referralsOn() && <li>If you use a friend’s code, whose code it was. We compare your account, email and phone number with earlier bookings to check that you’re new. Your friend sees that someone used their code, not who.</li>}
       {rewardsTeaserOn(process.env) && <li>If you ask to hear about Skycar rewards: your email, when you asked and the words you agreed to. We only use it to email you about rewards. Email us to be taken off the list, and we’ll delete it.</li>}
       <li>For technicians: name, phone number, a photo of themselves, business details, service area, insurance details, working hours, blocked times,{cleaningPricesOn() && ' cleaning prices,'} payout status, any instant payouts and their fees, any warranty reserve,{packOn(process.env) && ' a postal address if they’ve earned a gift from us, which we delete once it’s sent,'} and when they set off, pause and arrive for a booking. If they choose “Use my location”, their latest location to about 100 metres, so we can send them jobs nearby. We only get it while they have Skycar open, keep only the latest one, and delete it after 12 hours or when they turn it off. Customers never see it.</li>
+      {textCodes && <li>For technicians: whether their mobile number was confirmed with a code, and which phones they chose to remember for signing in. We compare the number and ABN with other technician accounts, so nobody can open several.</li>}
       {featureEnabled("BUSINESS") && <li>For business accounts: the business name, ABN, and the name and phone number of the person we deal with. Skycar staff use them to check the business.</li>}
       {googleCalendar && <li>For technicians who connect Google Calendar: the times they’re busy in their main calendar for the next 60 days. Google doesn’t tell us what the events are.</li>}
       <li>A scrambled form of your network address when you send a request without an account{photoScanEnabled() && " or have a photo checked"}{carLookup && " or have your car looked up"}{rewardsTeaserOn(process.env) && " or sign up for rewards news"}, so we can stop spam. We don’t keep the address itself.</li>
@@ -56,6 +58,7 @@ export default async function PrivacyPage() {
       <li><strong>Technicians</strong> see the details and photos they need to quote on and complete a job they are invited to or assigned.</li>
       <li><strong>Skycar staff</strong> see requests, bookings{featureEnabled("CHAT") && ", messages between customers and technicians"} and payments so they can run and support them.</li>
       <li><strong>Companies that run parts of Skycar for us:</strong> Supabase (database and photo storage, in Sydney), Vercel (website hosting), Stripe (payments and technician payouts) and Resend (emails).</li>
+      {textCodes && <li><strong>Mobile Message,</strong> an Australian text message company, gets a technician’s mobile number to send them a code.</li>}
       <li><strong>Google Maps:</strong> gets the service address when your technician opens directions to it.</li>
       {photoScanEnabled() && <li><strong>Anthropic, our AI photo check:</strong> when you add a photo on the quote screen, it is sent there to find the damage. We remove hidden details such as where it was taken, and don’t send your name or contact details. Anthropic may keep it for up to 30 days.</li>}
       {carLookup && <li><strong>Companies that find your car, if you scan your car, type its plate or use a photo for its colour:</strong> Anthropic (its AI reads the plate, style and colour from your photo, and may keep the photo for up to 30 days) and PlateAPI, in Australia (finds the car for a number plate, and keeps a record of the plate for 12 months).</li>}
@@ -72,7 +75,7 @@ export default async function PrivacyPage() {
     <h2>Card details</h2>
     <p>Stripe collects your card details directly. Skycar never sees or stores your full card number.</p>
     <h2>Cookies</h2>
-    <p>We use cookies only to keep you signed in to let you reopen a request you sent without an account, and to remember technicians you keep without an account. If you send a request without an account, your phone also remembers it for 30 days so you can find it again: the car, when you sent it and a private code, never your contact details or photos. Your phone also remembers which replies from technicians it has already told you about. Stripe may set its own cookies to prevent fraud when you pay.</p>
+    <p>We use cookies only to keep you signed in to let you reopen a request you sent without an account, and to remember technicians you keep without an account.{textCodes && ' Technicians can also let us remember their phone for 180 days, so they don’t need a code each time.'} If you send a request without an account, your phone also remembers it for 30 days so you can find it again: the car, when you sent it and a private code, never your contact details or photos. Your phone also remembers which replies from technicians it has already told you about. Stripe may set its own cookies to prevent fraud when you pay.</p>
     <h2>Keeping it safe, and for how long</h2>
     <p>Photos and account details are private and need the right sign-in to open. We keep information for as long as we need it for your jobs, your Garage and our legal duties, including the five years tax law asks for business records. After that we delete it or remove what identifies you.</p>
     <h2>See, fix or delete your details</h2>

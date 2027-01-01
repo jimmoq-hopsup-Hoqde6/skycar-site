@@ -22,7 +22,7 @@ test('ABN check digits', () => {
 test('applications are tidied and each problem names its field', () => {
   const read = readTechnicianApplication(valid, now);
   assert.equal(read.contact_name, 'Sam Example'); assert.equal(read.abn, '51824753556'); assert.deepEqual(read.postcodes, ['5000', '5006']);
-  for (const [field, value] of [['phone', 'call me'], ['abn', '1'], ['services', ['towing']], ['services', []], ['postcodes', ['500']], ['insurance_valid_until', '2026-12-23'], ['insurance_valid_until', '2099-02-30'], ['description', 'short']]) {
+  for (const [field, value] of [['phone', 'call me'], ['phone', '08 8123 4567'], ['abn', '1'], ['services', ['towing']], ['services', []], ['postcodes', ['500']], ['insurance_valid_until', '2026-12-23'], ['insurance_valid_until', '2099-02-30'], ['description', 'short']]) {
     assert.throws(() => readTechnicianApplication({ ...valid, [field]: value }, now), error => Object.keys(error.fieldErrors).join() === field, field);
   }
   readTechnicianApplication({ ...valid, insurance_valid_until: '2026-12-24' }, now);
