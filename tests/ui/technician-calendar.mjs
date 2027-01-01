@@ -67,7 +67,7 @@ try {
   // The bar at the bottom opens it, and it is the same on every technician page.
   await page.goto(`${origin}/technician/availability`);
   const dock = page.getByRole('navigation', { name: 'Technician pages' });
-  assert.deepEqual(await dock.getByRole('link').allInnerTexts(), ['Jobs', 'Calendar', 'Payouts']);
+  assert.deepEqual(await dock.getByRole('link').allInnerTexts(), ['Jobs', 'Calendar', 'Payouts', 'Profile']);
   await dock.getByRole('link', { name: 'Calendar' }).click();
   await page.getByRole('heading', { name: 'February 2027' }).waitFor();
   assert.equal(await dock.getByRole('link', { name: 'Calendar' }).getAttribute('aria-current'), 'page');

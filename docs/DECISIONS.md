@@ -461,8 +461,8 @@ and paint job, not for cleaning. The details below are defaults Marcel can chang
 - **Every repair and paint job needs one to three before photos to start and one to three after photos to finish**,
   "Something else" jobs (D-036) included. This applies to Skycar staff who record it too. The database enforces it.
 - **For cleaning and detailing the photos are optional**, because there are too many angles. The technician can still add them.
-- The technician takes the before photos on arrival. They can be saved up to an hour early, only so that a technician who
-  arrives early isn't held up; the pages don't mention it (Marcel, 1 January 2027). Saved photos can't be replaced.
+- The technician takes the before photos on arrival. They open when the technician taps "I'm on my way" or "I'm already here"
+  (D-059). Staff who record a job can save them up to an hour early. Saved photos can't be replaced.
 - The customer sees the before photos once work starts, and both sets when the job is done.
 - Jobs already under way when this is released have no before photos and can still be finished.
 - A return visit to fix a repair (D-016) needs its own before and after photos before the technician can finish it. The customer
@@ -893,3 +893,41 @@ Status: The rule in bold is Marcel's decision. The details are defaults Marcel c
 - It is wording only, on the membership page and where technicians apply. Staff decide each case; nothing happens by itself.
 - It says what Skycar does for the technician. It doesn't take away the customer's rights under Australian Consumer Law.
 - It also belongs in the technician contract, once the lawyer has answered question 8 in `docs/CONTRACTORS.md`.
+
+## D-059 — "I'm on my way" opens the job
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **The technician confirms a job as their next one as they set off. From that moment the customer is told, the trip shows, and
+  photos can be added.** It is one tap, which also opens Google Maps.
+- Someone who forgot taps "I'm already here" at the door. It opens the same things, and the customer sees "has arrived".
+- Only one job at a time is the next one. Choosing another pauses the first, and its customer sees that updates are paused.
+- It needs the day of the booking and a held payment. Work still starts at the booked time.
+- There is still no live map: a website can't read the phone's location while Google Maps is open.
+- See `docs/TECHNICIAN_TRIPS.md`. Needs `20270224090000_care_on_my_way_opens_job.sql`, just before the website that uses it.
+
+## D-060 — A booked job is one step at a time
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions, after doing a job on a phone. The details are defaults Marcel can change.
+
+- **The job in progress is organised into job information and an easy way to tap through: start driving, arrived, before photo,
+  the price matches the repair, after photo, repair completed.**
+- **Once a job is confirmed the technician sees only what they're paid, not the AI quote.** "Confirmed" starts when the customer picks them.
+- **Saving a photo never sends the page back to the top.**
+- "The price matches" is the technician's own check before starting. "No" leads to additional work (D-018). The booked price never changes.
+- Photos stay compulsory for repairs and optional for cleaning (D-019). The page says which photo is missing and which are saved.
+- No database change. See `docs/TECHNICIAN_TRIPS.md`.
+
+## D-061 — Technicians have a Profile page with their settings
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **A Profile button in the technician's bottom bar. "Your profile", goals and the rest leave the job inbox.**
+- **Settings: turn off visibility, delete the account, update the profile, change the password, change payment information.**
+- Turning visibility off stops new jobs. Booked jobs carry on, and prices already sent can still be chosen.
+- The description and phone number change at once. Name, business name, ABN and insurance change after staff check them.
+- Bank details are changed on Stripe's own page. Skycar never sees them.
+- An account can't be deleted while a job, sign-off, problem, payout, 7-day guarantee or warranty reserve is open. Records of finished
+  jobs are kept for tax law and past customers.
+- See `docs/TECHNICIAN_PROFILE.md`, with three questions for the lawyer. Needs `20270225090000_care_technician_settings.sql`, just before
+  the website that uses it.

@@ -32,6 +32,7 @@ export function verifyArrivalPhotos({ sql, quote }) {
     return id;
   }
   const photos = (id, evidence, actor = tech) => service(`select public.care_arrival_photos(${quote(actor)},${quote(id)}${evidence === undefined ? '' : `,${quote(JSON.stringify(evidence))}::jsonb`})`);
+  const onMyWay = id => sql(service(`select public.care_trip_command(${quote(tech)},gen_random_uuid(),'arrive',${quote(id)},'{}'::jsonb)`));
   const start = (id, key = randomUUID()) => service(`select public.care_technician_work_command(${quote(tech)},${quote(key)},'start',${quote(id)},'{}'::jsonb)`);
   const startByStaff = id => service(`select public.care_journey_command('start',${quote(id)}::uuid,${quote(staff)}::uuid,null,gen_random_uuid(),'{}'::jsonb)`);
   const state = id => sql(`select state from public.care_journeys where id=${quote(id)}`);
@@ -49,6 +50,8 @@ export function verifyArrivalPhotos({ sql, quote }) {
     fails(begin(id), 'ARRIVAL_PHOTOS_REQUIRED');
     equal(state(id), 'scheduled');
     equal(sql(`select count(*) from public.care_journey_events where journey_id=${quote(id)}`), '0');
+    // Staff who record it don't have to say they're there. The technician does (D-059).
+    if (actor === tech) { fails(photos(id, ARRIVAL_EVIDENCE), 'INVALID_TRANSITION'); onMyWay(id); }
     equal(sql(photos(id, undefined, actor)), 't');
     fails(begin(id), 'ARRIVAL_PHOTOS_REQUIRED');
     equal(sql(photos(id, ARRIVAL_EVIDENCE, actor)), 't');
@@ -71,12 +74,14 @@ export function verifyArrivalPhotos({ sql, quote }) {
     equal(sql(`select completion_review_state from public.care_journeys where id=${quote(id)}`), 'confirmed');
   }
   const shiny = job({ service: 'cleaning' });
+  onMyWay(shiny);
   equal(sql(photos(shiny, ARRIVAL_EVIDENCE)), 't');
   sql(start(shiny));
   sql(complete(shiny, ARRIVAL_EVIDENCE));
   equal(state(shiny), 'completed');
 
   const id = job();
+  onMyWay(id);
   for (const actor of [customer, otherTech, randomUUID()]) { fails(photos(id, undefined, actor), actor === otherTech ? 'NOT_FOUND' : 'FORBIDDEN'); fails(photos(id, ARRIVAL_EVIDENCE, actor), actor === otherTech ? 'NOT_FOUND' : 'FORBIDDEN'); }
   const [photo] = ARRIVAL_EVIDENCE;
   for (const evidence of [[], [{ ...photo, slot: 2 }], [{ ...photo, mime_type: 'image/svg+xml' }], [{ ...photo, size_bytes: 12 }], [{ ...photo, sha256: 'x' }], [{ ...photo, url: 'private' }], [{ slot: 1 }], [null], ['photo'], Array.from({ length: 4 }, (_, i) => ({ ...photo, slot: i + 1 }))]) fails(photos(id, evidence), 'ARRIVAL_PHOTOS_REQUIRED');
@@ -93,10 +98,11 @@ export function verifyArrivalPhotos({ sql, quote }) {
   equal(JSON.parse(sql(start(id, key))).replayed, true);
   fails(photos(id), 'INVALID_TRANSITION');
 
-  // From one hour before the appointment, and only while it is confirmed.
-  equal(sql(photos(job({ startsIn: '50 minutes' }))), 't');
-  fails(photos(job({ startsIn: '70 minutes' })), 'INVALID_TRANSITION');
-  for (const other of ['in_progress', 'completed', 'cancellation_requested']) fails(photos(job({ state: other })), 'INVALID_TRANSITION');
+  // Staff can add them from one hour before the appointment. Nobody can once the booking isn't a confirmed one.
+  equal(sql(photos(job({ startsIn: '50 minutes' }), undefined, staff)), 't');
+  fails(photos(job({ startsIn: '70 minutes' }), undefined, staff), 'INVALID_TRANSITION');
+  fails(photos(job({ startsIn: '50 minutes' })), 'INVALID_TRANSITION');
+  for (const other of ['in_progress', 'completed', 'cancellation_requested']) for (const actor of [tech, staff]) fails(photos(job({ state: other }), undefined, actor), 'INVALID_TRANSITION');
 
   // A job that was already under way before this rule can still be finished.
   const underway = job({ state: 'in_progress' });

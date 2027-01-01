@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
+import { mockSettings } from './technician-settings-mock.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const PORT = 3272, origin = `http://127.0.0.1:${PORT}`, shots = process.env.LEVEL_SHOTS || '.garage-qa', uuid = n => `${String(n).repeat(8)}-1111-4111-8111-111111111111`;
 const account = uuid('b'), expert = uuid('c'), id = uuid(1);
@@ -25,14 +26,15 @@ try {
     if (path.endsWith('/jobs')) return route.fulfill({ headers, json: { data: { profile: { expert_id: expert, business_name: 'Coastline Paint Repair', description: 'Mobile paint repairs.', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' }, jobs: [], has_more: false } } });
     return route.fulfill({ status: 404, json: { error: { message: 'Not part of this test', retryable: false } } });
   });
+  await mockSettings(page, account);
 
-  // ---- Switched off: the inbox has no card, the page says so. ----
-  const asked = page.waitForResponse('**/technician/level'); await page.goto(`${origin}/technician/jobs`); await asked;
-  await page.getByText('No jobs shared yet').waitFor(); assert.equal(await page.locator('.level-card').count(), 0);
+  // ---- Switched off: the profile has no card, the page says so. ----
+  const asked = page.waitForResponse('**/technician/level'); await page.goto(`${origin}/technician/profile`); await asked;
+  await page.getByRole('heading', { name: 'Settings' }).waitFor(); assert.equal(await page.locator('.level-card').count(), 0);
   await page.goto(`${origin}/technician/level`); await page.getByText('Technician levels aren’t open yet.').waitFor();
 
   // ---- On: one card that says what is next, and opens the page. ----
-  status = 200; await page.goto(`${origin}/technician/jobs`);
+  status = 200; await page.goto(`${origin}/technician/profile`);
   const card = page.locator('.level-card'); await card.getByText('Pro Technician next: 4 more finished jobs, 1 more customer rating.').waitFor(); await fits(); await card.screenshot({ path: `${shots}/level-card.png` });
   await card.click(); await page.getByRole('heading', { name: 'Skycar Technician', exact: true }).waitFor();
   await page.getByText('To become a Pro Technician, you need').waitFor(); await page.getByText('50 finished jobs, 5 ratings and an average of 4.8 stars.').waitFor();

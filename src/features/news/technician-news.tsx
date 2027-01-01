@@ -51,7 +51,7 @@ export function TechnicianNews() {
   </main>;
 }
 
-/** On the job inbox: the newest news for this technician's trade that they haven't seen. Silent when it can't load. */
+/** On the Profile page: the newest news for this technician's trade that they haven't seen. Silent when it can't load. */
 export function NewsNotice({ account }: { account: string }) {
   const [fresh, setFresh] = useState<News['posts']>([]);
   useEffect(() => {

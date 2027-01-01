@@ -79,6 +79,7 @@ import { verifySavedTechnicians } from "./saved-technicians.acceptance.mjs";
 import { verifyCareWaits } from "./care-waits.acceptance.mjs";
 import { verifyPriceFirst } from "./price-first.acceptance.mjs";
 import { verifyRushService } from "./rush-service.acceptance.mjs";
+import { verifyTechnicianSettings } from './technician-settings.acceptance.mjs';
 import { verifyTechnicianLevels } from "./technician-levels.acceptance.mjs";
 import { verifyInvoices } from "./invoices.acceptance.mjs";
 import { verifyInsurerInvoices } from "./insurer-invoice.acceptance.mjs";
@@ -275,6 +276,8 @@ before(() => {
     '20270221090000_care_instant_payouts.sql',
     '20270222090000_care_google_review_reminders.sql',
     '20270223090000_care_book_free_time.sql',
+    '20270224090000_care_on_my_way_opens_job.sql',
+    '20270225090000_care_technician_settings.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -715,4 +718,8 @@ test('Every customer whose job ended is asked once for a Google review, whatever
 
 test('A customer taps a free time and has an hour to pay for it (20270223090000, D-056)', async () => {
   await verifyBookFreeTime({ sql, quote, result });
+});
+
+test('A technician stops new jobs, changes their details and deletes their account, and the records stay (20270225090000, D-061)', async () => {
+  await verifyTechnicianSettings({ sql, quote, result });
 });
