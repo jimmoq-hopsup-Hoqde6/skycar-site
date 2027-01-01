@@ -29,8 +29,8 @@ export const packApi = createPackHandlers({
 
 export const customerRewardApi = createPackHandlers({
   own: API_ROUTE_TEMPLATES.garageGoals, staff: API_ROUTE_TEMPLATES.operationsCustomerRewards,
-  on: () => customerRewardOn(process.env),
-  ask: (account: string, address: PostalAddress) => call('customer_reward', { p_address: address }, account),
+  on: () => customerRewardOn(process.env), gifts: 2,
+  ask: (account: string, address: PostalAddress, gift: number) => call('customer_reward', { p_address: address, p_gift: gift }, account),
   list: () => call('customer_reward_list'),
   sent: (person: string, askedAt: string) => call('customer_reward_sent', { p_person: person, p_asked_at: askedAt }),
 });

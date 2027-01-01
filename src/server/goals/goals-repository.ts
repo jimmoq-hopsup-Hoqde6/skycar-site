@@ -14,5 +14,5 @@ export const goalsApi = createGoalsHandlers(async (side: 'customer' | 'technicia
   const [goals, pack] = await Promise.all([trusted.rpc(`goals_${side}`, { p_actor }), side === 'technician' ? packOn(process.env) ? trusted.rpc('technician_pack', { p_actor }) : null : customerRewardOn(process.env) ? trusted.rpc('customer_reward', { p_actor }) : null]);
   const error = goals.error ?? pack?.error;
   if (error) throw goalsFault(error.code === 'P0001' ? error.message : 'UNAVAILABLE');
-  return { account: p_actor, data: goals.data, pack: pack?.data?.bonus ? { ...pack.data, bonus: { ...pack.data.bonus, invite: referralsOn() } } : pack?.data };
+  return { account: p_actor, data: goals.data, pack: pack?.data?.bonus ? { ...pack.data, bonus: { ...pack.data.bonus, invite: referralsOn() }, friends_gift: { ...pack.data.friends_gift, invite: referralsOn() } } : pack?.data };
 });

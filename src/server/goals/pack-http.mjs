@@ -19,8 +19,8 @@ export function packFault(code) {
 }
 
 /** @typedef {typeof API_ROUTE_TEMPLATES[keyof typeof API_ROUTE_TEMPLATES]} Route */
-/** `ask(account, address)` is for the signed-in technician or customer; `list()` and `sent(person, askedAt)` for Skycar staff. */
-export function createPackHandlers({ on, ask, list, sent, own = /** @type {Route} */ (API_ROUTE_TEMPLATES.technicianGoals), staff = /** @type {Route} */ (API_ROUTE_TEMPLATES.operationsTechnicianPacks) }, options = {}) {
+/** `ask(account, address, gift)` is for the signed-in technician or customer, who may have `gifts` to choose from; `list()` and `sent(person, askedAt)` for Skycar staff. */
+export function createPackHandlers({ on, ask, list, sent, gifts = 1, own = /** @type {Route} */ (API_ROUTE_TEMPLATES.technicianGoals), staff = /** @type {Route} */ (API_ROUTE_TEMPLATES.operationsTechnicianPacks) }, options = {}) {
   const boundary = async (request, route, action) => {
     const response = await withApiBoundary(request, route, action, options);
     response.headers.set('Vary', 'Cookie');
@@ -28,12 +28,12 @@ export function createPackHandlers({ on, ask, list, sent, own = /** @type {Route
   };
   return {
     ask: request => boundary(request, own, async () => {
-      const body = strictObject(await readJson(request, INVALID), ['name', 'street', 'suburb', 'state', 'postcode'], INVALID);
+      const body = strictObject(await readJson(request, INVALID), ['name', 'street', 'suburb', 'state', 'postcode', 'gift'], INVALID), gift = body.gift ?? 1;
       const account = request.headers.get('x-skycar-account');
-      if (!on() || !account) throw packFault('VALIDATION_FAILED');
+      if (!on() || !account || !Number.isInteger(gift) || gift < 1 || gift > gifts) throw packFault('VALIDATION_FAILED');
       const { address, errors: fieldErrors } = checkAddress(body);
       if (!address) throw new ApiFault('VALIDATION_FAILED', 400, INVALID, { fieldErrors });
-      await ask(account, address);
+      await ask(account, address, gift);
       return apiResult({ saved: true });
     }),
     list: request => boundary(request, staff, async () => {

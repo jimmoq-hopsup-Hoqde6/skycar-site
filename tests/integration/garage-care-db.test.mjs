@@ -639,6 +639,6 @@ test('A technician earns a first and a second gift, and only staff see where to 
   verifyTechnicianPacks({ sql, quote });
 });
 
-test('A customer unlocks one reward by what they spent, and only staff see where to post it (20270211100000)', () => {
+test('A customer unlocks one reward by what they spent and another by five friends, and only staff see where to post it (20270211100000)', () => {
   verifyCustomerRewards({ sql, quote });
 });

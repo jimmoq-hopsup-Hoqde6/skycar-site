@@ -32,7 +32,7 @@ function Medal({ locked }: { locked: boolean }) {
   return <span className="reward-medal" data-locked={locked || undefined} aria-hidden="true"><span><AppIcon name="gift"/></span><i><AppIcon name="lock"/></i></span>;
 }
 
-/** Ways to move the bar further. How many points it takes in all is never said. */
+/** Ways to move the bar further. How many points it takes in all is never said, only how many dots. */
 function Bonuses({ bonus, onAddCar }: { bonus: NonNullable<Pack['bonus']>; onAddCar?: () => void }) {
   const carsLeft = bonus.cars_max - bonus.cars;
   const car = <><AppIcon name="garage"/><span><strong>{carsLeft > 0 ? 'Add another car' : 'Your extra cars count'}</strong><small>{carsLeft > 0 ? bonus.cars ? 'One counts already. One more can.' : 'Up to two, with their number plates.' : `${bonus.cars * bonus.car_points} bonus points are yours.`}</small></span>{carsLeft > 0 && <b>+{bonus.car_points} points</b>}</>;
@@ -42,12 +42,13 @@ function Bonuses({ bonus, onAddCar }: { bonus: NonNullable<Pack['bonus']>; onAdd
   </section>;
 }
 
-/** The surprise bar for a technician's gift or a customer's reward (docs/GOALS.md). What it is stays a surprise, and turnover, spending
- * and amounts are never mentioned. Once it is unlocked, "Collect" asks where to post it, and the address can change until it is sent. */
-export function Reward({ side, pack, account, onSaved, onAddCar }: { side: Side; pack: Pack; account: string; onSaved: () => Promise<void>; onAddCar?: () => void }) {
+type Posted = Pick<Pack, 'earned' | 'address' | 'sent_at'>;
+/** Unlocked, and we don't know yet where to send it. */
+export const waiting = (gift?: Posted) => !!gift && gift.earned && !gift.address && !gift.sent_at;
+
+/** Once a gift is unlocked, "Collect" asks where to post it, and the address can change until it is sent. */
+function Parcel({ side, gift = 1, word, pack, account, onSaved }: { side: Side; gift?: number; word: string; pack: Posted; account: string; onSaved: () => Promise<void> }) {
   const copy = COPY[side];
-  const [unlocking, setUnlocking] = useState(false);
-  useEffect(() => { queueMicrotask(() => { if (firstLook(pack, side, account)) setUnlocking(true); }); }, [pack, side, account]);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -59,24 +60,19 @@ export function Reward({ side, pack, account, onSaved, onAddCar }: { side: Side;
     if (!address || busy) return;
     setBusy(true);
     try {
-      await api(copy.api, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Skycar-Account': account }, body: JSON.stringify(address) });
+      await api(copy.api, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Skycar-Account': account }, body: JSON.stringify(gift > 1 ? { ...address, gift } : address) });
       await onSaved(); setEditing(false);
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Please try again.'); }
     setBusy(false);
   }
-  const problem = (name: string) => wrong[name] && <span className="pack-wrong" id={`pack-${name}`}>{wrong[name]}</span>;
-  const described = (name: string) => ({ 'aria-invalid': !!wrong[name] || undefined, 'aria-describedby': wrong[name] ? `pack-${name}` : undefined });
-  return <section id="reward" className="goals-pack" aria-labelledby="goals-pack" data-unlocking={unlocking || undefined}>
-    <Medal locked={!pack.earned}/>
-    <h2 id="goals-pack">{title(pack, copy)}</h2>
-    <progress value={pack.percent} max={100} aria-label={`On the way to your ${copy.word}`}/>
-    <div className="reward-bar" aria-hidden="true"><i style={{ width: `${pack.percent}%` }}/></div>
+  const problem = (name: string) => wrong[name] && <span className="pack-wrong" id={`pack-${gift}-${name}`}>{wrong[name]}</span>;
+  const described = (name: string) => ({ 'aria-invalid': !!wrong[name] || undefined, 'aria-describedby': wrong[name] ? `pack-${gift}-${name}` : undefined });
+  return <>
     {pack.sent_at ? <p>We posted it on {day(pack.sent_at)}. {copy.thanks}</p>
-      : !pack.earned ? <>{pack.previous_sent_at && <p>We posted your last {copy.word} on {day(pack.previous_sent_at)}. {copy.thanks}</p>}<p>{copy.fills} What’s inside is a surprise.</p>{pack.bonus && <Bonuses bonus={pack.bonus} onAddCar={onAddCar}/>}</>
       : pack.address && !editing ? <><p>We’ll send it to:</p><address>{addressLines(pack.address).map(line => <span key={line}>{line}</span>)}</address><button type="button" className="goals-button goals-quiet" onClick={() => setEditing(true)}>Change the address</button></>
       : !editing ? <><p>{copy.thanks} We’ll send it to your home, and what’s inside is a surprise.</p><button type="button" className="goals-button" onClick={() => setEditing(true)}>Collect</button></>
       : <form noValidate onSubmit={event => void save(event)} onChange={event => { const { name } = event.target as unknown as HTMLInputElement; setWrong(now => ({ ...now, [name]: '' })); }}>
-        <p>Where should we send your {copy.word}?</p>
+        <p>Where should we send your {word}?</p>
         <fieldset disabled={busy}>
           {FIELDS.map(([name, label, complete, max]) => <label key={name}>{label}<input name={name} autoComplete={complete} maxLength={max} defaultValue={pack.address?.[name]} {...described(name)}/>{problem(name)}</label>)}
           <div className="pack-pair">
@@ -88,17 +84,63 @@ export function Reward({ side, pack, account, onSaved, onAddCar }: { side: Side;
         <p className="goals-note">We only use this address for the parcel, and delete it once it’s sent.</p>
       </form>}
     {error && <p role="alert">{error}</p>}
+  </>;
+}
+
+// Dots reached since this device last looked light up once.
+function newDots(reached: number, account: string) {
+  const key = `skycar-reward-dots:${account}`;
+  try { const seen = Number(localStorage.getItem(key)); localStorage.setItem(key, String(reached)); return Math.min(seen, reached); } catch { return reached; }
+}
+
+/** The bar itself. Customers get a dot every 250 points, so they can count: one friend is one dot. */
+function Bar({ pack, lit }: { pack: Pack; lit?: number }) {
+  const { dots } = pack;
+  const fill = <span className="reward-bar" aria-hidden="true"><i style={{ width: `${dots ? Math.max(pack.percent, dots.reached / dots.total * 100) : pack.percent}%` }}/></span>;
+  return dots ? <span className="reward-track" aria-hidden="true">{fill}{Array.from({ length: dots.total }, (_, n) => <b key={n} style={{ left: `${(n + 1) / dots.total * 100}%` }} data-on={n < dots.reached || undefined} data-new={lit !== undefined && n >= lit && n < dots.reached || undefined}/>)}</span> : fill;
+}
+const dotsLeft = ({ total, reached }: NonNullable<Pack['dots']>) => `${total - reached} ${total - reached === 1 ? 'dot' : 'dots'} to go`;
+
+/** The surprise bar for a technician's gift or a customer's reward (docs/GOALS.md). What it is stays a surprise, and turnover, spending
+ * and amounts are never mentioned. */
+export function Reward({ side, pack, account, onSaved, onAddCar }: { side: Side; pack: Pack; account: string; onSaved: () => Promise<void>; onAddCar?: () => void }) {
+  const copy = COPY[side];
+  const [unlocking, setUnlocking] = useState(false);
+  const [lit, setLit] = useState<number>();
+  useEffect(() => { queueMicrotask(() => { if (firstLook(pack, side, account)) setUnlocking(true); }); }, [pack, side, account]);
+  const reached = pack.dots?.reached;
+  useEffect(() => { if (reached !== undefined) queueMicrotask(() => setLit(newDots(reached, account))); }, [reached, account]);
+  return <section id="reward" className="goals-pack" aria-labelledby="goals-pack" data-unlocking={unlocking || undefined}>
+    <Medal locked={!pack.earned}/>
+    <h2 id="goals-pack">{title(pack, copy)}</h2>
+    <progress value={pack.percent} max={100} aria-label={`On the way to your ${copy.word}`}/>
+    <Bar pack={pack} lit={lit}/>
+    {pack.earned ? <Parcel side={side} word={copy.word} pack={pack} account={account} onSaved={onSaved}/>
+      : <>{pack.dots && <p className="reward-left"><strong>{dotsLeft(pack.dots)}</strong>{pack.bonus?.invite && ' · 1 friend = 1 dot'}</p>}{pack.previous_sent_at && <p>We posted your last {copy.word} on {day(pack.previous_sent_at)}. {copy.thanks}</p>}<p>{copy.fills} What’s inside is a surprise.</p>{pack.bonus && <Bonuses bonus={pack.bonus} onAddCar={onAddCar}/>}</>}
+  </section>;
+}
+
+/** The customers' second surprise: a tick for each friend whose first job is finished. Shown while friends can be invited, or once it has begun. */
+function FriendsGift({ gift, account, inviteShown, onSaved }: { gift: NonNullable<Pack['friends_gift']>; account: string; inviteShown: boolean; onSaved: () => Promise<void> }) {
+  if (!gift.invite && !gift.friends && !gift.earned) return null;
+  const count = gift.earned ? gift.needed : gift.friends;
+  return <section className="goals-pack friends-gift" aria-labelledby="friends-gift">
+    <h2 id="friends-gift">{gift.sent_at ? 'Your gift is on its way' : gift.earned ? 'You’ve unlocked a gift' : `Bring ${gift.needed} friends, get a gift`}</h2>
+    <ol aria-label={`${count} of ${gift.needed} friends`}>{Array.from({ length: gift.needed }, (_, n) => <li key={n} data-on={n < count || undefined} aria-hidden="true"><AppIcon name={n < count ? 'check' : 'person'}/></li>)}</ol>
+    {gift.earned ? <Parcel side="customer" gift={2} word="gift" pack={gift} account={account} onSaved={onSaved}/>
+      : <><p><strong>{count} of {gift.needed}</strong> so far. A friend gets a tick once their first job is finished. The gift comes on top of your points, and it’s a surprise too.</p>
+        {gift.invite && !inviteShown && <Link className="goals-button" href="/garage/invite">Invite a friend</Link>}</>}
   </section>;
 }
 
 /** The same bar in one line on the technician's job inbox, and for the customer on My Jobs and the goals page. It opens the bar. */
 export function RewardCard({ side, pack }: { side: Side; pack: Pack }) {
-  const copy = COPY[side];
+  const copy = COPY[side], gift = !waiting(pack) && waiting(pack.friends_gift);
   return <Link className="goals-card reward-card" href={copy.page}>
-    <Medal locked={!pack.earned}/>
-    <span><strong>{title(pack, copy)}</strong>{pack.earned ? <small>We’ll send it to your home. Tell us where.</small>
+    <Medal locked={!pack.earned && !gift}/>
+    <span><strong>{gift ? 'You’ve unlocked a gift' : title(pack, copy)}</strong>{pack.earned || gift ? <small>We’ll send it to your home. Tell us where.</small>
       : pack.needs_garage ? <small>Set up your Garage to open it.</small>
-      : <><span className="reward-bar" aria-hidden="true"><i style={{ width: `${pack.percent}%` }}/></span><small>{copy.fills}</small></>}</span>
+      : <><Bar pack={pack}/><small>{pack.dots ? `${dotsLeft(pack.dots)}.` : copy.fills}</small></>}</span>
     <AppIcon name="arrow"/>
   </Link>;
 }
@@ -123,7 +165,8 @@ export function useGarageReward(account: string | null, hasCar: boolean, onAddCa
   // My Jobs links straight to the bar, which is only here once it has loaded.
   useEffect(() => { if (open && location.hash === '#reward') document.getElementById('reward')?.scrollIntoView({ block: 'center' }); }, [open]);
   if (!state || account && state.account !== account) return { invitation: null, bar: null };
-  if (open) return { invitation: null, bar: <div className="goals garage-reward" hidden={!account}><Reward key={state.account} side="customer" pack={state.pack} account={state.account} onSaved={() => load()} onAddCar={onAddCar}/></div> };
+  if (open) return { invitation: null, bar: <div className="goals garage-reward" hidden={!account}><Reward key={state.account} side="customer" pack={state.pack} account={state.account} onSaved={() => load()} onAddCar={onAddCar}/>
+    {state.pack.friends_gift && <FriendsGift gift={state.pack.friends_gift} account={state.account} inviteShown={!!state.pack.bonus?.invite} onSaved={() => load()}/>}</div> };
   return { bar: null, invitation: account && !hasCar ? <div className="goals garage-reward"><section className="goals-pack" aria-labelledby="goals-pack">
     <Medal locked/>
     <h2 id="goals-pack">{title(state.pack, COPY.customer)}</h2>

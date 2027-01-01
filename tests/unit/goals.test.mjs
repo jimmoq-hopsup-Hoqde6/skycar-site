@@ -60,6 +60,12 @@ test('the reward is only there while it is switched on, and its bar stays full o
   const bonus = { car_points: 50, cars_max: 2, cars: 1, friend_points: 250, friends: 0, invite: true };
   assert.deepEqual(readGift(giftFor(readPack({ ...pack, bonus }))).bonus, bonus); assert.equal(giftFor({ ...pack, earned: true, bonus }).bonus, undefined); assert.equal('bonus' in giftFor({ ...pack, bonus, needs_garage: true }), false);
   assert.throws(() => readPack({ ...pack, bonus: { ...bonus, cars: -1 } }));
+  const dots = (total_cents, earned = false) => readGift(giftFor(readPack({ ...pack, target_cents: 200000, close_cents: 150000, total_cents, earned, bonus }))).dots;
+  assert.deepEqual([0, 24999, 25000, 150000, 199999].map(cents => dots(cents).reached), [0, 0, 1, 6, 7], 'a dot every 250 points'); assert.deepEqual(dots(1200, true), { total: 8, reached: 8 });
+  assert.equal(giftFor({ ...pack, close_cents: 1 }).dots, undefined, 'no dots for technicians'); assert.throws(() => readGift({ ...gift, dots: { total: 8, reached: 9 } }));
+  const friends_gift = { needed: 5, friends: 2, earned: false, address: null, sent_at: null, invite: true };
+  assert.deepEqual(readGift(giftFor(readPack({ ...pack, earned: true, bonus, friends_gift }))).friends_gift, friends_gift, 'it goes on once the bar is full');
+  assert.equal('friends_gift' in giftFor({ ...pack, friends_gift, needs_garage: true }), false); assert.throws(() => readPack({ ...pack, friends_gift: { ...friends_gift, friends: null } }));
   assert.equal(customerRewardOn({}), false); assert.equal(customerRewardOn({ CUSTOMER_REWARD: 'on' }), true);
   assert.equal(giftFor({ ...pack, total_cents: 1200, earned: true }).percent, 100, 'a later refund takes nothing back');
 });
@@ -81,7 +87,7 @@ test('a postal address is checked, and nobody can ask while the pack is switched
   const saved = [], logger = { info() {}, error() {}, warn() {} };
   let on = true;
   const api = createPackHandlers({ on: () => on, ask: async (...args) => { saved.push(args); }, list: async () => { throw packFault('FORBIDDEN'); }, sent: async () => { throw packFault('ADDRESS_CHANGED'); } }, { logger });
-  assert.equal((await api.ask(post(address))).status, 200); assert.deepEqual(saved, [['a', address]]);
+  assert.equal((await api.ask(post(address))).status, 200); assert.deepEqual(saved, [['a', address, 1]]); assert.equal((await api.ask(post({ ...address, gift: 2 }))).status, 400, 'there is only one to choose');
   assert.equal((await api.ask(post({ ...address, postcode: '50' }))).status, 400);
   assert.equal((await api.ask(post({ ...address, extra: 1 }))).status, 400);
   assert.equal((await api.ask(post(address, {}))).status, 400);

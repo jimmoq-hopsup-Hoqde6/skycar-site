@@ -7,7 +7,7 @@ export function verifyCustomerRewards({ sql, quote }) {
   const reject = (statement, code) => assert.throws(() => service(statement), error => `${error.message}\n${error.stderr ?? ''}`.includes(code), code);
   for (const role of ['anon', 'authenticated', 'service_role']) for (const action of ['select', 'insert', 'update', 'delete'])
     assert.equal(sql(`select has_table_privilege('${role}','public.customer_rewards','${action}')`), 'f');
-  for (const fn of ['customer_spent_cents(uuid)', 'customer_bonus(uuid)', 'customer_reward_total(uuid)', 'customer_reward(uuid,jsonb)', 'customer_reward_list(uuid)', 'customer_reward_sent(uuid,uuid,timestamptz)'])
+  for (const fn of ['customer_spent_cents(uuid)', 'customer_bonus(uuid)', 'customer_reward_total(uuid)', 'customer_reward(uuid,jsonb,integer)', 'customer_reward_friends()', 'customer_reward_list(uuid)', 'customer_reward_sent(uuid,uuid,timestamptz)'])
     for (const role of ['anon', 'authenticated']) assert.equal(sql(`select has_function_privilege('${role}','public.${fn}','execute')`), 'f', fn);
 
   const user = role => { const id = randomUUID(); sql(`insert into auth.users(id) values(${quote(id)}); delete from public.user_roles where user_id=${quote(id)}; insert into public.user_roles(user_id,role) values(${quote(id)},${quote(role)})`); return id; };
@@ -38,7 +38,8 @@ export function verifyCustomerRewards({ sql, quote }) {
   // Not paid, not confirmed, not finished, or somebody else's: none of these count, and credit isn't money spent.
   job(100000, { credit: 5000 }); job(90000, { paid: false }); job(90000, { review: 'awaiting_review' }); job(90000, { state: 'scheduled', review: null }); job(90000, { guestOf: null }); job(7000, { guestOf: two });
   assert.deepEqual(own(one), { total_cents: 100000, from_cents: 0, target_cents: 200000, close_cents: 150000, earned: false, address: null, sent_at: null, previous_sent_at: null, needs_garage: false,
-    bonus: { car_points: 50, cars_max: 2, cars: 0, friend_points: 250, friends: 0 } });
+    bonus: { car_points: 50, cars_max: 2, cars: 0, friend_points: 250, friends: 0 },
+    friends_gift: { needed: 5, friends: 0, earned: false, address: null, sent_at: null } });
   assert.deepEqual([own(two).total_cents, own(two).needs_garage], [7000, true], 'no car yet, and what was spent is kept');
   // A booking added to the Garage and extra work count, less what was given back.
   const added = job(80000, { guestOf: one });
@@ -82,4 +83,25 @@ export function verifyCustomerRewards({ sql, quote }) {
   const plated = randomUUID(); sql(`insert into public.vehicles(id,owner_id,make,model,registration) values(${quote(plated)},${quote(worker)},'Kia','One','TST009')`);
   assert.equal(sql(`select public.customer_bonus(${quote(worker)})->>'cars'`), '0', 'one car with a plate is the first car');
   reject(sent({ person_id: two, asked_at: done.asked_at }), 'NOT_FOUND');
+
+  // ---- The second surprise, for five friends ----
+  const gift = who => own(who).friends_gift, askTwo = (who, where = address, which = 2) => `select public.customer_reward(${quote(who)},${quote(JSON.stringify(where))}::jsonb,${which})`;
+  const refer = cents => { const made = job(cents, { guestOf: null }); sql(`insert into public.care_credits(id,kind,owner_user_id,amount_cents,expires_at) values(${quote(made.id)},'referral_friend',null,2000,now()+interval '1 year');
+    insert into public.care_referrals(journey_id,referrer_user_id,friend_credit_id,settled_at) values(${quote(made.id)},${quote(two)},${quote(made.id)},now())`); return made; };
+  const friends = [9000, 9000, 9000, 9000].map(refer);
+  assert.deepEqual([gift(two).friends, gift(two).earned], [4, false], 'the refunded friend doesn’t count'); reject(askTwo(two), 'NOT_EARNED');
+  friends.push(refer(9000)); assert.deepEqual([gift(two).friends, gift(two).earned], [5, true]);
+  assert.deepEqual([own(two).total_cents, own(two).earned], [142000, false], 'on top of the points, and separate from the bar'); reject(ask(two), 'NOT_EARNED');
+  for (const which of [0, 3, 'null']) reject(askTwo(two, address, which), 'VALIDATION_FAILED');
+  service(askTwo(two)); assert.deepEqual([gift(two).address, own(two).address], [address, null]);
+  const giveBack = made => service(`select public.care_refund_sync('pi_${made.token}',jsonb_build_array(jsonb_build_object('id','re_${made.token}','status','succeeded','amount',9000)))`);
+  giveBack(friends[0]); assert.deepEqual([gift(two).friends, gift(two).earned], [4, true], 'a refund after that takes nothing back');
+  const due = list().find(item => !item.sent_at); assert.deepEqual([due.person_id, due.gift], [two, 2]);
+  service(askTwo(two, { ...address, street: '2 Other Street' })); reject(sent(due), 'ADDRESS_CHANGED');
+  service(sent(list().find(item => !item.sent_at))); assert.ok(gift(two).sent_at); assert.equal(own(two).sent_at, null); reject(askTwo(two), 'ALREADY_SENT');
+  // Both can be waiting at once, and each is marked on its own.
+  for (let n = 0; n < 3; n++) refer(9000);
+  sql(`update public.vehicles set archived_at=now() where owner_id=${quote(two)}`); job(50000, { guestOf: two });
+  assert.equal(own(two).earned, true); reject(ask(two), 'NOT_EARNED'); car('TST010'); service(ask(two)); assert.deepEqual([own(two).address, gift(two).address], [address, null]);
+  service(sent(list().find(item => !item.sent_at))); assert.ok(own(two).sent_at); assert.equal(list().length, 3);
 }

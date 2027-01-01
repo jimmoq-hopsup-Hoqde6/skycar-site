@@ -61,10 +61,10 @@ try {
   await page.unroute('**/api/v1/garage/goals');
   await page.route('**/api/v1/garage/goals', route => {
     if (route.request().method() !== 'POST') return route.fulfill({ headers, json: { data: { ...facts, pack: reward } } });
-    parcels.push(route.request().postDataJSON()); reward = { ...reward, address: parcels.at(-1) };
+    parcels.push(route.request().postDataJSON()); const { gift, ...to } = parcels.at(-1); reward = gift === 2 ? { ...reward, friends_gift: { ...reward.friends_gift, address: to } } : { ...reward, address: to };
     return route.fulfill({ headers, json: { data: { saved: true } } });
   });
-  const bar = page.locator('.goals-pack');
+  const bar = page.locator('.goals-pack').first();
   await page.unroute('**/api/v1/garage/vehicles?*');
   await page.route('**/api/v1/garage/vehicles?*', route => route.fulfill({ json: { data: { items: cars, nextCursor: null }, meta: { accountId: account } } }));
   // No car yet: the way to the bar is setting up the Garage, and nothing says how far it is.
@@ -76,21 +76,23 @@ try {
   // With a car the bar is in the Garage.
   await page.route('**/api/v1/garage/vehicles/*/photo*', route => route.fulfill({ status: 204, headers }));
   await page.route('**/api/v1/garage/vehicles/*/picture*', route => route.fulfill({ status: 204, headers }));
-  reward = { ...open40, bonus: { car_points: 50, cars_max: 2, cars: 0, friend_points: 250, friends: 0, invite: true } }; cars = [{ id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', make: 'Toyota', model: 'Corolla', variant: null, year: 2021, year_to: null, registration: null, registration_state: null, body_style: 'hatch', colour: 'white', revision: 1, archived_at: null }];
+  reward = { ...open40, bonus: { car_points: 50, cars_max: 2, cars: 0, friend_points: 250, friends: 0, invite: true }, dots: { total: 8, reached: 3 }, friends_gift: { needed: 5, friends: 0, earned: false, address: null, sent_at: null, invite: true } }; cars = [{ id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', make: 'Toyota', model: 'Corolla', variant: null, year: 2021, year_to: null, registration: null, registration_state: null, body_style: 'hatch', colour: 'white', revision: 1, archived_at: null }];
   await page.goto(`${origin}/garage/goals`); await page.locator('.reward-card').getByText('A reward from Skycar').waitFor(); await page.locator('.reward-card').click();
   await page.getByRole('region', { name: 'A reward from Skycar' }).getByText('The bar grows with every finished job.').waitFor();
   await fits(page); await bar.screenshot({ path: `${shots}/reward-locked.png` }); await page.locator('.own-photo').waitFor(); await page.waitForLoadState('networkidle'); await page.screenshot({ path: `${shots}/reward-garage.png`, fullPage: true, style: '.app-dock{display:none}' });
+  await bar.getByText('5 dots to go · 1 friend = 1 dot').waitFor(); assert.equal(await bar.locator('.reward-track>b').count(), 8); assert.equal(await bar.locator('.reward-track>b[data-on]').count(), 3);
+  const five = page.getByRole('region', { name: 'Bring 5 friends, get a gift' }); await five.getByText('0 of 5').waitFor(); assert.equal(await five.getByRole('link').count(), 0, 'one way to invite is enough');
   const sooner = page.getByRole('region', { name: 'Get there sooner' });
   assert.equal(await sooner.getByRole('link', { name: /Invite a friend/ }).getAttribute('href'), '/garage/invite');  await sooner.getByText('+250 points').waitFor();
   await sooner.getByRole('button', { name: /Add another car.*50 points/ }).click(); await page.locator('.garage-editor').waitFor();
-  reward = { ...reward, percent: 57, bonus: { ...reward.bonus, cars: 2, friends: 1, invite: true } };
-  await page.goto(`${origin}/garage`); await sooner.getByText('100 bonus points are yours.').waitFor(); await sooner.getByText('1 friend counts already.').waitFor(); assert.equal(await sooner.getByRole('button').count(), 0);
+  reward = { ...reward, percent: 57, dots: { total: 8, reached: 4 }, friends_gift: { ...reward.friends_gift, friends: 1 }, bonus: { ...reward.bonus, cars: 2, friends: 1, invite: true } };
+  await page.goto(`${origin}/garage`); await sooner.getByText('100 bonus points are yours.').waitFor(); await sooner.getByText('1 friend counts already.').waitFor(); await page.locator('.reward-track>b[data-new]').waitFor(); assert.equal(await page.locator('.reward-track>b[data-new]').count(), 1, 'only the new dot lights up'); assert.equal(await five.locator('li[data-on]').count(), 1); await page.waitForTimeout(1200); await five.screenshot({ path: `${shots}/friends-locked.png`, style: '.app-dock{display:none}' }); assert.equal(await sooner.getByRole('button').count(), 0);
   await fits(page); await bar.screenshot({ path: `${shots}/reward-bonus-done.png`, style: '.app-dock{display:none}' });
-  reward = { ...reward, percent: 78, close: true };
-  await page.goto(`${origin}/garage/jobs`); await card.getByText('You’re close to unlocking a reward').waitFor();
+  reward = { ...reward, percent: 78, close: true, dots: { total: 8, reached: 6 } };
+  await page.goto(`${origin}/garage/jobs`); await card.getByText('You’re close to unlocking a reward').waitFor(); await card.getByText('2 dots to go.').waitFor();
   await fits(page); await card.screenshot({ path: `${shots}/reward-close.png` });
   await card.click(); await page.getByRole('region', { name: 'You’re close to unlocking a reward' }).waitFor();
-  reward = { ...reward, percent: 100, earned: true, close: false, bonus: undefined };
+  reward = { ...reward, percent: 100, earned: true, close: false, bonus: undefined, dots: { total: 8, reached: 8 } };
   await page.goto(`${origin}/garage/jobs`); await card.getByText('You’ve unlocked a reward').waitFor(); await card.click();
   await page.locator('.goals-pack[data-unlocking]').waitFor(); await page.waitForTimeout(1800);
   await fits(page); await bar.screenshot({ path: `${shots}/reward-ready.png` });
@@ -101,7 +103,16 @@ try {
   await page.evaluate(() => dispatchEvent(new Event('focus'))); await page.waitForTimeout(500); await bar.waitFor(); assert.equal(await bar.getByLabel('Suburb').inputValue(), 'Adelaide', 'switching apps keeps a half-typed address');
   assert.ok(await bar.evaluate(box => [...box.querySelectorAll('input,select,button')].every(item => item.getBoundingClientRect().right <= box.getBoundingClientRect().right - 12)), 'the form stays inside its panel'); await bar.screenshot({ path: `${shots}/reward-address.png` });
   await bar.getByRole('button', { name: 'Send it here' }).click(); await bar.getByText('Adelaide SA 5000').waitFor(); assert.equal(parcels.length, 1);
-  assert.doesNotMatch(await page.locator('main').innerText(), /\$|spen[dt]/i, 'no amount and no spending');
+  assert.equal(await five.getByRole('link', { name: 'Invite a friend' }).getAttribute('href'), '/garage/invite', 'inviting goes on once the bar is full');
+  // Five friends: a second surprise with its own address.
+  reward = { ...reward, friends_gift: { ...reward.friends_gift, friends: 5, earned: true } };
+  await page.goto(`${origin}/garage/jobs`); await card.getByText('You’ve unlocked a gift').waitFor(); await card.click();
+  const thanks = page.getByRole('region', { name: 'You’ve unlocked a gift' }); await fits(page); await thanks.screenshot({ path: `${shots}/friends-ready.png`, style: '.app-dock{display:none}' });
+  await thanks.getByRole('button', { name: 'Collect' }).click();
+  for (const [label, value] of [['Name on the parcel', 'Sam Example'], ['Street address or PO Box', '1 Test Street'], ['Suburb', 'Glenelg'], ['Postcode', '5045']]) await thanks.getByLabel(label).fill(value);
+  await thanks.getByLabel('State').selectOption('SA'); await thanks.getByRole('button', { name: 'Send it here' }).click(); await thanks.getByText('Glenelg SA 5045').waitFor();
+  assert.equal(parcels.at(-1).gift, 2); await bar.getByText('Adelaide SA 5000').waitFor();
+  assert.doesNotMatch(await page.locator('main').innerText(), /\$|spen[dt]/i, 'no amount and no spending'); assert.doesNotMatch(await page.locator('main').innerText(), /2,?000/);
 
   // ---- Technician ----
   const tech = await open();
@@ -182,8 +193,8 @@ try {
   await post.getByRole('button', { name: 'Yes, it’s posted' }).click();
   await post.getByText('Synthetic Panel Care’s gift is marked as sent.').waitFor(); await post.getByText('Sent already (2)').waitFor();
   assert.deepEqual(marks, [{ person_id: packs[0].person_id, asked_at: at }]);
-  await staff.route('**/api/v1/operations/customer-rewards', route => route.fulfill({ json: { data: { on: true, packs: [item(5, 'Sam Example', { total_cents: 214000, address: asked[0], asked_at: at })] } } }));
-  await staff.reload(); const customers = staff.getByRole('region', { name: 'Customer rewards to post' }); await customers.getByText('Adelaide SA 5000').waitFor(); await customers.screenshot({ path: `${shots}/reward-staff.png` });
+  await staff.route('**/api/v1/operations/customer-rewards', route => route.fulfill({ json: { data: { on: true, packs: [1, 2].map(gift => item(5, 'Sam Example', { gift, total_cents: 214000, address: asked[0], asked_at: at })) } } }));
+  await staff.reload(); const customers = staff.getByRole('region', { name: 'Customer rewards to post' }); await customers.getByText('Adelaide SA 5000').first().waitFor(); await customers.getByRole('button', { name: 'Mark as sent: Sam Example, gift for five friends' }).click(); assert.equal(await customers.getByRole('button', { name: 'Yes, it’s posted' }).count(), 1, 'each on its own'); await customers.screenshot({ path: `${shots}/reward-staff.png` });
   await staff.unroute('**/api/v1/operations/customer-rewards');
   on = false; packs = [packs[1]]; await staff.reload(); await staff.getByRole('heading', { name: 'Nothing to review' }).waitFor(); await staff.waitForLoadState('networkidle');
   assert.equal(await post.count(), 0, 'switched off, nobody is listed who hasn’t asked');

@@ -9,7 +9,7 @@ import { readGift } from '@/domain/goals/pack.mjs';
 import { api, JourneyApiError } from '@/features/care/journey/types';
 import { GarageFrame } from '@/features/garage/garage-frame';
 import { TechnicianNav } from '@/features/technician/nav';
-import { Reward, RewardCard } from './reward';
+import { Reward, RewardCard, waiting } from './reward';
 import '@/features/technician/inbox.css';
 import './goals.css';
 
@@ -107,7 +107,7 @@ export function GoalsCard({ side, account }: { side: Side; account?: string }) {
   if (!state) return null;
   const { list, pack, fresh } = state, shown = fresh ?? list.next ?? list.goals[list.goals.length - 1];
   // A reward waiting for its address or nearly unlocked comes first, then a new badge, then the way to the reward.
-  if (pack && (pack.earned ? !pack.address && !pack.sent_at : pack.close || !fresh)) return <RewardCard side={side} pack={pack}/>;
+  if (pack && (waiting(pack) || (pack.earned ? waiting(pack.friends_gift) : pack.close || waiting(pack.friends_gift) || !fresh))) return <RewardCard side={side} pack={pack}/>;
   return <Link className="goals-card" href={SIDES[side].page}>
     <Badge goal={shown}/>
     <span><strong>{fresh ? `New badge: ${fresh.badge}` : 'Your goals'}</strong><small>{list.unlocked} of {list.goals.length} unlocked{!fresh && list.next && ` · Next: ${list.next.goal}`}</small></span>
