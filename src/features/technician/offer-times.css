@@ -1,0 +1,15 @@
+/* Free times with a price (src/features/technician/offer-times.tsx) */
+.offer-wanted { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: #e9eaeb; line-height: 1.5; }
+.offer-wanted strong { display: block; }
+html body .technician-shell .offer-times { display: grid; gap: 8px; min-width: 0; margin: 14px 0 0; padding: 0; border: 0; }
+.offer-times legend { padding: 0; font-weight: 700; }
+.offer-times p { margin: 0; line-height: 1.5; }
+html body .technician-shell .offer-times > label { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; color-scheme: light; gap: 12px; min-height: 48px; margin: 0; padding: 8px 14px; border: 1px solid #c8c9ca; border-radius: 12px; font-weight: 500; cursor: pointer; }
+html body .technician-shell .offer-times > label:has(:checked) { border-color: #15181b; font-weight: 650; }
+html body .technician-shell .offer-times input[type=checkbox] { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; accent-color: #15181b; }
+.offer-times small { display: block; font-size: 14px; font-weight: 500; color: #606162; }
+.offer-add { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.technician-shell .offer-add label { margin: 0; }
+.offer-add :is(input, select) { width: 100%; min-width: 0; }
+html body .technician-shell .offer-times button { min-height: 48px; width: 100%; }
+html body .technician-shell .offer-times .offer-quiet { border-color: transparent; text-decoration: underline; text-underline-offset: 4px; }

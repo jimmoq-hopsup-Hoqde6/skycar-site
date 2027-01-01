@@ -717,3 +717,14 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
 - A booking from another phone is asked about first ("Is this yours?"), because an email can be mistyped.
 - Saved car details that nobody claims are deleted after a year.
 - See `docs/GUEST_GARAGE.md`.
+
+## D-047 — When do you need it: a window, offered times and a 24-hour service
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **A customer says when they need it: in the next 7 or 14 days, with a preferred day if they like. Technicians send times from their
+  calendar with the price, and the customer taps one.** That books it. This changes D-034, where a price never came with a time.
+- **Someone in a hurry can pay a fixed extra for a start within 24 hours. All of it goes to the technician: no 15% service fee.**
+- **Top technicians see these jobs first for about an hour, then everyone.** They earn that with finished jobs and ratings, never by paying.
+- The extra is $80 for the technician and $88 for the customer with GST. Nobody pays it if the work doesn't start in time.
+- The 24-hour service is off until `RUSH_SERVICE` is set. See `docs/RUSH_SERVICE.md`.

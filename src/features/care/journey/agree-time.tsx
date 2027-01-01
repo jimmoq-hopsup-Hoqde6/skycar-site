@@ -17,8 +17,8 @@ type Props = { role: 'customer' | 'technician'; id: string; account: string; nam
 const REFRESH_MS = 8000;
 /** Until the times load, both can still suggest one themselves. The server checks it like any other. */
 const UNKNOWN: View = { open: true, offer: null, minutes: 180, suggestions: [] };
-const STARTS = Array.from({ length: 29 }, (_, index) => `${String(6 + Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '30' : '00'}`);
-const startLabel = (value: string) => { const hour = Number(value.slice(0, 2)); return `${hour % 12 || 12}:${value.slice(3)} ${hour < 12 ? 'am' : 'pm'}`; };
+export const STARTS = Array.from({ length: 29 }, (_, index) => `${String(6 + Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '30' : '00'}`);
+export const startLabel = (value: string) => { const hour = Number(value.slice(0, 2)); return `${hour % 12 || 12}:${value.slice(3)} ${hour < 12 ? 'am' : 'pm'}`; };
 const lengthLabel = (minutes: number) => { const hours = minutes / 60; return minutes < 60 ? `${minutes} minutes` : `${hours} hour${hours === 1 ? '' : 's'}`; };
 
 function PickTime({ view, technician, busy, onSend, onBack }: { view: View; technician: boolean; busy: boolean; onSend: (from: number, minutes: number) => void; onBack?: () => void }) {

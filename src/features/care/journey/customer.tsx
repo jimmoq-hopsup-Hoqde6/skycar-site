@@ -1,6 +1,6 @@
 "use client";
 import Link from 'next/link';
-import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
+import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {DamagePhotos} from '../damage-photos';
 import {forgetCheckedPostcode,readCheckedPostcode} from '../checked-postcode';
 import {PrivateJourneyPhoto} from './private-photo';
@@ -15,6 +15,7 @@ import {FinishJob} from './finish-job';
 import {WorkProblem} from './work-problem';
 import {Messages} from './messages';
 import {AgreeTime} from './agree-time';
+import {RushNote} from './rush';
 import {TechnicianTrip} from './technician-trip';
 import {BookingWait,QuotesAnswered,QuoteWait} from './quote-wait';
 import {Aftercare,AftercareNote} from './aftercare';
@@ -46,10 +47,16 @@ function scheduleQuoteExpiry(expiresAt:number, onExpiry:(now:number)=>void){
  const timer=window.setTimeout(()=>onExpiry(Date.now()),delay);
  return ()=>window.clearTimeout(timer);
 }
-const bookingNext=(quote:Quote)=>quote.from_price_list?'Next: pick a time, then pay.':quote.starts_at?'Next: add your address. You pay once the time is confirmed.':'Next: pick a day and time. You pay once it’s agreed.';
+const offers=(quote:Quote)=>!quote.from_price_list&&!quote.starts_at&&!!quote.times?.length;
+const offeredTime=(quote:Quote|null|undefined,starts:string)=>quote?.times?.find(item=>item.starts_at===starts);
+const bookingNext=(quote:Quote)=>offers(quote)?'Next: tap one of their free times, or agree on another.':quote.from_price_list?'Next: pick a time, then pay.':quote.starts_at?'Next: add your address. You pay once the time is confirmed.':'Next: pick a day and time. You pay once it’s agreed.';
 // The way to book, with what comes next right under it.
 function BookButton({quote,yes=false,disabled,onBook}:{quote:Quote;yes?:boolean;disabled:boolean;onBook:(quote:Quote,now:number)=>void}){
  return <><button type="button" className="care-entry-button journey-booking-button" disabled={disabled} onClick={()=>onBook(quote,Date.now())}>{yes?'Yes, book':'Book'} {shortName(quote.expert_name)}</button><p>{bookingNext(quote)}</p></>;
+}
+// Free times that came with the price (D-047). Tapping one chooses the technician and the time together.
+function OfferedTimes({quote,picked,deadline,disabled,onPick}:{quote:Quote;picked:string;deadline:string|null;disabled:boolean;onPick:(quote:Quote,time:string,now:number)=>void}){
+ return <><p>Tap a time to book {shortName(quote.expert_name)}:</p><div className="journey-offered" role="group" aria-label={`Free times of ${quote.expert_name}`}>{quote.times!.map(time=><button key={time.starts_at} type="button" aria-pressed={picked===time.starts_at} disabled={disabled} onClick={()=>onPick(quote,time.starts_at,Date.now())}>{dateRange(time.starts_at,time.ends_at)}{deadline&&!!quote.extra_cents&&Date.parse(time.starts_at)>Date.parse(deadline)&&<small>After the 24 hours, so {wholeDollars(quote.extra_cents)} less</small>}</button>)}</div><button type="button" className="journey-text-button" disabled={disabled} onClick={()=>onPick(quote,'',Date.now())}>None of these suit me</button></>;
 }
 const bringIntoView=(part:HTMLElement|null)=>part?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefunds=false,terms={},supportEmail=null}:{id:string;warranty?:boolean;autoFinish?:boolean;agreedRefunds?:boolean;terms?:{repair?:ReactNode;cleaning?:ReactNode};supportEmail?:string|null}){
@@ -61,6 +68,8 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  const[recoveringPhotos,setRecoveringPhotos]=useState(false);const recovering=useRef(false);
  const setPhotoRecovery=useCallback((value:boolean)=>{recovering.current=value;setRecoveringPhotos(value);},[]);
  const[files,setFiles]=useState<File[]>([]);const[preparing,setPreparing]=useState(false);const[chosen,setChosen]=useState<Quote|null>(null);
+ // One of the chosen technician's free times, or nothing: then the two agree on it afterwards.
+ const[time,setTime]=useState('');
  const[quoteTime,setQuoteTime]=useState(0);
  const[issueDetails,setIssueDetails]=useState('');const[verified,setVerified]=useState(false);const[justConfirmed,setJustConfirmed]=useState(false);
  const canAct=useRef(false);const followed=useRef(false);const[photoRevision,setPhotoRevision]=useState(0);
@@ -137,8 +146,10 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  function book(quote:Quote,now:number){
   if(!checkCurrentQuote(quote,now))return;
   if(chosen?.id===quote.id)bringIntoView(document.getElementById('book'));
+  else setTime('');
   setChosen(quote);
  }
+ function bookTime(quote:Quote,starts:string,now:number){book(quote,now);setTime(starts);}
  async function send(action?:string,payload?:unknown,upload=false){
   if(locked.current||!canAct.current||loading||verifiedScope.current!==`${id}:${account}`||!account||preparing)return;
   if(!attempt.current)attempt.current={key:crypto.randomUUID(),account,action,...(upload?{photos:[...files]}:{body:JSON.stringify({action,payload})})};
@@ -157,6 +168,8 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
   }catch(e){
    if(version!==authority.current)return;
    if(e instanceof JourneyApiError&&[401,403,404].includes(e.status))clearPrivate(true);
+   // Most likely another customer was faster: show the times that are left.
+   else if(e instanceof JourneyApiError&&e.status===409&&original.action==='select_quote'&&original.body?.includes('starts_at')){attempt.current=null;setUncertain(false);setTime('');await load();}
    else{const retry=e instanceof JourneyApiError?e.retryable:true;setUncertain(retry);if(!retry)attempt.current=null;}
    setError(e instanceof Error?e.message:'Could not confirm this action.');
   }
@@ -175,6 +188,13 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  const selected=data?.quotes.find(q=>q.id===data.selected_quote_id);
  // Chosen, and now the two agree on a time (D-034).
  const agreeing=data?.state==='booking_requested'&&!data.appointment&&!refunded;
+ // The chosen quote as it is now: one of its times may just have gone.
+ const bookable=chosen&&availableQuotes.find(quote=>quote.id===chosen.id)||chosen;const chosenTime=offeredTime(bookable,time);const deadline=data?.needed?.rush?.active?data.needed.rush.deadline:null;
+ const offLate=!!chosenTime&&!!deadline&&Date.parse(chosenTime.starts_at)>Date.parse(deadline);const bookingTotal=bookable?bookable.total_price_cents-(offLate?bookable.extra_cents??0:0):0;
+ function submitChoice(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();if(!chosen||!checkCurrentQuote(chosen,Date.now()))return;
+  void send('select_quote',{quote_id:chosen.id,address:new FormData(event.currentTarget).get('address'),...(chosenTime?{starts_at:time}:{})});
+ }
  const onlyQuote=availableQuotes.length===1?availableQuotes[0]:null;const state=data?data.state==='quotes_ready'&&onlyQuote?{...states.quotes_ready,title:'Your quote is ready',detail:`${shortName(onlyQuote.expert_name)} can do the job for ${money(onlyQuote.total_price_cents)}. Happy with that?`}:refunded?{...states[data.state],title:'Your booking was refunded',detail:'Skycar refunded your payment, so this appointment won’t go ahead.'}:agreeing?{...states.booking_requested,title:`You’ve chosen ${selected?shortName(selected.expert_name):'your technician'}`,detail:'Next, pick a day and time together. You pay once it’s agreed.'}:held?{...states.scheduled,title:'Pay to keep your time',detail:'We’re holding this appointment for you. It’s confirmed once you’ve paid.'}:data.state==='scheduled'&&['not_requested','awaiting_payment'].includes(data.payment.status)&&!data.staff_view?{...states.scheduled,title:'Last step: pay to secure your booking',detail:`Your time with ${selected?shortName(selected.expert_name):'your technician'} is agreed.`}:states[data.state]:null;const signedOff=data?.completion_review.state==='confirmed';
  const reported=data?problemReported(data):false;const everConfirmed=data?confirmedBefore(data):false;const finishedItself=data?.events.findLast(event=>event.type==='completion_confirmed'||event.type==='completion_auto_confirmed')?.type==='completion_auto_confirmed';const reportedBefore=!!data?.events.some(event=>event.type==='completion_issue_reported');
  // The job is done, confirmed and paid, so ask for the rating first thing. Hidden while a problem or refund is open.
@@ -182,16 +202,17 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  const quoteGroups=groupQuotes(availableQuotes);
  const quoteCard=(q:Quote)=>data&&<article className="journey-quote journey-booking-card" key={q.expert_id??q.id} aria-label={`Quote from ${q.expert_name}`}>
     <div className="technician-quote-header"><p className="eyebrow">{q.from_price_list?'READY TO BOOK':'YOUR QUOTE'} · {q.expert_name}</p>
+     {q.top&&<p className="journey-top">Top technician</p>}
      {q.technician&&<TechnicianProfileFacts profile={q.technician} km={q.distance_km}/>}
      {q.expert_id&&<Link className="technician-profile-link" href={'/care/technicians/'+q.expert_id+'/reviews'} aria-label={`Profile and reviews for ${q.expert_name}`}>Profile and reviews</Link>}
     </div>
-    <div className="journey-booking-total"><strong className="journey-price">{money(q.total_price_cents)} total</strong><span>All fees included</span></div>
-    <div className="journey-booking-go"><BookButton quote={q} disabled={busy||uncertain} onBook={book}/></div>
+    <div className="journey-booking-total"><strong className="journey-price">{money(q.total_price_cents)} total</strong><span>All fees included{!!q.extra_cents&&`, with ${wholeDollars(q.extra_cents)} for the 24-hour service`}</span></div>
+    <div className="journey-booking-go">{offers(q)?<OfferedTimes quote={q} picked={chosen?.id===q.id?time:''} deadline={deadline} disabled={busy||uncertain} onPick={bookTime}/>:<BookButton quote={q} disabled={busy||uncertain} onBook={book}/>}</div>
     <h3 className="journey-booking-title">{data.request.description}</h3>
     <p className="journey-booking-meta">{data.request.vehicle}{data.details.suburb?<><br/><span className="journey-booking-place">At your address in {data.details.suburb}</span></>:null}</p>
     <div className="journey-booking-scope">{!!data.photos.length&&<PrivateJourneyPhoto key={`${account}:quote:${q.id}:${data.photos[0]}:${photoRevision}`} id={id} slot={data.photos[0]} account={account}/>}<div><h4>What’s included</h4><p>{q.scope_summary}</p></div></div>
     {q.price_reason&&<div className="journey-booking-change"><h4>{q.far_above_estimate?'Well above the AI estimate':'Why the price differs from the AI estimate'}</h4>{q.far_above_estimate&&<p>This price is a lot higher than Skycar’s estimate for the damage you selected. The technician’s reason:</p>}<p>{q.price_reason}</p></div>}
-    <dl><dt>{q.from_price_list?'Next free time':q.starts_at?'Proposed time':'Day and time'}</dt><dd>{q.starts_at&&q.ends_at?<>{dateRange(q.starts_at,q.ends_at)}<QuoteWeather forecast={q.weather}/></>:'You agree on it together after you book'}</dd><dt>{q.from_price_list?'Price held until':'Quote valid until'}</dt><dd>{date(q.expires_at)}</dd></dl>
+    <dl><dt>{q.from_price_list?'Next free time':q.starts_at?'Proposed time':'Day and time'}</dt><dd>{q.starts_at&&q.ends_at?<>{dateRange(q.starts_at,q.ends_at)}<QuoteWeather forecast={q.weather}/></>:offers(q)?'Tap one of the times above, or agree on another together':'You agree on it together after you book'}</dd><dt>{q.from_price_list?'Price held until':'Quote valid until'}</dt><dd>{date(q.expires_at)}</dd></dl>
     {q.expert_id&&account&&!data.staff_view&&<Messages role="customer" id={id} account={account} name={q.expert_name} revision={photoRevision} expert={q.expert_id} quoteId={q.id} onQuoteChanged={load}/>}
    </article>;
  // The photos sit right under the sign-off while the customer decides.
@@ -220,8 +241,9 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
   {data&&state&&<div key={`${data.id}:${account}`} hidden={!visible} inert={!visible}>
    {data.staff_view&&<div className="care-entry-warning" role="note"><p>You’re signed in as Skycar staff. Only the customer can pay for this job or finish it. To do that, <Link href="/auth/sign-out">sign out</Link> and sign in as the customer.</p></div>}
    <ol className="journey-progress" aria-label="Service progress">{['Review','Quote','Appointment','Service','Sign off'].map((label,index)=><li key={label} aria-current={index===state.step?'step':undefined} data-done={index<state.step||signedOff}><span>{index<state.step||signedOff?'✓':index+1}</span>{label}</li>)}</ol>
-   {data.state==='review'&&account?<QuoteWait data={data} account={account} supportEmail={supportEmail}/>:<section ref={status} className="journey-status"><p className="eyebrow">{data.request.service==='repair'?'REPAIR':'CLEANING'}</p><h2>{state.title}</h2><p>{deciding&&!reported?'Check the photos and the work itself, then sign it off.':state.detail}</p>{data.state==='quotes_ready'&&availableQuotes.length>0&&<div className="journey-booking-go">{onlyQuote?<><BookButton quote={onlyQuote} yes disabled={busy||uncertain} onBook={book}/></>:<button type="button" className="care-entry-button journey-booking-button" onClick={()=>bringIntoView(document.getElementById('quotes'))}>Compare {availableQuotes.length} prices</button>}</div>}{data.state==='booking_requested'&&!refunded&&!agreeing&&<BookingWait data={data}/>}{data.appointment&&!refunded&&data.state!=='cancelled'&&<div className="journey-appointment"><strong>{dateRange(data.appointment.starts_at,data.appointment.ends_at)}</strong><span>{held?'Held until you pay':payNow?'Agreed. Pay below to secure it':['scheduled','in_progress','completed'].includes(data.state)?'Confirmed appointment':'Not confirmed yet'}</span></div>}</section>}
+   {data.state==='review'&&account?<QuoteWait data={data} account={account} supportEmail={supportEmail}/>:<section ref={status} className="journey-status"><p className="eyebrow">{data.request.service==='repair'?'REPAIR':'CLEANING'}</p><h2>{state.title}</h2><p>{deciding&&!reported?'Check the photos and the work itself, then sign it off.':state.detail}</p>{data.state==='quotes_ready'&&availableQuotes.length>0&&<div className="journey-booking-go">{onlyQuote&&!offers(onlyQuote)?<><BookButton quote={onlyQuote} yes disabled={busy||uncertain} onBook={book}/></>:<button type="button" className="care-entry-button journey-booking-button" onClick={()=>bringIntoView(document.getElementById('quotes'))}>{onlyQuote?'Choose a time':`Compare ${availableQuotes.length} prices`}</button>}</div>}{data.state==='booking_requested'&&!refunded&&!agreeing&&<BookingWait data={data}/>}{data.appointment&&!refunded&&data.state!=='cancelled'&&<div className="journey-appointment"><strong>{dateRange(data.appointment.starts_at,data.appointment.ends_at)}</strong><span>{held?'Held until you pay':payNow?'Agreed. Pay below to secure it':['scheduled','in_progress','completed'].includes(data.state)?'Confirmed appointment':'Not confirmed yet'}</span></div>}</section>}
    {payNow&&payment}
+   {data.needed?.rush&&!refunded&&!['cancelled','cancellation_requested'].includes(data.state)&&!data.staff_view&&<RushNote id={id} rush={data.needed.rush} state={data.state} paid={data.payment.status==='held'} onChanged={load}/>}
    {data.state==='scheduled'&&!refunded&&data.appointment&&selected&&account&&<TechnicianTrip key={`${account}:trip`} id={id} account={account} name={selected.expert_name} appointment={data.appointment} onStarted={load}/>}
    {data.technician_card&&<TechnicianIdCard key={`${account}:id-card`} journey={id} card={data.technician_card}/>}
    {agreeing&&selected&&account&&!data.staff_view&&<AgreeTime key={`${account}:time`} role="customer" id={id} account={account} name={selected.expert_name} revision={photoRevision} wait={data.wait} onAgreed={load}/>}
@@ -241,7 +263,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
     <div><h3>{data.request.service==='cleaning'?'If your car needs more work':'If the damage is different in person'}</h3><p>{data.request.service==='cleaning'?'Your technician will explain why and ask you to approve a new price before any extra work starts.':'Your technician will explain what’s changed and ask you to approve a revised quote before any extra work starts.'}</p></div></div>}
    {availableQuotes.length>0&&data.quotes.some(q=>q.status==='issued'&&!canSelectQuote(q,quoteTime))&&<p role="status">An earlier quote has expired. You can choose a current quote or refresh for updates.</p>}
    {chosen?.from_price_list&&account&&<div key={chosen.id} id="book" ref={bringIntoView}><BookCleaning key={chosen.id} id={id} account={account} quote={chosen} area={`${data.details.suburb??''} ${data.details.postcode??''}`.trim()} ready={hasContact} onBooked={load} onBack={()=>setChosen(null)}><MobileService service={data.request.service}/></BookCleaning></div>}
-   {chosen&&!chosen.from_price_list&&<form key={chosen.id} id="book" className="journey-panel journey-choice" ref={bringIntoView} onSubmit={e=>{e.preventDefault();if(!checkCurrentQuote(chosen,Date.now()))return;const form=new FormData(e.currentTarget);void send('select_quote',{quote_id:chosen.id,address:form.get('address')});}}><h3>Book {shortName(chosen.expert_name)} · {money(chosen.total_price_cents)} total, all fees included</h3>{chosen.starts_at&&chosen.ends_at&&<p className="journey-booking-meta">{dateRange(chosen.starts_at,chosen.ends_at)}</p>}<p>{chosen.scope_summary}</p><label className="care-field">Service street address<input name="address" minLength={5} maxLength={250} required autoComplete="street-address" placeholder="Street address for this appointment" disabled={busy||uncertain}/></label><MobileService service={data.request.service}/><p className="care-help">{data.details.suburb} {data.details.postcode}. {chosen.starts_at?'Skycar confirms the time with your technician first. You pay once it’s confirmed, before the work starts.':`Next, you and ${shortName(chosen.expert_name)} agree on a day and time. You pay once it’s agreed, before the work starts.`}</p><details className="journey-protection-details"><summary>How you’re protected when you pay upfront</summary><PaymentProtection warranty={warranty&&data.request.service==='repair'} autoFinish={autoFinish} agreedRefunds={agreedRefunds}/></details>{!hasContact&&<p className="care-entry-warning" role="status">Add your name and phone under “Service details” below first, so your technician can reach you.</p>}<button className="care-entry-button" disabled={busy||uncertain||!hasContact} type="submit">{chosen.starts_at?'Request this appointment':'Continue to day and time'}</button><button className="journey-text-button" disabled={busy||uncertain} onClick={()=>setChosen(null)} type="button">Back to quotes</button></form>}</section>}
+   {chosen&&bookable&&!chosen.from_price_list&&<form key={chosen.id} id="book" className="journey-panel journey-choice" ref={bringIntoView} onSubmit={submitChoice}><h3>Book {shortName(chosen.expert_name)} · {money(bookingTotal)} total, all fees included</h3>{chosenTime&&<p className="journey-chosen-time">{dateRange(chosenTime.starts_at,chosenTime.ends_at)}</p>}{offLate&&<p>This is after the 24 hours, so the extra {wholeDollars(bookable.extra_cents??0)} is off.</p>}{chosen.starts_at&&chosen.ends_at&&<p className="journey-booking-meta">{dateRange(chosen.starts_at,chosen.ends_at)}</p>}<p>{chosen.scope_summary}</p><label className="care-field">Service street address<input name="address" minLength={5} maxLength={250} required autoComplete="street-address" placeholder="Street address for this appointment" disabled={busy||uncertain}/></label><MobileService service={data.request.service}/><p className="care-help">{data.details.suburb} {data.details.postcode}. {chosenTime?'Your time is booked as soon as you tap the button. You then pay to secure it, before the work starts.':chosen.starts_at?'Skycar confirms the time with your technician first. You pay once it’s confirmed, before the work starts.':`Next, you and ${shortName(chosen.expert_name)} agree on a day and time. You pay once it’s agreed, before the work starts.`}</p><details className="journey-protection-details"><summary>How you’re protected when you pay upfront</summary><PaymentProtection warranty={warranty&&data.request.service==='repair'} autoFinish={autoFinish} agreedRefunds={agreedRefunds}/></details>{!hasContact&&<p className="care-entry-warning" role="status">Add your name and phone under “Service details” below first, so your technician can reach you.</p>}<button className="care-entry-button" disabled={busy||uncertain||!hasContact} type="submit">{chosenTime?'Book this time':chosen.starts_at?'Request this appointment':'Continue to day and time'}</button><button className="journey-text-button" disabled={busy||uncertain} onClick={()=>setChosen(null)} type="button">Back to quotes</button></form>}</section>}
    {data.state==='scheduled'&&!refunded&&<MobileService service={data.request.service} booked/>}
    {!refunded&&<BookingWeather role="customer" forecast={data.weather} supportEmail={supportEmail}/>}
    {account&&['scheduled','in_progress','completed'].includes(data.state)&&<ExtraWork role="customer" id={id} account={account} revision={photoRevision} live={data.state!=='completed'&&data.payment.status==='held'} onChanged={load}/>}

@@ -98,6 +98,14 @@ export function createFullRefund(input: { paymentId: string; journeyId: string; 
   }, `care-refund:${input.paymentId}:${input.attemptId}`);
 }
 
+/** The 24-hour extra goes back when the work didn't start in time (D-047). Once per booking, so the key never changes. */
+export function createRushRefund(input: { paymentId: string; journeyId: string; paymentIntent: string; amountCents: number }) {
+  return stripe<StripeRefund>('POST', 'refunds', {
+    payment_intent: input.paymentIntent, amount: input.amountCents, reason: 'requested_by_customer',
+    metadata: { skycar_payment_id: input.paymentId, skycar_journey_id: input.journeyId, skycar_rush: input.journeyId },
+  }, `care-rush-refund:${input.paymentId}`);
+}
+
 type StripeRefund = { id: string; status: string; amount: number; payment_intent: string | null; metadata?: Record<string, string> };
 export function retrieveRefund(id: string) {
   return stripe<StripeRefund>('GET', `refunds/${encodeURIComponent(id)}`);

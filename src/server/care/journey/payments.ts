@@ -22,6 +22,9 @@ function rpcError(error: { message?: string } | null): never {
 
 export async function careCheckout(access: JourneyAccess, appOrigin: string) {
   if (access.admin) throw new JourneyError('FORBIDDEN');
+  // A 24-hour job whose 24 hours are over no longer costs extra (D-047).
+  const settled = await access.db.rpc('care_rush_settle', { p_id: access.id, p_paying: true });
+  if (settled.error) rpcError(settled.error);
   const started = await access.db.rpc('care_payment_start', { p_journey: access.id });
   if (started.error) rpcError(started.error);
   const payment = (started.data as Started[] | null)?.[0];

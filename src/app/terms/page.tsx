@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { agreedRefundsOn } from "@/domain/care/cancel-together.mjs";
+import { rushOn } from "@/domain/care/needed.mjs";
 import { autoFinishOn } from "@/domain/care/finish-job.mjs";
 import { LegalPage } from "@/features/legal/legal-page";
 import { PAY_WITHIN_MINUTES } from "@/domain/care/cleaning.mjs";
@@ -21,6 +22,7 @@ export default async function TermsPage() {
     <h2>Booking</h2>
     <p>Choosing a quote and time is a booking request. Your booking is confirmed only when Skycar tells you it is.</p>
     {cleaningPricesOn() && <p>Some technicians set their cleaning and detailing prices in advance. If you book one of those prices, the technician has already agreed to it, so your time is held straight away. Pay within {PAY_WITHIN_MINUTES} minutes to confirm it. If you don’t, the time is released, you aren’t charged, and you can choose another.</p>}
+    {rushOn(process.env) && <p>The 24-hour service is optional. Its extra is shown before you send your request and is part of each total price. If the work doesn’t start within 24 hours of your request, you don’t pay the extra. If you have already paid it, we refund it.</p>}
     <h2>Who does the work</h2>
     <p>You buy the service from Skycar. Independent technicians carry it out for us.</p>
     <h2>Paying</h2>

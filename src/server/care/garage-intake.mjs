@@ -22,8 +22,9 @@ export async function garageCustomer(session) {
 /**
  * Every step can be repeated with the same key: the request and the contact details are replayed, the photos are write-once.
  * `session` acts as the customer, so the database itself checks that the car is theirs. `client` is the trusted server.
+ * @param {{session:any,client:any,actor:any,key:string,vehicleId:string,payload:any,photos:any[],prepare?:(id:string)=>Promise<void>,store?:any}} input
  */
-export async function saveGarageIntake({ session, client, actor, key, vehicleId, payload, photos, store = saveGuestIntakePhotos }) {
+export async function saveGarageIntake({ session, client, actor, key, vehicleId, payload, photos, prepare, store = saveGuestIntakePhotos }) {
   const { service, description, preferred_window, postcode, name, phone, suburb } = payload;
   const saved = await session.rpc('care_submit_request', { p_key: key, p_payload: { vehicle_id: vehicleId, service, description, preferred_window, postcode } });
   if (saved.error) fail(saved.error);
@@ -31,6 +32,7 @@ export async function saveGarageIntake({ session, client, actor, key, vehicleId,
   const receipt = guestReceipt({ id, stage: 'request_received', created_at });
   const contact = await client.rpc('care_journey_command', { p_action: 'update_details', p_id: id, p_actor: actor, p_guest_key: null, p_key: key, p_payload: { name, phone, suburb, postcode } });
   if (contact.error) fail(contact.error);
+  await prepare?.(id);
   await store({ db: client, bucket: client.storage.from('private-media'), requestId: id, photos, kind: 'account' });
   return receipt;
 }

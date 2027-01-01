@@ -67,6 +67,8 @@ first. The rest are under "Further technicians". If no member has quoted, all qu
 Technicians ask to join and staff approve them: see [MEMBERSHIP.md](MEMBERSHIP.md). Membership never changes who is
 sent a job.
 
+A 24-hour job goes to top technicians first, for an hour: see [RUSH_SERVICE.md](RUSH_SERVICE.md).
+
 ## What happens next
 
 - Each technician gets one email with a link to the job (see [NOTIFICATIONS.md](NOTIFICATIONS.md)), and
