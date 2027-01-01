@@ -58,6 +58,9 @@ const errors: Record<string,[number,string]> = {
  PAYER_LIMIT:[409,'You’ve made a lot of payment links today. Send the last one again, or pay it yourself.'],
  PAYER_LINK_UNKNOWN:[404,'This payment link isn’t complete. Open the whole link from the message you got.'],
  PAYER_LINK_CLOSED:[409,'This payment link no longer works. Nothing has been charged. Ask the person who sent it for a new one.'],
+ // docs/TECHNICIAN_RULES.md
+ REPORT_INVALID:[400,'Choose what happened. For “Something else”, tell us in a few words.'],
+ REPORT_LIMIT:[409,'Skycar already has your reports from today and will read them.'],
  // docs/MESSAGES.md
  PERSONAL_DETAILS:[422,PERSONAL_DETAILS_MESSAGE],
  MESSAGE_LIMIT:[409,'You’ve sent a lot of messages. Wait a few minutes, then try again.'],

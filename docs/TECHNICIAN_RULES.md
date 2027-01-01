@@ -16,12 +16,22 @@ Nothing pauses or removes an account by itself. Staff decide.
 
 The lawyer answers questions 8 and 9 in [CONTRACTORS.md](CONTRACTORS.md). This tick is not the full technician contract.
 
-## Not built: reporting a technician
+## Reporting a technician
 
-A customer can report a problem with the *work* once the technician is done, and that first sends the same technician back. There is no
-way to report *behaviour*, before, during or after the job, that goes only to Skycar.
+Every booking with a price on it has "Report your technician" (D-065), before, during and after the job, with or without an account.
+
+- **The technician can't see it.** A report is kept apart from the job: no update, message or email. A unit test checks that nothing on the
+  technician's side reads reports, and a database test that the job stays exactly the same.
+- **The booking doesn't show it later either**, because a technician may be holding the customer's phone.
+- The form says to call 000 first when in danger. Words are optional, except for "Something else". At most five reports a day for a booking.
+- It doesn't cancel the booking, hold the payment or pause the technician.
+- **Staff** see open reports at the top of `/operations/dashboard` and close them with a note of what they did. No email is sent.
+- Not built: a button for staff to pause a technician.
 
 ## Database
 
 `20270228090000_care_technician_rules.sql`, just before the website that uses it: without it nobody can send an application. It only adds
 one table and three functions.
+
+`20270301090000_care_technician_reports.sql`, just before the website that uses it: without it a report can't be sent, and the dashboard
+says reports couldn't be checked. It only adds one table and three functions.

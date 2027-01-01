@@ -55,6 +55,7 @@ export default async function PrivacyPage() {
     <ul>
       <li><strong>Technicians</strong> see the details and photos they need to quote on and complete a job they are invited to or assigned.</li>
       <li><strong>Skycar staff</strong> see requests, bookings{featureEnabled("CHAT") && ", messages between customers and technicians"} and payments so they can run and support them.</li>
+      <li><strong>If you report a technician,</strong> only Skycar staff see your report. We don’t show it to the technician.</li>
       <li><strong>Companies that run parts of Skycar for us:</strong> Supabase (database and photo storage, in Sydney), Vercel (website hosting), Stripe (payments and technician payouts) and Resend (emails).</li>
       <li><strong>Google Maps:</strong> gets the service address when your technician opens directions to it.</li>
       {photoScanEnabled() && <li><strong>Anthropic, our AI photo check:</strong> when you add a photo on the quote screen, it is sent there to find the damage. We remove hidden details such as where it was taken, and don’t send your name or contact details. Anthropic may keep it for up to 30 days.</li>}

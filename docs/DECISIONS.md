@@ -906,3 +906,14 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
   page. They keep getting jobs until they agree.
 - Each agreement is saved with the version, the date and the exact words. New words need a new version, and everyone is asked again.
 - See `docs/TECHNICIAN_RULES.md`. Needs `20270228090000_care_technician_rules.sql`, just before the website that uses it.
+
+## D-065 — Customers can report their technician to Skycar only
+Date: 2027-01-02
+Status: The rule in bold follows Marcel's "We have to protect our customers". Everything here is a default Marcel can change.
+
+- **Every customer, with or without an account, can report a technician who sent them a price. Only Skycar staff see the report.**
+- The technician isn't told, and the booking doesn't show later that a report was made.
+- People in danger are told to call 000 first.
+- Staff call the customer before they say anything to the technician. Nothing is paused, cancelled or held by itself.
+- Reports show up on the staff dashboard, not by email.
+- See `docs/TECHNICIAN_RULES.md`. Needs `20270301090000_care_technician_reports.sql`, just before the website that uses it.

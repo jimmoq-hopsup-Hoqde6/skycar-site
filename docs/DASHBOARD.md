@@ -1,7 +1,8 @@
 # Staff dashboard
 
 `/operations/dashboard` shows Skycar's bookings, money, technicians and complaints on one page made for a phone. Only
-accounts with the `admin` role can open it; the database checks that on every read. It never changes anything.
+accounts with the `admin` role can open it; the database checks that on every read. The only thing it changes is closing
+a report about a technician.
 
 Periods are the last 7 days, this month, last month and all time, in Adelaide time.
 
@@ -24,6 +25,8 @@ Stripe's card fees aren't recorded in the app, so nothing here takes them off.
 
 ## Other figures
 
+- **Reports about technicians** (D-065) are at the top, whichever period is chosen. They come from their own API, so trouble with them never
+  hides the figures. See [TECHNICIAN_RULES.md](TECHNICIAN_RULES.md).
 - **Needs you now** counts what is waiting on staff today, whichever period is chosen.
 - **Bookings** count each job once, on the day it was first confirmed, finished or cancelled. "Cancelled" includes requests
   that never became a booking.

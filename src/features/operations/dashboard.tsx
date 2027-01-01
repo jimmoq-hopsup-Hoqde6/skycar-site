@@ -6,6 +6,7 @@ import { money } from '@/features/care/journey/types';
 import { applicationApi, ApplicationApiError } from '@/features/technician/application-api';
 import '@/features/technician/inbox.css';
 import './dashboard.css';
+import { TechnicianReports } from './technician-reports';
 import { SkycarHome } from '@/components/skycar-logo';
 
 type Dashboard = ReturnType<typeof readDashboard>;
@@ -24,9 +25,10 @@ const monthFormat = new Intl.DateTimeFormat('en-AU', { month: 'short', year: 'nu
 const many = (count: number, one: string, more = `${one}s`) => `${count} ${count === 1 ? one : more}`;
 
 /** What is waiting on staff right now, whichever period is chosen. */
-function jobsForStaff({ now, waiting, complaints }: Dashboard) {
+function jobsForStaff({ now, waiting, complaints }: Dashboard, reports: number | null) {
   const requests = '/operations/care', technicians = '/operations/technicians';
   return [
+    [reports ?? 0, many(reports ?? 0, 'customer report') + ' about a technician', '#reports'],
     [complaints.with_support, many(complaints.with_support, 'complaint needs', 'complaints need') + ' Skycar support', '#complaints'],
     [now.to_confirm, many(now.to_confirm, 'booking') + ' to confirm', requests],
     [now.cancellations, many(now.cancellations, 'customer wants', 'customers want') + ' to cancel', requests],
@@ -45,15 +47,15 @@ function Tiles({ items }: { items: [string, number | string][] }) {
   return <dl className="dashboard-tiles">{items.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
 }
 
-function Figures({ data }: { data: Dashboard }) {
+function Figures({ data, reports }: { data: Dashboard; reports: number | null }) {
   const { money: sums, bookings, now, complaints, technicians, months } = data;
   const words = periods[data.period].words;
-  const todo = jobsForStaff(data);
+  const todo = jobsForStaff(data, reports);
   const included = [[sums.vouchers_sold_cents, 'gift vouchers sold'], [sums.extras_paid_cents, 'extra work']].filter(([cents]) => cents).map(([cents, what]) => `${money(Number(cents))} for ${what}`).join(' and ');
   const biggest = Math.max(...months.map(item => item.cents), 1);
   return <>
     <section className="technician-panel" aria-labelledby="dashboard-todo"><h2 id="dashboard-todo">Needs you now</h2>
-      {todo.length ? <ul className="dashboard-todo">{todo.map(([, text, href]) => <li key={text}>{href.startsWith('#') ? <a href={href}>{text}</a> : <Link href={href}>{text}</Link>}</li>)}</ul> : <p>Nothing is waiting for you.</p>}
+      {todo.length ? <ul className="dashboard-todo">{todo.map(([, text, href]) => <li key={text}>{href.startsWith('#') ? <a href={href}>{text}</a> : <Link href={href}>{text}</Link>}</li>)}</ul> : <p>{reports === null ? 'Nothing else is waiting for you.' : 'Nothing is waiting for you.'}</p>}
     </section>
 
     <section className="technician-panel" aria-labelledby="dashboard-money"><h2 id="dashboard-money">Money {words}</h2>
@@ -118,6 +120,8 @@ export function OwnerDashboard() {
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState('');
   const [denied, setDenied] = useState(false);
+  // How many reports about technicians are open, or null while that isn't known.
+  const [reports, setReports] = useState<number | null>(null);
   const latest = useRef(0);
   const load = useCallback(async (wanted: Period) => {
     const version = ++latest.current;
@@ -144,12 +148,13 @@ export function OwnerDashboard() {
   return <main className="technician-shell">
     <nav className="technician-nav technician-menu" aria-label="Operations navigation"><SkycarHome href="/operations/dashboard"/><Link href="/operations/dashboard" aria-current="page">Dashboard</Link><Link href="/operations/care">Requests</Link><Link href="/operations/technicians">Technicians</Link><Link href="/operations/news">News</Link><Link href="/auth/sign-out">Sign out</Link></nav>
     <header><p className="technician-eyebrow">PRIVATE OPERATIONS</p><h1>Dashboard</h1></header>
+    {!denied && <TechnicianReports onOpen={setReports} />}
     {!denied && <div className="dashboard-periods" role="group" aria-label="Time period">{PERIODS.map(item => <button key={item} type="button" aria-pressed={period === item} onClick={() => setPeriod(item)}>{periods[item].button}</button>)}</div>}
     {error && <section className="technician-error" role="alert"><p>{error}</p>{denied ? <Link href="/auth/sign-in?next=%2Foperations%2Fdashboard">Sign in with a Skycar staff account</Link> : <button type="button" onClick={() => void load(period)}>Try again</button>}</section>}
     {!shown && !error && <p role="status">Loading your figures…</p>}
     {shown && <>
       <p className="technician-note" role="status">Updated {clock.format(new Date(shown.generated_at))}, Adelaide time.{shown.practice && ' Practice payments only: no real money has moved.'}</p>
-      <Figures data={shown} />
+      <Figures data={shown} reports={reports} />
     </>}
   </main>;
 }
