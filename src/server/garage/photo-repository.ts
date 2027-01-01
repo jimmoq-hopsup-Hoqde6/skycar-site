@@ -13,7 +13,7 @@ type Upload = {
 };
 
 function temporary(): never {
-  throw new GarageError('TEMPORARILY_UNAVAILABLE', 503, 'Your vehicle photo is temporarily unavailable. Please retry the same upload.');
+  throw new GarageError('TEMPORARILY_UNAVAILABLE', 503, 'Your vehicle photo is temporarily unavailable. Please try the same upload again.');
 }
 
 function assetId(userId: string, key: string) {
