@@ -461,7 +461,8 @@ and paint job, not for cleaning. The details below are defaults Marcel can chang
 - **Every repair and paint job needs one to three before photos to start and one to three after photos to finish**,
   "Something else" jobs (D-036) included. This applies to Skycar staff who record it too. The database enforces it.
 - **For cleaning and detailing the photos are optional**, because there are too many angles. The technician can still add them.
-- Before photos can be saved from one hour before the appointment, and can't be replaced once saved.
+- The technician takes the before photos on arrival. They can be saved up to an hour early, only so that a technician who
+  arrives early isn't held up; the pages don't mention it (Marcel, 1 January 2027). Saved photos can't be replaced.
 - The customer sees the before photos once work starts, and both sets when the job is done.
 - Jobs already under way when this is released have no before photos and can still be finished.
 - A return visit to fix a repair (D-016) needs its own before and after photos before the technician can finish it. The customer

@@ -111,7 +111,7 @@ try {
   await tech.getByRole('heading', { name: '2 customers are waiting for your price' }).waitFor();
   assert.deepEqual(commands[1].body.payload, { scope_summary: 'Repair: Left front guard.', total_price_cents: 75000, estimate_reason: 'Worse than selected', estimate_reason_code: 'more_damage' });
   // A lost answer: trying again never sends a second price.
-  await card(3).scrollIntoViewIfNeeded(); await card(3).getByText('Private photo unavailable.', { exact: false }).nth(1).waitFor(); // a photo that can't be shown never blocks the answer
+  await card(3).scrollIntoViewIfNeeded(); await card(3).getByText('This photo didn’t load.', { exact: false }).nth(1).waitFor(); // a photo that can't be shown never blocks the answer
   loseNext = true; await card(3).getByRole('button', { name: 'Approve $1,050' }).click();
   await card(3).getByRole('button', { name: 'Try now' }).click();
   await tech.getByRole('heading', { name: '1 customer is waiting for your price' }).waitFor();

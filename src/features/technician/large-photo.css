@@ -1,0 +1,18 @@
+/* Customer's photos on a job: two across on a phone, one alone gets the whole width. */
+.customer-photos{scroll-margin-top:16px}
+.customer-photos .technician-photos{grid-template-columns:repeat(auto-fill,minmax(min(200px,calc(50% - 6px)),1fr))}
+.customer-photos .technician-photos>:only-child{grid-column:1/-1}
+.photo-open{position:relative}
+html body .technician-shell .photo-open>button{position:absolute;inset:0;width:100%;min-height:0;padding:0;border:0;background:transparent;border-radius:12px;cursor:zoom-in}
+.photo-open>button span{position:absolute;right:8px;bottom:8px;padding:6px 12px;border-radius:14px;background:#060708cc;color:#fff;font-size:14px;line-height:1.2}
+.photo-link{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:inherit}
+
+.large-photo{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#060708;color:#fff}
+.large-photo[open]{display:flex;flex-direction:column}
+.large-photo-bar{flex:none;display:flex;justify-content:space-between;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 16px 12px}
+html body .technician-shell .large-photo-bar button{background:#1b1e21;border-color:#6b737b;color:#fff}
+.large-photo-stage{flex:1;min-height:0;overflow:auto;display:flex;cursor:zoom-in}
+html body .large-photo-stage .ringed{flex:none;width:auto;max-width:none;margin:auto;border-radius:0}
+html body .large-photo-stage .ringed img{display:block;aspect-ratio:auto;border-radius:0;width:auto;height:auto;max-width:100vw;max-height:calc(100dvh - 76px - env(safe-area-inset-top))}
+.large-photo-stage[data-zoomed]{cursor:zoom-out}
+html body .large-photo-stage[data-zoomed] .ringed img{width:250vw;max-width:none;max-height:none}

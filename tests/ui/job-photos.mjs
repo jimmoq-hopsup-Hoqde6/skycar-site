@@ -13,11 +13,11 @@ try {
   const shot = async (page, name) => { if (process.env.SKYCAR_SHOTS) await page.screenshot({ path: `${process.env.SKYCAR_SHOTS}/${name}.png` }); };
 
   const at = hours => new Date(Date.now() + hours * 3600000).toISOString(), created = at(-200);
-  let service = 'repair', state = 'completed', visitStarts = at(24), fixed = false, loseUpload = true;
+  let service = 'repair', state = 'completed', jobStarts = at(-1), visitStarts = at(24), fixed = false, loseUpload = true;
   const photos = { before: null, after: null }, uploads = [], commands = [];
   const visits = () => photos.before || photos.after ? [{ round: 1, before: photos.before ? 1 : 0, after: photos.after ? 1 : 0 }] : [];
   const mine = { 'X-Skycar-Account': account }, theirs = { 'X-Skycar-Account': `guest:${id}` };
-  const job = () => ({ id, kind: 'guest', vehicle: 'Toyota Corolla 2020', service, description: service === 'repair' ? 'Scratch on the left door' : 'Full clean inside and out', postcode: '5000', state, access: 'selected', created_at: created, appointment: { starts_at: at(-1), ends_at: at(2) }, contact: { name: 'Private Owner', phone: '0400000000', address: '1 Test Street' }, photos: [] });
+  const job = () => ({ id, kind: 'guest', vehicle: 'Toyota Corolla 2020', service, description: service === 'repair' ? 'Scratch on the left door' : 'Full clean inside and out', postcode: '5000', state, access: 'selected', created_at: created, appointment: { starts_at: jobStarts, ends_at: at(4) }, contact: ['scheduled', 'in_progress', 'completed'].includes(state) ? { name: 'Private Owner', phone: '0400000000', address: '1 Test Street' } : null, photos: [1, 2] });
   const jobPhotos = () => service === 'repair' ? [1] : [];
   let picture;
   const image = (route, body, headers) => route.fulfill(body ? { body, contentType: 'image/jpeg', headers } : { status: 404, json: { error: { message: 'Photo unavailable', retryable: false } } });
@@ -26,12 +26,12 @@ try {
     const fix = path.match(/fix-photos\/(before|after)(\/1\/1)?$/);
     if (request.method() === 'GET') {
       if (fix) return image(route, photos[fix[1]], mine);
-      if (/-photos\/1$/.test(path)) return image(route, picture, mine);
+      if (/-?photos\/[12]$/.test(path)) return image(route, picture, mine);
       if (/\/problem$/.test(path)) return route.fulfill({ headers: mine, json: { data: { confirmed_before: false, visits: visits(), ...(fixed ? { open: null, last: { outcome: 'fixed', note: 'Repainted the edge of the door.' } }
         : { open: { round: 1, status: 'booked', details: 'The paint edge on the door is still rough.', starts_at: visitStarts, ends_at: new Date(Date.parse(visitStarts) + 7200000).toISOString() }, last: null }) } } });
       if (/extra-work$/.test(path)) return route.fulfill({ headers: mine, json: { data: { enabled: false, items: [] } } });
       if (!path.endsWith(id)) return route.fulfill({ status: 404, json: { error: { message: 'Unavailable', retryable: false } } });
-      return route.fulfill({ headers: mine, json: { data: { profile: { expert_id: account, business_name: 'Synthetic Expert', description: 'Synthetic specialist.', services: ['repair', 'cleaning'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' }, job: job(), own_quotes: [], arrival_photos: jobPhotos(), completion_photos: state === 'completed' ? jobPhotos() : [], customer_answer: null } } });
+      return route.fulfill({ headers: mine, json: { data: { profile: { expert_id: account, business_name: 'Synthetic Expert', description: 'Synthetic specialist.', services: ['repair', 'cleaning'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' }, job: job(), own_quotes: [], arrival_photos: ['in_progress', 'completed'].includes(state) ? jobPhotos() : [], completion_photos: state === 'completed' ? jobPhotos() : [], customer_answer: null } } });
     }
     if (fix) {
       assert.equal(request.headers()['x-skycar-account'], account);
@@ -57,12 +57,35 @@ try {
       events: service === 'repair' ? [{ id: 1, type: 'completion_issue_reported', occurred_at: at(-30) }] : [], photos: [], arrival_photos: jobPhotos(), completion_photos: state === 'completed' ? jobPhotos() : [], ...(visits().length && service === 'repair' ? { fix_visits: visits() } : {}), completion_review: { state: state === 'completed' ? 'awaiting_review' : null } } } });
   });
 
+  // A booked repair: the page says to take the photos on arrival, and a technician who is early isn't held up.
+  state = 'scheduled'; jobStarts = at(2); await tech.goto(`${origin}/technician/jobs/${id}`);
+  await tech.getByText('When you arrive, take photos of what you’ll work on, before you start work. You’ll add them here on the day.').waitFor();
+  assert.equal(await tech.getByLabel('Add before photos').count(), 0); await tech.getByRole('heading', { name: 'Before photos' }).evaluate(element => element.scrollIntoView({ block: 'center' })); await shot(tech, 'arrival');
+  jobStarts = at(0.5); await tech.reload(); await tech.getByText(/^When you arrive, take one to three photos of what you’ll work on/).waitFor();
+  assert.equal(await tech.getByLabel('Add before photos').count(), 1); assert.equal(await tech.locator('main').getByText(/hour before/i).count(), 0);
+  state = 'completed'; jobStarts = at(-1);
+
   // A return visit for a repair. Nothing can be added until an hour before it.
   await tech.goto(`${origin}/technician/jobs/${id}`);
   const draw = clean => tech.evaluate(clean => { const c = document.createElement('canvas'); c.width = 800; c.height = 600; const x = c.getContext('2d'), paint = x.createLinearGradient(0, 0, 0, 600); paint.addColorStop(0, '#c9ccd0'); paint.addColorStop(0.5, '#8d9298'); paint.addColorStop(1, '#5d6268'); x.fillStyle = paint; x.fillRect(0, 0, 800, 600); x.fillStyle = '#2b2e32'; x.fillRect(560, 210, 150, 34); if (!clean) { x.strokeStyle = '#f4f4f4'; x.lineWidth = 7; x.beginPath(); x.moveTo(140, 400); x.bezierCurveTo(260, 340, 340, 410, 480, 330); x.stroke(); } return c.toDataURL('image/jpeg', 0.9).split(',')[1]; }, clean).then(data => Buffer.from(data, 'base64'));
   const scratched = await draw(false), clean = await draw(true); picture = scratched;
+  // The customer's photos of the damage are there at every stage, apart from the technician's own.
+  for (const stage of ['booking_requested', 'scheduled', 'in_progress', 'completed', 'cancellation_requested']) {
+    state = stage; jobStarts = at(-1); await tech.reload();
+    const theirs = tech.locator('#customer-photos'); await theirs.getByRole('heading', { name: 'Customer’s photos of the damage' }).waitFor();
+    await tech.waitForFunction(() => [...document.querySelectorAll('#customer-photos img')].filter(image => image.naturalWidth > 0).length === 2);
+    assert.ok((await theirs.getByRole('img', { name: 'Request photo 1' }).boundingBox()).width > 140, `large enough to see: ${stage}`);
+    if (stage === 'scheduled' || stage === 'in_progress') {
+      await tech.getByRole('heading', { name: stage === 'scheduled' ? 'Your before photos' : 'Your after photos' }).waitFor();
+      await shot(tech, `damage-${stage}`);
+      await tech.getByRole('link', { name: 'See the customer’s photos' }).first().click();
+      await tech.waitForFunction(() => Math.abs(document.querySelector('#customer-photos').getBoundingClientRect().top) < 60);
+      await shot(tech, `damage-${stage}-jump`);
+    }
+  }
+  state = 'completed'; jobStarts = at(-1); await tech.reload();
   const problem = tech.getByRole('region', { name: 'Reported problem' }), finish = problem.getByRole('button', { name: 'The fix is finished' });
-  await problem.getByText('This visit needs before and after photos too. The before photos open one hour before the visit.').waitFor();
+  await problem.getByText('When you arrive, take photos of what you’ll fix, before you touch anything. Take photos of the finished fix too. You’ll add them here on the day.').waitFor();
   assert.equal(await problem.getByLabel('Add before photos').count() + await finish.count(), 0);
 
   // On the day: before photos, then after photos, then the fix can be finished. A lost upload keeps the chosen photo.
