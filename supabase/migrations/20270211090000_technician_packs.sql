@@ -89,7 +89,7 @@ begin
     end if;
     select * into now_on from public.technician_pack_now(expert);
   end if;
-  return jsonb_build_object('turnover_cents', turnover, 'from_cents', now_on.from_cents, 'target_cents', now_on.target_cents,
+  return jsonb_build_object('total_cents', turnover, 'from_cents', now_on.from_cents, 'target_cents', now_on.target_cents,
     'earned', turnover >= now_on.target_cents or (now_on.pack).expert_id is not null, 'address', (now_on.pack).address, 'sent_at', (now_on.pack).sent_at,
     'previous_sent_at', (select t.sent_at from public.technician_packs t where t.expert_id = expert and t.gift = now_on.gift - 1));
 end $$;
@@ -109,7 +109,7 @@ begin
       select e.id, n.gift, null, null, null from technician e cross join lateral public.technician_pack_now(e.id) n
         where e.active and (n.pack).expert_id is null and e.turnover >= n.target_cents
     )
-    select coalesce(jsonb_agg(jsonb_build_object('expert_id', e.id, 'gift', d.gift, 'business_name', e.business_name, 'turnover_cents', e.turnover,
+    select coalesce(jsonb_agg(jsonb_build_object('person_id', e.id, 'gift', d.gift, 'name', e.business_name, 'total_cents', e.turnover,
       'address', d.address, 'asked_at', d.asked_at, 'sent_at', d.sent_at) order by d.sent_at nulls first, d.asked_at nulls last, e.business_name), '[]')
     from due d join technician e on e.id = d.expert_id);
 end $$;

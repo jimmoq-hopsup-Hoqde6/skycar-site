@@ -12,7 +12,7 @@ export function goalsFault(code) {
     : new ApiFault('GOALS_UNAVAILABLE', 503, 'Your goals could not be loaded. Please try again.');
 }
 
-/** `read(side)` returns `{ account, data, pack }` for the signed-in person. `pack` is only there for technicians while it is switched on. */
+/** `read(side)` returns `{ account, data, pack }` for the signed-in person. `pack` is the gift or reward, only there while it is switched on. */
 export function createGoalsHandlers(read, options = {}) {
   const handler = (side, route) => async request => {
     const response = await withApiBoundary(request, route, async () => {

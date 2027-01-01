@@ -33,19 +33,19 @@ export function verifyTechnicianPacks({ sql, quote }) {
   const own = who => JSON.parse(service(`select public.technician_pack(${quote(who)})`));
   const address = { name: 'Sam Example', street: '1 Test Street', suburb: 'Adelaide', state: 'SA', postcode: '5000' };
   const ask = (who, where = address) => `select public.technician_pack(${quote(who)},${quote(JSON.stringify(where))}::jsonb)`;
-  const list = () => JSON.parse(service(`select public.technician_pack_list(${quote(admin)})`)).filter(item => item.business_name.startsWith('Pack '));
-  const sent = (item, actor = admin) => `select public.technician_pack_sent(${quote(actor)},${quote(item.expert_id)},${quote(item.asked_at)})`;
+  const list = () => JSON.parse(service(`select public.technician_pack_list(${quote(admin)})`)).filter(item => item.name.startsWith('Pack '));
+  const sent = (item, actor = admin) => `select public.technician_pack_sent(${quote(actor)},${quote(item.person_id)},${quote(item.asked_at)})`;
 
   // Not paid, not confirmed yet, or not finished: none of these count.
   job(300000); job(400000, { paid: false }); job(400000, { review: 'awaiting_review' }); job(400000, { state: 'scheduled', review: null }); job(600000, { by: two, paid: false });
-  assert.deepEqual(own(one.user), { turnover_cents: 300000, from_cents: 0, target_cents: 500000, earned: false, address: null, sent_at: null, previous_sent_at: null });
+  assert.deepEqual(own(one.user), { total_cents: 300000, from_cents: 0, target_cents: 500000, earned: false, address: null, sent_at: null, previous_sent_at: null });
   reject(ask(one.user), 'NOT_EARNED'); assert.deepEqual(list(), []);
   // Extra work counts; one cent short isn't enough.
   const last = job(80000);
   const extra = randomUUID();
   sql(`insert into public.care_extra_work(id,journey_id,expert_id,description,technician_price_cents,total_price_cents,status,answered_at,payment_status,stripe_checkout_session_id,stripe_payment_intent_id,paid_at)
     values(${quote(extra)},${quote(last.id)},${quote(one.expert)},'Second scratch on the same door',119999,151799,'approved',now(),'held','cs_test_x${last.token}','pi_x${last.token}',now())`);
-  assert.deepEqual([own(one.user).turnover_cents, own(one.user).earned], [499999, false]);
+  assert.deepEqual([own(one.user).total_cents, own(one.user).earned], [499999, false]);
   job(1);
   const tell = () => service(`select coalesce(jsonb_agg(t.expert_id),'[]') from public.technician_packs_to_tell(5) t`);
   assert.equal(own(one.user).earned, true);
@@ -56,7 +56,7 @@ export function verifyTechnicianPacks({ sql, quote }) {
   const later = () => sql(`update public.technician_packs set tell_at=now()-interval '11 minutes' where expert_id=${quote(one.expert)}`);
   later(); assert.deepEqual(JSON.parse(tell()), [one.expert]);
   service(`select public.technician_pack_told(${quote(one.expert)},1)`); later(); assert.deepEqual(JSON.parse(tell()), []);
-  assert.deepEqual(list().map(item => [item.business_name, item.address, item.asked_at]), [['Pack one', null, null]]);
+  assert.deepEqual(list().map(item => [item.name, item.address, item.asked_at]), [['Pack one', null, null]]);
 
   service(ask(one.user)); service(ask(one.user));
   const [first] = list(); assert.deepEqual(first.address, address);
@@ -64,7 +64,7 @@ export function verifyTechnicianPacks({ sql, quote }) {
   reject(sent(first), 'ADDRESS_CHANGED');
   // A refund after it was earned takes nothing back.
   service(`select public.care_refund_sync('pi_${last.token}','[{"id":"re_${last.token}","status":"succeeded","amount":${last.total},"attempt":null}]'::jsonb)`);
-  assert.deepEqual([own(one.user).turnover_cents, own(one.user).earned], [300001, true]);
+  assert.deepEqual([own(one.user).total_cents, own(one.user).earned], [300001, true]);
 
   const [second] = list();
   assert.equal(second.address.street, '2 Other Street');
@@ -96,10 +96,10 @@ export function verifyTechnicianPacks({ sql, quote }) {
     paying(true); service(ask(one.user)); paying(false); assert.deepEqual([own(one.user).target_cents, own(one.user).address], [1500100, address], 'an unlocked one stays theirs');
     sql(`delete from public.technician_packs where expert_id=${quote(one.expert)} and gift=3`);
   } finally { for (const definition of real) sql(definition); }
-  reject(sent({ expert_id: two.expert, asked_at: done.asked_at }), 'NOT_FOUND');
+  reject(sent({ person_id: two.expert, asked_at: done.asked_at }), 'NOT_FOUND');
   // Half the customer's money back takes off half of the technician's price.
   const half = job(200000, { by: two });
   sql(`update public.care_payments set partial_refunded_cents=${half.total / 2}, partial_refund_noted_at=now() where journey_id=${quote(half.id)}`);
-  assert.equal(own(two.user).turnover_cents, 100000);
+  assert.equal(own(two.user).total_cents, 100000);
   reject(`select public.technician_pack(${quote(admin)})`, 'FORBIDDEN');
 }

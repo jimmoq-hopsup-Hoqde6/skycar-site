@@ -7,10 +7,10 @@ const INVALID = 'Check the address, then try again.';
 const errors = {
   UNAUTHENTICATED: [401, 'Sign in to continue.'],
   FORBIDDEN: [403, 'This account can’t do that.'],
-  NOT_FOUND: [404, 'This technician hasn’t asked for a gift.'],
-  NOT_EARNED: [409, 'This gift isn’t unlocked yet.'],
-  ALREADY_SENT: [409, 'Your gift has been sent already.'],
-  ADDRESS_CHANGED: [409, 'The address has changed. Check the new one before you post the gift.'],
+  NOT_FOUND: [404, 'There is nothing to post for this person.'],
+  NOT_EARNED: [409, 'This isn’t unlocked yet.'],
+  ALREADY_SENT: [409, 'It has been sent already.'],
+  ADDRESS_CHANGED: [409, 'The address has changed. Check the new one before you post it.'],
   VALIDATION_FAILED: [400, INVALID],
 };
 
@@ -18,15 +18,16 @@ export function packFault(code) {
   return Object.hasOwn(errors, code) ? new ApiFault(code, ...errors[code]) : new ApiFault('PACK_UNAVAILABLE', 503, 'That could not be loaded or saved. Please try again.');
 }
 
-/** `ask(account, address)` is for the signed-in technician; `list()` and `sent(expert, askedAt)` for Skycar staff. */
-export function createPackHandlers({ on, ask, list, sent }, options = {}) {
+/** @typedef {typeof API_ROUTE_TEMPLATES[keyof typeof API_ROUTE_TEMPLATES]} Route */
+/** `ask(account, address)` is for the signed-in technician or customer; `list()` and `sent(person, askedAt)` for Skycar staff. */
+export function createPackHandlers({ on, ask, list, sent, own = /** @type {Route} */ (API_ROUTE_TEMPLATES.technicianGoals), staff = /** @type {Route} */ (API_ROUTE_TEMPLATES.operationsTechnicianPacks) }, options = {}) {
   const boundary = async (request, route, action) => {
     const response = await withApiBoundary(request, route, action, options);
     response.headers.set('Vary', 'Cookie');
     return response;
   };
   return {
-    ask: request => boundary(request, API_ROUTE_TEMPLATES.technicianGoals, async () => {
+    ask: request => boundary(request, own, async () => {
       const body = strictObject(await readJson(request, INVALID), ['name', 'street', 'suburb', 'state', 'postcode'], INVALID);
       const account = request.headers.get('x-skycar-account');
       if (!on() || !account) throw packFault('VALIDATION_FAILED');
@@ -35,16 +36,16 @@ export function createPackHandlers({ on, ask, list, sent }, options = {}) {
       await ask(account, address);
       return apiResult({ saved: true });
     }),
-    list: request => boundary(request, API_ROUTE_TEMPLATES.operationsTechnicianPacks, async () => {
+    list: request => boundary(request, staff, async () => {
       const data = await list();
       let packs;
       try { packs = readPacks(data); } catch { throw packFault('UNAVAILABLE'); }
       return apiResult({ on: on(), packs });
     }),
-    sent: request => boundary(request, API_ROUTE_TEMPLATES.operationsTechnicianPacks, async () => {
-      const body = strictObject(await readJson(request, INVALID), ['expert_id', 'asked_at'], INVALID);
-      if (typeof body.expert_id !== 'string' || !UUID.test(body.expert_id) || typeof body.asked_at !== 'string' || !Number.isFinite(Date.parse(body.asked_at))) throw packFault('NOT_FOUND');
-      await sent(body.expert_id, body.asked_at);
+    sent: request => boundary(request, staff, async () => {
+      const body = strictObject(await readJson(request, INVALID), ['person_id', 'asked_at'], INVALID);
+      if (typeof body.person_id !== 'string' || !UUID.test(body.person_id) || typeof body.asked_at !== 'string' || !Number.isFinite(Date.parse(body.asked_at))) throw packFault('NOT_FOUND');
+      await sent(body.person_id, body.asked_at);
       return apiResult({ saved: true });
     }),
   };

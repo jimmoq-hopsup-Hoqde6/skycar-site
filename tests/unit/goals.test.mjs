@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { goalList, readGoalFacts } from '../../src/domain/goals/goals.mjs';
 import { sendRewardEmails, renderRewardEmail } from '../../src/server/goals/reward-emails.mjs';
-import { checkAddress, giftFor, packOn, readGift } from '../../src/domain/goals/pack.mjs';
+import { checkAddress, customerRewardOn, giftFor, packOn, readGift } from '../../src/domain/goals/pack.mjs';
 import { createPackHandlers, packFault } from '../../src/server/goals/pack-http.mjs';
 import { createGoalsHandlers, goalsFault } from '../../src/server/goals/goals-http.mjs';
 
@@ -47,14 +47,16 @@ test('the reward is only there while it is switched on, and its bar stays full o
     const api = createGoalsHandlers(async () => ({ account: 'a', data: technician, pack }), { logger: { info() {}, error() {}, warn() {} } });
     return (await (await api.technician(new Request('https://skycar.test/api/v1/technician/goals'))).json()).data;
   };
-  const pack = { turnover_cents: 499999, from_cents: 0, target_cents: 500000, earned: false, address: null, sent_at: null, previous_sent_at: null };
-  const gift = { percent: 99, earned: false, address: null, sent_at: null, previous_sent_at: null };
+  const pack = { total_cents: 499999, from_cents: 0, target_cents: 500000, earned: false, address: null, sent_at: null, previous_sent_at: null };
+  const gift = { percent: 99, earned: false, close: false, address: null, sent_at: null, previous_sent_at: null };
   assert.deepEqual(await read(undefined), technician); assert.deepEqual(await read(pack), { ...technician, pack: gift }, 'no turnover or dollar amount goes to the technician');
   assert.deepEqual(readGift(gift), gift); assert.throws(() => readGift({ ...gift, percent: 101 }));
-  assert.deepEqual([0, 324050, 900000].map(turnover_cents => giftFor({ ...pack, turnover_cents }).percent), [0, 64, 99]);
+  assert.deepEqual([0, 324050, 900000].map(total_cents => giftFor({ ...pack, total_cents }).percent), [0, 64, 99]);
   const second = { ...pack, from_cents: 500000, target_cents: 1500000 };
-  assert.deepEqual([400000, 500000, 1000000, 1499999].map(turnover_cents => giftFor({ ...second, turnover_cents }).percent), [0, 0, 50, 99], 'the second bar starts empty');
-  assert.equal(giftFor({ ...pack, turnover_cents: 1200, earned: true }).percent, 100, 'a later refund takes nothing back');
+  assert.deepEqual([400000, 500000, 1000000, 1499999].map(total_cents => giftFor({ ...second, total_cents }).percent), [0, 0, 50, 99], 'the second bar starts empty');
+  assert.deepEqual([149999, 150000, 200000].map(total_cents => giftFor({ ...pack, target_cents: 200000, close_cents: 150000, total_cents, earned: total_cents >= 200000 }).close), [false, true, false], 'a customer is told when they are close');
+  assert.equal(customerRewardOn({}), false); assert.equal(customerRewardOn({ CUSTOMER_REWARD: 'on' }), true);
+  assert.equal(giftFor({ ...pack, total_cents: 1200, earned: true }).percent, 100, 'a later refund takes nothing back');
 });
 
 test('technicians are told about a surprise gift, without a word about turnover', async () => {
@@ -81,5 +83,5 @@ test('a postal address is checked, and nobody can ask while the pack is switched
   on = false; assert.equal((await api.ask(post(address))).status, 400);
   assert.equal(saved.length, 1);
   assert.equal((await api.list(new Request('https://skycar.test/x'))).status, 403);
-  assert.equal((await api.sent(post({ expert_id: '11111111-1111-4111-8111-111111111111', asked_at: '2027-01-01T00:00:00Z' }))).status, 409);
+  assert.equal((await api.sent(post({ person_id: '11111111-1111-4111-8111-111111111111', asked_at: '2027-01-01T00:00:00Z' }))).status, 409);
 });

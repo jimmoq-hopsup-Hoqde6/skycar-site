@@ -73,7 +73,7 @@ function Goals({ side }: { side: Side }) {
       {refused ? <Link className="goals-button" href={`/auth/sign-in?next=${encodeURIComponent(SIDES[side].page)}`}>Sign in</Link> : <button type="button" className="goals-button" onClick={() => void refresh()}>Try again</button>}</section>}
     {!list && !error && <p role="status">Loading your goals…</p>}
     {list && <>
-      {pack && <Reward pack={pack} account={account} onSaved={() => refresh()}/>}
+      {pack && <Reward side={side} pack={pack} account={account} onSaved={() => refresh()}/>}
       <p className="goals-count"><strong>{list.unlocked} of {list.goals.length}</strong> badges unlocked</p>
       {next ? <section className="goals-next" aria-labelledby="goals-next">
         <Badge goal={next}/><div><p>Up next</p><h2 id="goals-next">{next.goal}</h2><p>Unlocks “{next.badge}”{next.target > 1 && <> · <span className="goals-number">{next.done} of {next.target}</span></>}</p></div>
@@ -106,8 +106,8 @@ export function GoalsCard({ side, account }: { side: Side; account?: string }) {
   }, [side, account]);
   if (!state) return null;
   const { list, pack, fresh } = state, shown = fresh ?? list.next ?? list.goals[list.goals.length - 1];
-  // A reward waiting for its address comes first, then a new badge, then the way to the reward.
-  if (pack && (pack.earned ? !pack.address && !pack.sent_at : !fresh)) return <RewardCard pack={pack} href={SIDES[side].page}/>;
+  // A reward waiting for its address or nearly unlocked comes first, then a new badge, then the way to the reward.
+  if (pack && (pack.earned ? !pack.address && !pack.sent_at : pack.close || !fresh)) return <RewardCard side={side} pack={pack} href={SIDES[side].page}/>;
   return <Link className="goals-card" href={SIDES[side].page}>
     <Badge goal={shown}/>
     <span><strong>{fresh ? `New badge: ${fresh.badge}` : 'Your goals'}</strong><small>{list.unlocked} of {list.goals.length} unlocked{!fresh && list.next && ` · Next: ${list.next.goal}`}</small></span>

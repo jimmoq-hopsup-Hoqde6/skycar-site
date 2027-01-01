@@ -86,7 +86,7 @@ export function TechnicianApplications({ businesses = false }: { businesses?: bo
     </article>)}
     {!!decided.length && <section className="technician-panel"><h2>Already decided</h2><ul>{decided.map(item => <li key={item.id}>{applicantName(item)}{item.applicant_kind === 'contractor' && ' (contractor)'}: {item.status}{item.decision_note && ` (${item.decision_note})`}</li>)}</ul></section>}
     {list && <PhotoReview />}
-    {list && <PackReview />}
+    {list && <><PackReview kind="technicians"/><PackReview kind="customers"/></>}
     {list && <MembershipReview />}
     {list && <ReserveReview />}
   </main>;

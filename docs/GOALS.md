@@ -61,6 +61,35 @@ Questions before switching it on:
   (one each, how turnover is counted, while stocks last, how it can end)?
 - Accountant: is the pack income for the technician, does fringe benefits tax or GST apply, and how is its cost recorded?
 
+## The surprise reward for customers
+
+Marcel's decisions: customers get the same kind of bar. It grows with every dollar they spend and unlocks at $2,000 in total. From about
+$1,500 it says "You're close to unlocking a reward". **The amount and what it is are never mentioned to customers.** It should feel premium.
+
+**It is off** until the reward exists and the questions below are answered. To switch it on: run `20270211100000_customer_rewards.sql`,
+then set `CUSTOMER_REWARD=on`. The technicians' gifts have their own switch.
+
+These are defaults Marcel can change:
+
+- **Spent** is what the customer paid by card, GST included, for finished and confirmed jobs, with extra work, less what was refunded.
+  Credit and vouchers don't count. Bookings made without an account count once they are in the customer's Garage. Earlier jobs count too.
+- **Once per customer.** Once an address is given, a later refund doesn't take it back. Before that, it does.
+- **In the app only:** on My Jobs and the goals page. No email or text goes out, because that could count as advertising (Spam Act).
+- **Address and staff:** as for technicians, under "Customer rewards to post" on `/operations/technicians`. Customers appear there only once
+  they have given an address. The address is deleted when the reward is marked as sent.
+- **If a customer asks how it is earned:** say it follows from the finished jobs they paid for. Never that it is random.
+- **The same secret rule:** nothing in this repository says what the reward is.
+
+Questions before switching it on:
+
+- Lawyer: may a reward tied to spending be shown without saying the amount or what it is? Which conditions must be shown with it?
+- Accountant: how are the reward and its postage recorded, and can GST on them be claimed?
+
+## The look
+
+Both bars share one black and silver panel (`reward.tsx`). The first time an unlocked reward is opened on a device, the lock lifts off
+and light passes over the metal once, in under two seconds. With reduced motion there is no movement.
+
 ## Other rewards worth money
 
 None are decided, so none are shown. The goals, badges and numbers are in `src/domain/goals/goals.mjs`; a reward would be one more
