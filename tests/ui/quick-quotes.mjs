@@ -25,7 +25,7 @@ try {
     [3, 'Hyundai i30 2019', 'Deep scratch over two doors', estimate(line('Left front door', 60000, 70000), line('Left rear door', 30000, 50000)), 18],
     [4, 'Ford Ranger 2022', 'Tailgate scraped on a post', null, 25],
   ];
-  let state = 'review', agreed = null, loseNext = false, listDown = false, listTries = 0, detailLost = true, timesDown = 0; const quoted = {}, gone = new Set(), commands = [], times = [], stored = new Map();
+  let state = 'review', agreed = null, loseNext = false, listDown = false, listTries = 0, detailLost = true, timesDown = 0, held = null; const quoted = {}, gone = new Set(), commands = [], times = [], stored = new Map();
   const profile = { expert_id: expert, business_name: 'Coastline Paint Repair', description: 'Mobile paint repairs.', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' };
   const job = ([n, vehicle, description, , ago]) => { const chosen = n === 1 && !['review', 'quotes_ready'].includes(state);
     return { id: uuid(n), kind: 'guest', vehicle, service: 'repair', description, postcode: '5000', state: chosen ? state : quoted[n] ? 'quotes_ready' : 'review', access: chosen ? 'selected' : 'invited', created_at: iso(-60 + n), appointment: chosen ? agreed : null, contact: null, ago }; };
@@ -38,6 +38,7 @@ try {
     if (request.method() === 'POST') {
       const command = request.postDataJSON(); times.push({ role, command });
       if (command.action === 'accept') { assert.notEqual(offer.by, role); assert.equal(command.id, offer.id); agreed = { starts_at: offer.starts_at, ends_at: offer.ends_at }; state = 'scheduled'; }
+      else if (command.action === 'book') { assert.equal(role, 'customer'); agreed = { starts_at: command.starts_at, ends_at: command.ends_at }; state = 'scheduled'; held = iso(60); }
       else if (offer?.id !== command.id) offer = { id: command.id, by: role, starts_at: command.starts_at, ends_at: command.ends_at };
       if (loseNext) { loseNext = false; return route.abort('failed'); }
     }
@@ -75,7 +76,7 @@ try {
     if (route.request().method() === 'POST') { const { action, payload } = route.request().postDataJSON(); assert.equal(action, 'select_quote'); assert.deepEqual(payload, { quote_id: uuid(9), address: '1 Test Street' }); state = 'booking_requested'; return route.fulfill({ headers, json: { data: { id, state, replayed: false } } }); }
     return route.fulfill({ headers, json: { data: { id, kind: 'guest', state: state === 'review' && quoted[1] ? 'quotes_ready' : state, revision: 1, request: { vehicle: 'Mazda 3 2021', service: 'repair', description: 'Scratch along the front bumper', created_at: iso(-59) },
       details: { name: 'Sam Example', phone: '0400000000', suburb: 'Adelaide', postcode: '5000', address: '1 Test Street' }, quotes: [{ id: uuid(9), expert_id: expert, expert_name: 'Coastline Paint Repair', expert_description: 'Mobile paint repairs.', scope_summary: 'Repair: Front bumper.', total_price_cents: 61400, currency: 'AUD', status: ['review'].includes(state) ? 'issued' : 'selected', expires_at: iso(7 * 1440), starts_at: null, ends_at: null }],
-      selected_quote_id: state === 'review' ? null : uuid(9), appointment: agreed, wait: state === 'booking_requested' ? { kind: 'booking', asked: 1, asked_first: false, due_at: iso(60), chased: false, emails: true } : null, events: [], photos: [], completion_photos: [], completion_review: { state: null }, payment: { status: 'not_requested' } } } });
+      selected_quote_id: state === 'review' ? null : uuid(9), appointment: agreed, held_until: held, wait: state === 'booking_requested' ? { kind: 'booking', asked: 1, asked_first: false, due_at: iso(60), chased: false, emails: true } : null, events: [], photos: [], completion_photos: [], completion_review: { state: null }, payment: { status: 'not_requested' } } } });
   });
   await mkdir('.garage-qa', { recursive: true });
   const fits = async page => { for (const width of [320, 390, 1280]) { await page.setViewportSize({ width, height: 844 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `no sideways scrolling at ${width}`); } await page.setViewportSize({ width: 390, height: 844 }); };
@@ -141,19 +142,21 @@ try {
   // This device may no longer open them: say so, with a way on.
   timesDown = 403; await customer.reload(); await theirTime.getByText('Your sign-in on this device may have changed.', { exact: false }).waitFor(); await theirTime.screenshot({ path: '.garage-qa/quick-time-refused.png' });
   timesDown = 0; await theirTime.getByRole('button', { name: 'Open this page again' }).click();
-  await theirTime.getByText('Suggest a time, or wait for Coastline Paint Repair to suggest one.', { exact: false }).waitFor();
+  await theirTime.getByText('it’s yours once you’ve paid.', { exact: false }).waitFor(); await theirTime.getByRole('listitem').filter({ hasText: 'Tap a free time' }).waitFor();
   await customer.getByRole('region', { name: 'Messages' }).getByLabel('Your message').waitFor();
   assert.equal(await customer.getByText('Skycar confirms').count(), 0); assert.equal(await customer.getByRole('button', { name: /^Pay/ }).count(), 0);
   await theirTime.getByRole('button', { name: /^Wed 13 Jan, 9:00 am to 12:00 pm/ }).waitFor(); await fits(customer); await theirTime.screenshot({ path: '.garage-qa/quick-time-suggest.png' });
   // Their own time: Adelaide time, whatever the phone's clock says. A lost answer is sent again unchanged.
-  await theirTime.getByRole('button', { name: 'Choose another day or time' }).click();
+  await theirTime.getByRole('button', { name: 'None of these suit me' }).click();
   await theirTime.getByRole('button', { name: 'Suggest this time' }).click(); await theirTime.getByText('Choose a day.').waitFor();
   await theirTime.getByLabel('Day').fill('2027-01-12'); await theirTime.getByLabel('Start').selectOption('09:00');
   await theirTime.getByRole('button', { name: 'Suggest this time' }).click(); await theirTime.getByText('That time has already passed.', { exact: false }).waitFor(); assert.equal(times.length, 0);
   await theirTime.getByLabel('Day').fill('2027-01-16'); await theirTime.getByLabel('Start').selectOption('10:30');
   loseNext = true; await theirTime.getByRole('button', { name: 'Suggest this time' }).click();
-  await theirTime.getByRole('button', { name: 'Try now' }).click(); await theirTime.getByText('You suggested').waitFor();
+  await theirTime.getByRole('button', { name: 'Try now' }).click(); await theirTime.getByText('You suggested', { exact: true }).waitFor();
   assert.deepEqual(times[0], times[1]); assert.equal(times[0].command.starts_at, '2027-01-16T00:00:00.000Z'); assert.equal(times[0].command.ends_at, '2027-01-16T03:00:00.000Z');
+  await theirTime.getByRole('heading', { name: 'Waiting for Coastline Paint Repair to say yes' }).waitFor(); await theirTime.getByText('You can’t pay just yet.', { exact: false }).waitFor(); await theirTime.getByRole('listitem').filter({ hasText: /^3You pay \$[\d.,]+. The Pay button opens here by itself$/ }).waitFor();
+  await theirTime.getByText('Don’t want to wait?', { exact: false }).waitFor(); await fits(customer); await theirTime.screenshot({ path: '.garage-qa/quick-time-waiting.png' });
   await theirTime.getByText('We expect an answer by 11:30 am.', { exact: false }).waitFor(); assert.equal(await theirTime.getByRole('button', { name: /^Accept/ }).count(), 0);
 
   // The technician sees it on the job, and suggests another one with a longer time.
@@ -172,6 +175,11 @@ try {
   await customer.screenshot({ path: '.garage-qa/quick-pay.png' });
   await tech.bringToFront(); await tech.clock.runFor(9000);
   await tech.getByRole('heading', { name: 'Booking confirmed' }).waitFor(); assert.equal(await myTime.count(), 0);
+  // One of the free times instead: booked with one tap, and paying is next, without waiting for a yes. A lost answer books it once.
+  state = 'booking_requested'; agreed = null; offer = null; times.length = 0; await customer.bringToFront(); await customer.reload();
+  loseNext = true; await theirTime.getByRole('button', { name: /^Wed 13 Jan, 9:00 am to 12:00 pm/ }).click(); await theirTime.getByRole('button', { name: 'Try now' }).click();
+  await customer.getByRole('heading', { name: 'Pay to keep your time' }).waitFor(); await customer.getByText('to keep your time. After that, others can book it.', { exact: false }).waitFor(); await customer.getByRole('button', { name: /pay/i }).first().waitFor();
+  assert.deepEqual(times[0], times[1]); assert.deepEqual([times[0].command.action, times[0].command.starts_at], ['book', suggestions[0].starts_at]); await fits(customer); await customer.screenshot({ path: '.garage-qa/quick-pay-now.png' });
   assert.deepEqual(errors, []);
   console.log('PASS: four requests answered from one list → customer chooses → both agree on a time in Adelaide time → booked and ready to pay (mock API).');
 } finally { await browser?.close(); server.kill('SIGTERM'); }

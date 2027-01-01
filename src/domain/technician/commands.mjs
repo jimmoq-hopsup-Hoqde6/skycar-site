@@ -1,4 +1,5 @@
 import {MAX_TECHNICIAN_PRICE_CENTS} from '../care/pricing.mjs';
+import {readOfferedTimes} from '../care/needed.mjs';
 import {isPriceReason,isReasonText} from '../quoting/job-estimate.mjs';
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const exact=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(k=>keys.includes(k))&&keys.every(k=>Object.hasOwn(value,k));
@@ -15,8 +16,9 @@ export function readTechnicianCommand(value){
   // Why the price differs from the AI estimate (#203). The server decides whether it is needed.
   if(p&&Object.hasOwn(p,'estimate_reason')&&!isReasonText(p.estimate_reason))throw new Error('Unsupported estimate reason');
   if(p&&Object.hasOwn(p,'estimate_reason_code')&&(!isPriceReason(p.estimate_reason_code)||!Object.hasOwn(p,'estimate_reason')))throw new Error('Unsupported estimate reason');
-  // A price without a day or time (D-034): they agree on that once the customer has chosen.
-  if(!exact(p,['scope_summary','total_price_cents',...['estimate_reason','estimate_reason_code'].filter(k=>Object.hasOwn(p??{},k))])||typeof p.scope_summary!=='string'||p.scope_summary.trim().length<10||p.scope_summary.trim().length>2000||
+  // A price can come with times from the technician's calendar (D-047). Without them, the two agree once the customer has chosen (D-034).
+  if(p&&Object.hasOwn(p,'times'))readOfferedTimes(p.times);
+  if(!exact(p,['scope_summary','total_price_cents',...['estimate_reason','estimate_reason_code','times'].filter(k=>Object.hasOwn(p??{},k))])||typeof p.scope_summary!=='string'||p.scope_summary.trim().length<10||p.scope_summary.trim().length>2000||
     !Number.isInteger(p.total_price_cents)||p.total_price_cents<1||p.total_price_cents>MAX_TECHNICIAN_PRICE_CENTS)throw new Error('Unsupported quote');
   return value;
 }

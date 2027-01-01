@@ -16,7 +16,7 @@ export function availabilityFault(code) {
     REVISION_CONFLICT: [409, 'These hours changed after you opened them. Refresh before saving.'],
     IDEMPOTENCY_CONFLICT: [409, 'This save was already used with different hours.'],
   };
-  const [status, message] = errors[code] || [503, 'Technician availability could not be verified. Please retry.'];
+  const [status, message] = errors[code] || [503, 'Technician availability could not be verified. Please try again.'];
   return new ApiFault(Object.hasOwn(errors, code) ? code : 'TECHNICIAN_UNAVAILABLE', status, message);
 }
 

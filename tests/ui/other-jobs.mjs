@@ -35,7 +35,7 @@ try {
   await page.goto(`${origin}/care/start`); await shot(page, '1-choose');
   await page.getByRole('link', { name: /Something else/ }).click();
   await page.getByRole('heading', { name: 'Show us what needs doing.' }).waitFor();
-  assert.equal(await page.getByRole('radio').count(), 0, 'no choice of repair or cleaning');
+  assert.equal(await page.getByRole('radio', { name: /^(Repair|Cleaning)/ }).count(), 0, 'no choice of repair or cleaning');
   await page.getByLabel('What is it?', { exact: true }).fill('Caravan');
   await page.getByLabel('Describe the job', { exact: true }).fill('A 30 cm scratch along the left side, white paint.');
   const next = page.getByRole('button', { name: 'Continue', exact: true });

@@ -453,17 +453,20 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
 - **The customer is told how they are protected** next to the pay button: no extra costs, nothing added without their OK,
   Skycar holds the payment, problems are dealt with before the technician is paid, and the D-017 promises.
 
-## D-019 — Every job needs before and after photos
+## D-019 — Every repair needs before and after photos
 Date: 2026-12-23
-Status: Before photos asked for by Marcel on 23 December 2026. The details below are defaults Marcel can change.
+Status: Before photos asked for by Marcel on 23 December 2026. Changed by Marcel on 1 January 2027: compulsory for every repair
+and paint job, not for cleaning. The details below are defaults Marcel can change.
 
-- The technician saves one to three photos of the car on arrival. Work can't be started without them. This covers
-  repairs, cleaning and detailing, and applies to Skycar staff who record a start too. The database enforces it.
-- After photos were already required before a job can be completed. That hasn't changed.
+- **Every repair and paint job needs one to three before photos to start and one to three after photos to finish**,
+  "Something else" jobs (D-036) included. This applies to Skycar staff who record it too. The database enforces it.
+- **For cleaning and detailing the photos are optional**, because there are too many angles. The technician can still add them.
 - Before photos can be saved from one hour before the appointment, and can't be replaced once saved.
 - The customer sees the before photos once work starts, and both sets when the job is done.
 - Jobs already under way when this is released have no before photos and can still be finished.
-- Return visits to fix a reported problem (D-016) don't ask for new photos.
+- A return visit to fix a repair (D-016) needs its own before and after photos before the technician can finish it. The customer
+  sees them next to the first visit's photos once the visit is over. Problems fixed on the spot, or settled by support, don't.
+- Needs `20270219090000_care_job_photo_rules.sql`, which runs before the website that uses it.
 
 ## D-020 — The customer finishes the job on the day
 Date: 2026-12-24
@@ -717,3 +720,153 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
 - A booking from another phone is asked about first ("Is this yours?"), because an email can be mistyped.
 - Saved car details that nobody claims are deleted after a year.
 - See `docs/GUEST_GARAGE.md`.
+
+## D-042 — Regular cleaning, one visit at a time
+Date: 2026-12-31
+Status: The rule in bold is Marcel's wish. The details are defaults Marcel can change.
+
+- **Cleaning can be an ongoing add-on, promoted in the app, with clear packages and a pre-sale detail.** It looks different from a repair: silver cards.
+- Every 2 or 4 weeks, for the three regular cleans. Details aren't repeated.
+- The customer books and pays each clean. No automatic card payment, no minimum and no discount.
+- One reminder email a week before. If the customer does nothing, nothing happens.
+- Two new packages: basic interior with windows, and pre-sale detail. Technicians set the prices, as for every clean (D-027).
+- See `docs/CLEANING_PLANS.md`.
+
+## D-043 — News for technicians
+Date: 2026-12-31
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **Technicians have their own news page, with cleaning and detailing kept apart from scratch and dent repair.**
+- **News can be for everywhere or for chosen places, and each technician sees only what is for where they work.**
+- **A discount from a supplier goes to the technicians.** No prize is promised until it is decided.
+- See `docs/TECHNICIAN_NEWS.md`.
+
+## D-044 — Every technician needs the membership after the trial, and good work earns the top spot
+Date: 2026-12-31
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until technicians can pay in the app.
+
+- **After 6 months every technician needs to pay to keep receiving jobs.** $99 a month, stop at any time, as before.
+- **"You focus on the job. We take care of the rest."** leads the membership page.
+- **Customers see the best-rated technicians nearby first.** This replaces "Preferred technicians" and "Further technicians".
+- The trial starts on the day a technician is approved. Without the membership they get no new jobs, but finish booked ones and are paid.
+- Everyone gets at least 30 days' warning when the rule is switched on.
+- A technician without ratings counts as 4.5 stars. 10 km further away counts like a tenth of a star.
+- See `docs/MEMBERSHIP.md` and `docs/JOB_DISPATCH.md`.
+
+## D-045 — Goal lists that unlock badges
+Date: 2026-12-31
+Status: The rule in bold is Marcel's wish. The details are defaults Marcel can change.
+
+- **Customers and technicians each have a list of goals, like a reward unlock list.**
+- Each goal unlocks a badge. No reward worth money is shown until Marcel has chosen one.
+- **At $5,000 turnover a technician is sent a surprise gift, and a second at $15,000. Turnover is the technician's
+  own, without GST and the 15% fee. The technician sees a bar with a locked gift, not what it is or that it follows from turnover, and is told when
+  it is unlocked.**
+  It stays off (`TECHNICIAN_PACK`) until the lawyer and accountant have answered.
+- **A customer unlocks one surprise reward at $2,000 spent in total, on the same kind of bar, with a note when they are close. The amount is never
+  mentioned to them. The bar lives in the Garage, and setting up the Garage opens it.
+  An extra car gives 50 bonus points and a referred friend 250. The bar has a dot every 250 points. Five friends who each finished a first job
+  unlock a second surprise.** It stays off (`CUSTOMER_REWARD`) until the reward exists and the lawyer and accountant have answered.
+- Only real, finished jobs count, and any rating counts, high or low.
+- See `docs/GOALS.md`.
+
+## D-046 — Referrals give points, not money
+Date: 2027-01-01
+Status: The rule in bold is Marcel's decision. The details are defaults Marcel can change.
+
+- **A referral gives the customer 250 points on their reward bar. Nobody gets money off any more.**
+- The friend's first finished job counts at any price, and the friend can refer others the same way. Nothing for a friend's friends.
+- Inviting shows only while the reward bar is on, so nobody is promised points they can't see. Money already given stays.
+- See `docs/REFERRALS.md`.
+
+## D-050 — The technician's own calendar
+Date: 2027-01-01
+Status: The rules in bold are Marcel's. The details are defaults Marcel can change.
+
+- **Each technician has their own Skycar calendar with every booked job, week by week, opened from the bar at the bottom. They block days in the same place.**
+- **It has to feel premium and simple, and show that the work makes them good money without surprise costs.** So the week opens with what the booked jobs pay, and every job shows its own amount.
+- The amounts are what really arrives (their price, GST if they charge it, less an agreed reserve), from confirmed jobs only. No forecasts.
+- Every technician page is black and silver, like the calendar and the rest of the app. Staff pages stay white. Marcel hasn't chosen this page by page; it follows from black and silver through the whole app.
+- See `docs/TECHNICIAN_CALENDAR.md`.
+
+## D-047 — When do you need it: a window, offered times and a 24-hour service
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **A customer says when they need it: in the next 7 or 14 days, with a preferred day if they like. Technicians send times from their
+  calendar with the price, and the customer taps one.** That books it. This changes D-034, where a price never came with a time.
+- **Someone in a hurry can pay a fixed extra for a start within 24 hours. All of it goes to the technician: no 15% service fee.**
+- **Top technicians see these jobs first for about an hour, then everyone. They earn that with 50 finished jobs
+  and an average of at least 4.8, never by paying.** The minimum of 5 ratings is a default.
+- The extra is $80 for the technician and $88 for the customer with GST. Nobody pays it if the work doesn't start in time.
+- The 24-hour service is off until `RUSH_SERVICE` is set. See `docs/RUSH_SERVICE.md`.
+
+## D-048 — Three technician levels
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **The top level takes 50 finished jobs and an average of at least 4.8 stars.** It also takes at least 5 ratings.
+- **The top level gets one free instant payout a week.** That is built separately and reads the same rule.
+- The level in between, Pro, takes 10 finished jobs, 3 ratings and an average of 4.5.
+- Declined jobs and the membership never count, and levels don't reset.
+- Off until `TECHNICIAN_LEVELS=on`. See `docs/TECHNICIAN_LEVELS.md`.
+
+
+## D-049 — Past repairs on a technician's profile
+Date: 2027-01-01
+Status: The rule in bold is Marcel's decision. The details are defaults Marcel can change. Off until `FEATURE_REPAIR_PHOTOS=true`.
+
+- **Customers see a technician's rating and photos of their past repairs before they book.**
+- A repair is shown only if its customer said yes after the job. They can take it back at any time.
+- Skycar staff cover number plates, people and house numbers on a copy, and check it, before it is public.
+- It goes by itself when the job is refunded or a problem is open. Cleaning photos are never used.
+- See `docs/REPAIR_PHOTOS.md`.
+
+
+## D-052 — Someone else pays for the booking
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until `PAYER_LINKS` is set.
+
+- **The customer makes the booking and sends the payment to someone else. Skycar holds the money until the job is done.**
+- **The customer is told as soon as the other person has paid.**
+- The link works for 48 hours, and never into the last 2 hours before the appointment.
+- The customer keeps control: only they sign off or cancel. A refund goes back to the card that paid.
+- The other person sees a first name, the car, the work, the technician, the time and the price. Nothing else about the customer.
+- See `docs/PAYER_LINKS.md`.
+
+
+## D-054 — Instant payouts for technicians
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change. Off until `INSTANT_PAYOUTS` is set. Real payouts need Marcel's yes and `on`.
+
+- **The normal payout is free and arrives in a couple of days. An instant payout costs the technician 1%, what Stripe
+  charges, with no margin for Skycar.**
+- **Top technicians get one free instant payout a week.** After that they pay the fee, like everyone else. "Top" is the same rule
+  as for the 24-hour service (`care_top_technicians`), and a week runs Monday to Sunday in Adelaide.
+- The normal payout still happens by itself, so nobody has to tap anything to be paid.
+- An instant payout sends everything that is ready, up to Stripe's limit of $9,999. The technician sees the fee before they tap.
+- If the bank sends it back, the free one is given back, or the next one has no fee.
+- See `docs/INSTANT_PAYOUTS.md`.
+
+
+## D-055 — Asking every customer for a Google review
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **After rating the technician, the customer is asked for a Google review of Skycar, with one tap, and reminded once a day later.**
+- **Everyone is asked.** The stars they gave are never looked at, because Google doesn't allow asking only happy customers.
+- A review never earns points, credit or a gift. Google removes rewarded reviews.
+- The reminder is an email. It goes to each person once, whether or not they rated, and has a link to stop it.
+- Off until Skycar has its own Google Business Profile and its link is in the settings.
+- See `docs/GOOGLE_REVIEWS.md`.
+
+## D-056 — Tap a free time, pay straight away
+Date: 2027-01-01
+Status: The rule in bold is Marcel's decision. The details are defaults Marcel can change.
+
+- **A customer who picks one of the technician's free times can pay at once. Nobody has to say yes first.** This changes D-034, where
+  every time waited for the other side. A time that isn't on the list still does.
+- Free means: inside the technician's published hours, not blocked, not booked, and at least two hours away.
+- The time is held for one hour. Unpaid, it opens again, and the customer keeps the technician and the price.
+- "Booking confirmed" and the technician's "New job" emails are sent once it is paid.
+- See `docs/QUICK_QUOTES.md`.

@@ -10,18 +10,20 @@ import { api, clock, dateRange, JourneyApiError, shortName } from './types';
 import './agree-time.css';
 
 type View = ReturnType<typeof readTimeView>;
-type Command = { action: 'offer'; id: string; starts_at: string; ends_at: string } | { action: 'accept'; id: string };
+type Command = { action: 'offer' | 'book'; id: string; starts_at: string; ends_at: string } | { action: 'accept'; id: string };
 type Props = { role: 'customer' | 'technician'; id: string; account: string; name: string; revision: number;
   /** For the customer: when to expect the technician's answer. */
-  wait?: Wait; onAgreed: () => void; children?: ReactNode };
+  wait?: Wait;
+  /** For the customer: the price they pay as soon as the time is agreed. */
+  price?: string; onAgreed: () => void; children?: ReactNode };
 const REFRESH_MS = 8000;
 /** Until the times load, both can still suggest one themselves. The server checks it like any other. */
 const UNKNOWN: View = { open: true, offer: null, minutes: 180, suggestions: [] };
-const STARTS = Array.from({ length: 29 }, (_, index) => `${String(6 + Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '30' : '00'}`);
-const startLabel = (value: string) => { const hour = Number(value.slice(0, 2)); return `${hour % 12 || 12}:${value.slice(3)} ${hour < 12 ? 'am' : 'pm'}`; };
+export const STARTS = Array.from({ length: 29 }, (_, index) => `${String(6 + Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '30' : '00'}`);
+export const startLabel = (value: string) => { const hour = Number(value.slice(0, 2)); return `${hour % 12 || 12}:${value.slice(3)} ${hour < 12 ? 'am' : 'pm'}`; };
 const lengthLabel = (minutes: number) => { const hours = minutes / 60; return minutes < 60 ? `${minutes} minutes` : `${hours} hour${hours === 1 ? '' : 's'}`; };
 
-function PickTime({ view, technician, busy, onSend, onBack }: { view: View; technician: boolean; busy: boolean; onSend: (from: number, minutes: number) => void; onBack?: () => void }) {
+function PickTime({ view, technician, busy, onSend, onBack }: { view: View; technician: boolean; busy: boolean; onSend: (from: number, minutes: number, free?: boolean) => void; onBack?: () => void }) {
   // The other person has just seen the time on offer, so it isn't suggested again.
   const quick = view.suggestions.filter(item => item.starts_at !== (view.offer && new Date(view.offer.starts_at).toISOString()));
   const [own, setOwn] = useState(!quick.length);
@@ -37,16 +39,16 @@ function PickTime({ view, technician, busy, onSend, onBack }: { view: View; tech
     setProblem(''); onSend(from, minutes);
   }
   return <div className="agree-pick">
-    {quick.length > 0 && <><p>{technician ? 'Your next free times. Tap one to suggest it:' : 'Next free times. Tap one to suggest it:'}</p>
-      <div className="agree-times">{quick.map(item => <button key={item.starts_at} type="button" disabled={busy} onClick={() => onSend(Date.parse(item.starts_at), view.minutes)}>{dateRange(item.starts_at, item.ends_at)}</button>)}</div></>}
-    {!own ? <button type="button" className="agree-link" disabled={busy} onClick={() => setOwn(true)}>Choose another day or time</button>
+    {quick.length > 0 && <><p>{technician ? 'Your next free times. Tap one to suggest it:' : 'Tap a free time to book it, then pay:'}</p>
+      <div className="agree-times">{quick.map(item => <button key={item.starts_at} type="button" disabled={busy} onClick={() => onSend(Date.parse(item.starts_at), view.minutes, true)}>{dateRange(item.starts_at, item.ends_at)}</button>)}</div></>}
+    {!own ? <button type="button" className="agree-link" disabled={busy} onClick={() => setOwn(true)}>{technician ? 'Choose another day or time' : 'None of these suit me'}</button>
       : <form onSubmit={send} noValidate><fieldset disabled={busy}><legend className="sr-only">Your own day and time</legend>
         <div className="agree-fields">
           <label>Day<input type="date" required value={day} min={adelaideWall(now).slice(0, 10)} max={adelaideWall(now + LAST_DAY_MS).slice(0, 10)} onChange={event => { setDay(event.currentTarget.value); setProblem(''); }}/></label>
           <label>Start<select value={start} onChange={event => { setStart(event.currentTarget.value); setProblem(''); }}>{STARTS.map(value => <option key={value} value={value}>{startLabel(value)}</option>)}</select></label>
           {technician && <label>How long it takes<select value={minutes} onChange={event => setMinutes(Number(event.currentTarget.value))}>{lengths.map(value => <option key={value} value={value}>{lengthLabel(value)}</option>)}</select></label>}
         </div>
-        {!technician && <p className="agree-note">The job takes about {lengthLabel(minutes)}. Times are Adelaide time.</p>}
+        {!technician && <p className="agree-note">The job takes about {lengthLabel(minutes)}. Times are Adelaide time. Your technician has to say yes to this one before you can pay.</p>}
         {problem && <p role="alert">{problem}</p>}
         <button type="submit" className="agree-main">Suggest this time</button>
       </fieldset></form>}
@@ -54,7 +56,13 @@ function PickTime({ view, technician, busy, onSend, onBack }: { view: View; tech
   </div>;
 }
 
-export function AgreeTime({ role, id, account, name: fullName, revision, wait, onAgreed, children }: Props) {
+/** While the customer waits for a yes: a way to book without waiting. */
+function FreeNow({ view, busy, onSend }: { view: View; busy: boolean; onSend: (from: number, minutes: number, free?: boolean) => void }) {
+  return <div className="agree-pick"><p>Don’t want to wait? These times are free. Tap one to book it, then pay:</p>
+    <div className="agree-times">{view.suggestions.filter(item => item.starts_at !== (view.offer && new Date(view.offer.starts_at).toISOString())).map(item => <button key={item.starts_at} type="button" disabled={busy} onClick={() => onSend(Date.parse(item.starts_at), view.minutes, true)}>{dateRange(item.starts_at, item.ends_at)}</button>)}</div></div>;
+}
+
+export function AgreeTime({ role, id, account, name: fullName, revision, wait, price, onAgreed, children }: Props) {
   const name = shortName(fullName);
   const url = role === 'technician' ? `/api/v1/technician/jobs/${id}/time` : `/api/v1/care/journey/${id}/time`;
   const technician = role === 'technician';
@@ -99,7 +107,8 @@ export function AgreeTime({ role, id, account, name: fullName, revision, wait, o
     } finally { locked.current = false; setBusy(false); }
   }
   useKeepChecking(unsure, () => send());
-  const offerTime = (from: number, minutes: number) => void send({ action: 'offer', id: crypto.randomUUID(), ...slot(from, minutes) });
+  // One of their free times is booked at once. Any other time waits for the technician's yes (D-056).
+  const offerTime = (from: number, minutes: number, free = false) => void send({ action: free && !technician ? 'book' : 'offer', id: crypto.randomUUID(), ...slot(from, minutes) });
 
   const offer = view?.offer && Date.parse(view.offer.starts_at) > now ? view.offer : null, mine = offer?.by === role;
   // A new time from the technician comes with the reply note and its sound (docs/REPLIES.md).
@@ -108,8 +117,14 @@ export function AgreeTime({ role, id, account, name: fullName, revision, wait, o
   if (view && !view.open) return null;
   // Never a dead end: without the times, the day and time can still be suggested.
   const shown = view ?? (failed === 'signal' ? UNKNOWN : null);
+  // Where the customer is on the way to paying, so a missing Pay button never looks like a fault.
+  const free = !technician && !!shown?.suggestions.some(item => item.starts_at !== (offer && new Date(offer.starts_at).toISOString()));
+  const step = mine ? 2 : 1, steps = !price ? [] : mine ? ['You suggested a time', `${name} says yes`, `You pay ${price}. The Pay button opens here by itself`]
+    : offer ? [`Say yes to ${name}’s time, or pick another`, `You pay ${price}`]
+    : free ? ['Tap a free time', `You pay ${price}`] : ['Pick a day and time', `${name} says yes`, `You pay ${price}. The Pay button opens here by itself`];
   return <section id="time" className={`${technician ? 'technician-panel' : 'journey-panel'} agree-time`} data-answer={(offer && !mine) || undefined} aria-labelledby="agree-title">
-    <h2 id="agree-title">{technician ? 'Agree on a day and time' : 'Pick a day and time'}</h2>
+    <h2 id="agree-title">{technician ? 'Agree on a day and time' : mine ? `Waiting for ${name} to say yes` : 'Pick a day and time'}</h2>
+    {steps.length > 0 && <ol className="agree-steps" aria-label="Steps until you pay">{steps.map((label, index) => <li key={index} aria-current={index + 1 === step ? 'step' : undefined} data-done={index + 1 < step || undefined}><span aria-hidden="true">{index + 1 < step ? '✓' : index + 1}</span>{label}</li>)}</ol>}
     {!shown ? failed === 'refused'
         ? <div role="status"><p>We can’t show the times here. Your sign-in on this device may have changed.</p><button type="button" className="agree-main" onClick={() => window.location.reload()}>Open this page again</button></div>
         : <p role="status">Loading times…</p>
@@ -117,15 +132,16 @@ export function AgreeTime({ role, id, account, name: fullName, revision, wait, o
       : <>
         <div role="status">{offer ? <>
           <p>{mine ? 'You suggested' : `${name[0].toUpperCase()}${name.slice(1)} suggests`}</p><p className="agree-offer">{dateRange(offer.starts_at, offer.ends_at)}</p>
-          {mine && <p>Waiting for {name} to answer.{!technician && wait && now < Date.parse(wait.due_at) && Date.parse(wait.due_at) < Date.parse(offer.starts_at) ? ` We expect an answer by ${waitTime(wait.due_at, now)}.` : ''}{!technician && wait?.chased ? ' It’s taking longer than it should, so Skycar staff have been told.' : ''}</p>}
+          {mine && <p>{technician ? `Waiting for ${name} to answer.` : 'You can’t pay just yet. Keep this page open, or come back any time.'}{!technician && wait && now < Date.parse(wait.due_at) && Date.parse(wait.due_at) < Date.parse(offer.starts_at) ? ` We expect an answer by ${waitTime(wait.due_at, now)}.` : ''}{!technician && wait?.chased ? ' It’s taking longer than it should, so Skycar staff have been told.' : ''}</p>}
         </> : !view ? <p>We couldn’t load {technician ? 'your' : `${name}’s`} free times just now. You don’t have to wait: suggest a day and time yourself. We’ll keep checking.</p>
-          : <p>{view.offer ? 'The last suggested time has passed. ' : ''}Suggest a time, or wait for {name} to suggest one. Talk it through in the messages below.</p>}</div>
+          : <p>{view.offer ? 'The last suggested time has passed. ' : ''}{free ? `Tap one of ${name}’s free times and it’s yours once you’ve paid. Questions first? Ask in the messages below.` : `Suggest a time, or wait for ${name} to suggest one. Talk it through in the messages below.`}</p>}</div>
+        {mine && free && !picking && shown && <FreeNow view={shown} busy={busy} onSend={offerTime}/>}
         {children}
         {error && <p role="alert">{error}</p>}
         {offer && !mine && !picking && <button type="button" className="agree-main" disabled={busy} onClick={() => void send({ action: 'accept', id: offer.id })}>{busy ? 'Sending…' : `Accept ${clock(offer.starts_at)}`}</button>}
-        {offer && !picking ? <button type="button" className={mine ? 'agree-link' : 'agree-second'} disabled={busy} onClick={() => { setError(''); setPicking(true); }}>Suggest another time</button>
+        {offer && !picking ? <button type="button" className={mine ? 'agree-link' : 'agree-second'} disabled={busy} onClick={() => { setError(''); setPicking(true); }}>{technician || mine ? 'Suggest another time' : 'Pick another time'}</button>
           : <PickTime key={`${offer?.id}:${shown.minutes}`} view={shown} technician={technician} busy={busy} onSend={offerTime} onBack={offer ? () => setPicking(false) : undefined}/>}
-        <p className="agree-note">{technician ? 'Once you both agree, the booking is confirmed and the customer pays. You then see their name and address.' : 'Once you both agree, your booking is confirmed and you pay. Skycar holds your payment until the job is finished.'}</p>
+        <p className="agree-note">{technician ? 'Once you both agree, the booking is confirmed and the customer pays. You then see their name and address.' : 'Skycar holds your payment until the job is finished.'}</p>
       </>}
   </section>;
 }

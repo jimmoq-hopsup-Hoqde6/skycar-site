@@ -2,22 +2,29 @@
 // set, so merging this changes nothing until the owner switches it on in the hosting settings.
 import { after } from 'next/server';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
-import { featureEnabled } from '@/server/env';
+import { featureEnabled, requireSupabaseSecretConfig } from '@/server/env';
 import { autoFinishOn } from '@/domain/care/finish-job.mjs';
 import { createResendSender } from './email-sender.mjs';
 import { dispatchJourneyNotifications, supabaseNotificationStore } from './dispatcher.mjs';
+import { packOn } from '@/domain/goals/pack.mjs';
+import { sendRewardEmails } from '@/server/goals/reward-emails.mjs';
 import { invoicesOn, issueInvoices, sendInvoiceEmails } from '@/server/care/invoices';
+import { remindCleans } from '@/server/care/cleaning-reminders.mjs';
 import { followUpWaits } from '@/server/care/waits.mjs';
 import { sendStaffAlert } from './staff-alerts.mjs';
 import { sendMessageEmails } from './message-emails.mjs';
 import { renderJourneyEmail } from './templates.mjs';
+import { googleReviewUrl } from '@/domain/care/google-review.mjs';
+import { sendGoogleReviewEmails } from '@/server/care/google-reviews.mjs';
 
 export function emailNotificationsEnabled() {
   return process.env.NOTIFICATIONS_EMAIL === 'on' && Boolean(process.env.RESEND_API_KEY) && Boolean(process.env.SKYCAR_PUBLIC_URL);
 }
 
-export function emailSender() {
+/** `timeoutMs`: longer for an email with photos in it. */
+export function emailSender(timeoutMs?: number) {
   return createResendSender({
+    timeoutMs,
     apiKey: process.env.RESEND_API_KEY ?? '',
     from: process.env.NOTIFICATIONS_FROM || 'Skycar <info@skycar.au>',
     replyTo: process.env.NOTIFICATIONS_REPLY_TO || 'info@skycar.au',
@@ -42,6 +49,13 @@ export async function runWaitFollowUps() {
   } catch { console.error(JSON.stringify({ event: 'wait_follow_up_failed' })); return { failed: true }; }
 }
 
+// Tell customers with a regular cleaning plan that the next visit is a week away (D-042).
+export async function runCleaningReminders() {
+  if (!emailNotificationsEnabled() || !featureEnabled('CLEANING_PLANS')) return { disabled: true };
+  try { return await remindCleans({ db: createSupabaseTrustedServerClient(), send: emailSender(), baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '' }); }
+  catch { console.error(JSON.stringify({ event: 'cleaning_reminders_failed' })); return { failed: true }; }
+}
+
 // Issue any invoice that is due (a finished job or a refund), then email it. Without email set up, customers still open
 // it from their booking and Garage.
 export async function runInvoices(limit = 10) {
@@ -63,6 +77,12 @@ export function kickJourneyNotifications() {
   });
 }
 
+// Tell technicians who have unlocked their reward (docs/GOALS.md).
+export async function runRewardEmails(limit = 10) {
+  if (!emailNotificationsEnabled() || !packOn(process.env)) return { disabled: true };
+  return sendRewardEmails({ db: createSupabaseTrustedServerClient(), send: emailSender(), baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '', limit });
+}
+
 // Tell the other side about chat messages they haven't read (docs/MESSAGES.md).
 export async function runMessageEmails(limit = 10, journeyId: string | null = null) {
   if (!emailNotificationsEnabled() || !featureEnabled('CHAT')) return { disabled: true };
@@ -71,6 +91,13 @@ export async function runMessageEmails(limit = 10, journeyId: string | null = nu
 export function kickMessageEmails(journeyId: string) {
   if (!emailNotificationsEnabled()) return;
   after(async () => { try { await runMessageEmails(2, journeyId); } catch { console.warn(JSON.stringify({ event: 'message_email_dispatch_failed' })); } });
+}
+
+// Ask for a Google review once, a day after the job ended (docs/GOOGLE_REVIEWS.md).
+export async function runGoogleReviewEmails(limit = 25) {
+  const reviewUrl = googleReviewUrl(process.env);
+  if (!emailNotificationsEnabled() || !reviewUrl) return { disabled: true };
+  return sendGoogleReviewEmails({ db: createSupabaseTrustedServerClient(), send: emailSender(), reviewUrl, baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '', secret: requireSupabaseSecretConfig().secretKey, limit });
 }
 
 // Tell staff about a customer action once the response has been sent. `key` is the customer's own
@@ -100,13 +127,15 @@ function emailNow(kind: string, journeyId: string, key: string, address: () => P
   });
 }
 
+export async function customerEmail(db: Db, journeyId: string): Promise<string | null | undefined> {
+  const guest = await db.from('care_guest_requests').select('payload').eq('id', journeyId).maybeSingle();
+  if (guest.data) return guest.data.payload?.email;
+  const request = await db.from('care_requests').select('customer_id').eq('id', journeyId).single();
+  return (await db.auth.admin.getUserById(request.data?.customer_id)).data.user?.email;
+}
+
 export function emailCustomerNow(db: Db, kind: string, journeyId: string, itemId: string) {
-  emailNow(kind, journeyId, `skycar-${kind.replaceAll('_', '-')}-${itemId}`, async () => {
-    const guest = await db.from('care_guest_requests').select('payload').eq('id', journeyId).maybeSingle();
-    if (guest.data) return guest.data.payload?.email;
-    const request = await db.from('care_requests').select('customer_id').eq('id', journeyId).single();
-    return (await db.auth.admin.getUserById(request.data?.customer_id)).data.user?.email;
-  });
+  emailNow(kind, journeyId, `skycar-${kind.replaceAll('_', '-')}-${itemId}`, () => customerEmail(db, journeyId));
 }
 
 /** The technician doing the job. */

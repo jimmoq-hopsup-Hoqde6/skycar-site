@@ -11,6 +11,8 @@ The rating comes up at the top of the customer's booking as soon as all of these
 It hides while a reported problem or a refund is open. A rating already given stays. Each rating, and each finished
 job, counts on the technician's profile straight away.
 
+Once they have rated, everyone is also asked for a Google review of Skycar ([GOOGLE_REVIEWS.md](GOOGLE_REVIEWS.md)).
+
 ## Keeping a technician
 
 On the same screen the customer can choose "Keep this technician for your next service". Their list is at
@@ -19,7 +21,7 @@ On the same screen the customer can choose "Keep this technician for your next s
 - Signed in: the list belongs to the account.
 - No account: the list belongs to that browser, through a private cookie. The database stores only a hash of it.
 
-This has nothing to do with "Preferred technicians", which is the paid membership.
+This has nothing to do with the paid membership ([MEMBERSHIP.md](MEMBERSHIP.md)).
 
 ## Asking them first
 

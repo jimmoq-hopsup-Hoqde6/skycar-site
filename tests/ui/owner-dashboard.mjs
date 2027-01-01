@@ -46,6 +46,8 @@ try {
   await page.getByRole('heading', { name: 'Gift vouchers not used yet: $250.00' }).waitFor();
   await page.getByText('leaves $565.00 before Stripe’s card fees').waitFor();
   assert.deepEqual(await page.locator('.dashboard-todo a').allTextContents(), ['1 complaint needs Skycar support', '1 booking to confirm', '1 finished job where the technician hasn’t been paid yet', '1 gift voucher refund not confirmed by Stripe yet', '2 technicians applying to join Skycar']);
+  // Staff pages share their parts with the black technician pages, and stay white (D-046).
+  assert.deepEqual(await page.evaluate(() => ['.technician-shell', '.technician-panel'].map(part => getComputedStyle(document.querySelector(part)).backgroundColor)), ['rgb(247, 247, 248)', 'rgb(255, 255, 255)']);
   for (const width of [320, 1440, 390]) { await page.setViewportSize({ width, height: 844 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `width ${width}`); }
   await page.screenshot({ path: `${shots}/owner-dashboard.png`, fullPage: true });
   assert.equal(await page.getByRole('link', { name: 'Open this job' }).getAttribute('href'), `/operations/care?request=${request}`);

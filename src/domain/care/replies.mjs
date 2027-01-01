@@ -1,10 +1,10 @@
-// A technician's answers that a customer hasn't opened yet: a quote, a message, a suggested time or a yes to theirs
+// What a customer hasn't opened yet: a technician's quote, message, suggested time or yes to theirs, or a payment by someone else
 // (docs/REPLIES.md). Shared by the server, which finds them, and the note that shows them.
 const DAY = 86_400_000;
 const WAITING = ['review', 'quotes_ready', 'booking_requested', 'scheduled', 'in_progress'];
 // Something older was seen long ago or is no longer news.
 const NEWS_FOR = 7 * DAY, AGREED_FOR = DAY, WATCH_FOR = 30 * DAY;
-export const REPLY_KINDS = ['quote', 'message', 'time', 'agreed'];
+export const REPLY_KINDS = ['quote', 'message', 'time', 'agreed', 'paid'];
 const text = value => typeof value === 'string' && value.length > 0;
 const at = value => Date.parse(value);
 
@@ -12,7 +12,7 @@ const at = value => Date.parse(value);
  * Finds the unread answers in what the database holds about one customer's jobs.
  * `waiting`: a technician can still answer one of them, so it is worth asking again.
  */
-export function findReplies({ jobs, journeys, quotes, messages, read, times, names }, now) {
+export function findReplies({ jobs, journeys, quotes, messages, read, times, names, paid }, now) {
   const byId = new Map(journeys.map(item => [item.id, item]));
   const replies = [];
   const live = quotes.filter(item => byId.get(item.journey_id)?.state === 'quotes_ready' && at(item.expires_at) > now && (!item.starts_at || at(item.starts_at) > now));
@@ -37,6 +37,9 @@ export function findReplies({ jobs, journeys, quotes, messages, read, times, nam
     if (item.status === 'accepted' && item.offered_by === 'customer' && journey.state === 'scheduled' && now - at(journey.updated_at) < AGREED_FOR)
       replies.push({ id: `agreed:${item.id}`, kind: 'agreed', job: item.journey_id, name: names[item.expert_id], at: journey.updated_at });
   }
+  // Someone else paid for the booking (docs/PAYER_LINKS.md).
+  for (const item of paid ?? []) if (byId.get(item.journey_id)?.state === 'scheduled' && now - at(item.paid_at) < NEWS_FOR)
+    replies.push({ id: `paid:${item.id}`, kind: 'paid', job: item.journey_id, name: item.payer_name, at: item.paid_at });
   return {
     // A request that was only just sent has no booking row yet.
     waiting: jobs.some(job => { const journey = byId.get(job.id); return journey ? WAITING.includes(journey.state) && now - at(journey.updated_at) < WATCH_FOR : now - at(job.created_at) < DAY; }),
@@ -48,7 +51,7 @@ export function findReplies({ jobs, journeys, quotes, messages, read, times, nam
 export const messageReply = (job, number) => `message:${job}:${number}`;
 
 /**
- * @typedef {{ id: string, kind: 'quote' | 'message' | 'time' | 'agreed', job: string, name: string, at: string }} Reply
+ * @typedef {{ id: string, kind: 'quote' | 'message' | 'time' | 'agreed' | 'paid', job: string, name: string, at: string }} Reply
  * @returns {{ signed_in: boolean, waiting: boolean, replies: Reply[] }}
  */
 export function readReplies(value) {
@@ -62,6 +65,7 @@ const LINES = {
   message: ['sent you a message', 'Read it', 'messages'],
   time: ['suggested a day and time', 'See the time', 'time'],
   agreed: ['accepted your time', 'See your booking', ''],
+  paid: ['paid for your booking', 'See your booking', ''],
 };
 /** What the note says, and where its button goes. @param {Reply} reply */
 export function replyNote(reply) {

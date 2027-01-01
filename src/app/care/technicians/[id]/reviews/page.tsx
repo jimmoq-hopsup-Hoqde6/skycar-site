@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 import { featureEnabled } from '@/server/env';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import { readTechnicianProfile } from '@/domain/care/technician-profile.mjs';
+import { PastRepairs } from '@/features/care/journey/past-repairs';
+import { repairGalleries } from '@/server/care/repair-photos';
 import { TechnicianProfileFacts } from '@/features/care/journey/technician-profile';
 import '@/features/care/request-form.css';
 import '@/features/care/journey/journey.css';
@@ -18,9 +20,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   if (!featureEnabled('CARE') || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) notFound();
   const db = createSupabaseTrustedServerClient();
-  const [{ data, error }, profiles] = await Promise.all([
+  const [{ data, error }, profiles, repairs] = await Promise.all([
     db.rpc('care_review_profile', { p_expert: id }),
     db.rpc('care_technician_profiles', { p_experts: [id] }),
+    repairGalleries(db, [id], 12),
   ]);
   if (error) throw new Error('Technician reviews are unavailable.');
   if (!data) notFound();
@@ -40,6 +43,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             {data.count} verified {data.count === 1 ? 'review' : 'reviews'}</>
         ) : 'No verified reviews yet.'}</p>}
       </header>
+      {repairs[id.toLowerCase()] && <PastRepairs gallery={repairs[id.toLowerCase()]} />}
+      {data.count > 0 && repairs[id.toLowerCase()] && <h2 className="past-repairs-reviews">Reviews</h2>}
       {data.count > 20 && <p>Showing the latest 20 reviews.</p>}
       {data.reviews.map((review: Review, i: number) => (
         <article className="journey-panel rating-post" key={i}>

@@ -128,6 +128,8 @@ try {
     const { context, page, state, pass } = await open([], { job: true });
     await page.goto(`${origin}/care/start`); await pass(1);
     const visible = value => page.evaluate(value => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value }); document.dispatchEvent(new Event('visibilitychange')); }, value);
+    // A busy computer can take longer than that to start the page. It stops at the first question, so a second one still fails.
+    for (let i = 0; i < 20 && !(state.asked && state.account); i++) await pass(.1);
     assert.equal(state.asked, 1); assert.equal(state.account, 1);
     await visible('hidden'); await pass(300); assert.equal(state.asked, 1, 'hidden');
     state.fail = true; await visible('visible'); await pass(1); assert.equal(state.asked, 2);

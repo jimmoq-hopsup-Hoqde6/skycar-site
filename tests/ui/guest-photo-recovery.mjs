@@ -37,8 +37,8 @@ try {
   // Past the opening door, as on a second page view; tests/ui/opening.mjs covers the door itself.
   await page.addInitScript(() => sessionStorage.setItem("skycar-opening", "1"));
   await page.goto(origin);
-  await page.getByRole('link', { name: 'Request a service — no account needed' }).click();
-  await page.waitForURL('**/care/request');
+  await page.getByRole('link', { name: 'Request a repair' }).click();
+  await page.waitForURL(/\/care\/request\?service=repair$/);
   assert.equal(new URL(page.url()).pathname, '/care/request');
   await page.getByLabel('Your car', { exact: true }).fill('Toyota Corolla 2020');
   await page.getByLabel('What would you like done?', { exact: true }).fill('Synthetic scratch repair test.');

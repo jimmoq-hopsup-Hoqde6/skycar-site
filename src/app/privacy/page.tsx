@@ -1,12 +1,18 @@
+import { customerRewardOn, packOn } from '@/domain/goals/pack.mjs';
+import { googleReviewUrl } from "@/domain/care/google-review.mjs";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { lookupKeepDays } from "@/server/vehicle/lookup-results";
 import { carScanMode } from "@/server/vehicle/identify-http";
 import { cleaningPricesOn } from "@/server/care/cleaning";
+import { cleaningPlansOn } from "@/server/care/cleaning-plans";
+import { invoicesOn } from "@/server/care/invoices";
+import { payerLinksOn } from "@/domain/care/payer-link.mjs";
 import { featureEnabled } from "@/server/env";
 import { LegalPage } from "@/features/legal/legal-page";
 import { vouchersOnSale } from "@/server/vouchers/vouchers";
 import { referralsOn } from "@/server/referrals/settings.mjs";
+import { rewardsTeaserOn } from "@/server/rewards/early-access-http.mjs";
 import { weatherMode } from "@/server/weather/met";
 import { googleCalendarMode } from "@/server/google/settings.mjs";
 import { photoScanEnabled } from "@/server/quoting/photo-scan-http";
@@ -28,13 +34,19 @@ export default async function PrivacyPage() {
       {guestGarage && <li>If you send a request without an account, we keep your car’s details{carLookup && ', with its number plate if you scanned or typed it,'} together with the request, its photos, invoice and technician, so you can open them in a Garage. Only someone who confirms the email on the request can add it to theirs. Technicians don’t see the plate. If nobody adds it within a year, we delete the saved car details.</li>}
       <li>What you tell us about the damage, the clean or anything else you want done, and any photos you add. Photos can show a number plate or your surroundings, so check them before you send them.</li>
       <li>Your quotes, bookings, messages about a job, payments, invoices, refunds, reviews and the technicians you keep for next time.</li>
+      {customerRewardOn(process.env) && <li>If you’ve unlocked a reward from us: the postal address you want it sent to. We only use it for the parcel, and delete it once it’s sent.</li>}
+      {cleaningPlansOn() && <li>If you have a regular cleaning plan: how often, and which cleans you booked or skipped. We use your email to remind you of the next one until you stop the plan.</li>}
+      {invoicesOn() && <li>If you claim a repair back: your claim number and number plate, if you add them to the itemised invoice{featureEnabled("INVOICE_SENDING") && ", and the email address you ask us to send it to"}. Your technician doesn’t see these.</li>}
       {featureEnabled("CHAT") && <li>The messages you and the technicians who quote for you send each other about a job. Personal details such as phone numbers, emails and addresses are blocked there. If we email you about a new message, the email doesn’t include what it says.</li>}
+      {googleReviewUrl(process.env) && <li>A scrambled form of your email address once we’ve asked you for a Google review, so we ask only once and remember if you said no. A review you leave on Google is public, shows your Google name and follows Google’s privacy policy.</li>}
       {vouchersOnSale() && <li>If you buy a gift voucher: your name and email, the name of the person it’s for, your message, and their email if you ask us to send it. We only use their email to send the voucher.</li>}
+      {payerLinksOn(process.env) && <li>If you ask someone else to pay for your booking: the name you give them. Whoever opens your payment link sees your first name, the car, the work, the technician, the time and the price. They don’t see your contact details, address, photos or messages. If you were sent a link, Stripe collects your card details, and we keep a record that you paid.</li>}
       {referralsOn() && <li>If you use a friend’s code, whose code it was. We compare your account, email and phone number with earlier bookings to check that you’re new. Your friend sees that someone used their code, not who.</li>}
-      <li>For technicians: name, a photo of themselves, business details, service area, insurance details, working hours, blocked times,{cleaningPricesOn() && ' cleaning prices,'} payout status, any warranty reserve, and when they set off, pause and arrive for a booking. If they choose “Use my location”, their latest location to about 100 metres, so we can send them jobs nearby. We only get it while they have Skycar open, keep only the latest one, and delete it after 12 hours or when they turn it off. Customers never see it.</li>
+      {rewardsTeaserOn(process.env) && <li>If you ask to hear about Skycar rewards: your email, when you asked and the words you agreed to. We only use it to email you about rewards. Email us to be taken off the list, and we’ll delete it.</li>}
+      <li>For technicians: name, a photo of themselves, business details, service area, insurance details, working hours, blocked times,{cleaningPricesOn() && ' cleaning prices,'} payout status, any instant payouts and their fees, any warranty reserve,{packOn(process.env) && ' a postal address if they’ve earned a gift from us, which we delete once it’s sent,'} and when they set off, pause and arrive for a booking. If they choose “Use my location”, their latest location to about 100 metres, so we can send them jobs nearby. We only get it while they have Skycar open, keep only the latest one, and delete it after 12 hours or when they turn it off. Customers never see it.</li>
       {featureEnabled("BUSINESS") && <li>For business accounts: the business name, ABN, and the name and phone number of the person we deal with. Skycar staff use them to check the business.</li>}
       {googleCalendar && <li>For technicians who connect Google Calendar: the times they’re busy in their main calendar for the next 60 days. Google doesn’t tell us what the events are.</li>}
-      <li>A scrambled form of your network address when you send a request without an account{photoScanEnabled() && " or have a photo checked"}{carLookup && " or have your car looked up"}, so we can stop spam. We don’t keep the address itself.</li>
+      <li>A scrambled form of your network address when you send a request without an account{photoScanEnabled() && " or have a photo checked"}{carLookup && " or have your car looked up"}{rewardsTeaserOn(process.env) && " or sign up for rewards news"}, so we can stop spam. We don’t keep the address itself.</li>
     </ul>
     <p>We collect these from you. If you leave out the details a form asks for, we may not be able to quote or book the job.</p>
     <h2>Why we use it</h2>
@@ -51,6 +63,8 @@ export default async function PrivacyPage() {
       {googleCalendar && <li><strong>Google, if a technician connects Google Calendar:</strong> we add their Skycar jobs to a “Skycar jobs” calendar in their own Google account, with the type of job, time, postcode and a link. We don’t send customers’ names, phone numbers, addresses or photos. We use what Google sends us only to block those times. We don’t share it, use it for ads or train AI with it, and we delete it when the technician disconnects. Our use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noreferrer">Google API Services User Data Policy</a>, including its Limited Use requirements.</li>}
       {cleaningPricesOn() && <li><strong>Anyone looking for a clean</strong> can see the business name, rating, prices and next free time of technicians who publish cleaning prices.</li>}
       <li><strong>Customers who have booked and paid</strong> see their technician’s Skycar ID card: photo, name, business name, ABN, insurance company, insurance expiry, rating and finished jobs. They don’t see the photo before that. We look at a technician’s photo ID to check it’s them, and don’t keep a copy.</li>
+      {featureEnabled("REPAIR_PHOTOS") && <li><strong>The public, only if you say yes,</strong> can see before and after photos of your repair on your technician’s profile. We ask once the job is finished. Skycar staff cover number plates on a copy and check it before it’s shown, and we don’t show your name, address, car details or booking with it. You can take your yes back on your booking at any time. We then delete those copies.</li>}
+      {invoicesOn() && <li><strong>Your insurer, or whoever pays you back,</strong> if you give them your itemised invoice{featureEnabled("INVOICE_SENDING") && " or ask us to email it to them"}. It shows your name, your car, any claim number and number plate you added, what was done and paid, the before and after photos, and your technician’s business name and ABN.{featureEnabled("INVOICE_SENDING") && " If we email it, they also get your email address, so they can reply to you."}</li>}
       <li><strong>The public</strong> can see the star rating and comment you leave for a technician. Leave out anything private.</li>
       <li>Authorities, where the law requires it.</li>
     </ul>

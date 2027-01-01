@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { date } from '@/features/care/journey/types';
 import { applicationApi, ApplicationApiError, isApplication, serviceNames, type ReviewApplication } from './application-api';
+import { RepairPhotoReview } from './repair-photo-review';
 import { PhotoReview } from './photo-review';
 import { photoUrl } from './profile-photo';
 import { MembershipReview } from './membership-review';
 import { ReserveReview } from './reserve-review';
+import { PackReview } from '@/features/goals/pack-review';
 import './inbox.css';
 import './profile-photo.css';
 import './application.css';
@@ -57,7 +59,7 @@ export function TechnicianApplications({ businesses = false }: { businesses?: bo
   const pending = list?.filter(item => item.status === 'pending') ?? [];
   const decided = list?.filter(item => item.status !== 'pending') ?? [];
   return <main className="technician-shell">
-    <nav className="technician-nav application-nav" aria-label="Operations navigation"><SkycarHome href="/operations/care"/><Link href="/operations/dashboard">Dashboard</Link><Link href="/operations/care">Requests</Link><Link href="/operations/technicians" aria-current="page">Technicians</Link>{businesses && <Link href="/operations/businesses">Businesses</Link>}<Link href="/auth/sign-out">Sign out</Link></nav>
+    <nav className="technician-nav application-nav" aria-label="Operations navigation"><SkycarHome href="/operations/care"/><Link href="/operations/dashboard">Dashboard</Link><Link href="/operations/care">Requests</Link><Link href="/operations/technicians" aria-current="page">Technicians</Link><Link href="/operations/news">News</Link>{businesses && <Link href="/operations/businesses">Businesses</Link>}<Link href="/auth/sign-out">Sign out</Link></nav>
     <header><p className="technician-eyebrow">PRIVATE OPERATIONS</p><h1>Technicians</h1><p>Nobody can see or take jobs until you approve them here.</p></header>
     {error && <section className="technician-error" role="alert"><p>{error}</p>{denied && <Link href="/auth/sign-in?next=%2Foperations%2Ftechnicians">Sign in with a Skycar staff account</Link>}</section>}
     {notice && <section className="technician-panel" role="status"><p>{notice}</p></section>}
@@ -85,6 +87,8 @@ export function TechnicianApplications({ businesses = false }: { businesses?: bo
     </article>)}
     {!!decided.length && <section className="technician-panel"><h2>Already decided</h2><ul>{decided.map(item => <li key={item.id}>{applicantName(item)}{item.applicant_kind === 'contractor' && ' (contractor)'}: {item.status}{item.decision_note && ` (${item.decision_note})`}</li>)}</ul></section>}
     {list && <PhotoReview />}
+    {list && <><PackReview kind="technicians"/><PackReview kind="customers"/></>}
+    {list && <RepairPhotoReview />}
     {list && <MembershipReview />}
     {list && <ReserveReview />}
   </main>;

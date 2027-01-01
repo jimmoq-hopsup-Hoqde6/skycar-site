@@ -65,7 +65,7 @@ try {
     await page.getByRole("button", { name: "10:30 am" }).click(); await shot("time");
     await review.click(); await heading("Check your booking"); await shot("review");
     await page.getByRole("button", { name: "Confirm sample booking" }).click(); await heading("Booking confirmed"); await shot("booked");
-    await page.getByRole("button", { name: "Skip to the finished job" }).click();
+    await page.getByRole("button", { name: "See the finished job" }).click();
     await page.getByRole("button", { name: "Report a problem" }).click(); await shot("check");
     await page.getByRole("button", { name: "I’m happy with the repair" }).click(); await heading("Repair complete"); await shot("bill");
     await page.getByRole("button", { name: "See it in an example Garage" }).click(); await heading("Example Garage"); await shot("garage");

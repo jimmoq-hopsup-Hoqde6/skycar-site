@@ -42,6 +42,20 @@ try {
   const page = await open(practice.origin);
   const calls = []; page.on('request', request => { if (request.url().includes('/vehicles/')) calls.push(request.url()); });
   assert.equal(await page.locator('.home-actions a[href^="/care"]:not(.home-example)').count(), 1, 'one way to book on the first page');
+  // On a small phone the bottom bar never cuts the main button, with and without the demo's second button.
+  for (const origin of [practice.origin, off.origin]) {
+    const small = await open(origin);
+    for (const [width, height] of [[320, 568], [360, 640], [375, 553], [375, 667], [390, 664]]) {
+      await small.setViewportSize({ width, height });
+      const room = await small.evaluate(() => document.querySelector('.app-dock').getBoundingClientRect().top - document.querySelector('.home-primary').getBoundingClientRect().bottom);
+      assert.ok(room >= 8, `main button clears the bottom bar at ${width}x${height}, ${Math.round(room)}px`);
+    }
+    await small.close();
+  }
+  // A phone in light mode gets the same black quote screen.
+  const light = await open(`${practice.origin}/care/quote`), card = () => light.locator('.quote-screen article').evaluate(item => getComputedStyle(item).backgroundColor);
+  await light.emulateMedia({ colorScheme: 'light' }); const inLight = await card();
+  await light.emulateMedia({ colorScheme: 'dark' }); assert.equal(inLight, await card()); assert.equal(inLight, 'rgb(19, 20, 21)'); await light.close();
   await page.getByRole('link', { name: 'Book a service' }).click();
   await heading(page, 'How can we help?'); await shot(page, '1-services');
   assert.equal(await page.getByRole('navigation', { name: 'App navigation' }).getByRole('link', { name: 'Care' }).getAttribute('href'), '/care/start', 'Care in the bottom bar starts in the same place');
@@ -77,7 +91,7 @@ try {
   assert.equal(await page.locator('input[name="postcode"]').inputValue(), '5000', 'the area is not asked twice');
   // Only what is still missing is asked: no second choice of service or car, and straight on to the contact details.
   await page.getByRole('heading', { level: 2, name: 'Check your job' }).waitFor(); await page.getByText('STEP 1 OF 2').waitFor();
-  assert.equal(await page.getByText('Choose from Garage').count() + await page.getByRole('radio').count(), 0, 'service and car are not asked again');
+  assert.equal(await page.getByText('Choose from Garage').count() + await page.getByRole('radio', { name: /^(Repair|Cleaning)/ }).count(), 0, 'service and car are not asked again');
   await shot(page, '4c-check-job');
   await page.getByRole('button', { name: 'Change area' }).click(); await page.getByLabel('Postcode', { exact: true }).fill('5700');
   await page.getByRole('button', { name: 'Back', exact: true }).click(); await page.getByRole('button', { name: 'Continue', exact: true }).click();

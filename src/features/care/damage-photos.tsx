@@ -29,11 +29,11 @@ const WORDS = {
   completion: { title: 'Show the completed work', help: 'Include a clear view of the finished work and a close-up.', labels: ['Wide view','Affected area','Close-up'], add: 'Add completion photos' },
   interior: { title: 'Show us the inside', help: 'Open the doors and take two or three photos, so technicians can see how much cleaning it needs.', labels: ['Front seats','Back seats','Boot'], add: 'Add photos of the inside' },
 } as const;
-type Props = { purpose?: keyof typeof WORDS; files: File[]; disabled: boolean; onChange: (files: File[]) => void; onProcessing: (value: boolean) => void };
+type Props = { purpose?: keyof typeof WORDS; optional?: boolean; files: File[]; disabled: boolean; onChange: (files: File[]) => void; onProcessing: (value: boolean) => void };
 /** A chosen photo that isn't added yet: still being prepared, or failed and waiting for the customer. */
 type Waiting = { id: number; file: File; problem: string; retry: boolean };
 const NOT_SHOWN = 'This photo can’t be shown, so it wasn’t added.';
-export function DamagePhotos({purpose='damage',files,disabled,onChange,onProcessing}: Props) {
+export function DamagePhotos({purpose='damage',optional=false,files,disabled,onChange,onProcessing}: Props) {
   const words = WORDS[purpose];
   const [error,setError] = useState('');
   const [processing,setProcessing] = useState(false);
@@ -116,7 +116,7 @@ export function DamagePhotos({purpose='damage',files,disabled,onChange,onProcess
   const labels = [...words.labels,...names.slice(words.labels.length)];
   const failed = waiting.filter(item => item.problem);
   return <section className="damage-photos" aria-labelledby="damage-photo-title">
-    <div className="damage-photo-heading"><h3 id="damage-photo-title">{words.title}</h3><span>{['completion','arrival','other'].includes(purpose)?'Required':'Optional'} · {files.length}/{max}</span></div>
+    <div className="damage-photo-heading"><h3 id="damage-photo-title">{words.title}</h3><span>{!optional && ['completion','arrival','other'].includes(purpose)?'Required':'Optional'} · {files.length}/{max}</span></div>
     <p>{words.help}</p>
     <div className="damage-photo-grid">{labels.slice(0,Math.max(words.labels.length,files.length+waiting.length)).map((label,index) => { const pending = waiting[index-files.length]; return files[index] ? <div className="damage-photo-card" key={label}><AddedPhoto file={files[index]} label={label} name={names[index]} number={index+1} locked={locked} onRemove={() => change(files.filter((_,i) => i !== index))}/></div>
       : index >= files.length && pending ? <div className="damage-photo-card damage-photo-waiting" key={label} data-failed={pending.problem ? 'yes' : undefined}>

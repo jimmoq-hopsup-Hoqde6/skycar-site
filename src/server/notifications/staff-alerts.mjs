@@ -10,6 +10,7 @@ const copy = {
   booking_late: ['Booking still to confirm', 'A customer chose a technician and has waited over an hour for an answer about the time. Call the technician, or confirm the booking if it already has a time.'],
   completion_issue: ['Problem reported', 'A customer has reported a problem with finished work. The technician is not paid while it is open.'],
   extra_payment_to_refund: ['Payment to refund', 'A customer paid for extra work that had already ended, or paid twice. Open the job to refund it, or refund it in Stripe if it isn’t listed there.'],
+  rush_refund_to_send: ['24-hour extra to refund', 'A 24-hour job didn’t start in time, and the extra couldn’t go back to the card by itself. Refund it in Stripe, or return it to the customer’s voucher.'],
   agreed_refund_waiting: ['Refund not sent yet', 'A customer and technician agreed to cancel, but the full refund hasn’t gone through. Skycar keeps trying for a week. Check the job, and Stripe’s balance.'],
 };
 export const STAFF_ALERT_KINDS = Object.freeze(Object.keys(copy));

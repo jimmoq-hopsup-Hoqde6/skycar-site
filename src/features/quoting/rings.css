@@ -5,4 +5,4 @@
 .ringed .ring-edge{stroke:#0b1c28;stroke-width:6px;opacity:.55}
 .ringed .ring{stroke:#ffd43b;stroke-width:3px}
 .ringed .ring[data-sure="no"]{stroke-dasharray:7 5}
-.ringed .ring-number{position:absolute;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffd43b;color:#0b1c28;font:700 13px/1 system-ui}
+.ringed .ring-number{position:absolute;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffd43b;color:#0b1c28;font:700 13px/1 var(--font)}

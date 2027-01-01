@@ -22,18 +22,27 @@ function rpcError(error: { message?: string } | null): never {
 
 export async function careCheckout(access: JourneyAccess, appOrigin: string) {
   if (access.admin) throw new JourneyError('FORBIDDEN');
-  const started = await access.db.rpc('care_payment_start', { p_journey: access.id });
+  // A 24-hour job whose 24 hours are over no longer costs extra (D-047).
+  const settled = await access.db.rpc('care_rush_settle', { p_id: access.id, p_paying: true });
+  if (settled.error) rpcError(settled.error);
+  const opened = await openCareCheckout(access.db, { id: access.id, ...access.source }, `${appOrigin}/care/journey/${access.id}?checkout_session={CHECKOUT_SESSION_ID}`);
+  return 'session_id' in opened ? { status: opened.status, client_secret: opened.client_secret, amount_cents: opened.amount_cents } : opened;
+}
+
+/** Opens the one payment of a booking, for the customer or for whoever pays for them. The caller has checked that they may. */
+export async function openCareCheckout(db: Db, job: { id: string; service: string; vehicle: string }, returnUrl: string) {
+  const started = await db.rpc('care_payment_start', { p_journey: job.id });
   if (started.error) rpcError(started.error);
   const payment = (started.data as Started[] | null)?.[0];
   if (!payment) throw new JourneyError('UNAVAILABLE');
   if (payment.status === 'held') return { status: 'held' as const };
   if (payment.previous_checkout_session_id) {
-    const earlier = await settleEarlierCheckout(access.db, payment.previous_checkout_session_id);
+    const earlier = await settleEarlierCheckout(db, payment.previous_checkout_session_id);
     if (earlier) return { status: earlier };
   }
   if (payment.amount_cents === 0) {
     // A gift voucher covers the whole price: there is nothing to charge.
-    const held = await access.db.rpc('care_payment_hold_without_card', { p_payment: payment.payment_id });
+    const held = await db.rpc('care_payment_hold_without_card', { p_payment: payment.payment_id });
     if (held.error) rpcError(held.error);
     return { status: 'held' as const };
   }
@@ -41,16 +50,16 @@ export async function careCheckout(access: JourneyAccess, appOrigin: string) {
   try {
     session = await createCareCheckoutSession({
       paymentId: payment.payment_id,
-      journeyId: access.id,
+      journeyId: job.id,
       amountCents: payment.amount_cents,
-      description: `Skycar ${access.source.service === 'cleaning' ? 'car care' : 'repair'}: ${access.source.vehicle}`,
-      returnUrl: `${appOrigin}/care/journey/${access.id}?checkout_session={CHECKOUT_SESSION_ID}`,
+      description: `Skycar ${job.service === 'cleaning' ? 'car care' : 'repair'}: ${job.vehicle}`,
+      returnUrl,
     });
   } catch { throw new JourneyError('UNAVAILABLE'); }
   if (typeof session.client_secret !== 'string' || !/^cs_(test|live)_/.test(session.id)) throw new JourneyError('UNAVAILABLE');
-  const attached = await access.db.rpc('care_payment_attach_session', { p_payment: payment.payment_id, p_session: session.id });
+  const attached = await db.rpc('care_payment_attach_session', { p_payment: payment.payment_id, p_session: session.id });
   if (attached.error) { await expireCheckoutSession(session.id); rpcError(attached.error); }
-  return { status: 'awaiting_payment' as const, client_secret: session.client_secret, amount_cents: payment.amount_cents };
+  return { status: 'awaiting_payment' as const, client_secret: session.client_secret, session_id: session.id, amount_cents: payment.amount_cents };
 }
 
 /** Before a new checkout opens: null when the earlier one is closed. If it was paid after all, its payment is recorded instead. */

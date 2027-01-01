@@ -112,8 +112,9 @@ try {
   await page.getByRole('button', { name: 'See prices' }).click();
   await page.getByRole('heading', { name: 'Choose your clean' }).waitFor();
   const pack = page.getByRole('region', { name: 'Inside and out' });
-  await pack.locator('.menu-price').getByText('$126.50').waitFor(); await pack.getByText('Vacuum: seats').waitFor();
-  assert.deepEqual(await page.locator('.menu-package h2').allInnerTexts(), ['Exterior clean', 'Inside and out', 'Deep interior clean', 'Exterior detail and polish', 'Full detail']);
+  await pack.locator('.clean-price').getByText('$126.50').waitFor(); await pack.getByText('Vacuum: seats').waitFor();
+  assert.deepEqual(await page.locator('.menu-package h3').allInnerTexts(), ['Basic interior', 'Exterior clean', 'Inside and out', 'Deep interior clean', 'Exterior detail and polish', 'Full detail', 'Pre-sale detail']);
+  assert.equal(await page.getByRole('group', { name: 'How often?' }).count(), 0, 'plans are switched off');
   await look(page, 'customer-menu', true);
   await pack.getByText('2 technicians near you').click();
   await pack.getByText('New on Skycar').waitFor();
@@ -126,7 +127,7 @@ try {
   await asks.getByLabel('Suburb').fill('Adelaide'); await asks.getByLabel('Postcode').fill('5000'); await asks.getByRole('button', { name: 'See prices' }).click();
   await asks.getByRole('button', { name: 'Ask for a quote: Full detail' }).click();
   await asks.getByText('Your choice: Full detail, medium car.').waitFor();
-  assert.ok(await asks.getByLabel('When suits you?').isVisible());
+  assert.ok(await asks.getByRole('group', { name: 'When do you need it?' }).isVisible());
   await asks.close();
   await page.getByRole('radio', { name: /Medium/ }).check();
   await page.getByLabel('Anything we should know?').fill('Dog hair on the back seat');
@@ -136,7 +137,7 @@ try {
   let sent;
   await page.route('**/api/v1/care/guest-requests', route => { sent = route.request().postDataJSON(); return route.fulfill({ status: 201, json: { data: { id, stage: 'request_received', created_at: new Date().toISOString() } } }); });
   await page.getByText('Your choice: Inside and out, medium car.').waitFor();
-  assert.equal(await page.getByLabel('When suits you?').isVisible(), false, 'the real time comes next');
+  assert.equal(await page.getByRole('group', { name: 'When do you need it?' }).isVisible(), false, 'the real time comes next');
   await page.getByLabel('Your car').fill('Synthetic Mazda CX-5');
   await look(page, 'customer-check', true);
   await page.getByRole('button', { name: 'Continue' }).click();

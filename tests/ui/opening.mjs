@@ -78,6 +78,22 @@ try {
     await iphone.close();
   }
 
+  // The light keeps the time of the sound, also when a phone needs a moment before it is heard, or much longer on a weak signal.
+  for (const delay of [0, 600, 2200]) {
+    const late = await browser.newContext({ viewport: { width: 390, height: 844 } }); await late.addInitScript(holdAutoStart);
+    await late.addInitScript(delay => {
+      window.lit = []; const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () { window.clip = this; return new Promise((done, failed) => setTimeout(() => play.call(this).then(done, failed), delay)); };
+      const look = () => { const on = document.querySelectorAll('.opening-words [data-on]').length; while (window.lit.length < on) window.lit.push(window.clip?.currentTime ?? 0); requestAnimationFrame(look); }; look();
+    }, delay);
+    const page = await late.newPage(); page.setDefaultTimeout(20000); page.on('pageerror', error => errors.push(error.message)); await page.goto(origin);
+    await page.getByRole('button', { name: 'Touch to start' }).click(); await page.waitForFunction(() => window.lit.length === 3);
+    const lit = await page.evaluate(() => window.lit);
+    // A slow test computer draws few pictures a second, so a word may come a little late, but never before its note.
+    [2.5, 2.9, 3.4].forEach((note, index) => assert.ok(lit[index] > note - .15 && lit[index] < note + .5, `sound ${delay} ms late: word ${index + 1} lit at ${lit[index]} of the sound`));
+    await late.close();
+  }
+
   // A second tap skips the light and sound: the buttons are there long before the opening would have finished.
   const hurried = await open('/');
   await hurried.getByRole('button', { name: 'Touch to start' }).click(); await hurried.locator('.opening[data-stage=playing]').waitFor();

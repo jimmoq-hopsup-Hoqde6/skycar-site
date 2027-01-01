@@ -15,30 +15,37 @@ import {TechnicianFilterSummary} from './filters';
 import {ProfilePhotoPanel} from './profile-photo';
 import {aboutKm} from '@/domain/technician/travel.mjs';
 import {MembershipNotice} from './membership';
+import {NewsNotice} from '@/features/news/technician-news';
+import {LevelCard} from './level';
 import {TechnicianNav} from './nav';
+import {GoalsCard} from '@/features/goals/goals';
 import type {readCustomerAnswer} from '@/domain/care/finish-job.mjs';
 import {CustomerAnswer} from './customer-answer';
 import {useKeepChecking} from '@/features/care/keep-checking';
 import {QuickQuote,RequestThumb,type QuickOutcome,type QuickRequest} from './quick-quote';
 import {quickRequest} from '@/domain/technician/quick-quote.mjs';
 import {ContactAddress,TechnicianSchedule,TechnicianTripPanel} from './trip';
+import {jobPhotosRequired} from '@/domain/care/job-photos.mjs';
 import {WorkProblem} from '@/features/care/journey/work-problem';
 import {BookingWeather,RainOutlookNote} from '@/features/care/journey/booking-weather';
 import {readBookingForecast,readRainOutlook} from '@/domain/weather/forecast';
 import {Messages} from '@/features/care/journey/messages';
+import type {Plan,readTopProgress} from '@/domain/care/needed.mjs';
+import type {Slot} from '@/domain/care/agree-time.mjs';
 import {AgreeTime} from '@/features/care/journey/agree-time';
 import {CancelTogether} from '@/features/care/journey/cancel-together';
 import {ExtraWork} from '@/features/care/journey/extra-work';
+import {PriceSplit} from './price-split';
 import {jobSignature,useJobChanges} from '@/features/care/journey/use-job-changes';
 import type {readCancelView} from '@/domain/care/cancel-together.mjs';
 import './inbox.css';
 
 type Profile={expert_id:string;business_name:string;description:string;services:string[];postcodes:string[];insurance_valid_until:string};
 type Job={id:string;kind:'account'|'guest';vehicle:string;service:'repair'|'cleaning';description:string;postcode:string;state:string;access:'invited'|'selected';created_at:string;appointment:{starts_at:string;ends_at:string}|null;contact:Record<string,string>|null;photos?:number[]};
-type Inbox={profile:Profile;jobs:Job[];has_more:boolean;requests?:QuickRequest[];rain_jobs?:string[];new_messages?:string[];distances?:Record<string,number>};
+type Inbox={profile:Profile;jobs:Job[];has_more:boolean;requests?:QuickRequest[];rain_jobs?:string[];new_messages?:string[];distances?:Record<string,number>;top?:ReturnType<typeof readTopProgress>};
 type OwnQuote={id:string;scope_summary:string;technician_price_cents?:number|null;total_price_cents:number;currency:string;status:string;expires_at:string;starts_at:string|null;ends_at:string|null};
 type JobEstimate={status:'estimated'|'needs_review';source:'service'|'preview';low_cents:number|null;high_cents:number|null;lines:{panel?:string;label:string;low_cents:number|null;high_cents:number|null;note:string|null}[]};
-type Detail={photo_groups?:PhotoGroup[];profile:Profile;job:Job;own_quotes?:OwnQuote[];arrival_photos?:number[];completion_photos?:number[];estimate?:JobEstimate|null;photo_checks?:JobPhotoCheck[];asked_first_until?:string|null;distance_km?:number|null;customer_answer?:ReturnType<typeof readCustomerAnswer>|null;cancel_together?:ReturnType<typeof readCancelView>;weather?:unknown;rain_outlook?:unknown};
+type Detail={photo_groups?:PhotoGroup[];profile:Profile;job:Job;own_quotes?:OwnQuote[];arrival_photos?:number[];completion_photos?:number[];estimate?:JobEstimate|null;photo_checks?:JobPhotoCheck[];asked_first_until?:string|null;distance_km?:number|null;plan?:Plan;customer_answer?:ReturnType<typeof readCustomerAnswer>|null;cancel_together?:ReturnType<typeof readCancelView>;weather?:unknown;rain_outlook?:unknown};
 type Attempt={key:string;account:string;id:string;action:'start'|'complete'|'upload';body?:string;files?:File[];photos?:'arrival'|'completion'};
 // The customer's page has its own wording for the same states.
 const states:Record<string,{title:string;detail:string}>={
@@ -119,6 +126,9 @@ function RepairGallery({detail,account,onSettled}:{detail:Detail;account:string;
   </article>)}</div>;
 }
 
+/** The price and times that were just sent, until the new list is here. */
+const withAnswer=(request:QuickRequest,{times,...quote}:NonNullable<QuickRequest['quote']>&{times?:Slot[]}):QuickRequest=>({...request,quote,...(request.plan&&times?{plan:{...request.plan,offered:times}}:{})});
+
 function InboxRepairQuote({request,account,vehicle,locked,onBusy,onDone}:{request:QuickRequest;account:string;vehicle:string;locked:boolean;onBusy:(busy:boolean)=>void;onDone:(result:QuickOutcome)=>Promise<void>}) {
   const [detail,setDetail] = useState<Detail|null>(null);
   const [failed,setFailed] = useState<false|'signal'|'other'>(false);
@@ -160,7 +170,7 @@ export function TechnicianInbox({id}:{id?:string}){
   const attempt=useRef<Attempt|null>(null);const verifiedScope=useRef('');const photosFor=useRef('');const cancelling=useRef(false);const locked=useRef(false);
   const[files,setFiles]=useState<File[]>([]);const[preparing,setPreparing]=useState(false);const[checkedAt,setCheckedAt]=useState(0);const[busy,setBusy]=useState(false);const[uncertain,setUncertain]=useState(false);const[notice,setNotice]=useState('');const[answering,setAnswering]=useState('');
   // `lost`: the list couldn't be fetched, so it is asked for again. `fresh`: answers the server has confirmed since the last list.
-  const[lost,setLost]=useState(false);const[fresh,setFresh]=useState<Record<string,NonNullable<QuickRequest['quote']>|'gone'>>({});
+  const[lost,setLost]=useState(false);const[fresh,setFresh]=useState<Record<string,(NonNullable<QuickRequest['quote']>&{times?:Slot[]})|'gone'>>({});
   const clearPrivate=useCallback((cancelRead=false)=>{if(cancelRead){epoch.current++;read.current?.abort();setLoading(false);}authority.current++;canAct.current=false;setVerified(false);setNotice('');setFiles([]);setPreparing(false);attempt.current=null;verifiedScope.current='';setUncertain(false);setLost(false);setFresh({});setAccount('');setInbox(null);setDetail(null);},[]);
   // `quiet` keeps the page on screen, so answering one request doesn't interrupt the next.
   const load=useCallback(async(quiet=false)=>{
@@ -208,7 +218,7 @@ export function TechnicianInbox({id}:{id?:string}){
       if(version!==authority.current)return;
       if(result.account!==original.account)throw new JourneyApiError('Your technician account changed. Refresh before continuing.',403,false);
       if(original.files){if(!result.data||Object.keys(result.data).length!==1||result.data.stored!==original.files.length)throw new Error('The photo upload could not be verified.');}else readTechnicianCommandResult(result.data,original.id,original.action);attempt.current=null;setFiles([]);setUncertain(false);
-      setNotice(original.photos==='arrival'?'Before photos are saved. The customer sees them once work starts.':original.action==='upload'?'After photos are saved. Now finish the job below.':original.action==='complete'?'Work completion is recorded. The customer sees your before and after photos, and can sign off the work now.':'Work has started. The customer can see this saved progress.');await load();
+      setNotice(original.photos==='arrival'?'Before photos are saved. The customer sees them once work starts.':original.action==='upload'?'After photos are saved. Now finish the job below.':original.action==='complete'?`Work completion is recorded. The customer ${detail?.completion_photos?.length?'sees your before and after photos, and ':''}can sign off the work now.`:'Work has started. The customer can see this saved progress.');await load();
     }catch(caught){
       if(version!==authority.current)return;
       if(caught instanceof JourneyApiError&&[401,403,404].includes(caught.status)){clearPrivate(true);setStatus(caught.status);}
@@ -221,7 +231,7 @@ export function TechnicianInbox({id}:{id?:string}){
     if('denied' in outcome){clearPrivate(true);setStatus(outcome.denied.status);setError(outcome.denied.message);return;}
     setNotice(outcome.notice);setError('');
     // Shown straight away: on a weak signal the new list can take a while, and a sent price must not be offered again.
-    const answer=outcome.gone?'gone' as const:{price_cents:outcome.price_cents??null,expires_at:new Date(Date.now()+QUOTE_DAYS*86_400_000).toISOString()};
+    const answer=outcome.gone?'gone' as const:{price_cents:outcome.price_cents??null,expires_at:new Date(Date.now()+QUOTE_DAYS*86_400_000).toISOString(),times:outcome.times};
     setFresh(current=>({...current,[outcome.id]:answer}));
     // Nothing is left to open on the job's own page.
     if(id&&outcome.gone){epoch.current++;read.current?.abort();setLoading(false);canAct.current=false;setVerified(true);setDetail(null);return;}
@@ -230,11 +240,11 @@ export function TechnicianInbox({id}:{id?:string}){
   const profile=inbox?.profile||detail?.profile;const job=detail?.job;
   // The price the customer can choose now.
   const current=job?.access==='invited'?detail?.own_quotes?.find(quote=>quote.status==='issued'&&Date.parse(quote.expires_at)>checkedAt):undefined;
-  const quick:QuickRequest|null=job?.access==='invited'?quickRequest(job,detail?.estimate??null,current):null;
-  const justSent=job?fresh[job.id]:undefined;if(quick&&justSent&&justSent!=='gone')quick.quote=justSent;
+  const quick:QuickRequest|null=job?.access==='invited'?quickRequest(job,detail?.estimate??null,current,detail?.plan):null;
+  const justSent=job?fresh[job.id]:undefined;if(quick&&justSent&&justSent!=='gone')Object.assign(quick,withAnswer(quick,justSent));
   const jobs=inbox?.jobs.filter(item=>fresh[item.id]!=='gone')??[];
   // The customer who has waited longest comes first.
-  const requests=(inbox?.requests??[]).flatMap(request=>{const item=jobs.find(found=>found.id===request.id),answer=fresh[request.id];return item?[{request:answer&&answer!=='gone'?{...request,quote:answer}:request,item}]:[];}).sort((a,b)=>Date.parse(a.item.created_at)-Date.parse(b.item.created_at));
+  const requests=(inbox?.requests??[]).flatMap(request=>{const item=jobs.find(found=>found.id===request.id),answer=fresh[request.id];return item?[{request:answer&&answer!=='gone'?withAnswer(request,answer):request,item}]:[];}).sort((a,b)=>Date.parse(a.item.created_at)-Date.parse(b.item.created_at));
   const waiting=requests.filter(({request})=>!request.quote),sent=requests.filter(({request})=>request.quote);
   const listed=jobs.filter(item=>!requests.some(({request})=>request.id===item.id));
   const requestCard=({request,item}:(typeof requests)[number])=><li key={item.id} className="quick-card">
@@ -244,6 +254,9 @@ export function TechnicianInbox({id}:{id?:string}){
     {item.service === "repair" ? <InboxRepairQuote key={account + item.id} request={request} vehicle={item.vehicle} account={account} locked={answering!==''&&answering!==item.id} onBusy={on=>setAnswering(on?item.id:'')} onDone={answered}/> : <QuickQuote request={request} vehicle={item.vehicle} account={account} locked={answering!==''&&answering!==item.id} onBusy={on=>setAnswering(on?item.id:'')} onDone={answered}/>}
     <Link className="quick-more" href={`/technician/jobs/${item.id}`}>{request.quote?'Messages and details':'All photos and details'} →</Link>
   </li>;
+  // Before and after photos are a must for every repair, and optional for cleaning and detailing (D-019).
+  const needsPhotos=jobPhotosRequired(job?.service),unsaved=!needsPhotos&&(files.length>0||preparing);
+  const stateText=job&&!needsPhotos&&job.state==='in_progress'?'When you’ve finished, finish the job below. Photos are optional.':job?.state==='completed'&&!detail?.arrival_photos?.length&&!detail?.completion_photos?.length?'The record of the work is saved.':job?states[job.state].detail:'';
   const agreeing=job?.access==='selected'&&job.state==='booking_requested'&&!job.appointment;
   const visible=verified&&!loading&&(id?job?.id===id||(!job&&!!notice):!!inbox);
   const next=id?`/technician/jobs/${id}`:'/technician/jobs';
@@ -251,55 +264,61 @@ export function TechnicianInbox({id}:{id?:string}){
     <TechnicianNav current={id?undefined:'/technician/jobs'}/>
     <header><p className="technician-eyebrow">TECHNICIAN WORKSPACE</p><h1>{id?'Job details':'Your job inbox'}</h1>{!id&&<p>New requests and booked jobs, all here.</p>}</header>
     <div className="technician-toolbar"><span role="status">{loading?'Loading your jobs…':visible?'Up to date':''}</span><button type="button" disabled={loading||busy||answering!==''} onClick={()=>void load()}>Refresh jobs</button></div>
-    {error&&<section className="technician-error" role="alert"><h2>{lost?'Your signal is weak':status===403?'Technician access required':status===404?'Job unavailable':'We couldn’t load your jobs'}</h2><p>{lost?'Your jobs couldn’t be updated just now. We’ll keep trying by ourselves. Answers you’ve sent are saved.':error}</p>{[401,403].includes(status)&&<Link href={`/auth/sign-in?next=${encodeURIComponent(next)}`}>Sign in as a technician</Link>}{status===404&&<Link href="/technician/jobs">Return to your inbox</Link>}</section>}
+    {error&&<section className="technician-error" role="alert"><h2>{lost&&!status?'Your signal is weak':status===403?'Technician access required':status===404?'Job unavailable':'We couldn’t load your jobs'}</h2><p>{lost?'Your jobs couldn’t be updated just now. We’ll keep trying by ourselves. Answers you’ve sent are saved.':error}</p>{[401,403].includes(status)&&<Link href={`/auth/sign-in?next=${encodeURIComponent(next)}`}>Sign in as a technician</Link>}{status===404&&<Link href="/technician/jobs">Return to your inbox</Link>}</section>}
     <div key={`${account}:${profile?.expert_id}:${id||'inbox'}`} hidden={!visible} inert={!visible}>
     {notice&&<section className="technician-panel" role="status"><p>{notice}</p>{!detail&&id&&<Link href="/technician/jobs">Return to your inbox</Link>}</section>}
     {uncertain&&<section className="technician-panel" role="status"><p>We’re not sure your last step went through. Try it again here. It won’t be sent twice.</p><button disabled={busy||loading||!account} onClick={()=>void send()}>Try again</button></section>}
     {job&&profile&&<section className="technician-profile"><h2>{profile.business_name}</h2></section>}
-    {waiting.length>0&&<section aria-labelledby="waiting-title"><h2 id="waiting-title" className="quick-title">{waiting.length===1?'1 customer is waiting for your price':`${waiting.length} customers are waiting for your price`}</h2><p className="quick-intro">Approve the price, or change it and say why. Skycar adds its fee and GST. You agree on the day and time once they choose you.</p><ul className="quick-list">{waiting.map(requestCard)}</ul></section>}
+    {waiting.length>0&&<section aria-labelledby="waiting-title"><h2 id="waiting-title" className="quick-title">{waiting.length===1?'1 customer is waiting for your price':`${waiting.length} customers are waiting for your price`}</h2><p className="quick-intro">Approve the price, or change it and say why. Your free times go with it. Skycar adds its fee and GST.</p><ul className="quick-list">{waiting.map(requestCard)}</ul></section>}
     {inbox&&<TechnicianSchedule jobs={inbox.jobs}/>}
     {inbox&&<section aria-label="Your technician jobs">{requests.length>0&&listed.length>0&&<h2 className="quick-title">Your jobs</h2>}{jobs.length===0?<div className="technician-panel"><h2>No jobs shared yet</h2><p>Skycar sends you jobs that match the work you can do, the distance you travel and your open hours. Keep your availability up to date so you’re asked.</p></div>:<ul className="technician-jobs">{listed.map(item=><li key={item.id}><Link href={`/technician/jobs/${item.id}`}><span className="technician-eyebrow">{item.service==='repair'?'REPAIR':'CLEANING'} · {item.access==='invited'?'INVITED TO REVIEW':'YOUR JOB'}</span><h2>{item.vehicle}</h2><p>{item.description}</p><strong>{states[item.state].title}</strong><span>Service postcode {item.postcode}{inbox.distances?.[item.id]!==undefined&&` · ${aboutKm(inbox.distances[item.id])} away`}</span>{inbox.rain_jobs?.includes(item.id)&&<span className="rain-label">Rain likely at this booking</span>}{inbox.new_messages?.includes(item.id)&&<span className="message-label">New message</span>}<span className="technician-open">Review job →</span></Link></li>)}</ul>}{inbox.has_more&&<p>Showing your latest 50 jobs. Ask Skycar about older work.</p>}</section>}
     {sent.length>0&&<section aria-labelledby="sent-title"><h2 id="sent-title" className="quick-title">Prices you’ve sent</h2><ul className="quick-list">{sent.map(requestCard)}</ul></section>}
+    {inbox&&account&&<GoalsCard key={`goals:${account}`} side="technician" account={account}/>}
     {inbox&&profile&&<section className="technician-profile"><h2>{profile.business_name}</h2><p>{profile.description}</p><p>{profile.services.map(service=>service==='repair'?'Repair':'Cleaning').join(' · ')}</p>{profile.postcodes.length>5?<details><summary>You cover {profile.postcodes.length} postcodes</summary><p>{profile.postcodes.join(', ')}</p></details>:<p>Service postcodes: {profile.postcodes.join(', ')}</p>}</section>}
+    {inbox&&account&&<LevelCard key={`level:${account}`} account={account}/>}
+    {inbox?.top&&<section className="technician-panel"><h2>{inbox.top.top?'You’re a top technician':'Become a top technician'}</h2><p>{inbox.top.top?'You see 24-hour jobs an hour before anyone else, and customers see “Top technician” on your price.':`Top technicians see 24-hour jobs an hour before anyone else. It takes ${inbox.top.need_jobs} finished jobs, ${inbox.top.need_ratings} ratings and an average of ${inbox.top.need_average} stars.`}</p>{!inbox.top.top&&<p>You have {inbox.top.jobs} {inbox.top.jobs===1?'job':'jobs'} and {inbox.top.ratings} {inbox.top.ratings===1?'rating':'ratings'}{inbox.top.average!==null&&`, with an average of ${inbox.top.average}`}.</p>}</section>}
     {inbox&&account&&<ProfilePhotoPanel key={`photo:${account}`}/>}
     {inbox&&account&&<><TechnicianFilterSummary key={account} account={account}/><CleaningPricesPanel key={`${account}:prices`} account={account}/></>}
+    {inbox&&account&&<NewsNotice key={`news:${account}`} account={account}/>}
     {inbox&&account&&<MembershipNotice key={`membership:${account}`} account={account}/>}
     {job&&<>
-      <section className="technician-panel"><p className="technician-eyebrow">{job.access==='invited'?'NEW REQUEST · NOT BOOKED YET':'YOUR JOB'}</p><h2>{job.vehicle}</h2><h3>{states[job.state].title}</h3><p>{states[job.state].detail}</p><p className="technician-description">{job.description}</p><p>Service postcode {job.postcode}{typeof detail?.distance_km==='number'&&` · ${aboutKm(detail.distance_km)} from where you start`}</p>{job.appointment&&<p><strong>{dateRange(job.appointment.starts_at,job.appointment.ends_at)}</strong><br/>{['scheduled','in_progress','completed'].includes(job.state)?'Confirmed appointment':'Not confirmed yet'}</p>}</section>
+      <section className="technician-panel"><p className="technician-eyebrow">{job.access==='invited'?'NEW REQUEST · NOT BOOKED YET':'YOUR JOB'}</p><h2>{job.vehicle}</h2><h3>{states[job.state].title}</h3><p>{stateText}</p><p className="technician-description">{job.description}</p><p>Service postcode {job.postcode}{typeof detail?.distance_km==='number'&&` · ${aboutKm(detail.distance_km)} from where you start`}</p>{job.appointment&&<p><strong>{dateRange(job.appointment.starts_at,job.appointment.ends_at)}</strong><br/>{['scheduled','in_progress','completed'].includes(job.state)?'Confirmed appointment':'Not confirmed yet'}</p>}</section>
       {job.access==='selected'&&<BookingWeather role="technician" forecast={readBookingForecast(detail?.weather)}/>}
       {!!detail?.own_quotes?.length&&<section className="technician-panel"><h2>Your price</h2>{detail.own_quotes.map(quote=><article key={quote.id} className="technician-saved-quote"><strong>{quote.technician_price_cents?`Your price ${money(quote.technician_price_cents)} before GST`:money(quote.total_price_cents)} · {QUOTE_STATUS[quote.status]}</strong>{quote.technician_price_cents?<p>Customer total {money(quote.total_price_cents)}, including Skycar’s service fee and GST.</p>:null}<p>{quote.scope_summary}</p><p>{quote.starts_at&&quote.ends_at&&<>{dateRange(quote.starts_at,quote.ends_at)}<br/></>}Valid until {date(quote.expires_at)}</p></article>)}</section>}
       {detail && <section className="technician-panel"><h2>Customer’s photos</h2><RepairGallery key={photoRevision} detail={detail} account={account} onSettled={slot => setReadPhotos(previous => previous.has(slot) ? previous : new Set([...previous,slot]))}/></section>}
       {job.access==='invited'&&detail?.estimate&&<JobEstimatePanel estimate={detail.estimate}/>}
       {job.access==='invited'&&detail?.asked_first_until&&!detail.own_quotes?.some(quote=>quote.status==='issued')&&<section className="technician-panel"><h2>This customer asked for you</h2><p>You’ve worked for them before, so only you have this job until <strong>{date(detail.asked_first_until)}</strong>. After that, other technicians are asked too. If you can’t take it, please decline so they don’t have to wait.</p></section>}
       {job.access==='invited'&&!!detail?.own_quotes?.length&&<Messages key={`${account}:${id}:messages`} role="technician" id={job.id} account={account} name="the customer" revision={photoRevision} quoting/>}
-      {quick&&<section className="technician-panel"><h2>{quick.quote?'Your price is with the customer':'Send your price'}</h2>{!quick.quote&&<p>Approve the price, or change it and say why. Skycar adds its fee and GST. You agree on the day and time once they choose you.</p>}{readPhotos.size<(job.photos?.length??0)&&<p role="status">Loading the photos. Then you can answer.</p>}<QuickQuote key={`${account}:${id}:${current?.id??'new'}:quick`} request={quick} vehicle={job.vehicle} account={account} locked={busy||uncertain||loading||readPhotos.size < (job.photos?.length ?? 0)} onBusy={on=>setAnswering(on?job.id:'')} onDone={answered}/></section>}
+      {quick&&<section className="technician-panel"><h2>{quick.quote?'Your price is with the customer':'Send your price'}</h2>{!quick.quote&&<p>Approve the price, or change it and say why. Your free times go with it. Skycar adds its fee and GST.</p>}{readPhotos.size<(job.photos?.length??0)&&<p role="status">Loading the photos. Then you can answer.</p>}<QuickQuote key={`${account}:${id}:${current?.id??'new'}:quick`} request={quick} vehicle={job.vehicle} account={account} locked={busy||uncertain||loading||readPhotos.size < (job.photos?.length ?? 0)} onBusy={on=>setAnswering(on?job.id:'')} onDone={answered}/></section>}
       {job.access==='selected'&&job.state==='scheduled'&&job.appointment&&<TechnicianTripPanel key={`${account}:${id}:trip`} id={job.id} account={account} contact={job.contact} appointment={job.appointment} revision={photoRevision}/>}
       {agreeing&&<AgreeTime key={`${account}:${id}:time`} role="technician" id={job.id} account={account} name="the customer" revision={photoRevision} onAgreed={reload}><RainOutlookNote outlook={readRainOutlook(detail?.rain_outlook)} postcode={job.postcode}/></AgreeTime>}
       {job.access==='selected'&&<Messages key={`${account}:${id}:messages`} role="technician" id={job.id} account={account} name={job.contact?.name?.trim().split(/\s+/)[0]||'your customer'} revision={photoRevision} agreeing={agreeing}/>}
-      {job.access==='selected'&&job.state==='scheduled'&&<section className="technician-panel"><h2>Before photos</h2>
+      {job.access==='selected'&&job.state==='scheduled'&&<section className="technician-panel"><h2>Before photos{!needsPhotos&&' (optional)'}</h2>
         {detail?.arrival_photos?.length?<><p>Saved. The customer sees them once work starts.</p><div className="technician-photos">{detail.arrival_photos.map(slot=><PrivatePhoto key={`${account}:${id}:arrival:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot} set="arrival"/>)}</div></>
         :job.appointment&&Date.parse(job.appointment.starts_at)-BEFORE_PHOTOS_OPEN_MS<=checkedAt?<>
-          <p>Every job needs one to three photos of what you’ll work on when you arrive. Save them before you start work. Saved photos can’t be replaced.</p>
-          <DamagePhotos key={`${account}:${id}:arrival`} purpose="arrival" files={files} disabled={busy||uncertain} onChange={setFiles} onProcessing={setPreparing}/>
+          <p>{needsPhotos?'Every repair needs one to three photos of what you’ll work on when you arrive. Save them before you start work.':'For cleaning and detailing you can add up to three photos before you start, if you like.'} Saved photos can’t be replaced.</p>
+          <DamagePhotos key={`${account}:${id}:arrival`} purpose="arrival" optional={!needsPhotos} files={files} disabled={busy||uncertain} onChange={setFiles} onProcessing={setPreparing}/>
           <button disabled={!files.length||busy||uncertain||loading||preparing} onClick={()=>void send('upload',{photos:'arrival'})}>Save before photos</button>
-        </>:<p>Every job needs photos of what you’ll work on when you arrive. You can add them from one hour before the appointment.</p>}
+        </>:<p>{needsPhotos?'Every repair needs photos of what you’ll work on when you arrive.':'For cleaning and detailing photos are optional.'} You can add them from one hour before the appointment.</p>}
       </section>}
-      {job.access==='selected'&&job.state==='scheduled'&&<section className="technician-panel"><h2>Start work</h2><p>You can start at the booked time, once the customer has paid. Skycar holds their payment until the job is finished.</p>{job.appointment&&Date.parse(job.appointment.starts_at)<=checkedAt?<form key={`${account}:${id}:start`} onSubmit={event=>{event.preventDefault();void send('start',{});}}>{!detail?.arrival_photos?.length&&<p>Save your before photos first.</p>}<fieldset disabled={!detail?.arrival_photos?.length||busy||uncertain||loading||preparing}><label className="technician-check"><input type="checkbox" required/> I’m here and ready to start.</label><button type="submit">Start work</button></fieldset></form>:<p>This opens at the booked time.</p>}</section>}
+      {job.access==='selected'&&job.state==='scheduled'&&<section className="technician-panel"><h2>Start work</h2><p>You can start at the booked time, once the customer has paid. Skycar holds their payment until the job is finished.</p>{job.appointment&&Date.parse(job.appointment.starts_at)<=checkedAt?<form key={`${account}:${id}:start`} onSubmit={event=>{event.preventDefault();void send('start',{});}}>{needsPhotos?!detail?.arrival_photos?.length&&<p>Save your before photos first.</p>:unsaved&&<p>Save or remove the photos you chose first.</p>}<fieldset disabled={(needsPhotos&&!detail?.arrival_photos?.length)||unsaved||busy||uncertain||loading||preparing}><label className="technician-check"><input type="checkbox" required/> I’m here and ready to start.</label><button type="submit">Start work</button></fieldset></form>:<p>This opens at the booked time.</p>}</section>}
       {job.access==='selected'&&['in_progress','completed'].includes(job.state)&&!!detail?.arrival_photos?.length&&<section className="technician-panel"><h2>Before photos</h2><div className="technician-photos">{detail.arrival_photos.map(slot=><PrivatePhoto key={`${account}:${id}:arrival:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot} set="arrival"/>)}</div></section>}
       {job.access==='selected'&&['scheduled','in_progress','completed'].includes(job.state)&&<ExtraWork key={`${account}:${id}:extra`} role="technician" id={job.id} account={account} revision={photoRevision} live={job.state==='in_progress'||(job.state==='scheduled'&&!!job.appointment&&Date.parse(job.appointment.starts_at)-3600000<=checkedAt)} canCancel={detail?.cancel_together?.possible} onChanged={reload}/>}
+      {job.access==='selected'&&job.state==='completed'&&job.service==='repair'&&<PriceSplit key={`${account}:${id}:split`} id={job.id} account={account} revision={photoRevision}/>}
       {detail?.cancel_together&&<CancelTogether role="technician" id={job.id} account={account} view={detail.cancel_together} state={job.state} onChanged={reload}/>}
       {detail?.customer_answer&&<CustomerAnswer id={job.id} account={account} answer={detail.customer_answer} onChanged={reload}/>}
-      {job.access==='selected'&&['in_progress','completed'].includes(job.state)&&<section className="technician-panel">
-        <h2>After photos</h2>
+      {job.access==='selected'&&(job.state==='in_progress'||(job.state==='completed'&&(needsPhotos||!!detail?.completion_photos?.length)))&&<section className="technician-panel">
+        <h2>After photos{!needsPhotos&&job.state==='in_progress'&&' (optional)'}</h2>
         {!!detail?.completion_photos?.length&&<div className="technician-photos">{detail.completion_photos.map(slot=><PrivatePhoto key={`${account}:${id}:completion:${slot}:${photoRevision}`} account={account} id={job.id} slot={slot} set="completion"/>)}</div>}
         {job.state==='in_progress'&&<>
-          <p>Save one to three clear photos of your finished work. Saved photos can’t be replaced. If sending stops halfway, choose the same photos in the same order.</p>
-          <DamagePhotos key={`${account}:${id}:completion`} purpose="completion" files={files} disabled={busy||uncertain} onChange={setFiles} onProcessing={setPreparing}/>
+          <p>{needsPhotos?'Save one to three clear photos of your finished work.':'You can add up to three photos of your finished work, if you like.'} Saved photos can’t be replaced. If sending stops halfway, choose the same photos in the same order.</p>
+          <DamagePhotos key={`${account}:${id}:completion`} purpose="completion" optional={!needsPhotos} files={files} disabled={busy||uncertain} onChange={setFiles} onProcessing={setPreparing}/>
           <button disabled={!files.length||busy||uncertain||loading||preparing} onClick={()=>void send('upload',{photos:'completion'})}>Save after photos</button>
           <form key={`${account}:${id}:complete`} onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);
             try{void send('complete',form.has('onsite_price')?{onsite:{price_cents:quotePriceCents(form.get('onsite_price')),reason_code:form.get('onsite_reason_code'),reason:String(form.get('onsite_reason')).trim()}}:{});}catch(caught){setError(caught instanceof Error?caught.message:'Check the price.');}}}>
-            <fieldset disabled={!detail?.completion_photos?.length||busy||uncertain||loading||preparing}>
-              <label className="technician-check"><input type="checkbox" required/> I’ve finished the work and saved my after photos.</label>
+            {unsaved&&<p>Save or remove the photos you chose first.</p>}
+            <fieldset disabled={(needsPhotos&&!detail?.completion_photos?.length)||unsaved||busy||uncertain||loading||preparing}>
+              <label className="technician-check"><input type="checkbox" required/> {needsPhotos?'I’ve finished the work and saved my after photos.':'I’ve finished the work.'}</label>
               <OnsitePrice/>
               <button type="submit">Complete work</button>
             </fieldset>
@@ -307,7 +326,7 @@ export function TechnicianInbox({id}:{id?:string}){
         </>}
         {job.state==='completed'&&<p>The customer can see the finished work and your photos.</p>}
       </section>}
-      {job.access==='selected'&&job.state==='completed'&&<WorkProblem key={`${account}:${id}:problem`} role="technician" id={job.id} account={account} revision={photoRevision} onChanged={reload}/>}
+      {job.access==='selected'&&job.state==='completed'&&<WorkProblem key={`${account}:${id}:problem`} role="technician" id={job.id} account={account} revision={photoRevision} onChanged={reload} photosRequired={needsPhotos}/>}
 
       <section className="technician-panel"><h2>Customer and address</h2>{job.contact?<ContactAddress contact={job.contact}/>:<p>You’ll see the customer’s name, phone and address once the booking is confirmed.</p>}</section>
       <section className="technician-panel"><h2>Expected payout</h2><p>Skycar pays you your quoted price, plus GST if you’re registered, once the job is finished: you’ve recorded the work and the customer has signed it off.</p><p>Every job has a 7-day satisfaction guarantee. If the customer isn’t happy, you come back and put it right at no extra cost.</p></section>

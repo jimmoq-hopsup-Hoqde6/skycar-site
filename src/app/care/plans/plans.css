@@ -1,0 +1,19 @@
+.plans-shell{max-width:1080px;margin:auto;padding:28px 20px 130px}
+html body .plans-shell h1{font-size:clamp(42px,12vw,64px);font-weight:400;letter-spacing:-.045em;line-height:1.04;margin:40px 0 12px}
+.plans-shell h1 span{color:#959697}
+.plans-intro{max-width:520px;margin:0 0 26px;color:var(--muted);font-size:17px;line-height:1.55}
+.plans-shell .clean-often{max-width:520px}
+.plans-shell .clean-often p{color:var(--muted)}
+.plans-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:14px;margin-top:22px}
+.plans-grid .clean-card{grid-template-rows:auto auto 1fr auto}
+.plans-steps{margin:44px 0}
+.plans-steps h2{margin:0 0 18px;font-size:28px;font-weight:400;letter-spacing:-.035em}
+.plans-steps ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:20px;margin:0;padding:0;list-style:none}
+.plans-steps li{display:flex;gap:14px}
+.plans-steps li>span{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:linear-gradient(160deg,#fff,#c9ced2);color:#15181b;font-weight:600}
+.plans-steps h3{margin:4px 0 4px;font-size:17px;font-weight:500}
+.plans-steps p{margin:0;color:var(--muted);font-size:15px;line-height:1.55}
+.plans-sale .clean-button{max-width:420px}
+.plans-other{color:var(--muted);font-size:15px}
+.plans-other a{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--text)}
+.plans-other svg{width:17px;height:17px}

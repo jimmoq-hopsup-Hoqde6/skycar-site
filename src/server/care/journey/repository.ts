@@ -1,6 +1,8 @@
 import 'server-only';
 import {emailNotificationsEnabled} from '@/server/notifications/run';
 import {finishDeadline} from '@/server/care/finish-job';
+import {payerLinkState} from '@/server/care/payer-links';
+import {payerLinksOn} from '@/domain/care/payer-link.mjs';
 import {readCancelTogether} from '@/server/care/cancel-together';
 import {aftercareCover,readAftercare,warrantyOffered} from '@/domain/care/aftercare.mjs';
 import { createHash } from 'node:crypto';
@@ -13,11 +15,16 @@ import {referralsOn} from '@/server/referrals/settings.mjs';
 import {bookingForecast} from '@/domain/weather/forecast';
 import {pageForecast} from '@/server/weather/run';
 import {cleaningPricesOn,cleaningSummary,refreshCleaning} from '@/server/care/cleaning';
+import {repairGalleries,repairPhotosOn} from '@/server/care/repair-photos';
 import {technicianDistances} from '@/server/technician/travel-repository';
+import {openTimes,readNeededFor,settleRush,topTechnicians} from '@/server/care/needed';
+import {technicianLevels} from '@/server/technician/levels-repository';
 import {bookingInvoices,invoicesOn} from '@/server/care/invoices';
 import {careJobPrice} from '@/domain/care/pricing.mjs';
 import {farAboveLimitCents} from '@/domain/quoting/job-estimate.mjs';
 import {readSavedEstimate} from '@/server/quoting/job-estimates.mjs';
+import {jobPhotosRequired} from '@/domain/care/job-photos.mjs';
+import {fixVisits} from '@/server/care/fix-photos';
 import {verifyCompletionEvidence} from '@/server/care/completion-evidence.mjs';
 import {technicianPhotoFile} from '@/server/technician/photo-files.mjs';
 import { PhotoError,reservePhotoSlot,releasePhotoSlot,recordedPhotoSet,savePhotoSet,healPhotoMarker } from './photo-service.mjs';
@@ -87,6 +94,15 @@ export async function photoManifest(access:MediaAccess,set:PhotoSet='request'):P
  if(!Array.isArray(list)||list.length<1||list.length>(set==='request'?36:3)||list.some((v,i)=>!v||v.slot!==i+1||!['image/jpeg','image/png','image/webp'].includes(v.mime_type)||!Number.isInteger(v.size_bytes)||v.size_bytes<128||v.size_bytes>900000||typeof v.sha256!=='string'||!/^[0-9a-f]{64}$/.test(v.sha256)))throw new JourneyError('UNAVAILABLE');
  return list;
 }
+// The technician's photos that arrived completely. After an upload that stopped halfway they count as not saved, so the
+// same photos can be sent again, or the job can go on without them where they are optional (D-019).
+export async function savedJobPhotos(access:MediaAccess,set:'arrival'|'completion') {
+ const list=await photoManifest(access,set);if(!list.length)return list;
+ const files=await access.db.storage.from('private-media').list(photoPrefix(access,set));
+ if(files.error)throw new JourneyError('UNAVAILABLE');
+ const names=new Set(files.data.map(file=>file.name));
+ return list.every(photo=>names.has(`photo-${photo.slot}`))?list:[];
+}
 export async function journeyPhoto(access:MediaAccess,slot:number,set:PhotoSet='request') {
  const manifest=await photoManifest(access,set);const meta=manifest.find(v=>v.slot===slot);if(!meta)throw new JourneyError('NOT_FOUND');
  const result=await access.db.storage.from('private-media').download(`${photoPrefix(access,set)}/photo-${slot}`);
@@ -150,10 +166,12 @@ export async function journeySnapshot(access:JourneyAccess) {
  // Price-list quotes (D-027) move to the next free time when theirs has gone. Staff only look.
  const priceLists=cleaningPricesOn()&&access.source.service==='cleaning';
  if(priceLists&&!access.admin)await refreshCleaning(access);
+ // The 24-hour extra is over when the 24 hours are (D-047). The schedule does the same, so a failure here is only late.
+ if(!access.admin)await settleRush(access.db,access.id).catch(()=>console.error(JSON.stringify({event:'rush_not_settled',id:access.id})));
  const [cleaning,...results]=await Promise.all([
   priceLists?cleaningSummary(access):undefined,
   access.db.from('care_journeys').select('state,customer_details,selected_quote_id,starts_at,ends_at,completion_review_state,completion_issue_details,revision,updated_at').eq('id',access.id).maybeSingle(),
-  access.db.from('care_reviewed_quotes').select('id,expert_id,expert_name,expert_description,scope_summary,total_price_cents,currency,status,expires_at,starts_at,ends_at,created_at').eq('journey_id',access.id).in('status',['issued','selected']).order('total_price_cents').limit(200),
+  access.db.from('care_reviewed_quotes').select('id,expert_id,expert_name,expert_description,scope_summary,total_price_cents,rush_cents,rush_gst_cents,currency,status,expires_at,starts_at,ends_at,created_at').eq('journey_id',access.id).in('status',['issued','selected']).order('total_price_cents').limit(200),
   access.db.from('care_journey_events').select('id,type,occurred_at').eq('journey_id',access.id).order('id').limit(100),
   access.db.rpc('care_payment_summary',{p_journey:access.id}),
   access.admin?access.db.rpc('care_payout_summary',{p_journey:access.id}):Promise.resolve({data:null,error:null}),
@@ -170,6 +188,11 @@ export async function journeySnapshot(access:JourneyAccess) {
   else if(rating.data?.submitted===true)technicianReview='submitted';
   else if(rating.data?.eligible===true)technicianReview='available';
  }
+ // May the repair be shown on the technician's profile (D-049)? An extra: left out if it can't be read.
+ const shareState=repairPhotosOn()&&j?.state==='completed'&&!access.admin?(await access.db.rpc('care_repair_share_state',{p_journey:access.id})).data:null;
+ const repairShare=shareState&&(!access.privilegedReviewer||shareState.status!=='private')?shareState:null;
+ // Someone else may be paying (docs/PAYER_LINKS.md). An extra: without it the customer can still pay.
+ const payer=j&&[...BOOKED,'cancelled','cancellation_requested'].includes(j.state)?await payerLinkState(access):null;
  // When the guarantee and the warranty end (D-017). An extra: without an answer the page leaves them out.
  const aftercare=j?.state==='completed'&&!access.admin?await aftercareDates(access.db,access.id):null;
  const finishBy=j?.completion_review_state==='awaiting_review'&&paymentSummary(results[3].data).status==='held'?await finishDeadline(access.db,access.id):null;
@@ -181,6 +204,7 @@ export async function journeySnapshot(access:JourneyAccess) {
   const result=await access.db.rpc('care_technician_profiles',{p_experts:[...new Set(visibleQuotes.map(q=>q.expert_id))]});
   if(!result.error&&result.data&&typeof result.data==='object')profiles=result.data;
  }
+ const repairs=j?.state==='quotes_ready'?await repairGalleries(access.db,visibleQuotes.map(q=>q.expert_id),1):{};
  // Who is coming (D-032). The database only answers for a confirmed and paid booking: never while quotes are compared.
  const card=j&&BOOKED.includes(j.state)?await bookedTechnicianCard(access.db,access.id):null;
  const idCard=card&&{id:card.expert_id,photo:card.photo,business_name:card.business_name,name:card.name,contractor:card.contractor,abn:card.abn,insurer:card.insurer,insured_until:card.insured_until,insured:card.insured,verified:card.verified,profile:(await access.db.rpc('care_technician_profiles',{p_experts:[card.expert_id]})).data?.[card.expert_id]};
@@ -188,12 +212,6 @@ export async function journeySnapshot(access:JourneyAccess) {
  const place=(j?.customer_details||access.initialDetails).postcode;
  const distance=j?.state==='quotes_ready'&&place?await technicianDistances(access.db,visibleQuotes.map(q=>q.expert_id),[place]):null;
  const nearby=(expert:string)=>{const km=distance?.(expert,place);return km===undefined?{}:{distance_km:Math.round(km)};};
- // Members' quotes are shown first. Without this answer, all quotes simply appear in one list.
- const members=new Set<string>();
- if(j?.state==='quotes_ready'&&visibleQuotes.length){
-  const result=await access.db.rpc('care_active_members',{p_experts:[...new Set(visibleQuotes.map(q=>q.expert_id))]});
-  if(!result.error&&Array.isArray(result.data))for(const id of result.data)members.add(id);
- }
  // Why a technician's price is outside the AI estimate. An extra too: never block the quotes without it.
  const reasons=new Map<string,string>();
  if(visibleQuotes.length){
@@ -202,7 +220,7 @@ export async function journeySnapshot(access:JourneyAccess) {
  }
  // Say so when such a price is far above the estimate (D-021). Compared as customer totals, so the technician's own price stays private.
  const limit=reasons.size?farAboveLimitCents(await readSavedEstimate(access.db,access.id)):null;
- const farAbove=(q:{id:string;total_price_cents:number})=>limit!==null&&limit>0&&reasons.has(q.id)&&q.total_price_cents>careJobPrice(limit).total_cents;
+ const farAbove=(q:{id:string;total_price_cents:number;rush_cents:number;rush_gst_cents:number})=>limit!==null&&limit>0&&reasons.has(q.id)&&q.total_price_cents-q.rush_cents-q.rush_gst_cents>careJobPrice(limit).total_cents;
  // The saved technician the customer asked first. Left out if it can't be read.
  let askedFirst:{name:string;until:string|null;waiting:boolean}|undefined;
  if(j&&['review','quotes_ready'].includes(j.state)){
@@ -212,28 +230,44 @@ export async function journeySnapshot(access:JourneyAccess) {
    if(!expert.error&&expert.data)askedFirst={name:expert.data.business_name,until:dispatch.data.asked_first_until,waiting:!dispatch.data.asked_first_ended};
   }
  }
+ // When they need it, the times offered with each price and who is a top technician (docs/RUSH_SERVICE.md). Extras.
+ const choosing=j?.state==='quotes_ready'?visibleQuotes:[];
+ const [needed,times,top,levels]=await Promise.all([readNeededFor(access.db,access.id),openTimes(access.db,choosing.map(q=>q.id)),topTechnicians(access.db,choosing.map(q=>q.expert_id)),technicianLevels(access.db,choosing.map(q=>q.expert_id))]);
  const wait=j&&['review','quotes_ready','booking_requested'].includes(j.state)?await journeyWait(access.db,access.id,j.state==='booking_requested'?'booking':'quote'):null;
  // Rain around each offered or booked time. Left out while forecasts are switched off.
  const details=j?.customer_details||access.initialDetails;
+ // A free time the customer tapped is held for an hour until it is paid (D-056). Without this the page only leaves the deadline out.
+ const heldUntil=j?.state==='scheduled'&&['not_requested','awaiting_payment'].includes(results[3].data?.status??'not_requested')?(await access.db.rpc('care_time_held_until',{p_journey:access.id})).data as string|null:null;
  const weather=(j?.state==='quotes_ready'&&visibleQuotes.length)||(j?.starts_at&&['booking_requested','scheduled'].includes(j.state))?await pageForecast(details.postcode):undefined;
  const invoices=j?.state==='completed'?await bookingInvoices(access.db,access.id):[];
- const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await photoManifest(access,'completion'):[];
- const arrival=access.admin||['in_progress','completed'].includes(j?.state??'')?await photoManifest(access,'arrival'):[];
+ const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await savedJobPhotos(access,'completion'):[];
+ const arrival=access.admin||['in_progress','completed'].includes(j?.state??'')?await savedJobPhotos(access,'arrival'):[];
+ // An extra: the booking opens without the photos of return visits.
+ const visits=j?.state==='completed'?await fixVisits(access.db,access.id,!access.admin).catch(()=>[]):[];
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details,revision:j?.revision||0,
-  ...(technicianReview?{technician_review:technicianReview}:{}),...(askedFirst?{asked_first:askedFirst}:{}),...(wait?{wait}:{}),
-  ...(cleaning?{cleaning:{choice:cleaning.choice,booked:cleaning.booked,held_until:cleaning.held_until}}:{}),
-  quotes:visibleQuotes.map(q=>({...q,...(cleaning?.listed.includes(q.id)?{from_price_list:true}:{}),...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),...nearby(q.expert_id),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(farAbove(q)?{far_above_estimate:true}:{}),...(weather===undefined||!q.starts_at?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
+  ...(technicianReview?{technician_review:technicianReview}:{}),...(repairShare?{repair_share:repairShare}:{}),...(askedFirst?{asked_first:askedFirst}:{}),...(wait?{wait}:{}),...(needed?{needed}:{}),
+  ...(heldUntil?{held_until:heldUntil}:{}),
+  ...(cleaning?{cleaning:{choice:cleaning.choice,booked:cleaning.booked,held_until:cleaning.held_until,...(cleaning.plans?{plans:true,plan:cleaning.plan}:{})}}:{}),
+  quotes:visibleQuotes.map(({rush_cents,rush_gst_cents,...q})=>({...q,...(rush_cents?{extra_cents:rush_cents+rush_gst_cents}:{}),...(times.has(q.id)?{times:times.get(q.id)}:{}),...(top.has(q.expert_id)?{top:true}:{}),...((levels.get(q.expert_id)??1)>1?{level:levels.get(q.expert_id)}:{}),...(cleaning?.listed.includes(q.id)?{from_price_list:true}:{}),...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),...(repairs[q.expert_id]?{repairs:repairs[q.expert_id]}:{}),...nearby(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(farAbove({...q,rush_cents,rush_gst_cents})?{far_above_estimate:true}:{}),...(weather===undefined||!q.starts_at?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
   ...(weather!==undefined&&j?.starts_at?{weather:bookingForecast(weather,j.starts_at,j.ends_at)}:{}),
-  events:results[2].data||[],photos:photos.map(v=>v.slot),arrival_photos:arrival.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),
+  events:results[2].data||[],photos:photos.map(v=>v.slot),arrival_photos:arrival.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),...(visits.length?{fix_visits:visits}:{}),
   completion_review:{state:j?.completion_review_state||null,...(j?.completion_review_state==='issue_reported'?{issue_details:j.completion_issue_details}: {})},
   ...(aftercare?{aftercare}:{}),...(finishBy?{finish_by:finishBy}:{}),...(idCard?{technician_card:idCard}:{}),...(cancelTogether?{cancel_together:cancelTogether}:{}),
   assessment:{mode:'expert_review'},payment:results[3].error?{status:'unavailable' as const}:paymentSummary(results[3].data),
   // An extra: without it the booking shows the full price, and the card is still charged the right amount.
-  ...(!results[5].error&&results[5].data?{credit:results[5].data}:{}),...(access.admin?{staff_view:true}:{}),friend_codes:referralsOn(),gift_vouchers:featureEnabled('VOUCHERS'),...(invoices.length?{invoices}:{}),
+  ...(!results[5].error&&results[5].data?{credit:results[5].data}:{}),...(access.admin?{staff_view:true}:{}),friend_codes:referralsOn(),...(payerLinksOn(process.env)&&!access.admin?{payer_links:true}:{}),...(payer?{payer}:{}),gift_vouchers:featureEnabled('VOUCHERS'),...(invoices.length?{invoices}:{}),
   // The invoice comes with the sign-off (D-023).
   ...(invoicesOn()&&j?.completion_review_state==='awaiting_review'&&!invoices.length&&results[3].data?.status==='held'&&!results[3].data.partial_refunded_cents?{invoice_next:true}:{}),
   ...(access.admin?{payout:results[4].error||results[6].error?{status:'unavailable' as const}:payoutRow(results[4].data,results[6].data)}:{})};
+}
+/** The customer chose a technician together with one of their times, which confirms the booking (D-047). */
+export async function chooseQuoteTime(access:JourneyAccess,key:string,payload:Record<string,unknown>) {
+ const {starts_at,...choice}=payload;
+ if(access.admin||typeof starts_at!=='string'||!Number.isFinite(Date.parse(starts_at)))throw new JourneyError('VALIDATION_FAILED');
+ const {data,error}=await access.db.rpc('care_choose_quote_time',{p_id:access.id,p_actor:access.actor,p_guest_key:access.guestKey,p_key:key,p_payload:choice,p_starts:starts_at});
+ if(error)throw new JourneyError(error.code==='P0001' ? error.message : 'UNAVAILABLE');
+ return data;
 }
 export async function journeyCommand(access:JourneyAccess,action:string,key:string,payload:unknown) {
  if(['confirm_completion','report_completion_issue'].includes(action)){
@@ -252,18 +286,18 @@ export async function journeyCommand(access:JourneyAccess,action:string,key:stri
  // Check every declared completion image before the database completion transition.
  let commandPayload=payload;
  if(action==='complete'){
-  const list=await photoManifest(access,'completion');if(!list.length)throw new JourneyError('EVIDENCE_REQUIRED');
-  try{commandPayload={evidence:await verifyCompletionEvidence(list,(slot:number)=>journeyPhoto(access,slot,'completion'))};}catch(error){throw new JourneyError(error instanceof Error&&'code' in error?String(error.code):'UNAVAILABLE');}
+  const list=await savedJobPhotos(access,'completion');if(!list.length&&jobPhotosRequired(access.source.service))throw new JourneyError('EVIDENCE_REQUIRED');
+  try{commandPayload={evidence:!list.length?[]:await verifyCompletionEvidence(list,(slot:number)=>journeyPhoto(access,slot,'completion'))};}catch(error){throw new JourneyError(error instanceof Error&&'code' in error?String(error.code):'UNAVAILABLE');}
  }
- if(action==='start'&&access.actor)await recordArrivalPhotos(access,access.actor);
+ if(action==='start'&&access.actor)await recordArrivalPhotos(access,access.actor,jobPhotosRequired(access.source.service));
  const {data,error}=await access.db.rpc('care_journey_command',{p_action:action,p_id:access.id,p_actor:access.actor,p_guest_key:access.guestKey,p_key:key,p_payload:commandPayload});
  if(error)throw new JourneyError(error.code==='P0001' ? error.message : 'UNAVAILABLE');
  return data;
 }
 
-// Checks every saved before photo and records them on the job, which the database requires before work can start.
-export async function recordArrivalPhotos(access:MediaAccess,actor:string) {
- const list=await photoManifest(access,'arrival');if(!list.length)throw new JourneyError('ARRIVAL_PHOTOS_REQUIRED');
+// Checks every saved before photo and records them on the job. The database requires them before a repair can start.
+export async function recordArrivalPhotos(access:MediaAccess,actor:string,required:boolean) {
+ const list=await savedJobPhotos(access,'arrival');if(!list.length&&!required)return;if(!list.length)throw new JourneyError('ARRIVAL_PHOTOS_REQUIRED');
  const evidence=await verifyCompletionEvidence(list,(slot:number)=>journeyPhoto(access,slot,'arrival'));
  const {error}=await access.db.rpc('care_arrival_photos',{p_actor:actor,p_id:access.id,p_evidence:evidence});
  if(error)throw new JourneyError(error.code==='P0001'?error.message:'UNAVAILABLE');

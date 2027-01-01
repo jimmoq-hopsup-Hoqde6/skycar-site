@@ -24,10 +24,51 @@ function plain(text) {
 
 function digits(text) {
   return text
-    .replace(new RegExp(`\\b(double|triple)[\\s-]+(${WORD}|\\d)\\b`, 'g'), (_, times, digit) => (WORDS[digit] ?? digit).repeat(times === 'double' ? 2 : 3))
+    // "double2", "four3" and "3five" are read like "double 2", "four 3" and "3 five".
+    .replace(new RegExp(`(?<![\\p{L}])(double|triple|${WORD})(?=\\d)|(?<=\\d)(?=(?:double|triple|${WORD})(?!\\p{L}))`, 'gu'), part => `${part} `)
+    .replace(new RegExp(`\\b(double|triple)[\\s-]+(${WORD}|\\d)`, 'g'), (_, times, digit) => (WORDS[digit] ?? digit).repeat(times === 'double' ? 2 : 3))
     .replace(new RegExp(`\\b(${WORD})\\b`, 'g'), word => WORDS[word])
     // The letter o typed for a zero.
     .replace(/(?<![\p{L}\p{N}])[\do](?:[\s.-]*[\do])+(?!\p{L})/gu, run => (/\d/.test(run) ? run.replaceAll('o', '0') : run));
+}
+
+// A number said aloud in any mix: run-together words, "forty three", "four hundred", German, or "for" and "to" among other digits.
+const SPOKEN = { ...WORDS, o: '0', nil: '0', nought: '0', naught: '0', null: '0', eins: '1', zwei: '2', zwo: '2', drei: '3', vier: '4', fünf: '5', fuenf: '5', sechs: '6', sieben: '7', acht: '8', neun: '9',
+  ten: '10', eleven: '11', twelve: '12', thirteen: '13', fourteen: '14', fifteen: '15', sixteen: '16', seventeen: '17', eighteen: '18', nineteen: '19',
+  twenty: '20', thirty: '30', forty: '40', fourty: '40', fifty: '50', sixty: '60', seventy: '70', eighty: '80', ninety: '90' };
+const SOUNDS_LIKE = { for: '4', fore: '4', to: '2', too: '2', ate: '8', won: '1', tree: '3', free: '3' };
+const TIMES = { double: 2, dubble: 2, doubel: 2, triple: 3, tripple: 3, treble: 3 }, ZEROS = { hundred: '00', thousand: '000' };
+const FILLERS = new Set(['and', 'then', 'dash', 'space', 'plus', 'um', 'uh']);
+const PART = new RegExp([...Object.keys(SPOKEN), ...Object.keys(TIMES), ...Object.keys(ZEROS)].filter(word => word !== 'o').sort((a, b) => b.length - a.length).join('|'), 'g');
+const known = word => Object.hasOwn(SPOKEN, word) || Object.hasOwn(SOUNDS_LIKE, word) || Object.hasOwn(TIMES, word) || Object.hasOwn(ZEROS, word) || FILLERS.has(word);
+const PHONE_DIGITS = /^(?:(?:00)?610?|0)[23478]\d{8}$|^1[38]00\d{6}$/;
+
+function spokenPhone(text) {
+  let run = '', times = 1, tens = false, words = 0, joined = 0;
+  const isPhone = () => (PHONE_DIGITS.test(run) && (words >= 1 || (joined >= 1 && !/[/:]/.test(text)))) || (run.length >= 8 && words >= 5);
+  // "for" and "to" only count as digits when most of the run is words, so "0830 to 1030" stays a time.
+  let alike = 0;
+  const close = () => { const found = isPhone() && (!alike || words - alike >= 3); run = ''; times = 1; tens = false; words = 0; joined = 0; alike = 0; return found; };
+  const add = value => { run += value[0].repeat(times) + value.slice(1); times = 1; };
+  for (const token of text.match(/\p{L}+|\d+|[^\p{L}\d]+/gu) ?? []) {
+    if (/^\d/.test(token)) { add(token); tens = false; continue; }
+    if (!/^\p{L}/u.test(token)) { if ((token.trim().length > 4 || token.includes('$')) && close()) return true; continue; }
+    const parts = known(token) ? [token] : token.replace(PART, '') === '' ? token.match(PART) : null;
+    if (!parts) { if (close()) return true; continue; }
+    for (const word of parts) {
+      if (FILLERS.has(word)) { if (run) joined += 1; continue; }
+      if (Object.hasOwn(TIMES, word)) { times = TIMES[word]; words += 1; continue; }
+      if (Object.hasOwn(ZEROS, word)) { if (run) { run += ZEROS[word]; words += 1; } continue; }
+      const sound = Object.hasOwn(SOUNDS_LIKE, word), value = sound ? SOUNDS_LIKE[word] : SPOKEN[word];
+      if (sound && !run) continue;
+      if (sound) alike += 1;
+      words += 1;
+      // "forty three" is 43, not 403.
+      if (tens && value.length === 1 && value !== '0') { run = run.slice(0, -1) + value; tens = false; continue; }
+      add(value); tens = value.length === 2 && value !== '10' && value.endsWith('0');
+    }
+  }
+  return close();
 }
 
 // 04…, 02/03/07/08…, +61…, 1300/1800…, however it is spaced.
@@ -58,7 +99,7 @@ export function personalDetails(text) {
   const numbers = digits(value).replace(DATE_LIST, ' on '), withoutTimes = numbers.replace(DATE_OR_TIME, ' at ');
   const counted = withoutTimes.replace(DAYS_AND_TIMES, ' at ').replace(/(?<!\d)\d{1,2}(?:[\s,]+\d{1,2}(?!\d))+/g, run => (dayList(run) ? ' on ' : run));
   // A list of times such as "9:30, 10:30, 11:30" is not a phone number.
-  if (AUSTRALIAN.test(withoutTimes) || AUSTRALIAN.test(numbers.replace(/\b\d{1,2}:\d{2}\b|\d{1,2}\/\d{1,2}\/(?:20)?\d{2}\b/g, ' at ')) || LONG_NUMBER.test(counted)) return 'phone';
+  if (AUSTRALIAN.test(withoutTimes) || AUSTRALIAN.test(numbers.replace(/\b\d{1,2}:\d{2}\b|\d{1,2}\/\d{1,2}\/(?:20)?\d{2}\b/g, ' at ')) || LONG_NUMBER.test(counted) || spokenPhone(value)) return 'phone';
   if (LINK.test(value)) return 'link';
   if (SOCIAL.test(value)) return 'social';
   if (BANK.test(value)) return 'bank';
@@ -75,12 +116,13 @@ export function personalDetailsAcross(earlier, text) {
   const alone = personalDetails(text);
   if (alone) return alone;
   let joined = digits(plain(text)).trim();
+  let said = plain(text);
   if (!/^[+(]?\d/.test(joined)) return null;
   for (const before of [...earlier].reverse()) {
     const previous = digits(plain(before)).trim();
     if (!/\d\)?$/.test(previous)) return null;
-    joined = `${previous} ${joined}`;
-    if (AUSTRALIAN.test(joined)) return 'phone';
+    joined = `${previous} ${joined}`; said = `${plain(before)} ${said}`;
+    if (AUSTRALIAN.test(joined) || spokenPhone(said)) return 'phone';
     if (!/^[+(]?\d[\d\s().-]*$/.test(previous)) return null;
   }
   return null;

@@ -1,7 +1,7 @@
 # Credit towards a booking
 
-Money that comes off what a customer pays by card. Two kinds use it: referral rewards ([REFERRALS.md](REFERRALS.md)) and
-gift vouchers. Skycar covers the credit. The quote, the technician's price and the payout never change.
+Money that comes off what a customer pays by card. Two kinds use it: gift vouchers, and referral
+rewards given before 2027 ([REFERRALS.md](REFERRALS.md)); referrals now give points. Skycar covers the credit. The quote, the technician's price and the payout never change.
 
 `job total = care_payments.amount_cents (card) + care_payments.credit_cents`
 

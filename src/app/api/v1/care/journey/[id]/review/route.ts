@@ -1,4 +1,5 @@
 import { journeyAccess } from '@/server/care/journey/repository';
+import { googleReviewUrl } from '@/domain/care/google-review.mjs';
 import { readDevice } from '@/server/care/saved-technicians.mjs';
 import { commandBody, journeyBoundary, journeyJson, JourneyError } from '@/server/care/journey/http';
 type Context = { params: Promise<{ id: string }> };
@@ -17,7 +18,8 @@ export async function GET(request: Request, { params }: Context) {
         .eq(a.actor ? 'customer_id' : 'device_hash', (a.actor ?? device) as string).limit(1);
       if (!kept.error) saved = kept.data.length > 0;
     }
-    return journeyJson({ ...data, saved }, 200, a.account);
+    // The same for every customer, whatever they rated: Google doesn't allow asking only the happy ones.
+    return journeyJson({ ...data, saved, google_review: googleReviewUrl(process.env) }, 200, a.account);
   });
 }
 export async function POST(request: Request, { params }: Context) {

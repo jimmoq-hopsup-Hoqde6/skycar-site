@@ -65,6 +65,7 @@ test('suggested times are the first free one on each of the next days', () => {
 test('time commands and answers carry nothing else', () => {
   const times = { starts_at: '2027-01-12T00:00:00.000Z', ends_at: '2027-01-12T03:00:00.000Z' };
   assert.deepEqual(readTimeCommand({ action: 'offer', id: id.toUpperCase(), ...times }), { action: 'offer', id, ...times });
+  assert.deepEqual(readTimeCommand({ action: 'book', id, ...times }), { action: 'book', id, ...times });
   assert.deepEqual(readTimeCommand({ action: 'accept', id }), { action: 'accept', id });
   for (const wrong of [null, {}, { action: 'accept', id: 'x' }, { action: 'accept', id, role: 'technician' }, { action: 'offer', id }, { action: 'offer', id, ...times, role: 'customer' },
     { action: 'offer', id, ...times, ends_at: times.starts_at }, { action: 'offer', id, ...times, ends_at: '2027-01-12T00:15:00.000Z' }, { action: 'offer', id, ...times, ends_at: '2027-01-12T11:00:00.000Z' }, { action: 'offer', id, starts_at: 'infinity', ends_at: 'infinity' }])

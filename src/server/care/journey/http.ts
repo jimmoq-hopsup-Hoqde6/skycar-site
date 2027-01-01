@@ -19,10 +19,12 @@ const errors: Record<string,[number,string]> = {
  EXPERT_UNAVAILABLE:[409,'The expert’s service area, insurance or availability needs review.'],
  TIME_PASSED:[409,'Choose a later time, within the next 90 days.'],
  PHOTO_REQUIRED:[409,'This technician has no approved profile photo yet, so they can’t be sent jobs.'],
+ MEMBERSHIP_REQUIRED:[409,'This technician’s trial is over and they haven’t joined, so they can’t be sent new jobs.'],
  EXPERT_ACCOUNT_REQUIRED:[409,'This expert has no technician login yet. Link a technician account before booking with them.'],
  AVAILABILITY_REQUIRED:[409,'This expert has not published availability yet. Choose another quote or ask operations.'],
  AVAILABILITY_SLOT_UNAVAILABLE:[409,'That appointment is outside the expert’s published availability. Choose another time.'],
  ARRIVAL_PHOTOS_REQUIRED:[409,'Save your before photos before recording work as started.'],
+ FIX_PHOTOS_REQUIRED:[409,'Save the before and after photos of this visit first, then finish the fix.'],
  EVIDENCE_REQUIRED:[409,'Upload completion evidence before marking the work complete.'],
  TECHNICIAN_PAID:[409,'The technician has already been paid. Reverse their transfer in Stripe before refunding the customer.'],
  // A definite answer, not an uncertain one: retrying would approve another refund, so it is not a 5xx.
@@ -33,17 +35,29 @@ const errors: Record<string,[number,string]> = {
  REFERRAL_CODE_UNKNOWN:[404,'We don’t know that code. Check it with your friend.'],
  REFERRAL_OWN_CODE:[409,'You can’t use your own code. Share it with a friend instead.'],
  REFERRAL_NOT_NEW:[409,'Friend codes are for a first Skycar job, and you’ve already booked with us.'],
- REFERRAL_TOO_SMALL:[409,'Friend codes work on jobs of $200 or more.'],
  LINK_CONFLICT:[409,'This technician account or expert already has a different link.'],
  // 20261115100000: update_details re-checks the service area with the same codes as submit.
  OUT_OF_AREA:[422,'Skycar does not cover that postcode yet. Your service details were not changed.'],
  COVERAGE_UNAVAILABLE:[503,"We can't check your service area right now. Your service details were not changed. Please try again in a moment."],
  DETAILS_REQUIRED:[409,'A contact name, phone and service postcode are needed first. Save the service details, then try again.'],
+ // docs/REPAIR_PHOTOS.md
+ REPAIR_PHOTOS_INVALID:[400,'Choose what was repaired, one before and one after photo, and tick the check.'],
+ REPAIR_PHOTOS_CHANGED:[409,'The customer took back their yes, or this repair was already decided. The list below is up to date.'],
  PAYLOAD_TOO_LARGE:[413,'Choose up to three smaller photos.'],
  RATE_LIMITED:[429,'Too many photo uploads. Wait a little, then retry the same photos.'],
  VOUCHER_NOT_FOUND:[404,'We don’t recognise that code. Check it and try again.'],
  VOUCHER_EXPIRED:[409,'This voucher has expired.'],
  VOUCHER_EMPTY:[409,'There’s nothing left on this voucher, or another booking is using it.'],
+ // docs/INVOICES.md, itemised for an insurer
+ SPLIT_TOTAL:[409,'Each part needs to add up to the price you quoted.'],
+ SEND_LIMIT:[409,'You’ve sent this invoice as often as Skycar allows. Download the PDF and send it yourself.'],
+ EMAIL_NOT_SENT:[409,'That email didn’t go. Check the address and try again, or download the PDF and send it yourself.'],
+ // docs/PAYER_LINKS.md
+ PAYER_NAME:[400,'Enter who is paying, up to 40 letters.'],
+ PAYER_TOO_LATE:[409,'Your appointment is too soon to wait for someone else. Please pay it yourself, and ask them to pay you back.'],
+ PAYER_LIMIT:[409,'You’ve made a lot of payment links today. Send the last one again, or pay it yourself.'],
+ PAYER_LINK_UNKNOWN:[404,'This payment link isn’t complete. Open the whole link from the message you got.'],
+ PAYER_LINK_CLOSED:[409,'This payment link no longer works. Nothing has been charged. Ask the person who sent it for a new one.'],
  // docs/MESSAGES.md
  PERSONAL_DETAILS:[422,PERSONAL_DETAILS_MESSAGE],
  MESSAGE_LIMIT:[409,'You’ve sent a lot of messages. Wait a few minutes, then try again.'],

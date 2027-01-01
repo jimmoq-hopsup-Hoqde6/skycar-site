@@ -1,12 +1,13 @@
 import 'server-only';
 import { createSupabaseServerClient, createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import { featureEnabled } from '@/server/env';
+import { reserveOn } from '@/domain/technician/reserve.mjs';
 import { calendarFault } from './calendar-http.mjs';
 
 type Command = { action: 'block'; id: string; from: string; to: string; starts: string | null; ends: string | null }
   | { action: 'open'; id: string; date: string | null };
 
-async function run(days: number, command?: Command, expectedAccount?: string) {
+async function run(week: string | null, command?: Command, expectedAccount?: string) {
   if (!featureEnabled('CARE')) throw calendarFault('UNAVAILABLE');
   const session = await createSupabaseServerClient();
   const auth = await session.auth.getUser();
@@ -25,8 +26,8 @@ async function run(days: number, command?: Command, expectedAccount?: string) {
   } else if (command) {
     await call('care_technician_open_time', { p_id: command.id, p_date: command.date });
   }
-  return { account: actor, data: await call('care_technician_calendar', { p_days: days }) };
+  return { account: actor, data: await call('care_technician_week', { p_date: week, p_reserve: reserveOn(process.env) }) };
 }
 
-export const readTechnicianCalendarDays = (days: number) => run(days);
-export const changeTechnicianCalendar = (command: Command, account: string, days: number) => run(days, command, account);
+export const readTechnicianWeek = (week: string | null) => run(week);
+export const changeTechnicianCalendar = (command: Command, account: string, week: string | null) => run(week, command, account);

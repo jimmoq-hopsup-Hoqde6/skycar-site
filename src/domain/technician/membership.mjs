@@ -1,12 +1,13 @@
-// Preferred technician membership (docs/MEMBERSHIP.md). The database owns the rules; this checks what is shown.
+// Technician membership (docs/MEMBERSHIP.md): a 6-month trial, then needed to be sent new jobs.
+// The database owns the rules; this checks what is shown.
 
-export const MEMBERSHIP_STATES = Object.freeze(['none', 'requested', 'declined', 'free', 'continuing', 'ended']);
-export const MEMBERSHIP_ACTIONS = Object.freeze(['ask', 'ask_paid', 'keep', 'stop', 'leave']);
-export const MEMBERSHIP_DECISIONS = Object.freeze(['approve', 'decline', 'give', 'end']);
-const REMIND_DAYS = 30;
+export const MEMBERSHIP_PRICE_CENTS = 9900; // the same as care_membership_price_cents() in the database; the tests compare them
+export const MEMBERSHIP_STATES = Object.freeze(['trial', 'staying', 'member', 'finished']);
+export const MEMBERSHIP_ACTIONS = Object.freeze(['stay', 'stop']);
+const WARN_DAYS = 60;
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-const time = value => value === null || (typeof value === 'string' && Number.isFinite(Date.parse(value)));
+const time = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
 const count = value => Number.isSafeInteger(value) && value >= 0;
 
 /** @returns {{ jobs_sent: number, jobs_quoted: number, jobs_won: number, value_cents: number }} */
@@ -16,22 +17,20 @@ function readResults(value) {
 }
 
 /**
- * @typedef {'none' | 'requested' | 'declined' | 'free' | 'continuing' | 'ended'} MembershipState
+ * @typedef {'trial' | 'staying' | 'member' | 'finished'} MembershipState
  * @param {any} value
  */
 export function readMembership(value) {
-  if (!object(value) || !MEMBERSHIP_STATES.includes(value.state) || ![value.requested_at, value.joined_at, value.free_until].every(time) ||
-    !(value.agreed_price_cents === null || (count(value.agreed_price_cents) && value.agreed_price_cents > 0)) || !count(value.price_cents) || !value.price_cents ||
-    (['free', 'continuing', 'ended'].includes(value.state) && !(value.joined_at && value.free_until))) throw new Error('Unsupported membership');
+  if (!object(value) || typeof value.required !== 'boolean' || !MEMBERSHIP_STATES.includes(value.state) ||
+    ![value.started_at, value.trial_until].every(time) || !count(value.price_cents) || !value.price_cents) throw new Error('Unsupported membership');
   return {
+    /** Off while Skycar can't take payments: everyone keeps getting jobs. */
+    required: /** @type {boolean} */ (value.required),
     state: /** @type {MembershipState} */ (value.state),
-    requested_at: /** @type {string | null} */ (value.requested_at),
-    joined_at: /** @type {string | null} */ (value.joined_at),
-    free_until: /** @type {string | null} */ (value.free_until),
-    agreed_price_cents: /** @type {number | null} */ (value.agreed_price_cents),
+    started_at: /** @type {string} */ (value.started_at),
+    trial_until: /** @type {string} */ (value.trial_until),
     price_cents: /** @type {number} */ (value.price_cents),
     results: readResults(value.results),
-    member_results: value.member_results === null ? null : readResults(value.member_results),
   };
 }
 
@@ -44,9 +43,15 @@ export function readMemberships(value) {
   });
 }
 
-/** The free months are over, so coming back means agreeing to the monthly price. */
-export const freeMonthsUsed = (membership, now = Date.now()) => membership.free_until !== null && Date.parse(membership.free_until) <= now;
+/**
+ * How far through the 6-month trial a technician is.
+ * @param {{ started_at: string, trial_until: string }} membership
+ */
+export function trialProgress({ started_at, trial_until }, now = Date.now()) {
+  const start = Date.parse(started_at), end = Date.parse(trial_until);
+  return { daysLeft: Math.max(0, Math.ceil((end - now) / 86_400_000)), percent: Math.round(Math.min(1, Math.max(0, (now - start) / (end - start))) * 100) };
+}
 
-/** The free months end within 30 days and the technician hasn't chosen to stay. */
-export const membershipEndingSoon = (membership, now = Date.now()) => membership.state === 'free' && membership.agreed_price_cents === null &&
-  Date.parse(membership.free_until) - now <= REMIND_DAYS * 86_400_000;
+/** New jobs stop within 60 days unless they choose to stay. */
+export const trialEndingSoon = (membership, now = Date.now()) => membership.required && membership.state === 'trial' &&
+  trialProgress(membership, now).daysLeft <= WARN_DAYS;

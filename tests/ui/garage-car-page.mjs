@@ -30,7 +30,7 @@ try {
     const request = route.request(), path = new URL(request.url()).pathname.split(id)[1], headers = request.headers();
     if (request.method() === 'GET') {
       if (path === '/photo') return route.fulfill({ status: 204, headers: { 'X-Skycar-Account': account } });
-      if (path === '/picture') return picture === 'ready' || picture === 'white' ? route.fulfill({ path: 'public/images/quote-car-front.webp', contentType: 'image/webp', headers: picture === 'white' ? { 'X-Skycar-Shown-In': 'white' } : {} }) : route.fulfill({ status: 204, headers: { 'X-Skycar-Picture': picture } });
+      if (path === '/picture') return picture === 'ready' || picture === 'white' ? route.fulfill({ path: `public/images/quote-car-side${picture === 'white' ? '-cut' : ''}.webp`, contentType: 'image/webp', headers: picture === 'white' ? { 'X-Skycar-Shown-In': 'white' } : {} }) : route.fulfill({ status: 204, headers: { 'X-Skycar-Picture': picture } });
       if (path.startsWith('/files/')) return route.fulfill({ path: 'public/images/quote-car-front.webp', contentType: 'image/webp' });
       return mode === 'signedout' ? fail(route, 401, 'UNAUTHENTICATED') : mode === 'offline' ? fail(route, 503, 'TEMPORARILY_UNAVAILABLE', true) : ok(route, account === B ? { ...car, vehicle: { ...vehicle, model: 'Other owner' }, entries: [], details: null } : car);
     }
@@ -78,7 +78,9 @@ try {
   await button('Edit car').click(); assert.equal(await dialog.getByLabel(/^Colour/).inputValue(), 'grey'); assert.equal(await dialog.getByLabel(/^Type of car/).inputValue(), 'suv'); await dialog.getByRole('button', { name: 'Cancel' }).click();
   await open('ready');
   await page.getByRole('img', { name: 'Sample picture: grey 2019 BMW X5' }).waitFor(); await page.getByText('Sample picture, not your own car').waitFor(); assert.equal(await page.locator('.garage-scene').count(), 1, 'a sample car stands on the glossy floor');
-  await open('white'); await page.getByRole('img', { name: 'Sample picture: white 2019 BMW X5' }).waitFor(); await page.getByText('Shown in white. Sample picture, not your own car').waitFor(); await shot('car-in-white');
+  const mirrored = () => page.locator('canvas.garage-reflection').evaluate(canvas => canvas.width > 0 && canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value, i) => i % 4 === 3 && value > 0));
+  assert.equal(await mirrored(), false, 'a picture with its own background is not mirrored');
+  await open('white'); await page.getByRole('img', { name: 'Sample picture: white 2019 BMW X5' }).waitFor(); await page.getByText('Shown in white. Sample picture, not your own car').waitFor(); for (let i = 0; i < 50 && !await mirrored(); i++) await page.waitForTimeout(100); assert.ok(await mirrored(), 'the car is mirrored in the floor'); await shot('car-in-white');
   await open('none'); await page.getByRole('img', { name: 'Drawing of a grey SUV' }).waitFor(); assert.equal(await page.getByText('Sample picture').count(), 0);
 
   // Odometer: an unclear failure keeps the form, and the retry reuses its key.

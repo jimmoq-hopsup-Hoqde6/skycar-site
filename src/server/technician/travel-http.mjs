@@ -11,7 +11,7 @@ export function travelFault(code) {
     VALIDATION_FAILED: [400, 'Enter a postcode in Adelaide or the Adelaide Hills, and choose a distance. If you start from outside that area, use the nearest postcode inside it.'],
     CSRF_FAILED: [403, 'Save your distance from Skycar.'],
   };
-  const [status, message] = errors[code] || [503, 'Your distance could not be loaded or saved. Please retry.'];
+  const [status, message] = errors[code] || [503, 'Your distance could not be loaded or saved. Please try again.'];
   return new ApiFault(Object.hasOwn(errors, code) ? code : 'TECHNICIAN_UNAVAILABLE', status, message);
 }
 

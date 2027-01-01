@@ -5,15 +5,21 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { quoteInstant } from '@/domain/technician/commands.mjs';
 import { readProblemView } from '@/domain/care/work-problem.mjs';
 import { QuoteTimeField } from '@/features/technician/quote-time-field';
+import { FixPhotoStep, FixVisitPhotos } from './fix-photos';
 import { api, date, JourneyApiError } from './types';
 
 type View = ReturnType<typeof readProblemView>;
 type Role = 'customer' | 'technician' | 'staff';
-type Props = { role: Role; id: string; account: string; revision: number; onChanged: () => void };
+type Props = { role: Role; id: string; account: string; revision: number; onChanged: () => void;
+  /** Only the technician's page needs it: may this visit be finished without before and after photos (D-019)? */
+  photosRequired?: boolean };
 
-export function WorkProblem({ role, id, account, revision, onChanged }: Props) {
+export function WorkProblem({ role, id, account, revision, onChanged, photosRequired = true }: Props) {
   const url = role === 'technician' ? `/api/v1/technician/jobs/${id}/problem` : `/api/v1/care/journey/${id}/problem`;
   const [view, setView] = useState<View | null>(null);
+  const [checkedAt, setCheckedAt] = useState(0);
+  // The technician's chosen photos for a return visit. Kept here so they survive a failed check.
+  const [files, setFiles] = useState<File[]>([]), [holding, setHolding] = useState(false);
   const [failed, setFailed] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -27,7 +33,7 @@ export function WorkProblem({ role, id, account, revision, onChanged }: Props) {
     api(url, { signal: controller.signal }).then(result => {
       if (controller.signal.aborted) return;
       if (result.account !== account) throw new Error();
-      setView(readProblemView(result.data)); setFailed(false);
+      setView(readProblemView(result.data)); setCheckedAt(Date.now()); setFailed(false);
     }).catch(() => { if (!controller.signal.aborted) { setView(null); setFailed(true); } });
     return () => controller.abort();
   }, [url, account, revision]);
@@ -61,15 +67,17 @@ export function WorkProblem({ role, id, account, revision, onChanged }: Props) {
 
   if (failed) return box('Reported problem', <p role="status">We couldn’t check the reported problem. Refresh to try again.</p>);
   if (!view || (!view.open && !view.last)) return null;
+  // The customer and staff find these photos with the job's other photos.
+  const photos = role === 'technician' && <FixVisitPhotos key={revision} base={`/api/v1/technician/jobs/${id}`} id={id} account={account} visits={view.visits} technician />;
   const { open, last, confirmed_before: paid } = view, off = busy || uncertain;
   const did = last?.note && <><p>{last.outcome === 'fixed' ? 'What the technician did' : 'What Skycar support did'} last time:</p><blockquote>{last.note}</blockquote></>;
   if (!open) return last?.note ? box(last.outcome === 'fixed' ? 'The fix is finished' : 'Skycar support has finished', <>{did}
-    <p>{role === 'customer' ? 'Please check the work, then sign it off or tell us if it still isn’t right.' : 'The customer has been asked to check the work again.'}</p></>) : null;
+    <p>{role === 'customer' ? 'Please check the work, then sign it off or tell us if it still isn’t right.' : 'The customer has been asked to check the work again.'}</p>{photos}</>) : null;
 
   const visit = open.starts_at && open.ends_at ? <p><strong>{date(open.starts_at)}</strong><br />until {date(open.ends_at)}</p> : null;
-  const noteForm = (action: string, label: string, placeholder: string, button: string) => <form onSubmit={(event: FormEvent<HTMLFormElement>) => {
+  const noteForm = (action: string, label: string, placeholder: string, button: string, ready = true) => <form onSubmit={(event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); void send(action, { note: String(new FormData(event.currentTarget).get('note')).trim() });
-  }}><fieldset disabled={off}><label className={field}>{label}<textarea name="note" required minLength={10} maxLength={1000} placeholder={placeholder} /></label><button type="submit" className={main}>{button}</button></fieldset></form>;
+  }}><fieldset disabled={off || !ready}><label className={field}>{label}<textarea name="note" required minLength={10} maxLength={1000} placeholder={placeholder} /></label><button type="submit" className={main}>{button}</button></fieldset></form>;
   const report = role !== 'customer' && <><p>What the customer reported:</p><blockquote>{open.details}</blockquote></>;
 
   if (role === 'customer') {
@@ -101,7 +109,14 @@ export function WorkProblem({ role, id, account, revision, onChanged }: Props) {
       void send('offer_time', { starts_at: at('fix_starts_at'), ends_at: at('fix_ends_at') });
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Check the times.'); }
   }}><fieldset disabled={off}><QuoteTimeField name="fix_starts_at" label="You can start" /><QuoteTimeField name="fix_ends_at" label="Finished by" /><button type="submit">{open.status === 'time_offered' ? 'Offer a different time' : 'Offer this time'}</button></fieldset></form>;
-  if (open.status === 'booked') return box('Fix visit booked', <>{report}{visit}{noteForm('finish_fix', 'What you did (the customer sees this)', 'For example: repainted and polished the edge of the guard.', 'The fix is finished')}</>);
+  if (open.status === 'booked') {
+    const saved = view.visits.find(item => item.round === open.round) ?? { before: 0, after: 0 }, started = Date.parse(open.starts_at!) <= checkedAt;
+    const missing = photosRequired && !(saved.before && saved.after), unsaved = !missing && !saved.after && (files.length > 0 || holding);
+    return box('Fix visit booked', <>{report}{visit}{photos}
+      <FixPhotoStep id={id} account={account} startsAt={open.starts_at!} now={checkedAt} saved={saved} required={photosRequired} disabled={off} files={files} onFiles={setFiles} onHolding={setHolding} onSaved={onChanged} />
+      {started && <><h3>Finish the fix</h3>{(missing || unsaved) && <p>{missing ? 'Save your before and after photos first.' : 'Save or remove the photos you chose first.'}</p>}
+        {noteForm('finish_fix', 'What you did (the customer sees this)', 'For example: repainted and polished the edge of the guard.', 'The fix is finished', !missing && !unsaved)}</>}</>);
+  }
   return box(open.status === 'time_offered' ? 'Waiting for the customer to accept your time' : 'The customer reported a problem', <>{report}{visit}
     <p>Offer a time to come back and fix it at no extra cost.{!paid && ' The payout stays on hold until the customer confirms the work.'}</p>{offer}</>);
 }
