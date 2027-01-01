@@ -36,11 +36,13 @@ export async function verifyRushService({ sql, quote, result }) {
         values(${q(expert)},${quote(name)},'Synthetic rush technician',array['repair','cleaning'],array[${quote(place)}],current_date+120,true,array['paint','pdr','wheels','cleaning']);
       insert into public.care_technician_accounts(expert_id,user_id) values(${q(expert)},${q(user)});`);
     sql(publishAvailability(quote, user, OPEN_WEEK));
-    if (top) for (let n = 0; n < 10; n++) {
+    if (top) for (let n = 0; n < 50; n++) {
+      // 49 finished jobs are not enough. The fiftieth is, with exactly 4.8 from five ratings.
+      if (n === 49) assert.equal(sql(`select count(*) from public.care_top_technicians(array[${q(expert)}])`), '0');
       const id = guest({ dispatched: false }).id;
       sql(`insert into public.care_journeys(id,guest_request_id,state,customer_details,expert_id,starts_at,ends_at,completion_evidence,completion_review_state)
         values(${q(id)},${q(id)},'completed','{}',${q(expert)},now()-interval '90 hours',now()-interval '88 hours','[{}]','confirmed');
-        ${n < 5 ? `insert into public.care_technician_reviews(journey_id,expert_id,stars,comment) values(${q(id)},${q(expert)},5,'');` : ''}`);
+        ${n < 5 ? `insert into public.care_technician_reviews(journey_id,expert_id,stars,comment) values(${q(id)},${q(expert)},${n ? 5 : 4},'');` : ''}`);
     }
     return { user, expert };
   };

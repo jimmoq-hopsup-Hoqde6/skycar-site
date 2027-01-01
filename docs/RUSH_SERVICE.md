@@ -29,7 +29,7 @@ takes). For everyone else it disappears, and a tap that comes too late books not
 - **24 hours** run from when the customer sends the request until the technician starts the work. There is no grace time.
 - **Who sees it first**: top technicians nearby, for an hour. Then everyone. Everyone at once if none is nearby or all of them declined.
   A technician the customer saved and asked first keeps their turn, for the same hour.
-- **Top technician**: 10 finished jobs, 5 ratings and an average of 4.7. Customers see it on the price, technicians see how far they are.
+- **Top technician**: 50 finished jobs, an average of at least 4.8 and at least 5 ratings. Customers see it on the price, technicians see how far they are.
 - **The extra comes off** when the 24 hours are over, when the customer picks a later time, or when the customer takes it off (only before
   a time is agreed). The job goes on at the normal price.
 - **Already paid**: $88 goes back to the card by itself, once (`care_rush_refunds`, every ten minutes). The invoice waits for it, and the
