@@ -3,7 +3,7 @@
 The technician taps a booking under "Your schedule" (`/technician/jobs`), then **Start driving**. That one tap opens
 Google Maps with the customer's address and tells the customer. Order of a job:
 
-Start driving → I've arrived → (before photos) → Start work → completion photos → Complete.
+Start driving → I've arrived → before photos → Start work → after photos → Complete. Photos are optional for cleaning (D-019).
 
 The booking stays `scheduled` while driving. Arriving is not required before starting work.
 

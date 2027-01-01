@@ -81,3 +81,18 @@ Acceptance: guest/account positive outcomes; admin/technician/other owner denial
 - A trigger on `care_journeys` refuses `scheduled` → `in_progress` without `arrival_evidence`, for technicians and staff.
 - Technician detail and the customer/operations journey add `arrival_photos` slots. Staff upload with
   `POST /api/v1/care/journey/{id}/photos?kind=arrival`; customers can read `?kind=arrival` once work has started.
+
+## Cleaning and return visits (D-019, 2027-01-01)
+
+- `care_job_fewest_photos(journey)` is 0 for cleaning and detailing and 1 for everything else. The start trigger,
+  `care_technician_work_command`, `care_journey_command` and `care_customer_completion_review_command` use it. A cleaning
+  finished without photos stores `[]` as its evidence.
+- An upload that stopped halfway counts as not saved (`savedJobPhotos`), so it never blocks a job where photos are optional.
+- `POST /api/v1/technician/jobs/{id}/fix-photos/{before|after}` saves the photos of the booked return visit, with the same
+  file rules. Before photos open one hour before the visit. After photos need the visit to have started and, for a repair, the
+  before photos. Errors: 409 `FIX_PHOTOS_REQUIRED`, `INVALID_TRANSITION` or `IDEMPOTENCY_CONFLICT`.
+- Files are stored under `care-fix/{problem id}/{set}/{sha256}` and recorded last, by `care_fix_photos`, in
+  `care_work_problems.before_evidence` and `after_evidence`. An upload that broke off can be sent again with any photos.
+- `GET .../technician/jobs/{id}/fix-photos/{set}/{round}/{slot}`, and the same under `/care/journey/{id}` for the customer (once
+  the visit is over) and staff. The problem view lists `visits`, the journey `fix_visits`: photo counts per visit.
+- The trigger `care_fix_requires_photos` refuses the outcome `fixed` for a repair without both sets.

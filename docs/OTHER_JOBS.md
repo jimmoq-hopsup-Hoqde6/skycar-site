@@ -6,7 +6,8 @@ anything else to repair or paint. There is no car scan and no AI estimate.
 1. The customer says what it is, describes the job and adds one to ten photos. At least one is required.
 2. They give the area and their contact details, as for any request.
 3. Every technician nearby who ticked **Anything that isn't a car** on Job filters gets it and sets their own price.
-4. From there it is an ordinary booking: compare quotes, choose, agree on a time in the chat, pay, sign off.
+4. The technician needs before photos to start and after photos to finish, as for every repair (D-019).
+5. From there it is an ordinary booking: compare quotes, choose, agree on a time in the chat, pay, sign off.
 
 Ten photos, because a caravan or boat has many sides. Car requests by hand and cleanings keep three. All photos go in one upload, so the
 phone makes them smaller when there are many: together never more than 2.45 MB, which is less than three full-size photos were

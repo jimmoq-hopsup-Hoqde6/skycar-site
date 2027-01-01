@@ -26,12 +26,15 @@ test('incomplete, extra or backwards details are refused', () => {
 });
 
 test('a visit is only shown as offered or booked when it has a time', () => {
-  const open = { status: 'booked', details: 'The edge is rough.', starts_at: start, ends_at: end };
-  assert.deepEqual(readProblemView({ open, last: null }), { open, last: null, confirmed_before: false });
-  assert.equal(readProblemView({ open, last: null, confirmed_before: true }).confirmed_before, true);
-  assert.deepEqual(readProblemView({ open: null, last: { outcome: 'fixed', note: 'Polished.' } }).last, { outcome: 'fixed', note: 'Polished.' });
-  for (const status of ['time_offered', 'booked']) assert.throws(() => readProblemView({ open: { ...open, status, starts_at: null, ends_at: null }, last: null }), /Unsupported/);
-  assert.throws(() => readProblemView({ open: { ...open, status: 'closed' }, last: null }), /Unsupported/);
-  assert.throws(() => readProblemView({ open: null, last: { outcome: 'paid', note: null } }), /Unsupported/);
+  const open = { round: 1, status: 'booked', details: 'The edge is rough.', starts_at: start, ends_at: end };
+  assert.deepEqual(readProblemView({ open, last: null, visits: [] }), { open, last: null, confirmed_before: false, visits: [] });
+  assert.equal(readProblemView({ open, last: null, confirmed_before: true, visits: [] }).confirmed_before, true);
+  assert.deepEqual(readProblemView({ open: null, last: { outcome: 'fixed', note: 'Polished.' }, visits: [] }).last, { outcome: 'fixed', note: 'Polished.' });
+  for (const status of ['time_offered', 'booked']) assert.throws(() => readProblemView({ open: { ...open, status, starts_at: null, ends_at: null }, last: null, visits: [] }), /Unsupported/);
+  assert.throws(() => readProblemView({ open: { ...open, status: 'closed' }, last: null, visits: [] }), /Unsupported/);
+  assert.throws(() => readProblemView({ open: null, last: { outcome: 'paid', note: null }, visits: [] }), /Unsupported/);
   assert.throws(() => readProblemView(undefined), /Unsupported/);
+  const visits = [{ round: 1, before: 2, after: 0 }];
+  assert.deepEqual(readProblemView({ open, last: null, visits }).visits, visits);
+  for (const bad of [undefined, [{ round: 0, before: 1, after: 1 }], [{ round: 1, before: 4, after: 1 }], [{ round: 1, before: 1 }], [null]]) assert.throws(() => readProblemView({ open, last: null, visits: bad }), /Unsupported/);
 });

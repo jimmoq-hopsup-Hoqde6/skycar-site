@@ -15,6 +15,7 @@ import {ExtraWork} from './extra-work';
 import {jobSignature,useJobChanges} from './use-job-changes';
 import {FinishJob} from './finish-job';
 import {WorkProblem} from './work-problem';
+import {FixVisitPhotos} from './fix-photos';
 import {Messages} from './messages';
 import {AgreeTime} from './agree-time';
 import {RushNote} from './rush';
@@ -33,7 +34,7 @@ import {BookingInvoices} from '@/features/invoices/invoices';
 import {InsurerInvoicePanel} from '@/features/invoices/insurer-invoice';
 import {TechnicianIdCard} from './technician-id-card';
 import {TechnicianProfileFacts} from './technician-profile';
-import {shortName,api,readJourney,states,events,problemReported,confirmedBefore,money,dateRange,date,JourneyApiError,type Journey,type Quote} from './types';
+import {shortName,api,readJourney,stateDetail,states,events,problemReported,confirmedBefore,money,dateRange,date,JourneyApiError,type Journey,type Quote} from './types';
 import {orderQuotes} from '@/domain/care/quote-order.mjs';
 import {readCustomerCompletionReviewResult} from '@/domain/care/completion-review.mjs';
 import '../request-form.css';
@@ -228,12 +229,13 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    </article>;
  // The photos sit right under the sign-off while the customer decides.
  const deciding=data?.state==='completed'&&data.completion_review.state==='awaiting_review'&&!['refunding','refunded'].includes(data.payment.status);
- const jobPhotos=data&&!!(data.arrival_photos.length||data.completion_photos.length)&&<section className="journey-panel"><p className="eyebrow">{data.completion_photos.length?'THE RESULT':'ON ARRIVAL'}</p>
-   <h2>{!data.completion_photos.length?'Before photos':data.arrival_photos.length?'Before and after photos':'Completion photos'}</h2>
+ const jobPhotos=data&&!!(data.arrival_photos.length||data.completion_photos.length||data.fix_visits.length)&&<section className="journey-panel"><p className="eyebrow">{data.state==='completed'?'THE RESULT':'ON ARRIVAL'}</p>
+   <h2>{data.fix_visits.length||(data.arrival_photos.length&&data.completion_photos.length)?'Before and after photos':data.arrival_photos.length?'Before photos':'Completion photos'}</h2>
    <div className="journey-before-after">{(['arrival','completion'] as const).map(set=>{const slots=set==='arrival'?data.arrival_photos:data.completion_photos;return !!slots.length&&<div key={set}>
-    {!!data.arrival_photos.length&&!!data.completion_photos.length&&<h3>{set==='arrival'?'Before':'After'}</h3>}
+    {(!!data.fix_visits.length||(!!data.arrival_photos.length&&!!data.completion_photos.length))&&<h3>{set==='arrival'?'Before':'After'}</h3>}
     <div className="journey-private-photos">{slots.map(slot=><PrivateJourneyPhoto key={`${account}:${set}:${slot}:${photoRevision}`} id={id} slot={slot} account={account} set={set}/>)}</div>
    </div>;})}</div>
+   <FixVisitPhotos key={photoRevision} base={`/api/v1/care/journey/${id}`} id={id} account={account} visits={data.fix_visits}/>
   </section>;
  // Paying is the next thing to do on a confirmed booking, so it comes right after the status.
  const payNow=data?.state==='scheduled'&&['not_requested','awaiting_payment'].includes(data.payment.status);
@@ -252,7 +254,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
   {data&&state&&<div key={`${data.id}:${account}`} hidden={!visible} inert={!visible}>
    {data.staff_view&&<div className="care-entry-warning" role="note"><p>You’re signed in as Skycar staff. Only the customer can pay for this job or finish it. To do that, <Link href="/auth/sign-out">sign out</Link> and sign in as the customer.</p></div>}
    <ol className="journey-progress" aria-label="Service progress">{['Review','Quote','Appointment','Service','Sign off'].map((label,index)=><li key={label} aria-current={index===state.step?'step':undefined} data-done={index<state.step||signedOff}><span>{index<state.step||signedOff?'✓':index+1}</span>{label}</li>)}</ol>
-   {data.state==='review'&&account?<QuoteWait data={data} account={account} supportEmail={supportEmail}/>:<section ref={status} className="journey-status"><p className="eyebrow">{data.request.service==='repair'?'REPAIR':'CLEANING'}</p><h2>{state.title}</h2><p>{deciding&&!reported?'Check the photos and the work itself, then sign it off.':state.detail}</p>{data.state==='quotes_ready'&&availableQuotes.length>0&&<div className="journey-booking-go">{onlyQuote&&!offers(onlyQuote)?<><BookButton quote={onlyQuote} yes disabled={busy||uncertain} onBook={book}/></>:<button type="button" className="care-entry-button journey-booking-button" onClick={()=>bringIntoView(document.getElementById('quotes'))}>{onlyQuote?'Choose a time':`Compare ${availableQuotes.length} prices`}</button>}</div>}{data.state==='booking_requested'&&!refunded&&!agreeing&&<BookingWait data={data}/>}{data.appointment&&!refunded&&data.state!=='cancelled'&&<div className="journey-appointment"><strong>{dateRange(data.appointment.starts_at,data.appointment.ends_at)}</strong><span>{otherPays?'Secured once it’s paid':held?'Held until you pay':payNow?'Agreed. Pay below to secure it':['scheduled','in_progress','completed'].includes(data.state)?'Confirmed appointment':'Not confirmed yet'}</span></div>}</section>}
+   {data.state==='review'&&account?<QuoteWait data={data} account={account} supportEmail={supportEmail}/>:<section ref={status} className="journey-status"><p className="eyebrow">{data.request.service==='repair'?'REPAIR':'CLEANING'}</p><h2>{state.title}</h2><p>{deciding&&!reported?`Check ${data.completion_photos.length?'the photos and the work itself':'the work'}, then sign it off.`:stateDetail(data)}</p>{data.state==='quotes_ready'&&availableQuotes.length>0&&<div className="journey-booking-go">{onlyQuote&&!offers(onlyQuote)?<><BookButton quote={onlyQuote} yes disabled={busy||uncertain} onBook={book}/></>:<button type="button" className="care-entry-button journey-booking-button" onClick={()=>bringIntoView(document.getElementById('quotes'))}>{onlyQuote?'Choose a time':`Compare ${availableQuotes.length} prices`}</button>}</div>}{data.state==='booking_requested'&&!refunded&&!agreeing&&<BookingWait data={data}/>}{data.appointment&&!refunded&&data.state!=='cancelled'&&<div className="journey-appointment"><strong>{dateRange(data.appointment.starts_at,data.appointment.ends_at)}</strong><span>{otherPays?'Secured once it’s paid':held?'Held until you pay':payNow?'Agreed. Pay below to secure it':['scheduled','in_progress','completed'].includes(data.state)?'Confirmed appointment':'Not confirmed yet'}</span></div>}</section>}
    {payNow&&payment}
    {data.needed?.rush&&!refunded&&!['cancelled','cancellation_requested'].includes(data.state)&&!data.staff_view&&<RushNote id={id} rush={data.needed.rush} state={data.state} paid={data.payment.status==='held'} onChanged={load}/>}
    {data.state==='scheduled'&&!refunded&&data.appointment&&selected&&account&&<TechnicianTrip key={`${account}:trip`} id={id} account={account} name={selected.expert_name} appointment={data.appointment} onStarted={load}/>}

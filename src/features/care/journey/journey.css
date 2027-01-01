@@ -240,7 +240,8 @@
 .journey-choice > .journey-text-button {
   margin-left: 12px;
 }
-.journey-before-after > div + div {
+.journey-before-after > div + div,
+.journey-before-after + .journey-before-after {
   margin-top: 20px;
 }
 .journey-before-after h3 {

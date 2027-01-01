@@ -39,7 +39,7 @@ try {
       payment: state !== 'completed' ? { status: 'not_requested' } : payment === 'held' ? { status: 'held', amount_cents: 55000, held_at: now } : { status: payment, amount_cents: 55000, refunded_at: null },
       ...(review === 'confirmed' ? { technician_review: rated ? 'submitted' : 'available' } : {}), ...(asked ? { asked_first: asked } : {}) } } });
   });
-  await page.route(`**/api/v1/care/journey/${id}/problem`, route => route.fulfill({ json: { data: { open: null, last: null } }, headers }));
+  await page.route(`**/api/v1/care/journey/${id}/problem`, route => route.fulfill({ json: { data: { open: null, last: null, visits: [] } }, headers }));
   await page.route(`**/api/v1/care/journey/${id}/review`, route => {
     if (route.request().method() === 'POST') { assert.deepEqual(route.request().postDataJSON(), { stars: 5, comment: '', account }); rated = true; return route.fulfill({ json: { data: { submitted: true } }, headers }); }
     return route.fulfill({ json: { data: { expert: 'Paint Studio', expert_id: expert, eligible: true, submitted: rated, saved } }, headers });

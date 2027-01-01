@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {createTechnicianHandlers,technicianFault} from '../../src/server/technician/http.mjs';
 import {readTechnicianCommand,readTechnicianCommandResult} from '../../src/domain/technician/commands.mjs';
 import {readTechnicianDetail} from '../../src/domain/technician/inbox.mjs';
+import {jobPhotosRequired} from '../../src/domain/care/job-photos.mjs';
 import {verifyCompletionEvidence} from '../../src/server/care/completion-evidence.mjs';
 import {readGuestPhotos,storeCarePhotos} from '../../src/server/care/guest-photos.mjs';
 const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',account='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -37,6 +38,13 @@ test('partial private upload retries identical content and rejects a changed man
  const photos=await readGuestPhotos([new File([bytes],'a.jpg',{type:'image/jpeg'})]);await assert.rejects(()=>storeCarePhotos(bucket,`care-completion/${id}`,photos),e=>e.code==='UNAVAILABLE');await storeCarePhotos(bucket,`care-completion/${id}`,photos);assert.equal(objects.size,2);
  const changed=Buffer.from(bytes);changed[8]=2;const other=await readGuestPhotos([new File([changed],'a.jpg',{type:'image/jpeg'})]);await assert.rejects(()=>storeCarePhotos(bucket,`care-completion/${id}`,other),e=>e.code==='IDEMPOTENCY_CONFLICT');assert.deepEqual(objects.get(`care-completion/${id}/photo-1`),bytes);
 });
+test('photos of a return visit use the same bounded upload and private reads',async()=>{
+ const h=createTechnicianHandlers({async upload(job,photos,expected){assert.equal(job,id);assert.equal(expected,account);return {account,stored:photos.length};},async photo(){return {account,bytes,mime:'image/jpeg'};}},quiet);
+ assert.equal((await h.upload(request(),id,'fix')).status,201);assert.equal((await h.upload(request([]),id,'fix')).status,400);
+ const read=slot=>h.photo(new Request(`http://localhost/api/v1/technician/jobs/${id}/fix-photos/before/1/${slot}`),id,slot,'fix');assert.equal((await read('1')).status,200);assert.equal((await read('4')).status,400);
+ const early=await createTechnicianHandlers({async upload(){throw technicianFault('FIX_PHOTOS_REQUIRED');}},quiet).upload(request(),id,'fix');assert.equal(early.status,409);assert.equal((await early.json()).error.retryable,false);
+});
+test('only cleaning and detailing jobs can go without photos',()=>{assert.equal(jobPhotosRequired('repair'),true);assert.equal(jobPhotosRequired(undefined),true);assert.equal(jobPhotosRequired('cleaning'),false);});
 test('browser complete cannot supply evidence metadata or unrelated actions/results',()=>{
  assert.deepEqual(readTechnicianCommand({action:'complete',payload:{}}),{action:'complete',payload:{}});assert.throws(()=>readTechnicianCommand({action:'complete',payload:{evidence:[meta]}}));
  const result={id,action:'complete',state:'completed',quote_id:null,replayed:false};assert.equal(readTechnicianCommandResult(result,id,'complete'),result);assert.throws(()=>readTechnicianCommandResult({...result,state:'in_progress'},id,'complete'));

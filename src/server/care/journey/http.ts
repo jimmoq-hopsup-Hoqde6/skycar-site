@@ -24,6 +24,7 @@ const errors: Record<string,[number,string]> = {
  AVAILABILITY_REQUIRED:[409,'This expert has not published availability yet. Choose another quote or ask operations.'],
  AVAILABILITY_SLOT_UNAVAILABLE:[409,'That appointment is outside the expert’s published availability. Choose another time.'],
  ARRIVAL_PHOTOS_REQUIRED:[409,'Save your before photos before recording work as started.'],
+ FIX_PHOTOS_REQUIRED:[409,'Save the before and after photos of this visit first, then finish the fix.'],
  EVIDENCE_REQUIRED:[409,'Upload completion evidence before marking the work complete.'],
  TECHNICIAN_PAID:[409,'The technician has already been paid. Reverse their transfer in Stripe before refunding the customer.'],
  // A definite answer, not an uncertain one: retrying would approve another refund, so it is not a 5xx.

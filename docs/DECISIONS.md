@@ -453,17 +453,20 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
 - **The customer is told how they are protected** next to the pay button: no extra costs, nothing added without their OK,
   Skycar holds the payment, problems are dealt with before the technician is paid, and the D-017 promises.
 
-## D-019 — Every job needs before and after photos
+## D-019 — Every repair needs before and after photos
 Date: 2026-12-23
-Status: Before photos asked for by Marcel on 23 December 2026. The details below are defaults Marcel can change.
+Status: Before photos asked for by Marcel on 23 December 2026. Changed by Marcel on 1 January 2027: compulsory for every repair
+and paint job, not for cleaning. The details below are defaults Marcel can change.
 
-- The technician saves one to three photos of the car on arrival. Work can't be started without them. This covers
-  repairs, cleaning and detailing, and applies to Skycar staff who record a start too. The database enforces it.
-- After photos were already required before a job can be completed. That hasn't changed.
+- **Every repair and paint job needs one to three before photos to start and one to three after photos to finish**,
+  "Something else" jobs (D-036) included. This applies to Skycar staff who record it too. The database enforces it.
+- **For cleaning and detailing the photos are optional**, because there are too many angles. The technician can still add them.
 - Before photos can be saved from one hour before the appointment, and can't be replaced once saved.
 - The customer sees the before photos once work starts, and both sets when the job is done.
 - Jobs already under way when this is released have no before photos and can still be finished.
-- Return visits to fix a reported problem (D-016) don't ask for new photos.
+- A return visit to fix a repair (D-016) needs its own before and after photos before the technician can finish it. The customer
+  sees them next to the first visit's photos once the visit is over. Problems fixed on the spot, or settled by support, don't.
+- Needs `20270219090000_care_job_photo_rules.sql`, which runs before the website that uses it.
 
 ## D-020 — The customer finishes the job on the day
 Date: 2026-12-24

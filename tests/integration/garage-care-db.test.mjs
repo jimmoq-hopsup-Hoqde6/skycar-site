@@ -267,6 +267,7 @@ before(() => {
     '20270215090000_care_repair_photos.sql',
     '20270217090000_care_insurer_invoices.sql',
     '20270218090000_care_payer_links.sql',
+    '20270219090000_care_job_photo_rules.sql',
     '20270220090000_care_technician_levels.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';

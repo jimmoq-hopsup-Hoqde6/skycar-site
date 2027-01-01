@@ -77,7 +77,42 @@ export function verifyWorkProblems({ sql, quote }) {
 
   // The fix is done: the customer looks again. Nothing is confirmed or paid for them.
   sql(`update public.care_work_problems set starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' where journey_id=${quote(first.id)}`);
-  act(first, tech, 'finish_fix', { note: 'Repainted the guard.' });
+  // A return visit needs its own before and after photos (D-019), saved by the technician on the job, once, in that order.
+  const evidence = ['a', 'b'].map((letter, index) => ({ slot: index + 1, mime_type: 'image/jpeg', size_bytes: 256, sha256: letter.repeat(64) }));
+  const fixPhotos = (j, who, set, list) => service(`select public.care_fix_photos(${quote(who)},${quote(j.id)},${quote(set)}${list ? `,${quote(JSON.stringify(list))}::jsonb` : ''})`);
+  const finish = () => act(first, tech, 'finish_fix', { note: 'Repainted the guard.' });
+  assert.equal(sql(`select string_agg(has_function_privilege(r,'public.care_fix_photos(uuid,uuid,text,jsonb)','execute')::text,',' order by r) from unnest(array['anon','authenticated','service_role']) r`), 'false,false,true');
+  reject(finish, 'FIX_PHOTOS_REQUIRED');
+  for (const who of [otherTech, staff, randomUUID()]) reject(() => fixPhotos(first, who, 'before', evidence), 'NOT_FOUND');
+  reject(() => fixPhotos(first, tech, 'during', evidence), 'VALIDATION_FAILED');
+  reject(() => fixPhotos(first, tech, 'after', evidence), 'FIX_PHOTOS_REQUIRED');
+  for (const bad of [[], [evidence[1]], [{ ...evidence[0], sha256: 'x' }], [{ ...evidence[0], url: 'private' }], [null]]) reject(() => fixPhotos(first, tech, 'before', bad), 'VALIDATION_FAILED');
+  const visit = sql(`select id from public.care_work_problems where journey_id=${quote(first.id)}`);
+  assert.equal(fixPhotos(first, tech, 'before'), visit);
+  assert.equal(fixPhotos(first, tech, 'before', evidence), visit);
+  assert.equal(fixPhotos(first, tech, 'before', evidence), visit, 'the same photos again are harmless');
+  reject(() => fixPhotos(first, tech, 'before', [evidence[0]]), 'IDEMPOTENCY_CONFLICT');
+  reject(finish, 'FIX_PHOTOS_REQUIRED');
+  fixPhotos(first, tech, 'after', [evidence[0]]);
+  // Before photos open one hour before the visit, after photos when it starts.
+  const soon = job(), visitIn = wait => sql(`update public.care_work_problems set status='booked',starts_at=now()+interval '${wait}',ends_at=now()+interval '${wait}'+interval '1 hour' where journey_id=${quote(soon.id)}`);
+  reject(() => fixPhotos(soon, tech, 'before'), 'INVALID_TRANSITION');
+  report(soon); visitIn('70 minutes');
+  reject(() => fixPhotos(soon, tech, 'before'), 'INVALID_TRANSITION');
+  visitIn('50 minutes');
+  fixPhotos(soon, tech, 'before', evidence);
+  reject(() => fixPhotos(soon, tech, 'after'), 'INVALID_TRANSITION');
+  act(soon, null, 'withdraw_issue');
+  reject(() => fixPhotos(soon, tech, 'before', evidence), 'INVALID_TRANSITION');
+  // Coming back to a cleaning job: photos are optional there too.
+  const wash = job();
+  sql(`update public.care_guest_requests set payload=jsonb_set(payload,'{service}','"cleaning"') where id=${quote(wash.id)}`);
+  report(wash);
+  sql(`update public.care_work_problems set status='booked',starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' where journey_id=${quote(wash.id)}`);
+  fixPhotos(wash, tech, 'after', evidence);
+  act(wash, tech, 'finish_fix', { note: 'Cleaned the back seats again.' });
+  assert.equal(latest(wash), '1,closed,fixed,true');
+  finish();
   assert.equal(latest(first), '1,closed,fixed,true');
   assert.equal(reviewState(first), 'awaiting_review');
   assert.equal(sql(`select blocked from public.care_payout_prepare(${quote(first.id)})`) === '', false, 'a fixed job is not paid until the customer confirms');

@@ -23,6 +23,8 @@ import {bookingInvoices,invoicesOn} from '@/server/care/invoices';
 import {careJobPrice} from '@/domain/care/pricing.mjs';
 import {farAboveLimitCents} from '@/domain/quoting/job-estimate.mjs';
 import {readSavedEstimate} from '@/server/quoting/job-estimates.mjs';
+import {jobPhotosRequired} from '@/domain/care/job-photos.mjs';
+import {fixVisits} from '@/server/care/fix-photos';
 import {verifyCompletionEvidence} from '@/server/care/completion-evidence.mjs';
 import {technicianPhotoFile} from '@/server/technician/photo-files.mjs';
 import { PhotoError,reservePhotoSlot,releasePhotoSlot,recordedPhotoSet,savePhotoSet,healPhotoMarker } from './photo-service.mjs';
@@ -91,6 +93,15 @@ export async function photoManifest(access:MediaAccess,set:PhotoSet='request'):P
  let list;try{list=JSON.parse(await result.data.text());}catch{throw new JourneyError('UNAVAILABLE');}
  if(!Array.isArray(list)||list.length<1||list.length>(set==='request'?36:3)||list.some((v,i)=>!v||v.slot!==i+1||!['image/jpeg','image/png','image/webp'].includes(v.mime_type)||!Number.isInteger(v.size_bytes)||v.size_bytes<128||v.size_bytes>900000||typeof v.sha256!=='string'||!/^[0-9a-f]{64}$/.test(v.sha256)))throw new JourneyError('UNAVAILABLE');
  return list;
+}
+// The technician's photos that arrived completely. After an upload that stopped halfway they count as not saved, so the
+// same photos can be sent again, or the job can go on without them where they are optional (D-019).
+export async function savedJobPhotos(access:MediaAccess,set:'arrival'|'completion') {
+ const list=await photoManifest(access,set);if(!list.length)return list;
+ const files=await access.db.storage.from('private-media').list(photoPrefix(access,set));
+ if(files.error)throw new JourneyError('UNAVAILABLE');
+ const names=new Set(files.data.map(file=>file.name));
+ return list.every(photo=>names.has(`photo-${photo.slot}`))?list:[];
 }
 export async function journeyPhoto(access:MediaAccess,slot:number,set:PhotoSet='request') {
  const manifest=await photoManifest(access,set);const meta=manifest.find(v=>v.slot===slot);if(!meta)throw new JourneyError('NOT_FOUND');
@@ -227,15 +238,17 @@ export async function journeySnapshot(access:JourneyAccess) {
  const details=j?.customer_details||access.initialDetails;
  const weather=(j?.state==='quotes_ready'&&visibleQuotes.length)||(j?.starts_at&&['booking_requested','scheduled'].includes(j.state))?await pageForecast(details.postcode):undefined;
  const invoices=j?.state==='completed'?await bookingInvoices(access.db,access.id):[];
- const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await photoManifest(access,'completion'):[];
- const arrival=access.admin||['in_progress','completed'].includes(j?.state??'')?await photoManifest(access,'arrival'):[];
+ const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await savedJobPhotos(access,'completion'):[];
+ const arrival=access.admin||['in_progress','completed'].includes(j?.state??'')?await savedJobPhotos(access,'arrival'):[];
+ // An extra: the booking opens without the photos of return visits.
+ const visits=j?.state==='completed'?await fixVisits(access.db,access.id,!access.admin).catch(()=>[]):[];
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details,revision:j?.revision||0,
   ...(technicianReview?{technician_review:technicianReview}:{}),...(repairShare?{repair_share:repairShare}:{}),...(askedFirst?{asked_first:askedFirst}:{}),...(wait?{wait}:{}),...(needed?{needed}:{}),
   ...(cleaning?{cleaning:{choice:cleaning.choice,booked:cleaning.booked,held_until:cleaning.held_until,...(cleaning.plans?{plans:true,plan:cleaning.plan}:{})}}:{}),
   quotes:visibleQuotes.map(({rush_cents,rush_gst_cents,...q})=>({...q,...(rush_cents?{extra_cents:rush_cents+rush_gst_cents}:{}),...(times.has(q.id)?{times:times.get(q.id)}:{}),...(top.has(q.expert_id)?{top:true}:{}),...((levels.get(q.expert_id)??1)>1?{level:levels.get(q.expert_id)}:{}),...(cleaning?.listed.includes(q.id)?{from_price_list:true}:{}),...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),...(repairs[q.expert_id]?{repairs:repairs[q.expert_id]}:{}),...nearby(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(farAbove({...q,rush_cents,rush_gst_cents})?{far_above_estimate:true}:{}),...(weather===undefined||!q.starts_at?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
   ...(weather!==undefined&&j?.starts_at?{weather:bookingForecast(weather,j.starts_at,j.ends_at)}:{}),
-  events:results[2].data||[],photos:photos.map(v=>v.slot),arrival_photos:arrival.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),
+  events:results[2].data||[],photos:photos.map(v=>v.slot),arrival_photos:arrival.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),...(visits.length?{fix_visits:visits}:{}),
   completion_review:{state:j?.completion_review_state||null,...(j?.completion_review_state==='issue_reported'?{issue_details:j.completion_issue_details}: {})},
   ...(aftercare?{aftercare}:{}),...(finishBy?{finish_by:finishBy}:{}),...(idCard?{technician_card:idCard}:{}),...(cancelTogether?{cancel_together:cancelTogether}:{}),
   assessment:{mode:'expert_review'},payment:results[3].error?{status:'unavailable' as const}:paymentSummary(results[3].data),
@@ -270,18 +283,18 @@ export async function journeyCommand(access:JourneyAccess,action:string,key:stri
  // Check every declared completion image before the database completion transition.
  let commandPayload=payload;
  if(action==='complete'){
-  const list=await photoManifest(access,'completion');if(!list.length)throw new JourneyError('EVIDENCE_REQUIRED');
-  try{commandPayload={evidence:await verifyCompletionEvidence(list,(slot:number)=>journeyPhoto(access,slot,'completion'))};}catch(error){throw new JourneyError(error instanceof Error&&'code' in error?String(error.code):'UNAVAILABLE');}
+  const list=await savedJobPhotos(access,'completion');if(!list.length&&jobPhotosRequired(access.source.service))throw new JourneyError('EVIDENCE_REQUIRED');
+  try{commandPayload={evidence:!list.length?[]:await verifyCompletionEvidence(list,(slot:number)=>journeyPhoto(access,slot,'completion'))};}catch(error){throw new JourneyError(error instanceof Error&&'code' in error?String(error.code):'UNAVAILABLE');}
  }
- if(action==='start'&&access.actor)await recordArrivalPhotos(access,access.actor);
+ if(action==='start'&&access.actor)await recordArrivalPhotos(access,access.actor,jobPhotosRequired(access.source.service));
  const {data,error}=await access.db.rpc('care_journey_command',{p_action:action,p_id:access.id,p_actor:access.actor,p_guest_key:access.guestKey,p_key:key,p_payload:commandPayload});
  if(error)throw new JourneyError(error.code==='P0001' ? error.message : 'UNAVAILABLE');
  return data;
 }
 
-// Checks every saved before photo and records them on the job, which the database requires before work can start.
-export async function recordArrivalPhotos(access:MediaAccess,actor:string) {
- const list=await photoManifest(access,'arrival');if(!list.length)throw new JourneyError('ARRIVAL_PHOTOS_REQUIRED');
+// Checks every saved before photo and records them on the job. The database requires them before a repair can start.
+export async function recordArrivalPhotos(access:MediaAccess,actor:string,required:boolean) {
+ const list=await savedJobPhotos(access,'arrival');if(!list.length&&!required)return;if(!list.length)throw new JourneyError('ARRIVAL_PHOTOS_REQUIRED');
  const evidence=await verifyCompletionEvidence(list,(slot:number)=>journeyPhoto(access,slot,'arrival'));
  const {error}=await access.db.rpc('care_arrival_photos',{p_actor:actor,p_id:access.id,p_evidence:evidence});
  if(error)throw new JourneyError(error.code==='P0001'?error.message:'UNAVAILABLE');

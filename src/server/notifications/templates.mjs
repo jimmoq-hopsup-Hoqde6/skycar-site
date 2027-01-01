@@ -64,10 +64,11 @@ const copy = {
     lines: [appointment ? `We’ll see you on ${appointment}.` : 'Your appointment is confirmed.', 'You can check the details or ask to change it from your booking page.'],
     action: 'View your booking',
   }),
-  job_completed: ({ autoFinish }) => ({
+  job_completed: ({ autoFinish, service }) => ({
     subject: 'Your Skycar job is done',
     heading: 'Your job is done',
-    lines: ['Your technician has finished and added photos of the completed work.', 'Please look over the work today. If you’re happy, press “Sign off”. If not, you can ask your technician to come back.',
+    // Photos are optional for cleaning (D-019), so this email doesn't promise them there.
+    lines: [service === 'cleaning' ? 'Your technician has finished.' : 'Your technician has finished and added photos of the completed work.', 'Please look over the work today. If you’re happy, press “Sign off”. If not, you can ask your technician to come back.',
       ...(autoFinish ? ['If you do nothing in time, the job finishes by itself and your technician is paid. Your booking shows until when you can answer.'] : []), 'Then you can rate your technician and keep them for next time.'],
     action: 'Check and sign off',
   }),
@@ -298,7 +299,7 @@ export function renderJourneyEmail({ kind, journeyId, service, startsAt, endsAt 
   if (!/^[0-9a-f-]{36}$/i.test(journeyId)) throw new Error('INVALID_JOURNEY');
   const base = new URL(baseUrl);
   if (base.protocol !== 'https:' && base.hostname !== 'localhost') throw new Error('INVALID_BASE_URL');
-  const message = copy[kind]({ appointment: formatAppointment(startsAt, endsAt), autoFinish });
+  const message = copy[kind]({ appointment: formatAppointment(startsAt, endsAt), autoFinish, service });
   const link = new URL(`${message.path ?? '/care/journey/'}${journeyId.toLowerCase()}${message.hash ?? ''}`, base).toString();
   const serviceLine = SERVICE[service] ? `Service: ${SERVICE[service]}` : null;
   const body = [...message.lines, ...(serviceLine ? [serviceLine] : [])];

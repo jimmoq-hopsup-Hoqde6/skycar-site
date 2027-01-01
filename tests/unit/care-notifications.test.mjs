@@ -28,6 +28,12 @@ test('emails say a job finishes by itself only while that is switched on', () =>
   }
 });
 
+test('the finished email promises photos only where they are compulsory (D-019)', () => {
+  const text = service => renderJourneyEmail({ kind: 'job_completed', journeyId: JOURNEY, service }, { baseUrl: BASE }).text;
+  assert.match(text('repair'), /added photos/);
+  assert.doesNotMatch(text('cleaning'), /photos/);
+});
+
 test('a technician email never says they booked a service', () => {
   const { html } = renderJourneyEmail({ kind: 'job_invited', journeyId: JOURNEY, service: 'repair' }, { baseUrl: BASE });
   assert.match(html, /Skycar technician/);

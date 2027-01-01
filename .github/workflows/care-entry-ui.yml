@@ -74,6 +74,7 @@ jobs:
           node tests/ui/rush-service.mjs
           node tests/ui/technician-levels.mjs
           node tests/ui/technician-completion.mjs
+          node tests/ui/job-photos.mjs
           node tests/ui/technician-price-reasons.mjs
           node tests/ui/technician-trip.mjs
           node tests/ui/messages.mjs
