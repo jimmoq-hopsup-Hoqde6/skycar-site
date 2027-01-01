@@ -717,3 +717,12 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
 - A booking from another phone is asked about first ("Is this yours?"), because an email can be mistyped.
 - Saved car details that nobody claims are deleted after a year.
 - See `docs/GUEST_GARAGE.md`.
+
+## D-046 — Referrals give points, not money
+Date: 2027-01-01
+Status: The rule in bold is Marcel's decision. The details are defaults Marcel can change.
+
+- **A referral gives the customer 250 points on their reward bar. Nobody gets money off any more.**
+- The friend's first finished job counts at any price, and the friend can refer others the same way. Nothing for a friend's friends.
+- Inviting shows only while the reward bar is on, so nobody is promised points they can't see. Money already given stays.
+- See `docs/REFERRALS.md`.

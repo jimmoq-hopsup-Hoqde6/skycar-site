@@ -1,5 +1,6 @@
 "use client";
 
+import { REFERRAL_POINTS } from "@/domain/care/credit.mjs";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CareRequestSummary } from "@/domain/care/list";
@@ -203,7 +204,7 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
         ? <details className="jobs-group" key={group}><summary>{heading}</summary>{list}</details>
         : <section className="jobs-group" key={group} aria-labelledby={`jobs-${group}`}>{heading}{list}</section>;
     })}
-    {invite && access === "ready" && !loading && <p className="jobs-boundary"><Link href="/garage/invite">Invite a friend, and you both get money off</Link></p>}
+    {invite && access === "ready" && !loading && <p className="jobs-boundary"><Link href="/garage/invite">Invite a friend and get {REFERRAL_POINTS} points</Link></p>}
     {nextCursor && access === "ready" && <button className="jobs-load-more" type="button" disabled={loadingMore} onClick={() => void load({ cursor: nextCursor })}>{loadingMore ? "Loading more…" : "Load more requests"}</button>}
     <p className="jobs-boundary"><Link href="/auth/sign-out">Sign out on this device</Link></p>
   </main>;

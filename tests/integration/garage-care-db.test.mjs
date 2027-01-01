@@ -241,6 +241,7 @@ before(() => {
     '20270203090000_care_garage_photo_requests.sql',
     '20270204090000_car_picture_library.sql',
     '20270205090000_care_guest_garage.sql',
+    '20270212090000_care_referral_points_only.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -565,7 +566,7 @@ test('Customers keep a technician after a finished job and can ask them first ne
   await verifySavedTechnicians({ sql, quote });
 });
 
-test('Referral rewards and vouchers come off the card payment once, and a refund gives them back (20270104080000, 20270105090000, 20270118090000)', async () => {
+test('Referral rewards and vouchers come off the card payment once, and a refund gives them back (20270104080000, 20270105090000, 20270118090000, 20270212090000)', async () => {
   await verifyCreditsAndReferrals({ sql, quote, result });
 });
 

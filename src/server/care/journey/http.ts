@@ -33,7 +33,6 @@ const errors: Record<string,[number,string]> = {
  REFERRAL_CODE_UNKNOWN:[404,'We don’t know that code. Check it with your friend.'],
  REFERRAL_OWN_CODE:[409,'You can’t use your own code. Share it with a friend instead.'],
  REFERRAL_NOT_NEW:[409,'Friend codes are for a first Skycar job, and you’ve already booked with us.'],
- REFERRAL_TOO_SMALL:[409,'Friend codes work on jobs of $200 or more.'],
  LINK_CONFLICT:[409,'This technician account or expert already has a different link.'],
  // 20261115100000: update_details re-checks the service area with the same codes as submit.
  OUT_OF_AREA:[422,'Skycar does not cover that postcode yet. Your service details were not changed.'],

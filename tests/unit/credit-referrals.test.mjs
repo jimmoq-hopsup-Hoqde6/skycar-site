@@ -1,19 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { cleanCode, readCredit, readReferrals, REFERRAL_CODE, REFERRAL_OFFER, showCode } from '../../src/domain/care/credit.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { cleanCode, readCredit, readReferrals, REFERRAL_CODE, REFERRAL_POINTS, showCode, OLD_REWARD_MIN_CENTS } from '../../src/domain/care/credit.mjs';
 import { createReferralHandlers, referralFault } from '../../src/server/referrals/http.mjs';
 import { referralsOn } from '../../src/server/referrals/settings.mjs';
 
-const mine = { code: 'ABCD2345', friend_cents: 2000, min_total_cents: 20000, reward_cents: 2500, reward_min_total_cents: 25000, reward_months: 12, rewards_per_year: 10, friends_waiting: 1,
+const mine = { code: 'ABCD2345', friends_waiting: 1, friends_counted: 2,
   rewards: [{ state: 'ready', amount_cents: 2500, expires_at: '2027-12-01T00:00:00Z' }] };
 const quiet = { logger: { info() {}, error() {} } };
 
 test('the amounts pages show are the ones the database uses', () => {
   const sql = readFileSync('supabase/migrations/20270118090000_care_referral_amounts.sql', 'utf8');
-  assert.ok(sql.includes(`$$ select ${REFERRAL_OFFER.friend_cents}, ${REFERRAL_OFFER.friend_min_total_cents}, ${REFERRAL_OFFER.reward_cents}, ${REFERRAL_OFFER.reward_min_total_cents}, 12, 10 $$`));
-  const message = readFileSync('src/server/care/journey/http.ts', 'utf8').split('\n').find(line => line.includes('REFERRAL_TOO_SMALL:'));
-  assert.ok(message.includes(`$${REFERRAL_OFFER.friend_min_total_cents / 100} or more`));
+  assert.ok(sql.includes(`, 2500, ${OLD_REWARD_MIN_CENTS}, 12, 10 $$`));
+  // The reward bar comes in its own change.
+  const bar = 'supabase/migrations/20270211100000_customer_rewards.sql';
+  if (existsSync(bar)) assert.ok(readFileSync(bar, 'utf8').includes(`'friend_points', ${REFERRAL_POINTS},`));
 });
 
 test('codes can be typed any way, and are shown in two halves', () => {
@@ -29,9 +30,9 @@ test('credit is shown only when it adds up', () => {
   for (const bad of [null, undefined, { ...credit, credits: [] }, { ...credit, card_cents: 32000 }, { ...credit, credits: [{ kind: 'gold', amount_cents: 7000 }] }]) assert.equal(readCredit(bad), null);
 });
 
-test('referral rewards are off unless switched on', async () => {
-  for (const REFERRALS of [undefined, '', 'true', 'ON']) assert.equal(referralsOn({ REFERRALS }), false);
-  assert.equal(referralsOn({ REFERRALS: 'on' }), true);
+test('inviting friends is off unless the reward bar is on', async () => {
+  for (const CUSTOMER_REWARD of [undefined, '', 'true', 'ON']) assert.equal(referralsOn({ CUSTOMER_REWARD, REFERRALS: 'on' }), false);
+  assert.equal(referralsOn({ CUSTOMER_REWARD: 'on' }), true);
   const calls = [];
   const handlers = createReferralHandlers({ enabled: () => false, load: async create => { calls.push(create); return mine; } }, quiet);
   assert.equal((await handlers.read(new Request('https://skycar.test/api'))).status, 404);

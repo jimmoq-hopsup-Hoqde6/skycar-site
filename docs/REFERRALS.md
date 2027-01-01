@@ -1,52 +1,55 @@
-# Referral rewards
+# Referrals
 
-A customer shares their code. A friend who is new to Skycar gets $20 off their first job, and the customer gets $25 off
-a later one. Off unless `REFERRALS=on`.
+A customer shares their code. When a friend who is new to Skycar finishes their first job, the customer gets 250 points on the
+customers' reward bar (`GOALS.md`). Nobody gets money off. The friend can get the same by referring someone themselves.
+
+On and off together with the reward bar (`CUSTOMER_REWARD`): without the bar nobody is invited or promised points. The old setting
+`REFERRALS` does nothing any more.
 
 ## Rules
 
-On 26 December 2026 Marcel agreed that both people get a discount, then lowered the referring customer's from $50 to $25.
-The friend's stays at $20. The rest are defaults Marcel can change.
+On 26 December 2026 Marcel agreed to $25 for the customer and $20 for the friend. On 1 January 2027 Marcel dropped both, because they gave
+too much money away on small jobs, and chose 250 points for each referral. The rest are defaults Marcel can change.
 
 | Rule | Default |
 | --- | --- |
-| Smallest job for the friend's $20 | $200. Skycar's fee on a $200 job is about $23.70, which covers it before card fees. |
-| Smallest job for the $25 reward | $250. Skycar's fee on a $250 job is about $30, or about $25 after card fees. On a smaller job the reward would cost more than Skycar earns. |
-| When the reward is earned | When the friend confirms the finished work, so not for a cancelled booking. |
+| Smallest job | None. A small cleaning counts too. |
+| When it counts | When the friend confirms the finished work, so not for a cancelled booking. |
 | Who counts as new | Nobody with an earlier paid booking on the same account, email or phone. A fully refunded one doesn't count. |
-| How long a reward lasts | 12 months |
-| Limit | 10 rewards a year for each customer. Their friends still get the discount after that. |
-| Per job | One referral discount |
+| Several bookings | One friend counts once: the first booking they paid for. |
+| Only direct | Only for friends who used the customer's own code, never for a friend's friends. |
 | Not allowed | Using your own code. Technicians earning from jobs they do themselves. |
-| Refunds | A full refund gives a used reward back. If the friend is refunded, an unused reward is cancelled. |
+| Refunds | If the friend's job is refunded, the points go again. |
 
-The amounts live in `care_referral_rules()`. Change them there in a new migration, and in `REFERRAL_OFFER`
-(`src/domain/care/credit.mjs`) and the "too small" message. A unit test checks that they match.
+The points are in `customer_bonus()` (`20270211100000_customer_rewards.sql`) and in `REFERRAL_POINTS` (`src/domain/care/credit.mjs`).
 
 ## What it costs
 
-Skycar pays both discounts. The technician always gets their full price. A referral used on both sides costs $45. On a
-$650 job, Skycar's 15% fee is about $77, or about $65 after card fees, so two such jobs bring in about $130 and leave about $85. The accountant should confirm how the discount is
-treated for GST, together with D-011.
+A dollar spent is one point and the reward takes 2,000, so one referral is an eighth of a reward: about $3 while a reward costs $24 with
+postage. Skycar's fee on a $90 cleaning is about $11.
+
+## Money given before
+
+- A $20 discount already on a booking stays. Once that job is finished, the customer who referred still gets their $25.
+- $25 rewards already earned still come off the next job of $250 or more, one per job, for 12 months. They show on the invite page.
+
+Taking money off is shared with gift vouchers: [CREDITS.md](CREDITS.md).
 
 ## How it works
 
-1. `/garage/invite`: a signed-in customer gets a code and link, and sees their rewards. It is linked from My Jobs and
-   from a finished booking.
+1. `/garage/invite`: a signed-in customer gets a code and link, and sees how many friends count. It is linked from My Jobs, the reward
+   bar and a finished booking.
 2. `/invite/CODE`: the friend's link. It remembers the code in their browser and starts a request. No account needed.
-3. The friend uses the code on their confirmed booking, next to the payment. It is checked again when checkout opens, so
-   one person with two open bookings gets one discount.
-4. The reward comes off the customer's next payment by itself. It needs a signed-in booking, not a guest one.
-
-Taking the money off is shared with gift vouchers: [CREDITS.md](CREDITS.md).
+3. The friend enters the code on their confirmed booking, next to the payment. It doesn't change their price.
 
 ## Switching it on
 
-1. Run `20270104080000_care_credits.sql`, `20270105090000_care_referrals.sql`, then
-   `20270118090000_care_referral_amounts.sql`, before the release. With no codes made, payments work as before.
-2. Set `REFERRALS=on` and redeploy. Customers need sign-up (`FEATURE_ACCOUNTS`) to get a code.
+1. Run `20270104080000_care_credits.sql`, `20270105090000_care_referrals.sql`, `20270118090000_care_referral_amounts.sql`,
+   `20270211100000_customer_rewards.sql` and `20270212090000_care_referral_points_only.sql`, before the release.
+2. Answer the questions in `GOALS.md` first, then set `CUSTOMER_REWARD=on` and redeploy. Customers need sign-up (`FEATURE_ACCOUNTS`) to
+   get a code.
 
-Switching it off stops new codes and new friend discounts. Rewards already earned, and codes already on a booking, still
-count.
+Lawyer: may a customer get points for a friend's booking, and is it enough that the friend is told so? Accountant: only the $20 and $25
+already given still need an answer on GST.
 
-Not built: an email when a reward is earned, and a staff page listing referrals.
+Not built: an email when a friend counts, and a staff page listing referrals.

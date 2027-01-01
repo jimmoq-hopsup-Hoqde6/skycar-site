@@ -5,8 +5,7 @@ import {DamagePhotos} from '../damage-photos';
 import {forgetCheckedPostcode,readCheckedPostcode} from '../checked-postcode';
 import {PrivateJourneyPhoto} from './private-photo';
 import {JourneyPayment} from './payment';
-import {REFERRAL_OFFER} from '@/domain/care/credit.mjs';
-import {wholeDollars} from '@/features/referrals/dollars';
+import {REFERRAL_POINTS} from '@/domain/care/credit.mjs';
 import {PaymentProtection} from './payment-protection';
 import {CancelTogether} from './cancel-together';
 import {ExtraWork} from './extra-work';
@@ -271,7 +270,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
      {!rate&&data.technician_review==='available'&&<Link className="care-entry-button technician-review-link" href={'/care/journey/'+id+'/review'}>Review your technician</Link>}
      {!rate&&data.technician_review==='submitted'&&<p role="status">Your verified booking review is published.</p>}
      {data.technician_review==='unavailable'&&<p role="status">We couldn’t check your technician review. Refresh to try again.</p>}
-     {data.friend_codes&&<p><Link href="/garage/invite">Invite a friend and get {wholeDollars(REFERRAL_OFFER.reward_cents)} off a job</Link></p>}
+     {data.friend_codes&&<p><Link href="/garage/invite">Invite a friend and get {REFERRAL_POINTS} points</Link></p>}
    </section>}
    {data.state==='completed'&&data.completion_review.state==='issue_reported'&&<section className="journey-panel journey-completion-outcome"><p className="eyebrow">REPORT SAVED</p><h2>You reported a problem</h2><blockquote>{data.completion_review.issue_details}</blockquote><p className="care-help">{!everConfirmed&&'Your payment stays held by Skycar. '}Only you, your technician and Skycar can see this.</p></section>}
    <Aftercare journey={data} now={quoteTime} terms={terms[data.request.service==='repair'?'repair':'cleaning']} details={issueDetails} disabled={busy||uncertain} onDetails={setIssueDetails} onReport={()=>void send('report_completion_issue',{details:issueDetails})}/>
