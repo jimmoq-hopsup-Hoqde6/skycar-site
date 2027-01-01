@@ -15,13 +15,15 @@ export async function repliesFor(db: Db, jobs: Job[], signedIn: boolean) {
   if (!jobs.length) return readReplies({ ...NO_REPLIES, signed_in: signedIn });
   const ids = jobs.map(job => job.id), since = new Date(Date.now() - WEEK_MS).toISOString(), nothing = Promise.resolve({ data: [], error: null });
   const chat = featureEnabled('CHAT');
-  const [journeys, quotes, messages, read, times] = await Promise.all([
+  const [journeys, quotes, messages, read, times, paid] = await Promise.all([
     db.from('care_journeys').select('id,state,expert_id,starts_at,updated_at').in('id', ids),
     // Prices from a technician's list are there at once. Nobody has answered yet.
     db.from('care_reviewed_quotes').select('id,journey_id,expert_id,expert_name,created_at,expires_at,starts_at').in('journey_id', ids).eq('status', 'issued').eq('from_price_list', false).order('created_at', { ascending: false }).limit(100),
     chat ? db.from('care_messages').select('id,journey_id,expert_id,created_at').in('journey_id', ids).eq('sender', 'technician').gte('created_at', since).order('created_at', { ascending: false }).limit(200) : nothing,
     chat ? db.from('care_message_readers').select('journey_id,expert_id,read_id').in('journey_id', ids).eq('reader', 'customer') : nothing,
     db.from('care_time_offers').select('id,journey_id,expert_id,offered_by,status,starts_at,created_at').in('journey_id', ids).in('status', ['open', 'accepted']),
+    // An extra: a booking paid by someone else is also shown on the booking itself.
+    db.from('care_payer_links').select('id,journey_id,payer_name,paid_at').in('journey_id', ids).gte('paid_at', since),
   ]);
   if ([journeys, quotes, messages, read, times].some(result => result.error)) throw new JourneyError('UNAVAILABLE');
   const experts = [...new Set([...messages.data!, ...times.data!].map(item => item.expert_id as string))];
@@ -30,5 +32,5 @@ export async function repliesFor(db: Db, jobs: Job[], signedIn: boolean) {
   const names = Object.fromEntries(known.data!.map(item => [item.id, item.business_name]));
   // A phone that sent a request without an account shows where it stands. One that was only just sent has no booking row yet.
   const state = signedIn ? {} : { state: journeys.data![0]?.state ?? 'review' };
-  return readReplies({ ...state, signed_in: signedIn, ...findReplies({ jobs, journeys: journeys.data!, quotes: quotes.data!, messages: messages.data!, read: read.data!, times: times.data!, names }, Date.now()) });
+  return readReplies({ ...state, signed_in: signedIn, ...findReplies({ jobs, journeys: journeys.data!, quotes: quotes.data!, messages: messages.data!, read: read.data!, times: times.data!, names, paid: paid.data ?? [] }, Date.now()) });
 }

@@ -114,7 +114,7 @@ export function ReplyNote() {
   const reply = off ? undefined : replies[0];
   const note = reply && replyNote(reply), more = replies.length - 1;
   function toggle() { const next = !sound; setSound(next); setSoundOn(next); if (next) unlockSound(); }
-  return <div className="reply-place" aria-live="polite">{reply && note && <section key={reply.id} className="reply-note" aria-label="A technician replied">
+  return <div className="reply-place" aria-live="polite">{reply && note && <section key={reply.id} className="reply-note" aria-label={reply.kind === 'paid' ? 'Your booking is paid' : 'A technician replied'}>
     <div><p className="reply-title">{note.title}</p>{more > 0 && <p>{more === 1 ? 'You have 1 more reply.' : `You have ${more} more replies.`}</p>}</div>
     <button type="button" className="reply-icon" aria-pressed={sound} aria-label="Reply sound" onClick={toggle}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/>{sound ? <path d="M15.5 9.5q2 2.5 0 5M18 7q4 5 0 10"/> : <path d="m16 10 4 4m0-4-4 4"/>}</svg></button>
     <button type="button" className="reply-icon" aria-label="Close" onClick={() => done(replies)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>

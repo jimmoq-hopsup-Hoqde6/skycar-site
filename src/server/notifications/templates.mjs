@@ -122,10 +122,23 @@ const copy = {
     path: '/technician/jobs/',
     footer: 'You’re receiving this because you’re a Skycar technician.',
   }),
+  // Someone else is paying (docs/PAYER_LINKS.md).
+  payer_paid: ({ appointment }) => ({
+    subject: 'Your Skycar booking is paid',
+    heading: 'Your booking is paid and secured',
+    lines: ['The person you sent your payment link to has paid.', ...(appointment ? [`We’ll see you on ${appointment}.`] : []), 'Skycar holds the money until the job is finished. You check the work and sign it off.'],
+    action: 'View your booking',
+  }),
+  payer_expired: () => ({
+    subject: 'Your Skycar booking isn’t paid yet',
+    heading: 'Your payment link has run out',
+    lines: ['The person you sent your payment link to hasn’t paid, and the link no longer works. Nobody has been charged.', 'Your booking needs to be paid before the work can start. Open it to send a new link or pay it yourself.'],
+    action: 'Sort out the payment',
+  }),
   booking_released: () => ({
     subject: 'Your Skycar time is no longer held',
     heading: 'Your time is no longer held',
-    lines: ['We held your cleaning time for an hour, but it wasn’t paid for, so others can book it again. You haven’t been charged.', 'Your request is still here. Open it to choose a new time.'],
+    lines: ['We held your cleaning time for you, but it wasn’t paid for in time, so others can book it again. You haven’t been charged.', 'Your request is still here. Open it to choose a new time.'],
     action: 'Choose a new time',
   }),
   fix_needed: () => ({

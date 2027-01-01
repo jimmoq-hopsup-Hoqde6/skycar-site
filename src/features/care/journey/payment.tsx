@@ -5,6 +5,8 @@ import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
 import {mountCheckout,requirePaymentsOn,type EmbeddedCheckout} from '@/features/payments/stripe-js';
 import {FriendCode} from '@/features/referrals/friend-code';
 import {VoucherCode} from '@/features/vouchers/voucher-code';
+import {AskSomeoneToPay} from '@/features/payer/payer-link';
+import {startName} from '@/domain/care/payer-link.mjs';
 import {useKeepChecking,useSlow} from '@/features/care/keep-checking';
 import {SignalNote} from '@/features/care/signal-note';
 import {api,clock,money,JourneyApiError,type Journey,type JourneyPayment} from './types';
@@ -12,7 +14,7 @@ import {api,clock,money,JourneyApiError,type Journey,type JourneyPayment} from '
 const NEEDS_REVIEW='We received a payment we need to check. Skycar will contact you; please don’t pay again.';
 // The booking whose payment was just checked.
 let cameBackFor='';
-export function JourneyPayment({id,account,payment,confirmed,reported,totalCents,credit,friendCodes,giftVouchers,protection,heldUntil=null,onChanged}:{id:string;heldUntil?:string|null;protection:ReactNode;credit:NonNullable<Journey['credit']>|null;friendCodes:boolean;giftVouchers:boolean;confirmed:boolean;reported:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
+export function JourneyPayment({id,account,payment,confirmed,reported,totalCents,credit,friendCodes,giftVouchers,protection,heldUntil=null,payer=null,payerLinks=false,onChanged}:{id:string;payer?:Journey['payer'];payerLinks?:boolean;heldUntil?:string|null;protection:ReactNode;credit:NonNullable<Journey['credit']>|null;friendCodes:boolean;giftVouchers:boolean;confirmed:boolean;reported:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
  const [phase,setPhase]=useState<'idle'|'starting'|'open'|'confirming'>('idle');
  const [error,setError]=useState<string|null>(null);
  const mountRef=useRef<HTMLDivElement>(null);const checkoutRef=useRef<EmbeddedCheckout|null>(null);
@@ -77,18 +79,20 @@ export function JourneyPayment({id,account,payment,confirmed,reported,totalCents
  useKeepChecking(lost,()=>phase==='confirming'?confirmReturn():phase==='starting'?start():undefined);
  const slow=useSlow(phase==='starting'||phase==='confirming');
 
+ // Someone else paid (docs/PAYER_LINKS.md): refunds go back to them.
+ const paidBy=payer?.status==='paid'?payer.name:null;
  if(payment.status==='held')return <section ref={panel} className="journey-panel journey-payment journey-payment-held" aria-label="Payment">
-  <p className="eyebrow">{confirmed?'PAYMENT RECEIVED':'PAYMENT HELD BY SKYCAR'}</p><h2>{payment.amount_cents?`You’ve paid ${money(payment.amount_cents)}`:'Paid with your gift voucher'}</h2>
-  <CreditLines credit={credit} paid/>
-  <p>{confirmed&&reported?'You don’t pay anything more while the problem is put right.':confirmed?'The job is finished. No further payment is needed.':'Skycar holds your payment until the job is finished and there are no open issues.'}</p>
+  <p className="eyebrow">{confirmed?'PAYMENT RECEIVED':'PAYMENT HELD BY SKYCAR'}</p><h2>{paidBy?`${startName(paidBy)} has paid ${money(payment.amount_cents)}`:payment.amount_cents?`You’ve paid ${money(payment.amount_cents)}`:'Paid with your gift voucher'}</h2>
+  <CreditLines credit={credit} paid paidBy={paidBy}/>
+  <p>{confirmed&&reported?'You don’t pay anything more while the problem is put right.':confirmed?'The job is finished. No further payment is needed.':paidBy?'Your booking is paid and secured. Skycar holds the money until the job is finished and there are no open issues. You sign off the work.':'Skycar holds your payment until the job is finished and there are no open issues.'}</p>
  </section>;
  if(payment.status==='refunding')return <section ref={panel} className="journey-panel journey-payment" aria-label="Payment">
   <p className="eyebrow">REFUND IN PROGRESS</p><h2>{payment.amount_cents?`Skycar is refunding ${money(payment.amount_cents)}`:'Skycar is refunding your booking'}</h2>
-  <p>We’ve asked our payment provider to refund you. We’ll show it here as soon as the refund is confirmed — please don’t pay again.</p>
+  <p>We’ve asked our payment provider to refund {paidBy??'you'}. We’ll show it here as soon as the refund is confirmed — please don’t pay again.</p>
  </section>;
  if(payment.status==='refunded')return <section ref={panel} className="journey-panel journey-payment" aria-label="Payment">
   <p className="eyebrow">PAYMENT REFUNDED</p><h2>{payment.amount_cents?`Skycar refunded ${money(payment.amount_cents)}`:'Your booking was refunded'}</h2>
-  {payment.amount_cents>0&&<p>The refund goes back to the card or wallet you paid with. Banks usually show it within 5–10 business days.</p>}
+  {payment.amount_cents>0&&<p>The refund goes back to the card or wallet {paidBy??'you'} paid with. Banks usually show it within 5–10 business days.</p>}
   {returned>0&&<p>{money(returned)} went back onto your gift voucher. You have at least 90 days to use it.</p>}
  </section>;
  if(payment.status==='unavailable')return <section ref={panel} className="journey-panel journey-payment" aria-label="Payment"><p className="eyebrow">PAYMENT</p><p role="status">We couldn’t check your payment right now. Refresh in a moment — please don’t pay again until it shows.</p></section>;
@@ -103,16 +107,18 @@ export function JourneyPayment({id,account,payment,confirmed,reported,totalCents
   {phase==='idle'&&canEnterCode&&<FriendCode id={id} account={account}/>}
   {phase==='idle'&&giftVouchers&&cardCents>0&&<VoucherCode id={id} onSaved={onChanged}/>}
   {phase!=='open'&&<button className="care-entry-button" type="button" disabled={phase==='starting'} onClick={()=>void start()}>{phase==='starting'?(cardCents?'Opening secure checkout…':'One moment…'):cardCents?`Pay ${money(cardCents)} securely`:'Pay with your voucher'}</button>}
-  {cardCents>0&&<p className="care-help">Card, Apple Pay and Google Pay are processed by Stripe. Skycar never sees your card number.</p>}</>}
+  {cardCents>0&&<p className="care-help">Card, Apple Pay and Google Pay are processed by Stripe. Skycar never sees your card number.</p>}
+  {phase==='idle'&&payer?.status==='expired'&&<p role="status" className="payer-note">{startName(payer.name)} didn’t pay in time, so that link no longer works. Nothing was charged. Pay it yourself, or make a new link.</p>}
+  {phase==='idle'&&payerLinks&&cardCents>0&&<AskSomeoneToPay id={id} cents={cardCents} earlier={payer?.status==='expired'?payer:null} onSaved={onChanged}/>}</>}
   <div ref={mountRef} className="journey-payment-checkout"/>
   {phase!=='confirming'&&protection}
  </section>;
 }
 
 // How a discount or voucher brings the job total down to what the card pays.
-function CreditLines({credit,paid=false,onRemove}:{credit:NonNullable<Journey['credit']>|null;paid?:boolean;onRemove?:(id:string)=>void}){
+function CreditLines({credit,paid=false,paidBy=null,onRemove}:{paidBy?:string|null;credit:NonNullable<Journey['credit']>|null;paid?:boolean;onRemove?:(id:string)=>void}){
  if(!credit)return null;
  return <dl className="journey-credit"><div><dt>Job total</dt><dd>{money(credit.total_cents)}</dd></div>
   {credit.credits.map((item,index)=><div key={index}><dt>{item.label}{onRemove&&item.id&&<> <button className="journey-text-button" type="button" aria-label={`Take the ${money(item.amount_cents)} voucher off`} onClick={()=>onRemove(item.id!)}>Take off</button></>}</dt><dd>−{money(item.amount_cents)}</dd></div>)}
-  <div><dt>{paid?'You paid':'You pay'}</dt><dd>{money(credit.card_cents)}</dd></div></dl>;
+  <div><dt>{paidBy?`${startName(paidBy)} paid`:paid?'You paid':'You pay'}</dt><dd>{money(credit.card_cents)}</dd></div></dl>;
 }

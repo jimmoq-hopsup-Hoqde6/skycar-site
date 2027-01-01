@@ -51,6 +51,12 @@ const errors: Record<string,[number,string]> = {
  SPLIT_TOTAL:[409,'Each part needs to add up to the price you quoted.'],
  SEND_LIMIT:[409,'You’ve sent this invoice as often as Skycar allows. Download the PDF and send it yourself.'],
  EMAIL_NOT_SENT:[409,'That email didn’t go. Check the address and try again, or download the PDF and send it yourself.'],
+ // docs/PAYER_LINKS.md
+ PAYER_NAME:[400,'Enter who is paying, up to 40 letters.'],
+ PAYER_TOO_LATE:[409,'Your appointment is too soon to wait for someone else. Please pay it yourself, and ask them to pay you back.'],
+ PAYER_LIMIT:[409,'You’ve made a lot of payment links today. Send the last one again, or pay it yourself.'],
+ PAYER_LINK_UNKNOWN:[404,'This payment link isn’t complete. Open the whole link from the message you got.'],
+ PAYER_LINK_CLOSED:[409,'This payment link no longer works. Nothing has been charged. Ask the person who sent it for a new one.'],
  // docs/MESSAGES.md
  PERSONAL_DETAILS:[422,PERSONAL_DETAILS_MESSAGE],
  MESSAGE_LIMIT:[409,'You’ve sent a lot of messages. Wait a few minutes, then try again.'],

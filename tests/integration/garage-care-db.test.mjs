@@ -63,6 +63,7 @@ import { verifyTechnicianNews } from './technician-news.acceptance.mjs';
 import { verifyTechnicianPacks } from './technician-packs.acceptance.mjs';
 import { verifyCustomerRewards } from './customer-rewards.acceptance.mjs';
 import { verifyGoals } from './goals.acceptance.mjs';
+import { verifyPayerLinks } from "./payer-links.acceptance.mjs";
 import { verifySavedCars } from "./saved-cars.acceptance.mjs";
 import { verifyGarageCarPage } from "./garage-car-page.acceptance.mjs";
 import { verifySharedLimits } from "./photo-check-limits.acceptance.mjs";
@@ -265,6 +266,7 @@ before(() => {
     '20270214090000_care_technician_week.sql',
     '20270215090000_care_repair_photos.sql',
     '20270217090000_care_insurer_invoices.sql',
+    '20270218090000_care_payer_links.sql',
     '20270220090000_care_technician_levels.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
@@ -690,4 +692,8 @@ test('A technician earns a first and a second gift, and only staff see where to 
 
 test('A customer unlocks one reward by what they spent and another by five friends, and only staff see where to post it (20270211100000)', () => {
   verifyCustomerRewards({ sql, quote });
+});
+
+test('Someone else pays the booking once through a private link, and the customer is told (20270218090000, D-052)', async () => {
+  await verifyPayerLinks({ sql, quote, result });
 });
