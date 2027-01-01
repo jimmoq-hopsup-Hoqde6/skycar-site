@@ -33,3 +33,7 @@
 .rate-technician h2:focus { outline: none; }
 .rate-technician .rating-business { font-size: 15px; margin: 0 0 22px; }
 .rate-technician form { max-width: 560px; }
+.google-review { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
+.google-review h3 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
+.google-review p { margin: 0 0 16px; }
+.google-review .care-entry-button { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 560px; min-height: 48px; text-align: center; text-decoration: none; }

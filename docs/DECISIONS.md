@@ -717,3 +717,14 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
 - A booking from another phone is asked about first ("Is this yours?"), because an email can be mistyped.
 - Saved car details that nobody claims are deleted after a year.
 - See `docs/GUEST_GARAGE.md`.
+
+## D-055 — Asking every customer for a Google review
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **After rating the technician, the customer is asked for a Google review of Skycar, with one tap, and reminded once a day later.**
+- **Everyone is asked.** The stars they gave are never looked at, because Google doesn't allow asking only happy customers.
+- A review never earns points, credit or a gift. Google removes rewarded reviews.
+- The reminder is an email. It goes to each person once, whether or not they rated, and has a link to stop it.
+- Off until Skycar has its own Google Business Profile and its link is in the settings.
+- See `docs/GOOGLE_REVIEWS.md`.

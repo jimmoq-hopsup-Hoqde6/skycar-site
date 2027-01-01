@@ -26,6 +26,11 @@ They use the same sender, retries and retry route. Nothing is queued while email
 Someone with unread chat messages gets one email that says so, without the message ([MESSAGES.md](MESSAGES.md)). It uses the same
 sender and retry route.
 
+## Google reviews
+
+Each customer gets one email asking for a Google review, a day after their job ended ([GOOGLE_REVIEWS.md](GOOGLE_REVIEWS.md)). It uses the same
+sender and retry route, and is the only email with a link to stop it.
+
 ## Straight away
 
 Extra work (D-018) and cancelling together (D-028) skip the queue, because the other person may be waiting at the car. Each

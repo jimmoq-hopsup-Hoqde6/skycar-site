@@ -9,7 +9,7 @@ import './technician-review.css';
 import '../saved-technicians.css';
 import { SkycarHome } from '@/components/skycar-logo';
 
-type Review = { expert: string; expert_id: string; eligible: boolean; submitted: boolean; saved?: boolean | null };
+type Review = { expert: string; expert_id: string; eligible: boolean; submitted: boolean; saved?: boolean | null; google_review?: string | null };
 const labels = ['Tap a star to rate', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
 
 function useTechnicianReview(id: string) {
@@ -116,8 +116,25 @@ export function RateTechnician({ id, focus }: { id: string; focus: boolean }) {
       {review && <p className="rating-business">{review.submitted ? <>It now counts towards {review.expert}’s profile. <Link className="technician-profile-link" href={'/care/technicians/' + review.expert_id + '/reviews'}>See their profile</Link></> : <>How did {review.expert} do?</>}</p>}
       {error && <p className="care-entry-warning" role="alert">{error}</p>}
       {booking && ready && !review.submitted && <RatingForm key={booking.account} busy={busy} publish={publish} />}
+      {booking && review?.submitted && <GoogleReview id={id} account={booking.account} url={review.google_review} />}
       {booking && ready && <KeepTechnician review={review} guest={booking.account.startsWith('guest:')} busy={busy} keep={keep} />}
     </section>
+  );
+}
+
+/** Shown to everyone who rated, and worded the same whatever they rated. Google's rules: docs/GOOGLE_REVIEWS.md. */
+function GoogleReview({ id, account, url }: { id: string; account: string; url?: string | null }) {
+  if (!url) return null;
+  // Only saves them the reminder email, so a failure doesn't matter.
+  const opened = () => void fetch('/api/v1/care/journey/' + id + '/review/google', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ account }), keepalive: true,
+  }).catch(() => {});
+  return (
+    <div className="google-review">
+      <h3>Review Skycar on Google too?</h3>
+      <p>It takes about a minute and helps others decide. You’ll need a Google account.</p>
+      <a className="care-entry-button" href={url} target="_blank" rel="noopener noreferrer" onClick={opened}>Review Skycar on Google</a>
+    </div>
   );
 }
 
@@ -159,6 +176,7 @@ export function TechnicianReviewForm({ id }: { id: string }) {
         <section className="journey-panel">
           <p role="status">Your verified booking review is published.</p>
           <Link className="technician-profile-link" href={'/care/technicians/' + review.expert_id + '/reviews'}>View technician reviews</Link>
+          <GoogleReview id={id} account={booking.account} url={review.google_review} />
           {review.eligible && <KeepTechnician review={review} guest={booking.account.startsWith('guest:')} busy={busy} keep={keep} />}
         </section>
       ) : booking && review?.eligible ? (
