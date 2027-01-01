@@ -749,3 +749,12 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
 - Everyone gets at least 30 days' warning when the rule is switched on.
 - A technician without ratings counts as 4.5 stars. 10 km further away counts like a tenth of a star.
 - See `docs/MEMBERSHIP.md` and `docs/JOB_DISPATCH.md`.
+
+## D-045 — Goal lists that unlock badges
+Date: 2026-12-31
+Status: The rule in bold is Marcel's wish. The details are defaults Marcel can change.
+
+- **Customers and technicians each have a list of goals, like a reward unlock list.**
+- Each goal unlocks a badge. No reward worth money is shown until Marcel has chosen one.
+- Only real, finished jobs count, and any rating counts, high or low.
+- See `docs/GOALS.md`.

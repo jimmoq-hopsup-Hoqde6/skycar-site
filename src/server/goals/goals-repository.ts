@@ -1,0 +1,14 @@
+import 'server-only';
+import { featureEnabled } from '@/server/env';
+import { createSupabaseServerClient, createSupabaseTrustedServerClient } from '@/server/supabase/server';
+import { createGoalsHandlers, goalsFault } from './goals-http.mjs';
+
+// The database checks the role and counts for this person only.
+export const goalsApi = createGoalsHandlers(async (side: 'customer' | 'technician') => {
+  if (!featureEnabled('CARE')) throw goalsFault('UNAVAILABLE');
+  const { data: auth, error: signedOut } = await (await createSupabaseServerClient()).auth.getUser();
+  if (signedOut || !auth.user) throw goalsFault('UNAUTHENTICATED');
+  const { data, error } = await createSupabaseTrustedServerClient().rpc(`goals_${side}`, { p_actor: auth.user.id });
+  if (error) throw goalsFault(error.code === 'P0001' ? error.message : 'UNAVAILABLE');
+  return { account: auth.user.id, data };
+});

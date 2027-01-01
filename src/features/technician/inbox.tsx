@@ -17,6 +17,7 @@ import {aboutKm} from '@/domain/technician/travel.mjs';
 import {MembershipNotice} from './membership';
 import {NewsNotice} from '@/features/news/technician-news';
 import {TechnicianNav} from './nav';
+import {GoalsCard} from '@/features/goals/goals';
 import type {readCustomerAnswer} from '@/domain/care/finish-job.mjs';
 import {CustomerAnswer} from './customer-answer';
 import {useKeepChecking} from '@/features/care/keep-checking';
@@ -261,6 +262,7 @@ export function TechnicianInbox({id}:{id?:string}){
     {inbox&&<TechnicianSchedule jobs={inbox.jobs}/>}
     {inbox&&<section aria-label="Your technician jobs">{requests.length>0&&listed.length>0&&<h2 className="quick-title">Your jobs</h2>}{jobs.length===0?<div className="technician-panel"><h2>No jobs shared yet</h2><p>Skycar sends you jobs that match the work you can do, the distance you travel and your open hours. Keep your availability up to date so you’re asked.</p></div>:<ul className="technician-jobs">{listed.map(item=><li key={item.id}><Link href={`/technician/jobs/${item.id}`}><span className="technician-eyebrow">{item.service==='repair'?'REPAIR':'CLEANING'} · {item.access==='invited'?'INVITED TO REVIEW':'YOUR JOB'}</span><h2>{item.vehicle}</h2><p>{item.description}</p><strong>{states[item.state].title}</strong><span>Service postcode {item.postcode}{inbox.distances?.[item.id]!==undefined&&` · ${aboutKm(inbox.distances[item.id])} away`}</span>{inbox.rain_jobs?.includes(item.id)&&<span className="rain-label">Rain likely at this booking</span>}{inbox.new_messages?.includes(item.id)&&<span className="message-label">New message</span>}<span className="technician-open">Review job →</span></Link></li>)}</ul>}{inbox.has_more&&<p>Showing your latest 50 jobs. Ask Skycar about older work.</p>}</section>}
     {sent.length>0&&<section aria-labelledby="sent-title"><h2 id="sent-title" className="quick-title">Prices you’ve sent</h2><ul className="quick-list">{sent.map(requestCard)}</ul></section>}
+    {inbox&&account&&<GoalsCard key={`goals:${account}`} side="technician" account={account}/>}
     {inbox&&profile&&<section className="technician-profile"><h2>{profile.business_name}</h2><p>{profile.description}</p><p>{profile.services.map(service=>service==='repair'?'Repair':'Cleaning').join(' · ')}</p>{profile.postcodes.length>5?<details><summary>You cover {profile.postcodes.length} postcodes</summary><p>{profile.postcodes.join(', ')}</p></details>:<p>Service postcodes: {profile.postcodes.join(', ')}</p>}</section>}
     {inbox&&account&&<ProfilePhotoPanel key={`photo:${account}`}/>}
     {inbox&&account&&<><TechnicianFilterSummary key={account} account={account}/><CleaningPricesPanel key={`${account}:prices`} account={account}/></>}

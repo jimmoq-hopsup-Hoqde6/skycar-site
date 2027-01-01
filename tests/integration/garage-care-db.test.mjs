@@ -58,6 +58,7 @@ import { verifyGaragePhotoRequests } from "./garage-photo-requests.acceptance.mj
 import { verifyEarlyAccess } from './early-access.acceptance.mjs';
 import { verifyGuestGarage } from "./guest-garage.acceptance.mjs";
 import { verifyTechnicianNews } from './technician-news.acceptance.mjs';
+import { verifyGoals } from './goals.acceptance.mjs';
 import { verifySavedCars } from "./saved-cars.acceptance.mjs";
 import { verifyGarageCarPage } from "./garage-car-page.acceptance.mjs";
 import { verifySharedLimits } from "./photo-check-limits.acceptance.mjs";
@@ -248,6 +249,7 @@ before(() => {
     '20270206090000_care_cleaning_plans.sql',
     '20270207090000_early_access.sql',
     '20270208090000_technician_news.sql',
+    '20270209090000_goals.sql',
     '20270210090000_care_job_membership.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
@@ -647,4 +649,8 @@ test('Someone who asks to hear about rewards is kept once, within limits, and no
 
 test('Technicians read the news for where they work, and only staff write it (20270208090000)', () => {
   verifyTechnicianNews({ sql, quote });
+});
+
+test('Goals count only this person’s finished jobs (20270209090000)', () => {
+  verifyGoals({ sql, quote });
 });
