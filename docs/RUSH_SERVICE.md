@@ -13,8 +13,9 @@ It is kept in `care_request_days`, beside the request.
 ## Times with a price
 
 1. The technician's card shows up to three free times that fit: on the preferred day or as close to it as possible, before the last day
-   or the 24 hours, long enough for the job, and not booked or blocked. They are already ticked, so approving the price stays one tap.
-   The technician can untick them or add another. Offering none never blocks a price.
+   or the 24 hours, long enough for the job, and not booked or blocked. They are spread over the day, from 8 am to 6 pm (D-057), also when
+   the technician's hours are longer. They are already ticked, so approving the price stays one tap.
+   The technician can untick them or add another, also an earlier or later one. Offering none never blocks a price.
 2. The customer sees the times on the price and taps one, adds the address, and the booking is confirmed. Paying is next. Nobody has to
    answer, and staff get no "booking to confirm" email. The technician gets the usual "time agreed" email.
 3. "None of these suit me" chooses the technician without a time. Both then agree as in [QUICK_QUOTES.md](QUICK_QUOTES.md).
