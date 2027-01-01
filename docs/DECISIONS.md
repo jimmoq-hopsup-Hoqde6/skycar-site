@@ -536,7 +536,7 @@ payouts. Real payouts need Marcel's yes, and a lawyer and accountant first ([det
 
 - It pays for redoing work when the technician who did it can't or won't. They always get the first chance, at no charge.
 - It counts the whole payout, including any GST, for jobs and extra work. When some is used, later payouts top it up.
-- **Nothing is kept from a technician who hasn't agreed.** They agree on their Payouts page, and until then are paid in full.
+- **Nothing is kept from a technician who hasn't agreed.** They agree on their Pay page, and until then are paid in full.
 - What is left goes back once they have no open jobs or problems, and the guarantee and warranty on their last job have ended.
 - Staff pay money out themselves and record it. The app never sends reserve money by itself.
 
@@ -943,3 +943,14 @@ Status: The rules in bold are Marcel's decisions. The legal wording is a draft f
 - Adding a booking from another phone needs the phone number on it (`docs/GUEST_GARAGE.md`).
 - **Customer details are hidden from technicians as far as the job allows.** They see the first name only, never the phone number while
   the chat is on, and no address before the booking or after the sign-off. A return visit shows the address again.
+
+## D-068 — The technician app is built around the next job, the answer and the pay
+Date: 2027-01-02
+Status: Marcel agreed to the structure in bold from a picture. The details are defaults Marcel can change.
+
+- **The bottom bar is Jobs, Calendar, Pay and Profile.** Payouts is now called Pay.
+- **Jobs starts with this week's pay and the next job, then short rows for what needs an answer.** "I'm on my way" is on the next job itself.
+- **A request fits one screen, with Approve always at the bottom.** This changes D-034: the answer is given on the request's page, not in
+  the list, and "Next request" leads on to the next customer.
+- **Pay shows the money that is on its way and the money that was sent, job by job.** An unpaid booking is never counted as money on its way.
+- No database change. See `docs/TECHNICIAN_INBOX.md`, `docs/QUICK_QUOTES.md` and `docs/TECHNICIAN_PAY.md`.

@@ -80,6 +80,6 @@ export function ReserveReview() {
           {!releaseNote(item) && <MoveForm item={item} kind="released" busy={busy} onSave={save} />}
         </>}
       </div></li>)}</ul>
-    {view?.on && !!others.length && <p>Haven’t agreed yet, so they’re paid in full: {others.map(item => item.business_name).join(', ')}. They can agree on their Payouts page.</p>}
+    {view?.on && !!others.length && <p>Haven’t agreed yet, so they’re paid in full: {others.map(item => item.business_name).join(', ')}. They can agree on their Pay page.</p>}
   </section>;
 }

@@ -55,7 +55,7 @@ try {
 
   // While pricing, the AI's prices are there. Once booked, the technician's own pay is the only amount.
   access = 'invited'; state = 'quotes_ready'; starts = at(-0.05);
-  await tech.goto(`${origin}/technician/jobs/${id}`); await tech.getByText('$523.00 to $614.00').first().waitFor().catch(async error => { console.log(await tech.locator('main').innerText()); throw error; });
+  await tech.goto(`${origin}/technician/jobs/${id}`); await tech.getByText('More about this job').click(); await tech.getByText('$523.00 to $614.00').first().waitFor().catch(async error => { console.log(await tech.locator('main').innerText()); throw error; });
   access = 'selected';
   for (state of ['booking_requested', 'scheduled', 'in_progress', 'completed', 'cancellation_requested']) {
     await tech.reload(); await tech.getByRole('heading', { name: 'Your payment' }).waitFor(); await loaded();

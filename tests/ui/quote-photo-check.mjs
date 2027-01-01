@@ -325,10 +325,9 @@ try {
     return route.fulfill({ headers, contentType: 'image/jpeg', body: Buffer.from(pictures2[Number(path.split('/').at(-1)) - 1]) });
   });
   await technician.goto(`${second.origin}/technician/jobs`);
-  const card = technician.locator('.quick-card'); await card.scrollIntoViewIfNeeded();
-  await card.getByRole('heading', { name: 'Panel to be confirmed' }).waitFor();
-  await technician.waitForFunction(() => [...document.querySelectorAll('.repair-pair img')].filter(image => image.naturalWidth > 0).length === 2); await shot(technician, '17-technician');
-  assert.equal(await card.getByRole('button', { name: /^Approve/ }).count(), 0, 'nothing to approve: the technician sets the price');
+  await technician.getByRole('link', { name: /Synthetic Mazda 3.*Set price/ }).click(); await technician.getByText('Panel to be confirmed', { exact: false }).waitFor();
+  await technician.waitForFunction(() => [...document.querySelectorAll('.request-photos img')].filter(image => image.naturalWidth > 0).length === 2); await shot(technician, '17-technician');
+  assert.equal(await technician.getByRole('button', { name: /^Approve/ }).count(), 0, 'nothing to approve: the technician sets the price');
 
   // Saying yes to what the AI recognised brings the price back, and so does choosing the panel on the car.
   const found = await open(second.origin); seenPanel = 'right-front-door';

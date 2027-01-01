@@ -69,8 +69,8 @@ try {
   await box.getByText('Check with the customer that the work can be done under cover.').waitFor();
   await fits(); await box.scrollIntoViewIfNeeded(); await shot('technician');
   list = { rain_jobs: [id] };
-  await page.goto(`${origin}/technician/jobs`); await page.getByText('Rain likely at this booking').waitFor(); await shot('technician-list', page.locator('.board-list').first());
-  list = {}; await page.reload(); await page.getByText('Repair · 5000').waitFor();
+  await page.goto(`${origin}/technician/jobs`); await page.getByText('Rain likely at this booking').waitFor(); await shot('technician-list', page.getByRole('region', { name: 'Your next job' }));
+  list = {}; await page.reload(); await page.getByRole('heading', { name: 'Your next job' }).waitFor();
   assert.equal(await page.getByText('Rain likely at this booking').count(), 0);
   job = { state: 'booking_requested', appointment: null };
   detail = { rain_outlook: { source: 'met', until: '2027-01-08', days: [{ date: '2027-01-05', rain: 'likely', chance: 70 }, { date: '2027-01-06', rain: 'possible', chance: null }] } };

@@ -3,18 +3,20 @@
 A technician answers with a price, and free times from their calendar go with it ([RUSH_SERVICE.md](RUSH_SERVICE.md), D-047). If none suits,
 or none was offered, the day and time come later, with the one customer who chose them (D-034).
 
-## The technician's list
+## The technician's list and a request
 
-On `/technician/jobs` ([TECHNICIAN_INBOX.md](TECHNICIAN_INBOX.md)) the customers who are waiting for a price come 24-hour jobs first, then longest wait first. Each card has the first photo, the car,
-the distance, what the customer wrote and the AI estimate, and three buttons:
+On `/technician/jobs` ([TECHNICIAN_INBOX.md](TECHNICIAN_INBOX.md)) every request is one short row: the first photo, the car, the distance and
+the suggested price. A tap opens it. Everything needed for the answer is on one phone screen (D-068): the photos to swipe through, the car, the
+damage, the distance, the price and the free times that go with it. The answer stays at the bottom while scrolling:
 
 - **Approve $485** sends the middle of the AI estimate, with the free times shown above it. One tap.
 - **Change price** has the price with $50 steps. Outside the estimate, the technician taps a reason. Own words are only needed for
   "Something else" and for a price more than 25% above the estimate. Without an AI estimate the button says "Set your price".
 - **Can't do it** declines, after one question.
 
-The list stays where it is after each answer. Prices already sent are further down and can be changed or withdrawn until the customer
-chooses. The job's own page has the same buttons with all photos and the chat.
+The buttons open once every photo has loaded or has failed. After an answer, "Next request" goes straight to the next customer. Prices
+already sent are further down the list and can be changed or withdrawn until the customer chooses. "More about this job" holds the
+estimate for each panel, what the AI ringed, earlier prices and how it works.
 
 The customer reads the work from the damage they selected ("Repair: Front bumper."), or their own words when there is none. Every price
 and reason is still saved for the quoting AI (`care_quote_estimate_decisions`).

@@ -25,3 +25,5 @@ export const dateRange = (from, to, now = Date.now()) => {
   const start = new Date(from), end = new Date(to);
   return `${date(from, now)} to ${day(start, now) === day(end, now) ? `${time(end)}${twice(end)}` : date(to, now)}`;
 };
+/** "Mon 28 Dec, 9 am": a time short enough for a small button. @param {string} value @param {number} [now] */
+export const shortDate = (value, now = Date.now()) => date(value, now).replace(':00 ', ' ');

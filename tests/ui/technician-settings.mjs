@@ -51,9 +51,9 @@ try {
   // ---- The button at the bottom opens the page; the job inbox holds only jobs. ----
   await page.goto(`${origin}/technician/jobs`); await page.getByRole('heading', { name: 'No jobs shared yet' }).waitFor(); await page.waitForLoadState('networkidle');
   const dock = page.getByRole('navigation', { name: 'Technician pages' });
-  assert.deepEqual(await dock.getByRole('link').allInnerTexts(), ['Jobs', 'Calendar', 'Payouts', 'Profile']);
+  assert.deepEqual(await dock.getByRole('link').allInnerTexts(), ['Jobs', 'Calendar', 'Pay', 'Profile']);
   assert.equal(await page.getByText(/your profile|goals/i).count(), 0); assert.equal(await page.getByText('You’re not getting new jobs').count(), 0);
-  assert.equal(await page.getByRole('navigation', { name: 'Technician navigation' }).getByRole('link').count(), 1, 'on a phone the top is only the logo');
+  assert.equal(await page.getByRole('navigation', { name: 'Technician navigation' }).count(), 0, 'on a phone the bar at the bottom is the only menu');
   await dock.getByRole('link', { name: 'Profile' }).click(); await page.getByRole('heading', { name: 'Synthetic Panel Care' }).waitFor();
   assert.equal(await dock.getByRole('link', { name: 'Profile' }).getAttribute('aria-current'), 'page');
   await page.locator('.goals-card').waitFor();
@@ -86,7 +86,7 @@ try {
 
   // ---- Payment details are changed at Stripe, never here. ----
   await page.goto(`${origin}/technician/profile`); await page.getByRole('link', { name: /Payment details/ }).click();
-  await page.getByRole('button', { name: 'Change my bank details' }).click(); await page.waitForURL('https://connect.stripe.com/**'); assert.deepEqual(sent.at(-1), { open: 'stripe' });
+  await page.getByText('Bank account and GST').click(); await page.getByRole('button', { name: 'Change my bank details' }).click(); await page.waitForURL('https://connect.stripe.com/**'); assert.deepEqual(sent.at(-1), { open: 'stripe' });
 
   // ---- Password. ----
   await page.goto(`${origin}/technician/profile/password`); await page.getByLabel('Current password').fill('wrong password'); await page.getByLabel('New password').fill('a brand new password');

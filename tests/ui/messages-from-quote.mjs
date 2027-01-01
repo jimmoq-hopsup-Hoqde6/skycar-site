@@ -68,7 +68,7 @@ try {
   await techPanel.getByText('Can you fix the dent too?', { exact: false }).waitFor();
   await send(techPanel, 'Yes, that’s $50 more. I’ll change the quote.');
   await techPanel.screenshot({ path: '.garage-qa/chat-quote-technician.png' });
-  await tech.getByRole('heading', { name: 'Your price is with the customer' }).waitFor();
+  await tech.getByRole('region', { name: 'Your price' }).getByText('The customer can choose you until', { exact: false }).waitFor();
   await tech.getByRole('button', { name: 'Change price' }).click();
   assert.equal(await tech.getByLabel('Your price before GST, in dollars').inputValue(), '650');
   await tech.getByRole('button', { name: '$50 more' }).click(); await tech.getByRole('button', { name: 'Send $700' }).click();

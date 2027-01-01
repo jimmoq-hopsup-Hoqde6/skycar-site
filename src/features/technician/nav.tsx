@@ -3,7 +3,7 @@ import { SkycarHome } from '@/components/skycar-logo';
 
 const pages = [
   ['/technician/jobs', 'My work'], ['/technician/calendar', 'Calendar'], ['/technician/filters', 'Job filters'], ['/technician/availability', 'Usual hours'],
-  ['/technician/payouts', 'Payouts'], ['/technician/profile', 'Profile'], ['/technician/news', 'News'], ['/technician/membership', 'Membership'],
+  ['/technician/payouts', 'Pay'], ['/technician/profile', 'Profile'], ['/technician/news', 'News'], ['/technician/membership', 'Membership'],
 ] as const;
 
 // On phones the bar at the bottom (AppDock) has the main pages, and Profile has the rest. So there the top is only the logo.

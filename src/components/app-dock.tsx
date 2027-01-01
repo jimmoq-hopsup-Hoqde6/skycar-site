@@ -17,7 +17,7 @@ const destinations = [
 const technicianDestinations = [
   { label: "Jobs", href: "/technician/jobs", icon: "jobs" },
   { label: "Calendar", href: "/technician/calendar", icon: "calendar" },
-  { label: "Payouts", href: "/technician/payouts", icon: "payouts" },
+  { label: "Pay", href: "/technician/payouts", icon: "payouts" },
   { label: "Profile", href: "/technician/profile", icon: "person" },
 ] as const;
 

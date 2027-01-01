@@ -1,4 +1,4 @@
-// A technician answers many requests from one list, then agrees on a day and time with the customer who chose them (D-034, mock API).
+// A technician answers many requests one after another, then agrees on a day and time with the customer who chose them (D-034, mock API).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
@@ -65,7 +65,7 @@ try {
     // The first card's details are lost once. The third customer has two photos, and neither can be shown.
     if (found[0] === 1 && detailLost) { detailLost = false; return route.abort('failed'); }
     const { ago, ...rest } = job(found); void ago;
-    return route.fulfill({ headers, json: { data: { profile, job: { ...rest, photos: found[0] === 3 ? [1, 2] : [] }, own_quotes: [], estimate: found[3] } } });
+    return route.fulfill({ headers, json: { data: { profile, job: { ...rest, photos: found[0] === 3 ? [1, 2] : [] }, own_quotes: quoted[found[0]] ? [{ id: uuid(9), scope_summary: 'The agreed work', technician_price_cents: quoted[found[0]], total_price_cents: quoted[found[0]] * 1.25, currency: 'AUD', status: 'issued', expires_at: iso(7 * 1440), starts_at: null, ends_at: null }] : [], estimate: found[3] } } });
   });
   await customer.route(/\/api\/v1\/care\/journey\//, route => {
     const path = new URL(route.request().url()).pathname, headers = theirs;
@@ -81,46 +81,49 @@ try {
   await mkdir('.garage-qa', { recursive: true });
   const fits = async page => { for (const width of [320, 390, 1280]) { await page.setViewportSize({ width, height: 844 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `no sideways scrolling at ${width}`); } await page.setViewportSize({ width: 390, height: 844 }); };
 
-  // Four customers are waiting. The one who has waited longest comes first, with everything needed to answer.
+  // Four customers are waiting. The one who has waited longest comes first, each with the price Skycar suggests.
   await tech.goto(`${origin}/technician/jobs`);
-  await tech.getByRole('heading', { name: '4 customers are waiting for your price' }).waitFor();
-  const card = n => tech.locator('.quick-card', { hasText: people[n - 1][1] });
-  assert.deepEqual(await tech.locator('.quick-card h3').allInnerTexts(), people.map(person => person[1]));
+  const answers = tech.getByRole('region', { name: /^Needs your answer/ }), bar = tech.locator('.request-bar');
+  await tech.getByRole('heading', { name: 'Needs your answer 4' }).waitFor();
+  assert.deepEqual(await answers.locator('.home-what > strong').allInnerTexts(), people.map(person => person[1]));
+  assert.deepEqual(await answers.locator('.home-amount').allInnerTexts(), ['$485', '$650', '$1,050', 'Set price']);
   await fits(tech); await tech.screenshot({ path: '.garage-qa/quick-list.png' });
-  // Details that got lost are fetched again by themselves.
-  await card(1).getByText('We’ll keep trying.', { exact: false }).waitFor(); await card(1).getByText('The customer didn’t add any photos.').waitFor();
-  // One tap approves. Nothing asks for a day or time.
-  // The signal drops right after: the price shows as sent, isn't offered again, and the list catches up by itself.
-  listDown = true;
-  await card(1).getByRole('button', { name: 'Approve $485' }).click();
+  // A request that got lost is fetched again by itself. Photo, price and the answer are on one phone screen.
+  await answers.getByRole('link', { name: /Mazda 3 2021/ }).click();
+  await tech.getByRole('heading', { name: 'Your signal is weak' }).waitFor(); await tech.getByText('The customer didn’t add any photos.').waitFor();
+  assert.equal(await tech.locator('.app-dock').isVisible(), false);
+  const approve = await bar.getByRole('button', { name: 'Approve $485' }).boundingBox(); assert.ok(approve.y + approve.height < 844, 'Approve shows without scrolling');
+  await fits(tech); await tech.screenshot({ path: '.garage-qa/quick-request.png' });
+  // One tap approves. Nothing asks for a day or time. Then the next customer is one tap away.
+  await bar.getByRole('button', { name: 'Approve $485' }).click();
   await tech.getByText('$485 sent for the Mazda 3 2021.', { exact: false }).waitFor();
-  await tech.getByRole('heading', { name: '3 customers are waiting for your price' }).waitFor();
   assert.deepEqual(commands[0].body, { action: 'quote', payload: { scope_summary: 'Repair: Front bumper.', total_price_cents: 48500 } });
   assert.equal(await tech.locator('input[type="datetime-local"], input[type="date"]').count(), 0);
-  await tech.getByRole('heading', { name: 'Your signal is weak' }).waitFor(); await tech.getByRole('heading', { name: 'Prices you’ve sent' }).waitFor();
-  assert.equal(await card(1).getByRole('button', { name: /^Approve/ }).count(), 0); await card(1).getByText('Your price: $485.', { exact: false }).waitFor();
-  await card(2).getByRole('button', { name: /^Approve/ }).waitFor(); await fits(tech); await tech.screenshot({ path: '.garage-qa/quick-list-lost.png' });
-  const tried = listTries; listDown = false; await tech.getByRole('heading', { name: 'Your signal is weak' }).waitFor({ state: 'detached' }); assert.equal(tried, 1);
-  assert.equal(commands.length, 1); await tech.getByRole('heading', { name: '3 customers are waiting for your price' }).waitFor();
+  assert.equal(await tech.getByRole('button', { name: /^Approve/ }).count(), 0); await tech.getByRole('region', { name: 'Your price' }).getByText('$485').waitFor(); assert.equal(commands.length, 1);
+  await bar.getByRole('link', { name: 'Next request: Toyota Corolla 2020' }).click();
   // Another price needs one tap on a reason.
-  await card(2).getByRole('button', { name: 'Change price' }).click();
-  await card(2).getByRole('button', { name: '$50 more' }).click(); await card(2).getByRole('button', { name: '$50 more' }).click();
-  await card(2).getByRole('radio', { name: 'Worse than selected' }).check();
-  await fits(tech); await card(2).screenshot({ path: '.garage-qa/quick-change.png' });
-  await card(2).getByRole('button', { name: 'Send $750' }).click();
-  await tech.getByRole('heading', { name: '2 customers are waiting for your price' }).waitFor();
+  await bar.getByRole('button', { name: 'Approve $650' }).waitFor(); await tech.getByRole('button', { name: 'Change price' }).click();
+  await tech.getByRole('button', { name: '$50 more' }).click(); await tech.getByRole('button', { name: '$50 more' }).click();
+  await tech.getByRole('radio', { name: 'Worse than selected' }).check();
+  await fits(tech); await tech.screenshot({ path: '.garage-qa/quick-change.png' });
+  await tech.getByRole('button', { name: 'Send $750' }).click(); await tech.getByText('$750 sent for the Toyota Corolla 2020.', { exact: false }).waitFor();
   assert.deepEqual(commands[1].body.payload, { scope_summary: 'Repair: Left front guard.', total_price_cents: 75000, estimate_reason: 'Worse than selected', estimate_reason_code: 'more_damage' });
-  // A lost answer: trying again never sends a second price.
-  await card(3).scrollIntoViewIfNeeded(); await card(3).getByText('This photo didn’t load.', { exact: false }).nth(1).waitFor(); // a photo that can't be shown never blocks the answer
-  loseNext = true; await card(3).getByRole('button', { name: 'Approve $1,050' }).click();
-  await card(3).getByRole('button', { name: 'Try now' }).click();
-  await tech.getByRole('heading', { name: '1 customer is waiting for your price' }).waitFor();
+  // A lost answer: trying again never sends a second price. A photo that can't be shown never blocks the answer.
+  await bar.getByRole('link', { name: 'Next request: Hyundai i30 2019' }).click(); await tech.getByText('This photo didn’t load.', { exact: false }).nth(1).waitFor();
+  loseNext = true; await bar.getByRole('button', { name: 'Approve $1,050' }).click();
+  await bar.getByRole('button', { name: 'Try now' }).click();
+  await tech.getByText('$1,050 sent for the Hyundai i30 2019.', { exact: false }).waitFor();
   assert.deepEqual(commands[2], commands[3]);
   // No estimate: the technician sets the price. Or can't do it.
-  assert.equal(await card(4).getByRole('button', { name: /^Approve/ }).count(), 0); await card(4).getByRole('button', { name: 'Set your price' }).waitFor();
-  await card(4).getByRole('button', { name: 'Can’t do it' }).click(); await card(4).getByRole('button', { name: 'Yes, decline' }).click();
-  await tech.getByText('You declined the Ford Ranger 2022.').waitFor(); assert.equal(await card(4).count(), 0);
-  await tech.getByRole('heading', { name: 'Prices you’ve sent' }).waitFor(); assert.equal(await tech.locator('.quick-card').count(), 3);
+  await bar.getByRole('link', { name: 'Next request: Ford Ranger 2022' }).click(); await bar.getByRole('button', { name: 'Set your price' }).waitFor();
+  assert.equal(await bar.getByRole('button', { name: /^Approve/ }).count(), 0);
+  await bar.getByRole('button', { name: 'Can’t do it' }).click(); await bar.getByRole('button', { name: 'Yes, decline' }).click();
+  await tech.getByText('You declined the Ford Ranger 2022.').waitFor(); assert.equal(await tech.getByRole('button', { name: 'Set your price' }).count(), 0);
+  // Back in the list: sent prices wait for the customer. Without a signal the list says so and catches up by itself.
+  listDown = true; await tech.getByRole('link', { name: 'Back to your jobs' }).click();
+  await tech.getByRole('heading', { name: 'Your signal is weak' }).waitFor(); assert.ok(listTries >= 1); listDown = false;
+  const sentPrices = tech.getByRole('region', { name: 'Waiting for the customer' }); await sentPrices.getByRole('link', { name: /Mazda 3 2021.*Price sent.*\$485/ }).waitFor();
+  assert.equal(await sentPrices.getByRole('link').count(), 3); assert.equal(await answers.count(), 0); await fits(tech);
 
   // The customer sees the technician and the price straight away, and chooses.
   await customer.bringToFront(); await customer.goto(`${origin}/care/journey/${id}`);

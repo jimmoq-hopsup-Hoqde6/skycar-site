@@ -56,6 +56,7 @@ export const API_ROUTE_TEMPLATES = Object.freeze({
   operationsDashboard: '/api/v1/operations/dashboard',
   operationsMemberships: '/api/v1/operations/memberships',
   technicianPayouts: '/api/v1/technician/payouts',
+  technicianPay: '/api/v1/technician/pay',
   technicianInstantPayouts: '/api/v1/technician/payouts/instant',
   technicianReserve: '/api/v1/technician/reserve',
   operationsReserves: '/api/v1/operations/reserves',

@@ -20,7 +20,7 @@ export function ContactAddress({ contact }: { contact: Record<string, string> })
     {url ? <a href={url} target="_blank" rel="noreferrer" aria-label={`Directions to ${contact.address}, ${contact.suburb}`}>{lines}</a> : lines}</address>;
 }
 
-export function TechnicianTripPanel({ id, account, contact, appointment, revision, onView }: { id: string; account: string; contact: Contact; appointment: Appointment; revision: number; onView: (view: View) => void }) {
+export function TechnicianTripPanel({ id, account, contact, appointment, revision, onView, compact }: { /** Only the main button, for the card on the Jobs page. */ compact?: boolean; id: string; account: string; contact: Contact; appointment: Appointment; revision: number; onView: (view: View) => void }) {
   const path = `/api/v1/technician/jobs/${id}/trip`, url = directionsUrl(contact);
   const [view, setView] = useState<View | null>(null);
   const tell = useEffectEvent(onView);
@@ -80,6 +80,14 @@ export function TechnicianTripPanel({ id, account, contact, appointment, revisio
   const here = button('I’m already here', 'arrive');
   // Only one job is the next one. Changing it takes no extra step, but it is never a surprise.
   const swap = view?.other && <p className="technician-trip-swap">Right now your <Link href={`/technician/jobs/${view.other.id}`}>{clock(view.other.starts_at)} job</Link> is your next job. If you tap below, this one takes its place and that customer sees that updates are paused.</p>;
+
+  if (compact) {
+    const open = !!view && !view.trip && view.paid && !view.other && tripWindow(appointment.starts_at, appointment.ends_at, readAt) === 'ready';
+    return <div className="next-job-go">{uncertain ? <button type="button" className="technician-trip-go" disabled={busy} onClick={() => void send()}>{busy ? 'Sending…' : 'Try again'}</button>
+      : open ? go('I’m on my way', 'set_off')
+      : view || failed ? <Link className="technician-trip-go" href={`/technician/jobs/${id}`}>Open job</Link> : <button type="button" className="technician-trip-go" disabled>I’m on my way</button>}
+      {error && <p role="alert">{error}</p>}</div>;
+  }
 
   let body;
   if (!view) body = failed ? <><p role="status">We couldn’t check this trip. We’ll keep trying by ourselves.</p>{directions}</> : <p role="status">Checking this trip…</p>;

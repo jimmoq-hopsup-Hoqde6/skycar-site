@@ -37,7 +37,7 @@ async function fixture(role) {
     quotes:[], selected_quote_id:null, appointment:null, events:[], photos:Array.from({length:current.uploaded}, (_, index) => index + 1), completion_photos:[], completion_review:{state:null},
   } : {
     profile:{expert_id:current.account, business_name:`Synthetic ${current.account}`, description:'Repair specialist', services:['repair'], postcodes:['5000'], insurance_valid_until:'2030-12-31'},
-    job:{id, kind:'guest', vehicle:'Synthetic car', service:'repair', description:'Private damage', postcode:'5000', state:'in_progress', access:'selected', created_at:'2026-11-01T00:00:00Z', appointment:{starts_at:'2026-11-01T01:00:00Z', ends_at:'2026-11-01T02:00:00Z'}, contact:{name:'Private customer', phone:'0400000000', address:'1 Test Street'}, photos:[]},
+    job:{id, kind:'guest', vehicle:`Synthetic ${current.account}`, service:'repair', description:'Private damage', postcode:'5000', state:'in_progress', access:'selected', created_at:'2026-11-01T00:00:00Z', appointment:{starts_at:'2026-11-01T01:00:00Z', ends_at:'2026-11-01T02:00:00Z'}, contact:{name:'Private customer', phone:'0400000000', address:'1 Test Street'}, photos:[]},
     own_quotes:[], completion_photos:Array.from({length:current.uploaded}, (_, index) => index + 1),
   };
   const path = role === 'customer' ? `/api/v1/care/journey/${id}` : `/api/v1/technician/jobs/${id}`;

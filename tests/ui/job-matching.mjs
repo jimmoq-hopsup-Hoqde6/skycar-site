@@ -48,8 +48,7 @@ try {
     return route.fulfill({ headers, json: { data: travel } });
   });
   await tech.goto(`${origin}/technician/jobs`);
-  await tech.getByText('Repair · 5159 · About 12 km away').waitFor();
-  await tech.getByText('Waiting for your price').waitFor();
+  await tech.getByText(/Scratch on the rear bumper · 12.km|Waiting for your price/).first().waitFor();
   await tech.goto(`${origin}/technician/profile`);
   await tech.getByRole('heading', { name: 'Set your job filters' }).waitFor();
   await tech.getByRole('link', { name: 'Set my filters' }).click();

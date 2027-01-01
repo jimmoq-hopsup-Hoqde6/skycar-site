@@ -12,7 +12,7 @@ export const maxDuration = 60;
 
 const errors: Record<string, [number, string]> = {
   VALIDATION_FAILED: [400, 'Refresh the page and try again.'],
-  CSRF_FAILED: [403, 'Open your Payouts page in Skycar and try again.'],
+  CSRF_FAILED: [403, 'Open your Pay page in Skycar and try again.'],
   FORBIDDEN: [403, 'An active, linked technician account is required.'],
   NOT_READY: [409, 'Finish your payout setup with Stripe first.'],
   SWITCHED_OFF: [409, 'Instant payouts aren’t available right now. Your money goes to your bank as normal.'],

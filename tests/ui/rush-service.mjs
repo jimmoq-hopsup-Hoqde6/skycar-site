@@ -78,18 +78,20 @@ try {
     if (!found) return route.fulfill({ status: 404, json: { error: { message: 'Not part of this test', retryable: false } } });
     if (request.method() === 'POST') { const body = request.postDataJSON(); commands.push(body); sent = { ...sent, [found.id]: { price_cents: body.payload.total_price_cents, expires_at: at(19, 9) } }; plans[found.id].offered = body.payload.times ?? [];
       return route.fulfill({ headers, json: { data: { id: found.id, action: 'quote', state: 'quotes_ready', quote_id: quoteId, replayed: false } } }); }
-    return route.fulfill({ headers, json: { data: { profile, job: { ...found, photos: [] }, own_quotes: [], estimate, plan: plans[found.id] } } });
+    return route.fulfill({ headers, json: { data: { profile, job: { ...found, photos: [] }, own_quotes: sent?.[found.id] ? [{ id: quoteId, scope_summary: 'The agreed work', technician_price_cents: sent[found.id].price_cents, total_price_cents: 90000, currency: 'AUD', status: 'issued', expires_at: at(19, 9), starts_at: null, ends_at: null }] : [], estimate, plan: plans[found.id] } } });
   });
   await tech.goto(`${origin}/technician/jobs`);
-  const card = name => tech.locator('.quick-card', { hasText: name }), fast = card('Mazda 3 2021'), slow = card('Toyota Corolla 2020');
+  const fast = tech.locator('main'), slow = fast;
+  await tech.getByRole('link', { name: /Mazda 3 2021.*24-hour job.*Start by Wed 13 Jan/ }).click();
   await fast.getByText('24-hour job, $80 extra for you').waitFor(); await fast.getByText('Start by Wed 13 Jan, 9:30 am.', { exact: false }).waitFor();
-  await fast.getByRole('button', { name: 'Approve $500' }).waitFor(); await fits(tech); await shot(fast, '3-technician-24-hours');
+  await fast.getByRole('button', { name: 'Approve $500' }).waitFor(); await fast.getByText('Tue 12 Jan, 2 pm', { exact: true }).waitFor(); await fits(tech); await shot(fast, '3-technician-24-hours');
   // Approving stays one tap. The times Skycar found go along.
   await fast.getByRole('button', { name: 'Approve $500' }).click(); await tech.getByText('$500 sent for the Mazda 3 2021 with 2 free times.', { exact: false }).waitFor();
   assert.deepEqual(commands[0].payload, { scope_summary: 'Repair: Front bumper.', total_price_cents: 50000, times: plans[id].times });
   await fast.getByText('You offered Tue 12 Jan, 2:00 pm to 5:00 pm', { exact: false }).waitFor();
   // Or the technician changes them: one out, another one in.
-  await slow.getByText('Best on Fri 15 Jan').waitFor(); await slow.getByText('You have no free time on Fri 15 Jan, so these are the closest.').waitFor();
+  await tech.getByRole('link', { name: 'Next request: Toyota Corolla 2020' }).click();
+  await slow.getByText('Best on Fri 15 Jan').waitFor(); await slow.getByRole('button', { name: 'Change your free times' }).click(); await slow.getByText('You have no free time on Fri 15 Jan, so these are the closest.').waitFor();
   await slow.getByText('To offer a different time, untick one first.').waitFor();
   await slow.getByRole('checkbox', { name: /^Mon 18 Jan/ }).uncheck(); await slow.getByRole('button', { name: 'Add another time' }).click();
   assert.equal(await slow.getByLabel('Day').inputValue(), '2027-01-15'); await slow.getByLabel('Start').selectOption('13:00'); await slow.getByRole('button', { name: 'Add this time' }).click();

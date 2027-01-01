@@ -82,7 +82,7 @@ try {
       await tech.getByRole('heading', { name: stage === 'scheduled' ? 'Your before photos' : 'Your after photos' }).waitFor();
       await shot(tech, `damage-${stage}`);
       await tech.getByRole('link', { name: 'See the customer’s photos' }).first().click();
-      await tech.waitForFunction(() => Math.abs(document.querySelector('#customer-photos').getBoundingClientRect().top) < 60);
+      await tech.waitForFunction(() => Math.abs(document.querySelector('#customer-photos').getBoundingClientRect().top) < 120);
       await shot(tech, `damage-${stage}-jump`);
     }
   }

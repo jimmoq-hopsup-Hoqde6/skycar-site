@@ -33,10 +33,19 @@ try {
   const request = (n, deadline) => ({ id: uuid(n), estimate, scope: 'Repair: Bumper.', quote: null, plan: plan(deadline) });
   let inbox = { profile, jobs, has_more: false, requests: [request(1, null), request(2, at(20))], distances: { [uuid(4)]: 12, [uuid(5)]: 6 }, new_messages: [uuid(3)], rain_jobs: [uuid(6)],
     marks: { [uuid(3)]: mark({ time_from: 'customer' }), [uuid(4)]: mark({ paid: true, trip: 'none', rush: at(6) }), [uuid(5)]: mark({ paid: true, trip: 'none' }), [uuid(6)]: mark({ paid: false }), [uuid(7)]: mark({ answer: 'waiting' }), [uuid(8)]: mark({ answer: 'finished' }) } };
+  const paid = (n, kind, place, start, pay_cents, paid) => ({ id: uuid(n), kind, vehicle: jobs[n - 1].vehicle, place, starts_at: at(start), pay_cents, paid });
+  const pay = { gst: false, ready: true, reserve_percent: null, jobs: [paid(6, 'booked', 'Burnside', 26, 65000, 'waiting'), paid(5, 'booked', 'Glenelg', 5, 60000, 'held'), paid(4, 'booked', 'Norwood', 2, 95000, 'held'), paid(7, 'done', null, -20, 48000, 'sent'), paid(8, 'done', null, -90, 39000, 'sent')] };
+  let payDown = false; const trips = [];
   await page.route(/\/api\/v1\/technician\//, route => {
     const headers = { 'X-Skycar-Account': uuid('b') }, path = new URL(route.request().url()).pathname, found = jobs.find(item => path.endsWith(`/jobs/${item.id}`));
     if (path === '/api/v1/technician/jobs') return route.fulfill({ headers, json: { data: inbox } });
-    if (found) return route.fulfill({ headers, json: { data: { profile, job: { ...found, photos: [] }, own_quotes: [], estimate } } });
+    if (path === '/api/v1/technician/pay') return payDown ? route.fulfill({ status: 503, json: { error: { message: 'down', retryable: true } } }) : route.fulfill({ headers, json: { data: pay } });
+    if (path === '/api/v1/technician/payouts') return route.fulfill({ headers, json: { data: { state: 'ready', gst_registered: false } } });
+    if (path.endsWith('/trip')) {
+      if (route.request().method() === 'POST') { trips.push(route.request().postDataJSON().action); inbox.marks[uuid(4)].trip = 'driving'; return route.fulfill({ headers, json: { data: { status: 'driving' } } }); }
+      return route.fulfill({ headers, json: { data: { state: 'scheduled', paid: true, other: null, trip: trips.length ? { status: 'driving', set_off_at: at(0), expected_at: null, arrived_at: null } : null } } });
+    }
+    if (found) return route.fulfill({ headers, json: { data: { profile, job: { ...found, photos: [], contact: found.state === 'scheduled' ? { name: 'Sam Example', address: '14 Example Street', suburb: 'Norwood', postcode: '5067' } : null }, own_quotes: [], ...(found.access === 'invited' ? { estimate } : {}) } } });
     return route.fulfill({ status: 404, json: { error: { message: 'Not part of this test', retryable: false } } });
   });
   const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling');
@@ -44,40 +53,53 @@ try {
   const border = locator => locator.evaluate(node => getComputedStyle(node).borderTopColor);
 
   await page.goto(`${origin}/technician/jobs`);
-  await page.getByRole('heading', { name: '2 customers are waiting for your price' }).waitFor();
+  await page.getByRole('heading', { name: 'Needs your answer 3' }).waitFor(); await page.getByRole('heading', { name: 'Good morning' }).waitFor();
   // Every job is in one place only, in the order the technician needs them.
-  assert.deepEqual(await page.locator('.technician-shell h2').evaluateAll(all => all.map(node => node.textContent).slice(0, 5)), ['Needs you', '2 customers are waiting for your price', 'Booked jobs', 'Waiting for the customer']);
+  assert.deepEqual((await page.locator('.technician-shell h2').allInnerTexts()).map(text => text.replace('\n', ' ')), ['Your next job', 'Needs your answer 3', 'Later today', 'Wed 13 Jan', 'Waiting for the customer']);
   for (const { vehicle } of jobs.filter(job => !/Jazz|Golf/.test(job.vehicle))) assert.equal(await page.getByText(vehicle, { exact: true }).count(), 1, vehicle);
   assert.equal(await page.getByText(/Jazz|Golf/).count(), 0, 'finished jobs are on the profile');
-  assert.match(await page.getByRole('navigation', { name: 'Your jobs at a glance' }).innerText(), /1\s*needs you[\s\S]*2\s*to price[\s\S]*3\s*booked[\s\S]*1\s*waiting for the customer/);
+  // This week's pay, the same as in the calendar. What isn't paid yet says so, and last month's job doesn't count.
+  assert.match(await page.getByRole('link', { name: /This week/ }).innerText(), /\$2,680[\s\S]*4 jobs[\s\S]*\$650 of this isn’t paid yet/);
 
-  // The 24-hour job comes first, in gold, although the other customer asked earlier.
-  const gold = 'rgb(220, 182, 92)', cards = page.locator('.quick-card');
-  assert.match(await cards.first().innerText(), /24-hour job[\s\S]*Kia Cerato/); assert.equal(await border(cards.first()), gold); assert.notEqual(await border(cards.nth(1)), gold);
+  // A 24-hour job comes first, in gold, although the other customer asked earlier.
+  const gold = 'rgb(220, 182, 92)', answers = section(/^Needs your answer/), links = answers.getByRole('link'), next = section('Your next job'), booked = section('Booked jobs');
+  assert.match(await links.first().innerText(), /Kia Cerato[\s\S]*24-hour job[\s\S]*\$485/); assert.equal(await border(links.first()), gold); assert.notEqual(await border(links.last()), gold);
+  await answers.getByRole('link', { name: /Corolla.*The customer suggested a time.*New message/ }).waitFor();
 
-  await section('Needs you').getByRole('link', { name: /Corolla.*The customer suggested a time.*New message/ }).waitFor();
-  const booked = section('Booked jobs');
-  assert.match(await booked.innerText(), /Today[\s\S]*11:00[\s\S]*i30[\s\S]*Confirmed and paid[\s\S]*2:00[\s\S]*Ranger[\s\S]*Wednesday 13 January[\s\S]*CX-5[\s\S]*Not paid yet[\s\S]*Rain likely/);
-  assert.equal(await border(booked.locator('.board-job').first()), gold);
-  assert.equal(await booked.getByText('✓').count(), 2); // Never for the unpaid one.
-  assert.equal(await page.getByText('Leaving now?', { exact: false }).count(), 1); await booked.getByRole('link', { name: /i30.*Leaving now\?/ }).waitFor(); // Only the first one today.
+  // The next job has its time, pay and address, and leaves with one tap. Without a tap the page stays where it is.
+  await next.getByText('14 Example Street, Norwood', { exact: false }).waitFor();
+  assert.match(await next.innerText(), /11:00 am[\s\S]*\$950[\s\S]*i30[\s\S]*Confirmed and paid[\s\S]*24-hour job, start by/); assert.equal(await border(next.locator('.next-job')), gold);
+  assert.match(await next.getByRole('link', { name: 'I’m on my way' }).getAttribute('href'), /^https:\/\/www\.google\.com\/maps\/dir/);
+  assert.match(await booked.innerText(), /Later today[\s\S]*2 pm[\s\S]*Ranger[\s\S]*Glenelg[\s\S]*\$600[\s\S]*Wed 13 Jan[\s\S]*CX-5[\s\S]*Not paid yet[\s\S]*Rain likely/);
+  assert.equal(await page.locator('main').getByText('✓').count(), 2); // Never for the unpaid one.
   await fits(); await mkdir(shots, { recursive: true }); await page.screenshot({ path: `${shots}/job-board.png`, fullPage: true });
-  await booked.scrollIntoViewIfNeeded(); await booked.screenshot({ path: `${shots}/job-board-booked.png` });
+  await next.getByRole('link', { name: 'I’m on my way' }).click(); await page.waitForURL(`**/technician/jobs/${uuid(4)}`); assert.deepEqual(trips, ['set_off']);
+  await page.getByText('The customer can see you’re on the way', { exact: false }).waitFor();
 
-  // Finished work is kept in the profile by month, with only the newest month open. The count here leads there.
-  await mockSettings(page, uuid('b'));
-  await page.getByRole('link', { name: /2\s*finished/ }).click(); await page.waitForURL('**/technician/profile#finished');
+  // The Pay page: only money the customer has paid counts, and every job is there with its amount.
+  await page.getByRole('link', { name: 'Pay', exact: true }).click(); await page.getByRole('heading', { name: 'Your pay' }).waitFor();
+  await section('On its way to you').getByText('$1,550').waitFor(); await fits();
+  assert.match(await section('Coming up').innerText(), /i30[\s\S]*\$950[\s\S]*Ranger[\s\S]*\$600[\s\S]*CX-5[\s\S]*Not paid by the customer yet[\s\S]*\$650/);
+  assert.match(await section('Sent to you').innerText(), /Outback[\s\S]*\$480[\s\S]*Jazz[\s\S]*\$390/);
+  await page.getByText('Bank account and GST').click(); await page.getByRole('button', { name: 'Change my bank details' }).waitFor();
+  await page.screenshot({ path: `${shots}/pay.png`, fullPage: true });
+  // The amounts can be missing: the page says so, and tries again on a tap. The jobs work without them.
+  payDown = true; await page.reload(); await page.getByText('couldn’t be loaded just now', { exact: false }).waitFor();
+  await page.goto(`${origin}/technician/jobs`); await next.waitFor(); assert.equal(await page.getByText('$950').count(), 0); payDown = false;
+
+  // Finished work is kept in the profile by month, with only the newest month open. 
+  await mockSettings(page, uuid('b')); await page.goto(`${origin}/technician/profile#finished`);
   const mine = section('Your finished jobs'), older = mine.getByRole('link', { name: /VW Golf/ });
   await mine.getByRole('link', { name: /Honda Jazz.*Finished/ }).waitFor(); assert.match(await mine.innerText(), /January 2027\s*1 job[\s\S]*December 2026\s*1 job/);
   assert.equal(await older.isVisible(), false); await mine.getByText('December 2026').click(); await older.waitFor();
   await mine.screenshot({ path: `${shots}/job-board-profile.png` });
   for (const width of [320, 1280]) { await page.setViewportSize({ width, height: 900 }); await fits(); }
-  await page.goto(`${origin}/technician/jobs`); await booked.waitFor(); await page.screenshot({ path: `${shots}/job-board-wide.png`, fullPage: true });
+  inbox.marks[uuid(4)].trip = 'none'; await page.goto(`${origin}/technician/jobs`); await booked.waitFor(); await page.screenshot({ path: `${shots}/job-board-wide.png`, fullPage: true });
   await page.getByRole('link', { name: /Ford Ranger/ }).click(); await page.waitForURL(`**/technician/jobs/${uuid(5)}`);
 
   // When the payments can't be read, nothing is called paid.
   inbox = { ...inbox, marks: undefined }; await page.setViewportSize({ width: 390, height: 844 }); await page.goto(`${origin}/technician/jobs`);
-  await booked.getByText('Booked', { exact: true }).first().waitFor(); assert.equal(await page.getByText('Confirmed and paid').count(), 0);
+  await next.getByText('Booked', { exact: true }).waitFor(); assert.equal(await page.getByText('Confirmed and paid').count(), 0);
   // A page from before an update can't read the new answer: it opens itself again, once (docs/APP_VERSION.md).
   let asked = 0; inbox = { ...inbox, from_the_future: [] };
   await page.route('**/api/v1/technician/jobs', route => { asked++; if (asked === 2) { delete inbox.from_the_future; } return route.fulfill({ headers: { 'X-Skycar-Account': uuid('b'), 'X-Skycar-Version': 'newer' }, json: { data: inbox } }); });

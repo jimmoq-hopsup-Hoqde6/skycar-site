@@ -1,5 +1,5 @@
 /* Technician pages in Skycar's black and silver (D-046), the same as their calendar.
-   The parts themselves (technician-panel, quick-card and so on) are white because staff pages use them too. This file gives them dark colours,
+   The parts themselves (technician-panel and so on) are white because staff pages use them too. This file gives them dark colours,
    and only under src/app/technician. A new part needs a line here when it sets its own colours: use the group below that fits. */
 .technician-pages{--solid:var(--accent);--on-solid:#0b0d0f;--warn:#2a2115;--warn-line:#8a6c3c;--warn-text:#f6e3c3;--wrong:#ffaa9c}
 html body .technician-pages .technician-shell{--logo-top:#fff;--logo-bottom:#9aa2aa;background:transparent;color:var(--text);color-scheme:dark}
@@ -9,7 +9,7 @@ html body .technician-pages .technician-shell :is(a,button,summary,ul,input,sele
 html body .technician-pages .technician-shell :is(label,span):is(:has(input:focus-visible),input:focus-visible+span){outline-color:#fff}
 
 /* Cards. */
-html body .technician-pages .technician-shell :is(.technician-panel,.technician-profile,.quick-card,.news-post,.level-list>li){background:var(--panel);border-color:transparent}
+html body .technician-pages .technician-shell :is(.technician-panel,.technician-profile,.news-post,.level-list>li){background:var(--panel);border-color:transparent}
 html body .technician-pages .technician-shell :is(.agree-time[data-answer],.journey-chat[data-unread],.level-list>li[data-now]){border-color:var(--muted)}
 
 /* Boxes inside a card, and pictures before they arrive. */

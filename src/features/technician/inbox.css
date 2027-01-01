@@ -15,18 +15,12 @@
 .message-label{align-self:flex-start;padding:4px 10px;border-radius:999px;background:#15181b;color:#fff;font-size:14px;font-weight:700}
 
 /* Quick answers to requests (D-034). */
-.technician-shell .quick-title{margin:32px 0 6px;font-size:26px;letter-spacing:-.02em}.quick-intro{margin:0 0 16px;color:#606162;line-height:1.6}
-.quick-list{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
-.quick-card{min-width:0;padding:20px;border:1px solid #dedfe0;border-radius:18px;background:#fff}
-.quick-card .quick-head{display:flex;gap:14px;align-items:center}.quick-head>div{min-width:0}.technician-shell .quick-head h3{margin:0;font-size:20px}.quick-where{margin:4px 0 0;color:#606162;font-size:15px}
+.technician-shell .quick-title{margin:32px 0 6px;font-size:26px;letter-spacing:-.02em}
 .quick-thumb{flex:none;width:84px;height:84px;border-radius:12px;background:#edf1f2;overflow:hidden}.quick-thumb img{display:block;width:100%;height:100%;object-fit:cover}
-.quick-work{margin:12px 0;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.quick-card .message-label{display:inline-block;margin-bottom:8px}
-.quick-estimate,.quick-time{margin:0 0 6px;line-height:1.5}.quick-error{padding:12px 14px;border:1px solid #e6cba3;border-radius:12px;background:#fff6e8}
+.quick-error{padding:12px 14px;border:1px solid #e6cba3;border-radius:12px;background:#fff6e8}
 .quick-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 html body .technician-shell .quick-actions button{min-height:48px;flex:1 1 auto}
 html body .technician-shell .quick-actions .quick-main{background:#15181b;border-color:#15181b;color:#fff}
-html body .technician-shell .quick-actions .quick-quiet{flex:0 1 auto;border-color:transparent;color:#606162}
 .quick-more{display:inline-flex;align-items:center;min-height:44px;margin-top:8px;color:#15181b;font-weight:700}
 .quick-price{display:flex;gap:8px;align-items:center;margin-top:12px}.technician-shell .quick-price label{flex:1;margin:0}html body .technician-shell .quick-price button{flex:none;padding:10px 14px;white-space:nowrap}
 .quick-dollar{display:flex;align-items:center;border:1px solid #c8c9ca;border-radius:12px;padding-left:14px;font-size:22px;background:#fff}.technician-shell .quick-dollar input{border:0;background:transparent;padding:10px 8px;font-size:22px;font-weight:700}
@@ -34,4 +28,3 @@ html body .technician-shell .quick-actions .quick-quiet{flex:0 1 auto;border-col
 .technician-shell .quick-reasons{margin-top:16px}.quick-reasons legend{padding:0;margin-bottom:8px;font-weight:650}.quick-reasons>div{display:flex;flex-wrap:wrap;gap:8px}
 .technician-shell .quick-reasons label{position:relative;margin:0;font-weight:500}.technician-shell .quick-reasons input{position:absolute;inset:0;opacity:0;width:100%;height:100%;padding:0;cursor:pointer}
 .quick-reasons span{display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid #c8c9ca;border-radius:28px}.quick-reasons input:checked+span{background:#15181b;border-color:#15181b;color:#fff}.quick-reasons input:focus-visible+span{outline:3px solid #15181b;outline-offset:3px}
-@media(max-width:700px){.quick-list{grid-template-columns:1fr}}

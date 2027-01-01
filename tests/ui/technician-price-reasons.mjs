@@ -35,7 +35,7 @@ try{
   const reason=page.getByLabel('Main reason for a different price'),words=page.getByLabel('In your own words');
   const price=page.getByLabel('Your price before GST, in dollars'),explain=page.getByRole('textbox',{name:/tell the customer why|Tell the customer why/});
   await page.getByRole('button',{name:'Approve $591'}).waitFor();await page.getByRole('button',{name:'Change price'}).click();
-  const box=page.locator('section').filter({has:price}),send=box.getByRole('button',{name:/^Send/});
+  const box=page.locator('.request-card').filter({has:price}),send=box.getByRole('button',{name:/^Send/});
   assert.equal(await price.inputValue(),'591');assert.equal(await box.getByRole('radio').count(),0,'a price inside the range needs no reason');
   await box.getByRole('button',{name:'$50 more'}).click();assert.equal(await price.inputValue(),'641');
   await send.click();await box.getByRole('alert').getByText('Choose why your price is different.').waitFor();assert.equal(sent.length,0,'a reason is required');

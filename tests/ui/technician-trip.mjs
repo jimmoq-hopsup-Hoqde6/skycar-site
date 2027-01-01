@@ -57,12 +57,13 @@ try {
 
   // The schedule lists confirmed work by day, soonest first, and opens the booking.
   await tech.goto(`${origin}/technician/jobs`);
-  const schedule = tech.getByRole('region', { name: 'Booked jobs' });
-  await schedule.getByRole('heading', { name: 'Today' }).waitFor();
-  assert.match(await schedule.innerText(), /Today[\s\S]*9:30[\s\S]*Corolla[\s\S]*Thursday 31 December[\s\S]*CX-5/);
-  assert.equal(await schedule.getByText('Leaving now? Open it and tap “I’m on my way”').count(), 1, 'only the first job today');
-  await schedule.scrollIntoViewIfNeeded(); await shoot(tech, 'technician-schedule');
-  await schedule.getByRole('link', { name: /Corolla/ }).click();
+  const first = tech.getByRole('region', { name: 'Your next job' }), schedule = tech.getByRole('region', { name: 'Booked jobs' });
+  // The payment isn't there yet, so the card offers the job and not the drive.
+  await first.getByRole('link', { name: 'Open job' }).waitFor(); assert.match(await first.innerText(), /9:30[\s\S]*Corolla[\s\S]*14 Example Street, Norwood/);
+  assert.equal(await tech.getByRole('link', { name: 'I’m on my way' }).count(), 0);
+  assert.match(await schedule.innerText(), /Thu 31 Dec[\s\S]*CX-5/);
+  await shoot(tech, 'technician-schedule');
+  await first.getByRole('link', { name: 'Job details' }).click();
 
   // Nobody is sent off to a job that isn't paid.
   await panel.getByText('The customer hasn’t paid yet, so don’t set off.', { exact: false }).waitFor();
@@ -131,7 +132,7 @@ try {
   await pick.waitFor({ state: 'attached' });
   assert.deepEqual(commands.at(-1).command, { action: 'arrive', payload: {} });
   assert.equal(maps.length, 2, 'already there, so no Maps');
-  await tech.goto(`${origin}/technician/jobs`); await tech.getByRole('region', { name: 'Needs you' }).getByRole('link', { name: /Corolla.*Your next job: you’ve arrived/ }).waitFor(); await shoot(tech, 'technician-next-job');
+  await tech.goto(`${origin}/technician/jobs`); await tech.getByRole('region', { name: 'Your next job' }).getByText('You’ve arrived').waitFor(); await shoot(tech, 'technician-next-job');
   // Even once the booked time is over.
   trip = null; await tech.clock.setFixedTime(now + 180 * 60000); await tech.goto(`${origin}/technician/jobs/${id}`);
   await panel.getByText('This booking’s time has passed.', { exact: false }).waitFor();
