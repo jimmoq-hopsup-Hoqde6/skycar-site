@@ -80,21 +80,17 @@ export async function verifyCreditsAndReferrals({ sql, quote, result }) {
   assert.equal(overview(referrer, true).code, code);
   reject(`select public.care_referral_overview(${q(randomUUID())},true)`, 'FORBIDDEN');
 
-  // ---- A new friend gets $20 off, typed any way; the reward waits for the finished work. ----
+  // ---- A new friend's code, typed any way, doesn't change their price; the reward waits for the finished work. ----
   const friend = booking({ email: 'friend@skycar.example', phone: '0411 111 111' });
   reject(enter(friend, 'NOTACODE'), 'REFERRAL_CODE_UNKNOWN');
   reject(enter(friend, ''), 'REFERRAL_CODE_UNKNOWN');
-  reject(enter(booking({ total: 19999 }), code), 'REFERRAL_TOO_SMALL');
   call(enter(friend, ` ${code.slice(0, 4).toLowerCase()}-${code.slice(4)} `));
   call(enter(friend, code));
-  assert.deepEqual(summary(friend), [40000, 38000, 'referral_friend:2000']);
-  assert.equal(start(friend), 'awaiting_payment,38000');
-  assert.equal(start(friend), 'awaiting_payment,38000', 'starting again changes nothing');
-  assert.equal(credits(friend), 'referral_friend:reserved');
-  assert.equal(pay(friend, 40000), 'mismatch');
-  assert.equal(pay(friend, 38000), 'held');
-  assert.equal(credits(friend), 'referral_friend:used');
-  assert.deepEqual(summary(friend), [40000, 38000, 'referral_friend:2000']);
+  assert.deepEqual(summary(friend), [40000, 40000, '']);
+  assert.equal(overview(referrer).friends_waiting, 0, 'not paid yet');
+  assert.equal(start(friend), 'awaiting_payment,40000');
+  assert.equal(pay(friend, 40000), 'held');
+  assert.equal(credits(friend), '');
   reject(enter(friend, code), 'INVALID_TRANSITION');
   assert.equal(overview(referrer).friends_waiting, 1);
   assert.deepEqual(overview(referrer).rewards, []);
@@ -102,7 +98,7 @@ export async function verifyCreditsAndReferrals({ sql, quote, result }) {
   confirm(friend);
   let mine = overview(referrer);
   assert.equal(mine.friends_waiting, 0);
-  assert.deepEqual(mine.rewards.map(r => [r.state, r.amount_cents]), [['ready', 2500]]);
+  assert.deepEqual([mine.friends_counted, mine.rewards], [1, []], 'points, and no money');
   assert.ok(!JSON.stringify(mine).includes('friend@'), 'friends are never named');
 
   // ---- What the quoting AI learns is the job's price, not the card amount. ----
@@ -111,7 +107,21 @@ export async function verifyCreditsAndReferrals({ sql, quote, result }) {
   const lessons = json(`select public.care_quoting_lessons(${before ? quote(before) : 'null'},200)`);
   assert.equal(lessons.find(l => l.lesson_id === lesson).customer_paid_cents, 40000);
 
-  // ---- The reward comes off the referrer's next booking by itself, once, and only on a job big enough. ----
+  // ---- A friend who already had the $20 before referrals gave points only: it stays, and still earns the $25. ----
+  const withOldCredit = (owner, total = 40000) => {
+    const id = booking({ total }), credit = randomUUID();
+    sql(`insert into public.care_credits(id,kind,amount_cents,min_total_cents,expires_at) values(${q(credit)},'referral_friend',2000,20000,now()+interval '1 year');
+      insert into public.care_referrals(journey_id,referrer_user_id,friend_credit_id) values(${q(id)},${q(owner)},${q(credit)})`);
+    call(`select public.care_credit_apply(${q(id)},${q(credit)})`);
+    assert.deepEqual(summary(id), [total, total - 2000, 'referral_friend:2000']);
+    assert.equal(start(id), `awaiting_payment,${total - 2000}`); assert.equal(pay(id, total), 'mismatch'); assert.equal(pay(id, total - 2000), 'held'); confirm(id);
+    return id;
+  };
+  const early = withOldCredit(referrer);
+  mine = overview(referrer);
+  assert.deepEqual([mine.friends_counted, mine.rewards.map(x => [x.state, x.amount_cents])], [2, [['ready', 2500]]]);
+
+  // ---- A $25 reward earned before 2027 comes off the referrer's next booking by itself, once, and only on a job big enough. ----
   const small = booking({ owner: referrer, total: 24999 }), next = booking({ owner: referrer, total: 60000 }), other = booking({ owner: referrer, total: 60000 });
   assert.deepEqual(summary(small), [24999, 24999, '']);
   assert.deepEqual(summary(next), [60000, 57500, 'referral_reward:2500']);
@@ -139,10 +149,12 @@ export async function verifyCreditsAndReferrals({ sql, quote, result }) {
   reject(enter(booking({ email: 'Friend+again@SKYCAR.example' }), code), 'REFERRAL_NOT_NEW');
   reject(enter(booking({ phone: '+61 411 111 111' }), code), 'REFERRAL_NOT_NEW');
   assert.equal(refund(friend), 'refunded');
+  assert.equal(overview(referrer).friends_counted, 1, 'a refunded job no longer counts');
+  assert.equal(refund(early), 'refunded');
   assert.equal(overview(referrer).rewards[0].state, 'used', 'a spent reward stays spent');
   const again = booking({ email: 'friend@skycar.example' });
   call(enter(again, code));
-  assert.equal(summary(again)[1], 38000);
+  assert.equal(summary(again)[1], 40000);
 
   // ---- Not yourself, and not a technician on their own job. ----
   reject(enter(booking({ owner: referrer }), code), 'REFERRAL_OWN_CODE');
@@ -157,15 +169,27 @@ export async function verifyCreditsAndReferrals({ sql, quote, result }) {
   reject(enter(booking({ by: theirs }), techCode), 'REFERRAL_OWN_CODE');
   call(enter(booking(), techCode));
 
-  // ---- One friend, two bookings at once: one discount. ----
+  // ---- One friend, two bookings with a code: only the first one paid for counts, whichever is finished first. ----
+  const settled = id => sql(`select (settled_at is not null)||','||(reward_credit_id is not null) from public.care_referrals where journey_id=${q(id)}`);
+  const host = user(), hostCode = overview(host, true).code;
   const twins = [1, 2].map(() => booking({ email: 'twin@skycar.example', phone: '0433333333' }));
-  for (const twin of twins) call(enter(twin, code));
-  const together = await Promise.all(twins.map(twin => result(service(startSql(twin)))));
-  assert.deepEqual(together.map(r => r.value?.split('\n').filter(Boolean).at(-1)).sort(), ['awaiting_payment,38000', 'awaiting_payment,40000']);
+  for (const twin of twins) call(enter(twin, hostCode));
+  for (const twin of twins) { start(twin); assert.equal(pay(twin, 40000), 'held'); }
+  assert.equal(overview(host).friends_waiting, 1);
+  confirm(twins[1]); confirm(twins[0]);
+  assert.deepEqual(twins.map(settled), ['true,false', 'false,false']);
+  assert.deepEqual([overview(host).friends_waiting, overview(host).friends_counted], [0, 1]);
+
+  // ---- A first job counts at any price. ----
+  for (const total of [8900, 25000]) {
+    const id = booking({ total }); call(enter(id, hostCode)); assert.equal(start(id), `awaiting_payment,${total}`); assert.equal(pay(id, total), 'held'); confirm(id);
+    assert.equal(settled(id), 'true,false', String(total));
+  }
+  assert.deepEqual([overview(host).friends_counted, overview(host).rewards], [3, []]);
 
   // ---- One reward, two of the referrer's bookings at once: one discount. ----
-  const sharer = user(), sharerCode = overview(sharer, true).code;
-  const refer = () => { const id = booking(); call(enter(id, sharerCode)); start(id); assert.equal(pay(id, 38000), 'held'); confirm(id); return id; };
+  const sharer = user(); overview(sharer, true);
+  const refer = () => withOldCredit(sharer);
   const first = refer();
   const pair = [booking({ owner: sharer, total: 60000 }), booking({ owner: sharer, total: 60000 })];
   const both = await Promise.all(pair.map(id => result(service(startSql(id)))));
@@ -177,7 +201,7 @@ export async function verifyCreditsAndReferrals({ sql, quote, result }) {
   assert.equal(overview(sharer).rewards[0].state, 'cancelled');
   assert.deepEqual(summary(pair[0]), [60000, 60000, '']);
 
-  // ---- Ten rewards a year. The friend still gets their discount after that. ----
+  // ---- Ten rewards a year. ----
   for (let n = 0; n < 11; n++) refer();
   mine = overview(sharer);
   assert.equal(mine.rewards.filter(r => r.state === 'ready').length, 10);
@@ -215,12 +239,12 @@ export async function verifyCreditsAndReferrals({ sql, quote, result }) {
   reject(apply(booking(), randomUUID()), 'CREDIT_UNAVAILABLE');
 
   // ---- A new quote before payment changes the card amount, not the credit. ----
-  const requoted = booking();
-  call(enter(requoted, sharerCode));
-  assert.equal(start(requoted), 'awaiting_payment,38000');
+  const keen = user(); withOldCredit(keen);
+  const requoted = booking({ owner: keen, total: 40000 });
+  assert.equal(start(requoted), 'awaiting_payment,37500');
   sql(`set session_replication_role=replica;update public.care_reviewed_quotes set total_price_cents=30000 where journey_id=${q(requoted)}`);
-  assert.equal(start(requoted), 'awaiting_payment,28000');
-  assert.equal(pay(requoted, 38000), 'mismatch');
+  assert.equal(start(requoted), 'awaiting_payment,27500');
+  assert.equal(pay(requoted, 37500), 'mismatch');
   sql(`set session_replication_role=replica;update public.care_reviewed_quotes set total_price_cents=15000 where journey_id=${q(requoted)}`);
   assert.equal(start(requoted), 'awaiting_payment,15000', 'too small a job for the discount');
 }

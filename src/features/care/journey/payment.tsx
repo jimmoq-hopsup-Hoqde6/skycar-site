@@ -100,7 +100,7 @@ export function JourneyPayment({id,account,payment,confirmed,reported,totalCents
   <CreditLines credit={credit} onRemove={phase==='idle'?removeVoucher:undefined}/>
   {phase==='starting'&&(lost||slow)&&<SignalNote title="Still opening the secure payment">Your signal is weak. Nothing has been charged. Keep this page open and we’ll keep trying by ourselves.</SignalNote>}
   {error&&<p role="alert" className="journey-payment-error">{error}</p>}
-  {phase==='idle'&&canEnterCode&&<FriendCode id={id} account={account} onSaved={onChanged}/>}
+  {phase==='idle'&&canEnterCode&&<FriendCode id={id} account={account}/>}
   {phase==='idle'&&giftVouchers&&cardCents>0&&<VoucherCode id={id} onSaved={onChanged}/>}
   {phase!=='open'&&<button className="care-entry-button" type="button" disabled={phase==='starting'} onClick={()=>void start()}>{phase==='starting'?(cardCents?'Opening secure checkout…':'One moment…'):cardCents?`Pay ${money(cardCents)} securely`:'Pay with your voucher'}</button>}
   {cardCents>0&&<p className="care-help">Card, Apple Pay and Google Pay are processed by Stripe. Skycar never sees your card number.</p>}</>}

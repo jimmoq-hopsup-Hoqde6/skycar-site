@@ -766,3 +766,12 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
   unlock a second surprise.** It stays off (`CUSTOMER_REWARD`) until the reward exists and the lawyer and accountant have answered.
 - Only real, finished jobs count, and any rating counts, high or low.
 - See `docs/GOALS.md`.
+
+## D-046 — Referrals give points, not money
+Date: 2027-01-01
+Status: The rule in bold is Marcel's decision. The details are defaults Marcel can change.
+
+- **A referral gives the customer 250 points on their reward bar. Nobody gets money off any more.**
+- The friend's first finished job counts at any price, and the friend can refer others the same way. Nothing for a friend's friends.
+- Inviting shows only while the reward bar is on, so nobody is promised points they can't see. Money already given stays.
+- See `docs/REFERRALS.md`.
