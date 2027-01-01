@@ -154,7 +154,7 @@ try {
   state = 'quotes_ready'; payment = { status: 'not_requested' };
   await page.goto(journey);
   await page.getByRole('button', { name: /^Book / }).first().click();
-  await page.getByText('How you’re protected when you pay upfront').click();
+  await page.getByText('See how your money is protected').click();
   await page.getByText('No extra costs.').waitFor(); await fits();
 
   assert.deepEqual(errors, []);

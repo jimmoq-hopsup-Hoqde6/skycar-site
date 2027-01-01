@@ -553,7 +553,10 @@ html body .journey-shell .journey-chat-open { border: 1px solid var(--line); bac
 .journey-protection p { margin: 0 0 10px; }
 .journey-protection ul { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 10px; line-height: 1.55; }
 .journey-protection-details { margin: 14px 0; }
-.journey-protection-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.journey-protection-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; text-decoration: underline; text-underline-offset: 4px; list-style: none; }
+.journey-protection-details summary::-webkit-details-marker { display: none; }
+.journey-protection-details summary::after { content: ""; width: 8px; height: 8px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.journey-protection-details[open] summary::after { margin-top: 4px; transform: rotate(-135deg); }
 .journey-problem .journey-finish-problem { border-top: 0; margin-top: 4px; padding-top: 0; }
 
 /* On a phone, the next thing to do shows without scrolling, above the menu at the bottom. */
