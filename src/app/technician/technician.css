@@ -1,5 +1,5 @@
 /* Technician pages in Skycar's black and silver (D-046), the same as their calendar.
-   The parts themselves (technician-panel, quick-card and so on) are white because staff pages use them too. This file gives them dark colours,
+   The parts themselves (technician-panel and so on) are white because staff pages use them too. This file gives them dark colours,
    and only under src/app/technician. A new part needs a line here when it sets its own colours: use the group below that fits. */
 .technician-pages{--solid:var(--accent);--on-solid:#0b0d0f;--warn:#2a2115;--warn-line:#8a6c3c;--warn-text:#f6e3c3;--wrong:#ffaa9c}
 html body .technician-pages .technician-shell{--logo-top:#fff;--logo-bottom:#9aa2aa;background:transparent;color:var(--text);color-scheme:dark}
@@ -9,7 +9,7 @@ html body .technician-pages .technician-shell :is(a,button,summary,ul,input,sele
 html body .technician-pages .technician-shell :is(label,span):is(:has(input:focus-visible),input:focus-visible+span){outline-color:#fff}
 
 /* Cards. */
-html body .technician-pages .technician-shell :is(.technician-panel,.technician-profile,.quick-card,.news-post,.level-list>li){background:var(--panel);border-color:transparent}
+html body .technician-pages .technician-shell :is(.technician-panel,.technician-profile,.news-post,.level-list>li){background:var(--panel);border-color:transparent}
 html body .technician-pages .technician-shell :is(.agree-time[data-answer],.journey-chat[data-unread],.level-list>li[data-now]){border-color:var(--muted)}
 
 /* Boxes inside a card, and pictures before they arrive. */
@@ -17,6 +17,18 @@ html body .technician-pages .technician-shell :is(.damage-photos,.membership-res
 html body .technician-pages .technician-shell .damage-photo-card{background:var(--panel);border-color:var(--line)}
 html body .technician-pages .technician-shell .repair-card{color-scheme:dark;background:var(--inset);border-color:var(--line)}
 html body .technician-pages .technician-shell .price-save{background:var(--bg)}
+
+/* The job's steps. */
+html body .technician-pages .technician-shell .job-steps>ol>li{color:var(--muted)}
+html body .technician-pages .technician-shell .job-steps>ol>li+li::before{background:var(--line)}
+html body .technician-pages .technician-shell .job-steps>ol>li>span:first-child{border-color:#6b737b}
+html body .technician-pages .technician-shell .job-steps>ol>li[data-step=past]>span:first-child{background:var(--raised);border-color:var(--raised);color:var(--text)}
+html body .technician-pages .technician-shell .job-steps>ol>li[data-step=now]{color:var(--text)}
+html body .technician-pages .technician-shell .job-steps>ol>li[data-step=now]>span:first-child{background:var(--solid);border-color:var(--solid);color:var(--on-solid)}
+html body .technician-pages .technician-shell .job-steps-notice{background:var(--inset)}
+html body .technician-pages .technician-shell .job-steps-now .technician-panel{border-color:var(--line)}
+html body .technician-pages .technician-shell .technician-checking{background:var(--raised);color:var(--text)}
+html body .technician-pages .technician-shell .job-steps :is(.job-step-main,form button[type=submit]){background:var(--solid);border-color:var(--solid);color:var(--on-solid)}
 
 /* Lines. */
 html body .technician-pages .technician-shell :is(form+form,.technician-saved-quote,.availability-day,fieldset.price-row,.price-save,.membership-list li,.application-ways li,.application-kind,.quick-reasons span,.damage-upload,.journey-quote-chat,.price-split-line,.price-split-row,.membership-facts div,.offer-times>label){border-color:var(--line)}
@@ -47,7 +59,7 @@ html body .technician-pages .technician-shell :is(.profile-photo-pick,.technicia
 html body .technician-pages .technician-shell fieldset:disabled button{opacity:1}
 
 /* Careful and wrong. */
-html body .technician-pages .technician-shell :is(.technician-error,.technician-price-check,.quick-error,.calendar-problem,.agree-time p[role=alert],.journey-chat p[role=alert],.booking-weather[data-rain=likely],.rain-label){background:var(--warn);border-color:var(--warn-line);color:var(--warn-text)}
+html body .technician-pages .technician-shell :is(.technician-error,.job-mismatch,.job-missing,.technician-price-check,.quick-error,.calendar-problem,.agree-time p[role=alert],.journey-chat p[role=alert],.booking-weather[data-rain=likely],.rain-label){background:var(--warn);border-color:var(--warn-line);color:var(--warn-text)}
 html body .technician-pages .technician-shell .booking-weather:not([data-rain=likely]){background:var(--inset);border-color:var(--line);color:var(--text)}
 html body .technician-pages .technician-shell .booking-weather :is(a,.booking-weather-source){color:inherit}
 
@@ -62,3 +74,6 @@ html body .technician-pages .technician-shell progress::-webkit-progress-value{b
 html body .technician-pages .technician-shell progress::-moz-progress-bar{background:var(--solid)}
 html body .technician-pages .technician-shell .membership-steps li::before{background:var(--solid);color:var(--on-solid)}
 html body .technician-pages .technician-shell .membership-steps li::after{background:var(--line)}
+
+/* The Profile page brings its own shapes; the switch and the red button keep their own colours. */
+html body .technician-pages .technician-shell .profile-stopped a{color:inherit}

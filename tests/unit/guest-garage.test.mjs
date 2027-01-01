@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { guestHandler } from '../../src/server/care/guest-http.mjs';
 import { saveGuestIntake } from '../../src/server/care/guest-intake.mjs';
-import { answerGuestBooking, matchingCar } from '../../src/server/garage/guest-bookings.mjs';
+import { answerGuestBooking, matchingCar, samePhone } from '../../src/server/garage/guest-bookings.mjs';
 
 const key = 'd35e8b9f-75a0-4d0d-8393-26527c451616', id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', userId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', saved = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const row = { id, stage: 'request_received', created_at: '2026-12-30T00:00:00Z' };
@@ -34,6 +34,14 @@ test('a car is matched by its plate, or without one by make, model and years', (
   assert.equal(matchingCar([own], { ...car, registration: null }), undefined, 'the same model isn’t always the same car');
   const plain = { ...own, registration: null }; assert.equal(matchingCar([plain], { ...car, make: 'mercedes-benz', registration: null }), plain);
   assert.equal(matchingCar([plain], { ...car, registration: null, year: 2016 }), undefined);
+});
+
+test('from another phone the number on the booking is needed, however it is written', async () => {
+  const trusted = data => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data, error: null }) }) }) }) }), booking = { payload: details };
+  for (const phone of ['0400000000', '0400 000 000', '+61 400 000 000', '61400000000']) assert.equal(await samePhone(trusted(booking), id, phone), true, phone);
+  for (const phone of [undefined, '', '000', '0400000001', 400000000]) assert.equal(await samePhone(trusted(booking), id, phone), false, String(phone));
+  assert.equal(await samePhone(trusted(null), id, '0400000000'), false);
+  assert.equal(await samePhone(trusted({ payload: {} }), id, ''), false);
 });
 
 const setup = ({ waiting = [{ id, vehicle: 'GLC', car }], added = [], cars = [], answer = {} } = {}) => {

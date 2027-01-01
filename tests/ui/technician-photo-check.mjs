@@ -39,9 +39,9 @@ try {
   }), 'base64');
 
   await page.goto(`${origin}/technician/jobs/${id}`);
-  await page.getByText('AI photo check · Left guard').waitFor();
-  await page.waitForFunction(() => [...document.querySelectorAll('.technician-photos img')].every(image => image.naturalWidth > 0));
-  assert.equal(await page.locator('.technician-photos img').count(), 2);
+  await page.getByText('More about this job').click(); await page.getByText('AI photo check · Left guard').waitFor();
+  await page.waitForFunction(() => [...document.querySelectorAll('.request-photos img')].every(image => image.naturalWidth > 0));
+  assert.equal(await page.locator('.request-photos img').count(), 2);
   assert.equal(await page.locator('.ringed').count(), 1, 'only the checked photo has rings');
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -54,11 +54,11 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   }
   await page.getByText('Scratch, 5 to 15 cm, surface only. 4 similar past repairs: $380').waitFor();
-  assert.match(await page.locator('.technician-photos li').nth(1).innerText(), /^Possible .*dent, 5 to 15 cm, surface only$/);
+  assert.match(await page.locator('.request-check li').nth(1).innerText(), /^Possible .*dent, 5 to 15 cm, surface only$/);
   await page.getByText('check each photo yourself').waitFor();
   await page.getByRole('button', { name: 'Set your price' }).click();
   assert.equal(await page.getByLabel('Your price before GST, in dollars').inputValue(), '', 'the photo check never fills in a price');
-  if (process.env.EVIDENCE) { await page.setViewportSize({ width: 390, height: 844 }); await page.locator('.technician-panel', { hasText: 'Customer’s photos' }).screenshot({ path: process.env.EVIDENCE }); }
+  if (process.env.EVIDENCE) { await page.setViewportSize({ width: 390, height: 844 }); await page.locator('.request-photos').screenshot({ path: process.env.EVIDENCE }); }
 
   // A tap fills the screen with the photo, rings included; a second tap zooms in on that spot.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -76,7 +76,7 @@ try {
 
   checks = [];
   await page.reload();
-  await page.getByRole('heading', { name: 'Customer’s photos of the damage' }).waitFor();
+  await page.getByRole('group', { name: 'Customer’s photos' }).waitFor();
   assert.equal(await page.locator('.ringed').count(), 0); assert.equal(await page.getByText('AI ringed').count(), 0);
   // A photo lost on a weak signal comes back with one tap.
   lost = true; await page.reload(); const again = page.getByRole('button', { name: 'Try this photo again' }); await again.nth(1).waitFor();

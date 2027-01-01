@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { goalList, readGoalFacts } from '../../src/domain/goals/goals.mjs';
 import { sendRewardEmails, renderRewardEmail } from '../../src/server/goals/reward-emails.mjs';
-import { checkAddress, customerRewardOn, giftFor, packOn, readGift, readPack } from '../../src/domain/goals/pack.mjs';
+import { checkAddress, customerRewardOn, giftFor, jobPoints, readJobPoints, packOn, readGift, readPack } from '../../src/domain/goals/pack.mjs';
 import { createPackHandlers, packFault } from '../../src/server/goals/pack-http.mjs';
 import { createGoalsHandlers, goalsFault } from '../../src/server/goals/goals-http.mjs';
 
@@ -68,6 +68,12 @@ test('the reward is only there while it is switched on, and its bar stays full o
   assert.equal('friends_gift' in giftFor({ ...pack, friends_gift, needs_garage: true }), false); assert.throws(() => readPack({ ...pack, friends_gift: { ...friends_gift, friends: null } }));
   assert.equal(customerRewardOn({}), false); assert.equal(customerRewardOn({ CUSTOMER_REWARD: 'on' }), true);
   assert.equal(giftFor({ ...pack, total_cents: 1200, earned: true }).percent, 100, 'a later refund takes nothing back');
+});
+
+test('a job gives a point for each whole dollar', () => {
+  assert.deepEqual([0, 99, 100, 54399, -5].map(jobPoints), [0, 0, 1, 543, 0]);
+  assert.deepEqual(readJobPoints({ bar: 'open', extra_cents: 0, total_cents: 9 }), { bar: 'open', extra_cents: 0 });
+  for (const wrong of [undefined, null, { bar: 'x', extra_cents: 0 }, { bar: 'open' }]) assert.equal(readJobPoints(wrong), null);
 });
 
 test('technicians are told about a surprise gift, without a word about turnover', async () => {

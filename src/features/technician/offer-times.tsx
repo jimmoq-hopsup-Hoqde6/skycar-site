@@ -14,7 +14,7 @@ const byTime = (a: Slot, b: Slot) => Date.parse(a.starts_at) - Date.parse(b.star
 
 /** When the customer needs it. Nothing for someone who is flexible. */
 export function WhenWanted({ plan }: { plan: Plan }) {
-  if (plan.deadline) return <p className="offer-wanted"><strong>24-hour job, {dollars(plan.extra_cents)} extra for you</strong> Start by {date(plan.deadline)}. The extra comes on top of your price before GST, and Skycar takes no fee from it.</p>;
+  if (plan.deadline) return <p className="offer-wanted request-gold"><strong>24-hour job, {dollars(plan.extra_cents)} extra for you</strong> Start by {date(plan.deadline)}. It comes on top of your price, with no Skycar fee.</p>;
   if (plan.day) return <p className="offer-wanted"><strong>Best on {dayText(plan.day)}</strong>{plan.last_day && ` Needed by ${dayText(plan.last_day)}.`}</p>;
   return plan.last_day ? <p className="offer-wanted"><strong>Needed by {dayText(plan.last_day)}</strong></p> : null;
 }

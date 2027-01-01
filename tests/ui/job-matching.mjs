@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
+import { mockSettings } from './technician-settings-mock.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const PORT = 3217, origin = `http://127.0.0.1:${PORT}`, shots = '.garage-qa';
@@ -25,6 +26,7 @@ try {
   // One postcode every 2 km.
   let travel = { base_postcode: null, travel_km: null, postcodes: 60, in_reach: 60, distances: Array.from({ length: 60 }, (_, n) => n * 2), sharing: false, located_at: null };
   const saves = [];
+  await mockSettings(tech, account);
   await tech.route('**/api/v1/technician/jobs', route => route.fulfill({ headers, json: { data: { has_more: false, distances: { 'dddddddd-dddd-4ddd-8ddd-dddddddddddd': 11.6 },
     jobs: [{ id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', kind: 'guest', vehicle: 'Synthetic Mazda 3', service: 'repair', description: 'Scratch on the rear bumper', postcode: '5159', state: 'review', access: 'invited', created_at: '2026-12-26T00:00:00Z', appointment: null, contact: null }],
     profile: { expert_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', business_name: 'Synthetic Panel Care', description: 'Repairs', services: ['repair'], postcodes: ['5000', '5006', '5007', '5008', '5009', '5159'], insurance_valid_until: '2030-12-31' } } } }));
@@ -46,13 +48,9 @@ try {
     return route.fulfill({ headers, json: { data: travel } });
   });
   await tech.goto(`${origin}/technician/jobs`);
+  await tech.getByText(/Scratch on the rear bumper · 12.km|Waiting for your price/).first().waitFor();
+  await tech.goto(`${origin}/technician/profile`);
   await tech.getByRole('heading', { name: 'Set your job filters' }).waitFor();
-  await tech.getByText('Repair · 5159 · About 12 km away').waitFor();
-  // A long postcode list stays folded away, and the job uses the technician's own wording.
-  assert.equal(await tech.getByText('5000, 5006, 5007').isVisible(), false);
-  await tech.getByText('You cover 6 postcodes').click();
-  await tech.getByText('5000, 5006, 5007').waitFor();
-  await tech.getByText('Waiting for your price').waitFor();
   await tech.getByRole('link', { name: 'Set my filters' }).click();
   await tech.getByRole('heading', { name: 'Confirm the jobs you can do' }).waitFor();
   const pdr = tech.getByRole('checkbox', { name: /Paintless dent repair/ });
@@ -108,7 +106,7 @@ try {
   await tech.getByText('Saved. New jobs follow your filters from now on.').waitFor();
   await fits(tech);
   await tech.locator('.technician-shell').screenshot({ path: `${shots}/technician-filters.png` });
-  await tech.goto(`${origin}/technician/jobs`);
+  await tech.goto(`${origin}/technician/profile`);
   await tech.getByText('Up to 30 km from your location').waitFor();
   assert.equal(locationSaves.length, 1, 'still fresh');
   travel = { ...travel, located_at: null };

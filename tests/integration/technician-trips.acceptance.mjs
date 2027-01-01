@@ -35,7 +35,6 @@ export function verifyTechnicianTrips({ sql, quote }) {
 
   const first = job();
   reject(() => act(first, 'pause'), 'INVALID_TRANSITION');
-  reject(() => act(first, 'arrive'), 'INVALID_TRANSITION');
   reject(() => act(first, 'set_off', eta, randomUUID(), otherTech), 'NOT_FOUND');
   for (const payload of [{}, { eta_minutes: 0 }, { eta_minutes: 241 }, { eta_minutes: '20' }, { eta_minutes: 2.5 }, { ...eta, latitude: -34.9 }]) reject(() => act(first, 'set_off', payload), 'VALIDATION_FAILED');
 
@@ -80,7 +79,40 @@ export function verifyTechnicianTrips({ sql, quote }) {
   sql(`insert into public.care_reviewed_quotes(id,journey_id,expert_id,expert_name,expert_description,scope_summary,total_price_cents,status,expires_at,starts_at,ends_at)
       values(${quote(chosen)},${quote(unpaid)},${quote(expert)},'Trip studio','Synthetic','Synthetic trip quote',20000,'selected',${quote(at(-1))},${quote(at(-0.01))},${quote(at(2))});
     insert into public.care_payments(journey_id,quote_id,amount_cents,status) values(${quote(unpaid)},${quote(chosen)},20000,'awaiting_payment');`);
-  reject(() => act(unpaid, 'set_off', eta), 'PAYMENT_REQUIRED');
+  for (const [action, payload] of [['set_off', eta], ['arrive', {}]]) reject(() => act(unpaid, action, payload), 'PAYMENT_REQUIRED');
+
+  // Someone at the door who forgot to tap says so there, even after the booked time. The customer gets no late "on the way".
+  const photos = id => sql(`begin; set local role service_role; select public.care_arrival_photos(${quote(tech)},${quote(id)}); commit;`);
+  const forgot = job(-3);
+  reject(() => photos(forgot), 'INVALID_TRANSITION');
+  act(forgot, 'arrive');
+  assert.equal(trip(forgot), 'arrived,false,true');
+  assert.equal(events(forgot), 'technician_arrived');
+  assert.equal(email(forgot), '');
+  assert.equal(photos(forgot), 't');
+  reject(() => act(forgot, 'arrive'), 'INVALID_TRANSITION');
+  for (const id of [job(48), job(-3, 'booking_requested')]) reject(() => act(id, 'arrive'), 'INVALID_TRANSITION');
+
+  // The tap opens the photos, however long the drive. Within four hours it works on either side of midnight.
+  const early = job(3.9);
+  reject(() => photos(early), 'INVALID_TRANSITION');
+  act(early, 'set_off', eta);
+  assert.equal(photos(early), 't');
+
+  // Only one job is the next one. The others are paused, and carrying on with one pauses the rest.
+  const next = () => sql(`select coalesce(string_agg(t.journey_id::text,','),'') from public.care_trips t join public.care_journeys j on j.id=t.journey_id where j.expert_id=${quote(expert)} and j.state='scheduled' and t.status<>'paused'`);
+  assert.equal(next(), early);
+  assert.equal(trip(forgot), 'paused,false,false');
+  const third = job();
+  act(third, 'set_off', eta);
+  assert.equal(next(), third);
+  assert.equal(email(early), 'technician_on_the_way:skipped', 'not told "on the way" while the technician goes elsewhere');
+  act(early, 'resume', eta);
+  assert.equal(next(), early);
+  assert.equal(email(early), 'technician_on_the_way:pending');
+  act(forgot, 'arrive');
+  assert.equal(next(), forgot);
+  assert.equal(sql(`select status from public.care_trips where journey_id=${quote(second)}`), 'driving', 'a job under way is left alone');
   sql(`update public.care_technician_accounts set active=false where user_id=${quote(tech)}`);
   reject(() => act(unpaid, 'set_off', eta), 'FORBIDDEN');
 }

@@ -68,7 +68,7 @@ const copy = {
     subject: 'Your Skycar job is done',
     heading: 'Your job is done',
     // Photos are optional for cleaning (D-019), so this email doesn't promise them there.
-    lines: [service === 'cleaning' ? 'Your technician has finished.' : 'Your technician has finished and added photos of the completed work.', 'Please look over the work today. If you’re happy, press “Sign off”. If not, you can ask your technician to come back.',
+    lines: [service === 'cleaning' ? 'Your technician has finished.' : 'Your technician has finished and added photos of the completed work.', 'Please look over the work, in daylight if you can. If you’re happy, press “Sign off”. If not, you can ask your technician to come back.',
       ...(autoFinish ? ['If you do nothing in time, the job finishes by itself and your technician is paid. Your booking shows until when you can answer.'] : []), 'Then you can rate your technician and keep them for next time.'],
     action: 'Check and sign off',
   }),
@@ -82,7 +82,7 @@ const copy = {
   finished_automatically: () => ({
     subject: 'Your Skycar job is finished',
     heading: 'Your job is finished',
-    lines: ['We didn’t hear from you on the day, so your job finished by itself and we’re paying your technician.', 'If something isn’t right, open your booking and tell us. Your satisfaction guarantee still covers you.'],
+    lines: ['We didn’t hear from you in time, so your job finished by itself and we’re paying your technician.', 'If something isn’t right, open your booking and tell us. Your satisfaction guarantee still covers you.'],
     action: 'View your booking',
   }),
   booking_cancelled: () => ({

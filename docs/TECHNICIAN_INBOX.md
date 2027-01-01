@@ -1,14 +1,17 @@
 # The technician's job inbox
 
-`/technician/jobs` sorts jobs by what the technician has to do next. Every job is in one place only.
+`/technician/jobs` sorts jobs by what the technician has to do next. Every job is in one place only (D-068).
 
-1. **Needs you**: agree on a time, finish work that has started, offer a time for a reported problem, a booked time that has passed.
-2. **Waiting for your price**: the quick quotes ([QUICK_QUOTES.md](QUICK_QUOTES.md)), 24-hour jobs first, then the longest wait.
-3. **Booked jobs**: by day, soonest first, with booked return visits.
-4. **Waiting for the customer**: sign-off, an offered time, a cancellation, and below it the prices already sent.
-5. **Your profile**: finished jobs by month, newest month open.
+1. **This week**: what this week's jobs pay, the same sum as the calendar's. It opens the Pay page ([TECHNICIAN_PAY.md](TECHNICIAN_PAY.md)).
+2. **Your next job**: the job they are working on or driving to, or else the first one booked. Today's first paid one has "I'm on my way"
+   right there ([TECHNICIAN_TRIPS.md](TECHNICIAN_TRIPS.md)); after the tap the job's own page opens.
+3. **Needs your answer**: 24-hour requests, then agreed work (a time to agree on, a reported problem, a booked time that has passed), then the
+   other requests, longest wait first ([QUICK_QUOTES.md](QUICK_QUOTES.md)).
+4. **Later today** and the following days: other booked jobs and return visits, soonest first.
+5. **Waiting for the customer**: sign-off, an offered time, a cancellation, and the prices already sent.
 
-The line at the top counts each group and jumps to it.
+Finished jobs, goals and everything else about the technician are on the Profile page ([TECHNICIAN_PROFILE.md](TECHNICIAN_PROFILE.md)). The
+inbox only adds one line when something stops new jobs. On a phone the bar at the bottom is the only menu: Jobs, Calendar, Pay, Profile.
 
 Colours are light and always come with words: a gold frame for a 24-hour job (until work starts or the 24 hours are over), a green tick for
 "Confirmed and paid", amber for something to take care of (also "Not paid yet"), red for a problem, blue for work under way.

@@ -1,34 +1,24 @@
-/* The technician's jobs by what comes next (src/features/technician/job-board.tsx). Colour always comes with words.
+/* The technician's jobs by what comes next (src/features/technician/job-board.tsx and jobs-home.tsx). Colour always comes with words.
    The dark values are in src/app/technician/technician.css. */
 .technician-pages { --tone-green: #7fce9f; --tone-amber: #e5bd78; --tone-red: #ff9d8c; --tone-blue: #93bdea; --tone-gold: #dcb65c; }
 .board-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.board-job, .board-summary a { --tone: var(--line); }
+.board-job { --tone: var(--line); }
 .board-job { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; height: 100%; padding: 16px 18px; border: 1px solid transparent; border-left: 4px solid var(--tone); border-radius: 14px; background: var(--panel); color: inherit; text-decoration: none; line-height: 1.45; }
-.board-job:focus-visible, .board-summary a:focus-visible, .board-finished summary:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.board-job:focus-visible, .board-finished summary:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .board-head { display: flex; gap: 12px; align-items: baseline; width: 100%; font-size: 18px; }
 .technician-shell .board-head h3 { margin: 0; font-size: inherit; }
-.board-time { flex: none; }
-.board-rush span { white-space: nowrap; }
 .board-arrow { margin-left: auto; }
 .board-mark { display: inline-flex; gap: 6px; align-items: baseline; color: var(--tone); font-weight: 700; }
 .board-work { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .board-where { color: var(--muted); font-size: 15px; }
-.board-day { margin: 20px 0 0; }
 .technician-shell [data-tone=green] { --tone: var(--tone-green); }
 .technician-shell [data-tone=amber] { --tone: var(--tone-amber); }
 .technician-shell [data-tone=red] { --tone: var(--tone-red); }
 .technician-shell [data-tone=blue] { --tone: var(--tone-blue); }
 .technician-shell [data-tone=gold] { --tone: var(--tone-gold); }
 .board-mark[data-tone=plain] { color: var(--text); }
-.board-job[data-rush], html body .technician-pages .technician-shell .quick-card[data-rush] { border: 2px solid var(--tone-gold); box-shadow: 0 0 0 4px rgb(220 182 92 / .14); }
-.board-rush { margin: 0; color: var(--text); line-height: 1.4; }
-.board-rush strong { display: inline-block; margin-right: 6px; padding: 3px 10px; border-radius: 999px; background: var(--tone-gold); color: #17120a; }
-.quick-card .board-rush { margin-bottom: 14px; }
-.board-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
-.board-summary a { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--tone); border-radius: 22px; color: var(--text); text-decoration: none; }
 .technician-shell section[id] { scroll-margin-top: 16px; }
 .technician-shell #finished { scroll-margin-top: 16px; }
-.board-finished { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
 .technician-shell .board-finished h3 { margin: 0 0 4px; }
 html body .technician-pages .technician-shell .board-finished summary { display: flex; gap: 12px; align-items: center; min-height: 48px; cursor: pointer; }
 .board-finished summary span { color: var(--muted); font-weight: 500; }

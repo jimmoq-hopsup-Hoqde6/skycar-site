@@ -101,7 +101,7 @@ try {
   await form.getByRole('button', { name: 'Correct it' }).click();
   assert.equal(await part('Quote', 1).getByLabel('Paint').inputValue(), '100.50');
   request = null; await page.reload();
-  await page.getByRole('heading', { name: 'Job details' }).waitFor(); await page.getByText('Work completed').first().waitFor();
+  await page.getByRole('heading', { name: 'Work completed' }).waitFor(); await page.getByText('Work completed').first().waitFor();
   assert.equal(await form.count(), 0, 'hidden until the customer asks');
   assert.deepEqual(errors, []);
   console.log('PASS: customers download and send an itemised invoice, and technicians split their price only when asked.');

@@ -54,10 +54,11 @@ test('chat commands and answers are checked', () => {
   assert.throws(() => readTechnicianInbox({ profile, jobs: [], has_more: false, new_messages: ['x'] }));
 });
 
-test('the technician sees the phone number only while the chat is off', () => {
+test('the technician sees the first name, the phone number only while the chat is off, and no address once the job is signed off', () => {
   const contact = { name: 'Sam Example', phone: '0400 000 000', address: '14 Example Street', suburb: 'Norwood', postcode: '5067' };
-  assert.equal(technicianContact(contact, false), contact);
-  assert.deepEqual(technicianContact(contact, true), { name: 'Sam Example', address: '14 Example Street', suburb: 'Norwood', postcode: '5067' });
+  assert.deepEqual(technicianContact(contact, false), { ...contact, name: 'Sam' });
+  assert.deepEqual(technicianContact(contact, true), { name: 'Sam', address: '14 Example Street', suburb: 'Norwood', postcode: '5067' });
+  for (const chat of [true, false]) assert.deepEqual(technicianContact(contact, chat, true), { name: 'Sam', suburb: 'Norwood', postcode: '5067' });
   assert.equal(technicianContact(null, true), null);
 });
 

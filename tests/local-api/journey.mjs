@@ -79,6 +79,11 @@ await sleep(Math.max(0,start-Date.now()+200));
 // Stripe isn't part of this harness, so the held payment is recorded directly.
 sql(`insert into public.care_payments(journey_id,quote_id,amount_cents,status,stripe_checkout_session_id,stripe_payment_intent_id,held_at) select j.id,q.id,q.total_price_cents,'held','cs_test_local','pi_local',now() from public.care_journeys j join public.care_reviewed_quotes q on q.id=j.selected_quote_id where j.id='${id}'`);
 const early=await request(technician,`/api/v1/technician/jobs/${id}`,{method:'POST',body:{action:'start',payload:{}},status:409});assert.equal(early.json.error.code,'ARRIVAL_PHOTOS_REQUIRED');checks++;
+// Photos open once the technician says they're on their way, or there. Arriving tells no one they're driving.
+await request(technician,`/api/v1/technician/jobs/${id}/arrival-photos`,{method:'POST',form:form(),status:409});
+const trip=(await request(technician,`/api/v1/technician/jobs/${id}/trip`)).data;assert.equal(trip.trip,null);assert.equal(trip.paid,true);assert.equal(trip.other,null);
+assert.equal((await request(technician,`/api/v1/technician/jobs/${id}/trip`,{method:'POST',body:{action:'arrive',payload:{}}})).data.status,'arrived');
+assert.equal((await request(technician,'/api/v1/technician/jobs')).data.marks[id].trip,'arrived');checks+=5;
 await request(technician,`/api/v1/technician/jobs/${id}/arrival-photos`,{method:'POST',form:form(),status:201});
 await request(customer,`/api/v1/care/journey/${id}/photos/1?kind=arrival`,{status:404});
 await tech('start');

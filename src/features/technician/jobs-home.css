@@ -1,0 +1,97 @@
+/* The Jobs, request and Pay pages (docs/TECHNICIAN_INBOX.md). Only technicians open them, so they use the dark colours straight away. */
+.technician-pages{--metal:linear-gradient(135deg,#fbfcfc 0%,#c3c8cd 38%,#eef0f1 62%,#a9afb5 100%);--gold:#dcb65c}
+.technician-shell.is-work{max-width:760px}
+.work-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.work-bar h1{min-width:0}
+.work-bar>span{flex:1;color:var(--muted);font-size:14px;text-align:right}
+.work-back{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding-right:12px;font-weight:600;text-decoration:none}
+html body .technician-pages .technician-shell .work-refresh{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border-color:transparent;color:var(--muted)}
+html body .technician-pages .technician-shell.is-work h1{margin:6px 0 10px;font-size:clamp(28px,7.6vw,42px)}
+html body .technician-pages .technician-shell.is-work .work-bar h1{margin:0}
+@media(max-width:720px){
+ body:has(.app-dock) .technician-pages .technician-nav{display:none}
+ body:has(.app-dock) .technician-pages .technician-shell{padding-top:max(14px,env(safe-area-inset-top))}
+}
+
+.home-pay{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;min-height:64px;margin:14px 0 0;padding:14px 20px;border-radius:20px;background:var(--metal);color:#15181b;text-decoration:none;box-shadow:inset 0 1px #fff,0 14px 32px #0009}
+.home-pay>span{font-size:15px;font-weight:600}.home-pay>span:last-of-type:not(:first-child){margin-left:auto}
+.home-pay strong{font-size:30px;font-weight:600;letter-spacing:-.03em;line-height:1.2}
+.home-pay small{flex-basis:100%;font-size:13px;font-weight:500}
+.home-pay.is-empty{align-items:center;background:var(--panel);color:var(--text);box-shadow:none}
+.home-pay.is-loading{background:var(--panel);box-shadow:none}
+
+html body .technician-pages .technician-shell .home-title{display:flex;align-items:center;gap:10px;margin:24px 0 10px;font-size:18px;font-weight:600;letter-spacing:-.01em}
+.home-title span{min-width:26px;padding:2px 8px;border-radius:20px;background:var(--solid);color:var(--on-solid);font-size:14px;text-align:center}
+.home-amount{flex:none;font-size:18px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+.home-gold{color:var(--gold)}
+
+.next-job{padding:18px 20px;border:2px solid transparent;border-radius:20px;background:var(--panel)}
+.next-job[data-rush]{border-color:var(--gold)}
+.next-job-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.next-job-head strong{font-size:24px;font-weight:600;letter-spacing:-.03em}
+.technician-shell .next-job h3{margin:8px 0 2px;font-size:17px;font-weight:600}
+.next-job p{margin:2px 0 0;color:var(--muted);font-size:15px;line-height:1.45}
+.next-job-work{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.home-labels{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:10px;font-size:15px}
+.next-job-go{margin-top:14px}.next-job-go .technician-trip-go{display:flex;width:100%;min-height:52px;justify-content:center;align-items:center;text-decoration:none}
+html body .technician-pages .technician-shell .next-job .technician-trip-go{border-radius:28px;font-weight:600}
+.next-job-more{display:flex;align-items:center;justify-content:center;min-height:44px;margin-bottom:-8px;color:var(--muted);font-size:15px;text-underline-offset:4px}
+
+.home-list{list-style:none;margin:0;padding:0;border-radius:20px;background:var(--panel);overflow:hidden}
+.home-list>li+li{border-top:1px solid var(--line)}
+.home-list :is(a,.home-row){display:flex;align-items:center;gap:14px;min-height:68px;padding:12px 16px;color:var(--text);text-decoration:none;border:2px solid transparent}
+.home-list a[data-rush]{border-color:var(--gold);border-radius:20px}
+.home-list a:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.home-lead{display:grid;place-items:center;flex:none;width:52px;min-height:44px;color:var(--muted);text-align:center}
+.home-lead b{color:var(--text);font-size:15px;font-weight:600;line-height:1.25}
+.home-lead>svg{width:22px;height:22px}
+html body .technician-pages .technician-shell .home-lead .quick-thumb{width:52px;height:52px;border-radius:12px}
+.home-what{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:15px;line-height:1.4;color:var(--muted)}
+.home-what>strong{color:var(--text);font-size:16px;font-weight:600}
+.home-what>span:not([class],:has(br)){display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.home-what .message-label,.home-what .rain-label{margin-top:4px;font-size:13px}
+.home-list i{flex:none;color:var(--muted);font-style:normal;font-size:20px;line-height:1}
+.home-empty{margin:20px 0 0;color:var(--muted);line-height:1.5}
+
+/* One request: photo, price and free times on one screen, with the answer always in reach. */
+.request-photos{display:flex;gap:10px;margin:4px 0 0;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:20px}
+.request-photos::-webkit-scrollbar{display:none}
+.request-photos>*{flex:0 0 100%;min-width:0;scroll-snap-align:center}
+.request-photos figure{display:grid;place-items:center;height:100%;min-height:150px;margin:0;border-radius:20px;background:var(--inset);overflow:hidden}
+.request-photos .photo-open{display:grid;place-items:center;width:100%;height:100%}
+.request-photos img{display:block;width:auto;height:auto;max-width:100%;max-height:clamp(150px,27vh,380px)}
+.request-photos .photo-open>img{width:100%;height:clamp(150px,27vh,380px);object-fit:contain}
+.request-photos .photo-open>button span{display:none}
+.request-photos .ringed{width:fit-content;max-width:100%;border-radius:0}
+.request-photos figcaption{padding:12px 16px;font-size:14px}
+.request-count{margin:8px 2px 0;color:var(--muted);font-size:14px;line-height:1.4}
+.request-work{margin:0;color:var(--muted);line-height:1.5}
+.request-work.is-short{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.request-card{margin:12px 0 0;padding:14px 18px;border-radius:18px;background:var(--panel)}
+.request-card p{margin:0;line-height:1.45}.request-card .request-price{font-size:36px;font-weight:600;letter-spacing:-.04em;line-height:1.15}
+.request-card small{display:block;color:var(--muted);font-size:14px;line-height:1.45}
+.request-times-head{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
+html body .technician-pages .technician-shell .request-times-head button{min-height:44px;margin:-6px -12px -6px 0;padding:8px 12px;border-color:transparent;color:var(--muted)}
+.request-times{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px;padding:0;list-style:none}.request-times li{padding:6px 12px;border:1px solid #6b737b;border-radius:20px;font-size:14px}
+.technician-shell.is-work .offer-wanted{margin:12px 0 0}
+html body .technician-pages .technician-shell .offer-wanted.request-gold{border:2px solid var(--gold);background:transparent}
+.request-more{margin-top:18px}.request-more summary{display:flex;align-items:center;min-height:48px;font-weight:600;cursor:pointer}
+.request-more ul{padding-left:20px;line-height:1.6}.request-more p{line-height:1.55}
+.request-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.request-bar>*{margin:0}.request-bar>:is(p,.quick-main){grid-column:1/-1}.request-bar>.quick-main+button:last-child{grid-column:1/-1}.request-bar>.quick-main+button:nth-last-child(2){grid-column:auto}.request-bar p{font-size:15px;line-height:1.45}
+.request-bar .quick-main:is(a){display:flex;align-items:center;justify-content:center;text-decoration:none}
+html body .technician-pages .technician-shell .request-bar :is(button,a){min-height:48px;padding:10px 14px;border-radius:28px;font-weight:600}
+html body .technician-pages .technician-shell .request-bar .quick-main{min-height:54px;background:var(--solid);border-color:var(--solid);color:var(--on-solid)}
+@media(max-width:720px){
+ .request-bar{position:fixed;z-index:20;left:0;right:0;bottom:0;padding:12px 16px calc(14px + env(safe-area-inset-bottom));background:#0d0e0f;border-top:1px solid #313233}
+ body:has(.technician-shell[data-request]) .app-dock{display:none}
+ body:has(.request-bar){padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+}
+@media(max-width:370px){.technician-shell .quick-price{gap:6px}html body .technician-pages .technician-shell .quick-price button{padding:10px 9px;font-size:15px}.quick-price .quick-dollar{padding-left:10px}.home-list :is(a,.home-row){gap:10px;padding:12px}.home-lead{width:44px}html body .technician-pages .technician-shell .home-lead .quick-thumb{width:44px;height:44px}}
+
+/* Pay. */
+.pay-card{margin:14px 0 0;padding:20px 22px;border-radius:22px;background:var(--metal);color:#15181b;box-shadow:inset 0 1px #fff,0 18px 40px #0009}
+.pay-card.is-empty{background:var(--panel);color:var(--text);box-shadow:none}.pay-card p{margin:0;font-size:15px;font-weight:600;line-height:1.45}.pay-card strong{display:block;margin:2px 0 6px;font-size:clamp(42px,12vw,60px);font-weight:600;letter-spacing:-.05em;line-height:1.05}.pay-card small{font-size:14px;line-height:1.45;display:block}
+.pay-note{margin:10px 4px 0;color:var(--muted);font-size:14px;line-height:1.5}
+.pay-setup{margin:24px 0 0;border-radius:20px;background:var(--panel)}.pay-setup>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:0 20px;font-weight:600;cursor:pointer;list-style:none}
+.pay-setup>summary::-webkit-details-marker{display:none}.pay-setup>summary::after{content:"›";color:var(--muted);font-size:20px;transition:transform .15s}.pay-setup[open]>summary::after{transform:rotate(90deg)}
+.pay-setup>div{padding:0 20px 20px;line-height:1.6}

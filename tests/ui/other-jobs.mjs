@@ -129,7 +129,7 @@ try {
   const box = tech.getByRole('checkbox', { name: /Anything that isn’t a car/ });
   await box.waitFor(); assert.equal(await box.isChecked(), false); await box.check(); await shot(tech, '5-technician-ticks');
   await tech.goto(`${origin}/technician/jobs`);
-  await tech.getByRole('heading', { name: 'Caravan' }).waitFor();
+  await tech.getByRole('link', { name: /Caravan.*Set price/ }).click(); await tech.getByRole('heading', { name: 'Caravan' }).waitFor();
   await tech.getByText('No AI estimate for this one, so you set the price.').waitFor();
   await tech.getByRole('img', { name: 'Request photo 10' }).waitFor();
   assert.equal(await tech.getByRole('img', { name: /^Request photo/ }).count(), 10, 'the technician sees every photo');

@@ -105,14 +105,19 @@ try {
     return route.fulfill({status:404});
   });
   await tech.goto(origin+'/technician/jobs');
-  const card = tech.locator('.quick-card').filter({hasText:'Synthetic Mazda 3'});
-  await card.scrollIntoViewIfNeeded();
-  const pictures = card.locator('.repair-pair img');
+  await tech.getByRole('link', {name:/Synthetic Mazda 3/}).click();
+  const strip = tech.getByRole('group', {name:'Customer’s photos'}), pictures = strip.locator('img');
   await pictures.nth(5).waitFor({state:'attached'});
-  await tech.waitForFunction(()=>[...document.querySelectorAll('.repair-pair img')].filter(image=>image.naturalWidth>0).length===6);
-  assert.equal(await tech.locator('.quick-card .repair-card').count(),4);
-  assert.equal(await tech.getByText('Close-up',{exact:true}).count(),2);
-  assert.equal(await tech.getByText('Damage photo',{exact:true}).count(),2,'a single photo is not called a whole panel');
+  await tech.waitForFunction(()=>[...document.querySelectorAll('.request-photos img')].filter(image=>image.naturalWidth>0).length===6);
+  // Every photo says which repair it belongs to.
+  const captions = [];
+  for (let index = 0; index < 6; index++) {
+    await strip.evaluate((box, at) => { box.scrollTo({left:at * (box.clientWidth + 10), behavior:'instant'}); }, index);
+    await tech.getByText(`Photo ${index + 1} of 6`, {exact:false}).waitFor(); captions.push(await tech.locator('.request-count').innerText());
+  }
+  assert.equal(new Set(captions.map(text => text.split(' · ')[1].split(', ')[0])).size, 4, captions.join('\n'));
+  assert.equal(captions.filter(text => text.includes('close-up')).length, 2);
+  assert.equal(captions.filter(text => text.includes('damage photo')).length, 2, 'a single photo is not called a whole panel');
   await tech.close();
   // A reload loses the photos held in memory: the form says so instead of sending none silently.
   await page.goto(`${origin}/care/request?service=repair&from=quote`);

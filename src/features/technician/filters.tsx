@@ -42,7 +42,17 @@ async function renewed(answer: Answer): Promise<Answer> {
 
 const startsFrom = (saved: Saved) => saved.located_at ? 'your location' : saved.base_postcode;
 
-/** The short version on the job inbox. */
+/** In the job inbox: a shared location stays up to date there too, without showing anything. */
+export function KeepLocationFresh({ account }: { account: string }) {
+  useEffect(() => {
+    const controller = new AbortController();
+    void api(PATH, { signal: controller.signal }).then(answer => { if (!controller.signal.aborted && answer.account === account) return renewed(answer); }).catch(() => { /* the postcode counts instead */ });
+    return () => controller.abort();
+  }, [account]);
+  return null;
+}
+
+/** The short version on the Profile page. */
 export function TechnicianFilterSummary({ account }: { account: string }) {
   const [saved, setSaved] = useState<{ travel: Saved; services: string[]; types: string[] | null } | null>(null);
   const [failed, setFailed] = useState(false);

@@ -81,7 +81,7 @@ try{
  assert.equal(commands.at(-1).body.action,'report_completion_issue');
  assert.equal(await page.getByText(/payment stays held/).count(),0,'a technician who may be paid is never described as unpaid');assert.equal(await promise.count(),0);
  // A job that finished by itself says so.
- reviewState='confirmed';finishedItself=true;await page.reload();await page.getByText(/didn’t hear from you on the day/).waitFor();
+ reviewState='confirmed';finishedItself=true;await page.reload();await page.getByText(/didn’t hear from you in time/).waitFor();
  await page.goto(`${origin}/guarantee`);await page.getByRole('heading',{name:'7-day satisfaction guarantee'}).waitFor();assert.equal(await page.getByText(/warranty/i).count(),0);
  await verifyTechnicianRating(page,origin,id);
  await verifyTechnicianProfiles(page,origin);

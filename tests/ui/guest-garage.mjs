@@ -30,11 +30,13 @@ try {
       if (!live.signedIn) return refuse(route);
       if (route.request().method() === 'POST') {
         const body = route.request().postDataJSON(); live.answers.push(body); assert.equal(body.account, account);
+        if (body.mine && body.phone !== '0400000000') return route.fulfill({ status: 409, json: { error: { code: 'PHONE_MISMATCH', message: 'That isn’t the phone number on this booking.', retryable: false } } });
         if (live.failNext) { live.failNext = false; return route.fulfill({ status: 503, json: { error: { code: 'UNAVAILABLE', message: 'Later.', retryable: true } } }); }
         live.mine = body.mine; return route.fulfill({ json: { data: { saved: true } }, headers });
       }
       return route.fulfill({ json: { data: { waiting: live.mine === null ? [booking] : [], added: live.mine ? [{ ...booking, vehicle_id: carId, journey_state: 'quotes_ready', completion_review_state: null, payment_due: false, new_messages: false }] : [] } }, headers });
     });
+    await page.route(`**/api/v1/care/journey/${id}/garage`, route => { live.answers.push({ here: true, ...route.request().postDataJSON() }); live.mine = true; return route.fulfill({ json: { data: { saved: true } }, headers }); });
     await page.route('**/api/v1/care/guest-requests', route => { live.sent = route.request().postData(); return route.fulfill({ status: 201, json: { data: { id, stage: 'request_received', created_at: now } } }); });
     await page.route('**/api/v1/auth/sign-up', route => { live.link = route.request().postDataJSON(); return route.fulfill({ json: { data: { emailSent: true } } }); });
     const coverage = coverageRoute(); await page.route(coverage.pattern, coverage.handler);
@@ -67,7 +69,7 @@ try {
   {
     const { context, page, live, shot } = await open({ signedIn: true, sentHere: true });
     await page.goto(`${origin}/garage`); await page.getByRole('link', { name: 'Open Mercedes-Benz GLC' }).waitFor(); await page.getByText(`Your booking for ${name} is in your Garage.`).waitFor();
-    assert.deepEqual(live.answers, [{ id, mine: true, account }]); assert.equal(await page.getByRole('button', { name: 'Not mine' }).count(), 0); await shot('4-garage-same-phone');
+    assert.deepEqual(live.answers, [{ here: true, account }]); assert.equal(await page.getByRole('button', { name: 'Not mine' }).count(), 0); await shot('4-garage-same-phone');
     await page.goto(`${origin}/garage/jobs`); await page.getByRole('heading', { name: /^Needs you/ }).waitFor(); await page.getByText('Quote ready', { exact: true }).waitFor();
     assert.equal(await page.getByRole('link', { name: /Review quotes/ }).getAttribute('href'), `/care/journey/${id}`); assert.equal(await page.getByRole('region', { name: 'Your requests' }).count(), 0, 'shown once'); await shot('5-my-jobs');
     await context.close();
@@ -77,10 +79,12 @@ try {
     const { context, page, live, shot } = await open({ signedIn: true });
     await page.goto(`${origin}/garage`); await page.getByRole('heading', { name: 'Is this yours?' }).waitFor(); await page.waitForTimeout(300); assert.deepEqual(live.answers, []); await shot('6-garage-other-phone');
     live.failNext = true; const add = page.getByRole('button', { name: `Add ${name} to my Garage` });
-    await add.click(); await page.getByRole('alert').filter({ hasText: 'We couldn’t save that.' }).waitFor();
+    const number = page.getByLabel('The phone number you booked with'), confirm = page.getByRole('button', { name: 'Confirm' });
+    await add.click(); await number.fill('0400000001'); await confirm.click(); await page.getByRole('alert').filter({ hasText: 'That isn’t the phone number' }).waitFor(); await shot('7-phone-number');
+    await number.fill('0400000000'); await confirm.click(); await page.getByRole('alert').filter({ hasText: 'We couldn’t save that.' }).waitFor();
     await page.getByRole('button', { name: `${name} is not mine` }).click(); await page.getByText('We won’t show that booking again.').waitFor(); assert.equal(await page.getByRole('link', { name: 'Open Mercedes-Benz GLC' }).count(), 0);
-    await page.getByRole('button', { name: 'It is mine' }).click(); await page.getByRole('link', { name: 'Open Mercedes-Benz GLC' }).waitFor();
-    assert.deepEqual(live.answers.map(item => item.mine), [true, false, true]);
+    await page.getByRole('button', { name: 'It is mine' }).click(); await number.fill('0400000000'); await confirm.click(); await page.getByRole('link', { name: 'Open Mercedes-Benz GLC' }).waitFor();
+    assert.deepEqual(live.answers.map(item => item.mine), [true, true, false, true]);
     await context.close();
   }
   assert.deepEqual(errors, []);

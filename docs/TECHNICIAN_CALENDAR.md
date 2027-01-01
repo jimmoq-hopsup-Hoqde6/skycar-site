@@ -2,7 +2,7 @@
 
 At `/technician/calendar` a technician sees their week: what it pays, every booked job, and what is free or blocked. This is
 what Skycar goes by for bookings. Usual hours are set once at `/technician/availability`. On phones, the bar at the bottom of
-every technician page opens Jobs, Calendar and Payouts.
+every technician page opens Jobs, Calendar, Pay and Profile.
 
 ## What a technician can do
 

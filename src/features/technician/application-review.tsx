@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { date } from '@/features/care/journey/types';
 import { applicationApi, ApplicationApiError, isApplication, serviceNames, type ReviewApplication } from './application-api';
 import { RepairPhotoReview } from './repair-photo-review';
+import { ChangeReview } from './change-review';
 import { PhotoReview } from './photo-review';
 import { photoUrl } from './profile-photo';
 import { MembershipReview } from './membership-review';
@@ -86,6 +87,7 @@ export function TechnicianApplications({ businesses = false }: { businesses?: bo
       </form>
     </article>)}
     {!!decided.length && <section className="technician-panel"><h2>Already decided</h2><ul>{decided.map(item => <li key={item.id}>{applicantName(item)}{item.applicant_kind === 'contractor' && ' (contractor)'}: {item.status}{item.decision_note && ` (${item.decision_note})`}</li>)}</ul></section>}
+    {list && <ChangeReview />}
     {list && <PhotoReview />}
     {list && <><PackReview kind="technicians"/><PackReview kind="customers"/></>}
     {list && <RepairPhotoReview />}

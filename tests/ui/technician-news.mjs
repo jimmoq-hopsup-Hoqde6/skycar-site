@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
+import { mockSettings } from './technician-settings-mock.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const PORT = 3283, origin = `http://127.0.0.1:${PORT}`, shots = '.garage-qa';
@@ -31,9 +32,10 @@ try {
   let services = ['repair'], down = false, shown = posts;
   await tech.route('**/api/v1/technician/**', route => route.fulfill({ status: 503, json: { error: { message: 'Not in this test.' } } }));
   await tech.route('**/api/v1/technician/news', route => down ? route.fulfill({ status: 503, json: { error: { message: 'The news could not be loaded or saved. Please try again.' } } }) : route.fulfill({ headers, json: { data: { services, posts: shown } } }));
+  await mockSettings(tech, account);
   await tech.route('**/api/v1/technician/jobs', route => route.fulfill({ headers, json: { data: { jobs: [], has_more: false,
     profile: { expert_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', business_name: 'Synthetic Panel Care', description: 'Repairs', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' } } } }));
-  await tech.goto(`${origin}/technician/jobs`);
+  await tech.goto(`${origin}/technician/profile`);
   const notice = tech.getByRole('region', { name: 'Example: 15% off paint supplies' });
   await notice.getByRole('link', { name: 'Read this and 1 more' }).click();
   await tech.getByRole('heading', { name: 'Example: well done, Sam' }).waitFor();
@@ -49,8 +51,8 @@ try {
   await button('Cleaning and detailing').click(); assert.deepEqual(await headings(), [posts[1].title, posts[2].title]);
   await button('All').click(); assert.equal((await headings()).length, 3);
 
-  await tech.goto(`${origin}/technician/jobs`);
-  await tech.getByRole('heading', { name: 'No jobs shared yet' }).waitFor(); await tech.waitForLoadState('networkidle');
+  await tech.goto(`${origin}/technician/profile`);
+  await tech.getByRole('heading', { name: 'Synthetic Panel Care' }).waitFor(); await tech.waitForLoadState('networkidle');
   assert.equal(await notice.count(), 0, 'read news isn’t announced again');
   services = ['repair', 'cleaning'];
   await tech.goto(`${origin}/technician/news`); await tech.getByRole('heading', { name: posts[1].title }).waitFor();

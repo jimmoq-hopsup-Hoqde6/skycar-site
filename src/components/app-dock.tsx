@@ -17,7 +17,8 @@ const destinations = [
 const technicianDestinations = [
   { label: "Jobs", href: "/technician/jobs", icon: "jobs" },
   { label: "Calendar", href: "/technician/calendar", icon: "calendar" },
-  { label: "Payouts", href: "/technician/payouts", icon: "payouts" },
+  { label: "Pay", href: "/technician/payouts", icon: "payouts" },
+  { label: "Profile", href: "/technician/profile", icon: "person" },
 ] as const;
 
 export function AppDock() {
@@ -31,7 +32,7 @@ export function AppDock() {
   }, []);
   if (path.startsWith("/auth/") || path.startsWith("/operations/") || path === "/technician/apply") return null;
   const technician = path.startsWith("/technician/");
-  const active = technician ? technicianDestinations.find(item => path.startsWith(item.href))?.href
+  const active = technician ? (technicianDestinations.find(item => path.startsWith(item.href))?.href ?? "/technician/profile") // the rest opens from there
     : path === "/" ? "/" : path.startsWith("/garage/jobs") || path.startsWith("/care/requests/") || path.startsWith("/care/journey/") || path.startsWith("/care/technicians") ? "/garage/jobs" : path.startsWith("/garage") ? "/garage" : path.startsWith("/care/") ? "/care/start" : null;
   return <nav className="app-dock" aria-label={technician ? "Technician pages" : "App navigation"}>{(technician ? technicianDestinations : destinations).map(item => <Link key={item.href} href={item.href} aria-label={myTurn && item.href === "/garage/jobs" ? "My Jobs, needs you" : undefined} aria-current={active === item.href ? "page" : undefined}><AppIcon name={item.icon}/><span>{item.label}</span>{myTurn && item.href === "/garage/jobs" && <span className="app-dock-dot" aria-hidden="true"/>}</Link>)}</nav>;
 }

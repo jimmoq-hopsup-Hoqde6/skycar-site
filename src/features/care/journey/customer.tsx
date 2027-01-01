@@ -1,4 +1,5 @@
 "use client";
+import { reloadOldPage } from '@/features/app-version';
 import Link from 'next/link';
 import {levelLabel} from '@/domain/technician/levels.mjs';
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
@@ -6,6 +7,7 @@ import {DamagePhotos} from '../damage-photos';
 import {forgetCheckedPostcode,readCheckedPostcode} from '../checked-postcode';
 import {PrivateJourneyPhoto} from './private-photo';
 import {JourneyPayment} from './payment';
+import {JobPoints} from '@/features/goals/job-points';
 import {WaitingForPayer} from '@/features/payer/payer-link';
 import {REFERRAL_POINTS} from '@/domain/care/credit.mjs';
 import {wholeDollars} from '@/features/referrals/dollars';
@@ -98,7 +100,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    else if(next.photos.length&&!recovering.current){setFiles([]);setPreparing(false);}
    verifiedScope.current=scope;
    setUnread(false);setPhotoRevision(value=>value+1);setData(next);setAccount(result.account);canAct.current=true;setVerified(true);
-  }catch(e){if(version!==epoch.current||controller.signal.aborted)return;if(e instanceof JourneyApiError&&e.retryable){setUnread(e.status?'server':'signal');return;}setUnread(false);setError(e instanceof Error?e.message:'Unable to load request.');if(!(e instanceof JourneyApiError)||[401,403,404].includes(e.status))clearPrivate();}
+  }catch(e){if(version!==epoch.current||controller.signal.aborted)return;if(!(e instanceof JourneyApiError)&&reloadOldPage())return;if(e instanceof JourneyApiError&&e.retryable){setUnread(e.status?'server':'signal');return;}setUnread(false);setError(e instanceof Error?e.message:'Unable to load request.');if(!(e instanceof JourneyApiError)||[401,403,404].includes(e.status))clearPrivate();}
   finally{if(version===epoch.current)setLoading(false);}
  },[id,clearPrivate,setPhotoRecovery]);
  const invalidate=useCallback(()=>{authority.current++;canAct.current=false;epoch.current++;read.current?.abort();},[]);
@@ -240,7 +242,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
   </section>;
  // Paying is the next thing to do on a confirmed booking, so it comes right after the status.
  const payNow=data?.state==='scheduled'&&['not_requested','awaiting_payment'].includes(data.payment.status);
- const payment=data&&selected&&account&&!(data.staff_view&&['not_requested','awaiting_payment'].includes(data.payment.status))&&(data.state==='scheduled'||data.payment.status!=='not_requested')&&(otherPays?<WaitingForPayer id={id} payer={otherPays} cents={data.credit?.card_cents??selected.total_price_cents} service={data.request.service} onChanged={load}/>:<JourneyPayment key={data.state==='scheduled'?data.appointment?.starts_at:'none'} id={id} payable={data.state==='scheduled'} payer={data.payer} payerLinks={data.payer_links===true} account={account} payment={data.payment} confirmed={everConfirmed} reported={reported} totalCents={selected.total_price_cents} credit={data.credit??null} friendCodes={data.friend_codes===true} giftVouchers={data.gift_vouchers===true} protection={<PaymentProtection warranty={warranty&&data.request.service==='repair'} autoFinish={autoFinish} agreedRefunds={agreedRefunds}/>} heldUntil={held} onChanged={load}/>);
+ const payment=data&&selected&&account&&!(data.staff_view&&['not_requested','awaiting_payment'].includes(data.payment.status))&&(data.state==='scheduled'||data.payment.status!=='not_requested')&&(otherPays?<WaitingForPayer id={id} payer={otherPays} cents={data.credit?.card_cents??selected.total_price_cents} service={data.request.service} onChanged={load}/>:<JourneyPayment key={data.state==='scheduled'?data.appointment?.starts_at:'none'} id={id} payable={data.state==='scheduled'} payer={data.payer} payerLinks={data.payer_links===true} points={data.completion_review.state==='confirmed'?null:data.points} account={account} payment={data.payment} confirmed={everConfirmed} reported={reported} totalCents={selected.total_price_cents} credit={data.credit??null} friendCodes={data.friend_codes===true} giftVouchers={data.gift_vouchers===true} protection={<PaymentProtection warranty={warranty&&data.request.service==='repair'} autoFinish={autoFinish} agreedRefunds={agreedRefunds}/>} heldUntil={held} onChanged={load}/>);
  const hasContact=Boolean(data?.details.name&&data.details.phone);
  const suggestedPostcode=data?.kind==='account'&&!data.details.postcode?readCheckedPostcode(id):'';
  return <main className="journey-shell">
@@ -307,10 +309,11 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    {!deciding&&jobPhotos}
    {reported&&account&&<WorkProblem role="customer" id={id} account={account} revision={photoRevision} onChanged={load}/>}
    {data.state==='completed'&&data.completion_review.state==='confirmed'&&<section className="journey-panel journey-completion-outcome"><p className="eyebrow">ALL DONE</p><h2>Your job is finished</h2>
-     <p>{finishedItself?'We didn’t hear from you on the day, so the job finished by itself.':'Thanks for signing off the work.'} Skycar handles the technician’s payout automatically.</p>
+     <p>{finishedItself?'We didn’t hear from you in time, so the job finished by itself.':'Thanks for signing off the work.'} Skycar handles the technician’s payout automatically.</p>
      {!rate&&data.technician_review==='available'&&<Link className="care-entry-button technician-review-link" href={'/care/journey/'+id+'/review'}>Review your technician</Link>}
      {!rate&&data.technician_review==='submitted'&&<p role="status">Your verified booking review is published.</p>}
      {data.technician_review==='unavailable'&&<p role="status">We couldn’t check your technician review. Refresh to try again.</p>}
+     {data.payment.status==='held'&&<JobPoints points={data.points} cents={data.payment.amount_cents-(data.payment.partial_refunded_cents??0)} step="finished"/>}
      {data.friend_codes&&<p><Link href="/garage/invite">Invite a friend and get {REFERRAL_POINTS} points</Link></p>}
    </section>}
    {data.state==='completed'&&data.completion_review.state==='issue_reported'&&<section className="journey-panel journey-completion-outcome"><p className="eyebrow">REPORT SAVED</p><h2>You reported a problem</h2><blockquote>{data.completion_review.issue_details}</blockquote><p className="care-help">{!everConfirmed&&'Your payment stays held by Skycar. '}Only you, your technician and Skycar can see this.</p></section>}

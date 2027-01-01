@@ -6,12 +6,14 @@ export const MAX_MESSAGE = 1000;
 
 /**
  * What the technician sees of the customer's contact details. With the chat on they write there, so the phone number is
- * left out. To show it again, return `contact` as it is.
- * @param {Record<string, string> | null} contact @param {boolean} chatOn
+ * left out. They always get the first name only, and the address goes too once the job is signed off (D-063). A return
+ * visit brings it back.
+ * @param {Record<string, string> | null} contact @param {boolean} chatOn @param {boolean} [finished]
  */
-export function technicianContact(contact, chatOn) {
-  if (!contact || !chatOn) return contact;
-  return Object.fromEntries(Object.entries(contact).filter(([key]) => key !== 'phone'));
+export function technicianContact(contact, chatOn, finished = false) {
+  if (!contact) return contact;
+  const shown = Object.entries(contact).filter(([key]) => !(key === 'phone' && (chatOn || finished)) && !(key === 'address' && finished));
+  return Object.fromEntries(shown.map(([key, value]) => [key, key === 'name' ? value.trim().split(/\s+/)[0] : value]));
 }
 
 /** @returns {{ action: 'send', id: string, body: string } | { action: 'read', up_to: number }} */

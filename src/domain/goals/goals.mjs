@@ -15,7 +15,7 @@ const customer = [
 
 /** @type {readonly GoalRule[]} */
 const technician = [
-  { id: 'photo', badge: 'Friendly Face', goal: 'Have your profile photo approved', icon: 'person', target: 1, of: f => f.photo, next: { href: '/technician/jobs', label: 'Go to your photo' } },
+  { id: 'photo', badge: 'Friendly Face', goal: 'Have your profile photo approved', icon: 'person', target: 1, of: f => f.photo, next: { href: '/technician/profile/details', label: 'Go to your photo' } },
   { id: 'hours', badge: 'Open for Work', goal: 'Set your usual hours', icon: 'clock', target: 1, of: f => f.hours, next: { href: '/technician/availability', label: 'Set your hours' } },
   { id: 'first-job', badge: 'First Finish', goal: 'Finish your first job', icon: 'check', target: 1, of: f => f.jobs },
   { id: 'first-rating', badge: 'First Review', goal: 'Get your first customer rating', icon: 'star', target: 1, of: f => f.ratings, note: 'Any rating counts. Please don’t ask customers for a certain number of stars.' },

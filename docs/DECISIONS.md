@@ -461,8 +461,8 @@ and paint job, not for cleaning. The details below are defaults Marcel can chang
 - **Every repair and paint job needs one to three before photos to start and one to three after photos to finish**,
   "Something else" jobs (D-036) included. This applies to Skycar staff who record it too. The database enforces it.
 - **For cleaning and detailing the photos are optional**, because there are too many angles. The technician can still add them.
-- The technician takes the before photos on arrival. They can be saved up to an hour early, only so that a technician who
-  arrives early isn't held up; the pages don't mention it (Marcel, 1 January 2027). Saved photos can't be replaced.
+- The technician takes the before photos on arrival. They open when the technician taps "I'm on my way" or "I'm already here"
+  (D-059). Staff who record a job can save them up to an hour early. Saved photos can't be replaced.
 - The customer sees the before photos once work starts, and both sets when the job is done.
 - Jobs already under way when this is released have no before photos and can still be finished.
 - A return visit to fix a repair (D-016) needs its own before and after photos before the technician can finish it. The customer
@@ -476,9 +476,9 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
 
 - **When the technician is done, the customer decides that day.** The main button (now "Sign off", D-023) releases the payment.
   A smaller **"Reschedule technician"** is for work they aren't happy with: it opens the D-016 fix visit and the payment stays held.
-- **If they do neither, the job finishes by itself and the technician is paid.** This happens at midnight Adelaide time. Work
-  finished from 8 pm gets until the end of the next day.
-- They are reminded by email at about 6 pm, or an hour after the work was done if that is later. The booking page, the payment
+- **If they do neither, the job finishes by itself and the technician is paid.** This happens at midnight at the end of the next day,
+  Adelaide time (D-063).
+- They are reminded by email at about 6 pm on that last day. The booking page, the payment
   message and the terms say it happens, and only while it is switched on.
 - It never happens while a problem is open, after a refund has started, or once Skycar support has had to settle a problem.
   After a fix visit, or when the customer takes the problem back, a new day starts.
@@ -536,7 +536,7 @@ payouts. Real payouts need Marcel's yes, and a lawyer and accountant first ([det
 
 - It pays for redoing work when the technician who did it can't or won't. They always get the first chance, at no charge.
 - It counts the whole payout, including any GST, for jobs and extra work. When some is used, later payouts top it up.
-- **Nothing is kept from a technician who hasn't agreed.** They agree on their Payouts page, and until then are paid in full.
+- **Nothing is kept from a technician who hasn't agreed.** They agree on their Pay page, and until then are paid in full.
 - What is left goes back once they have no open jobs or problems, and the guarantee and warranty on their last job have ended.
 - Staff pay money out themselves and record it. The app never sends reserve money by itself.
 
@@ -893,3 +893,64 @@ Status: The rule in bold is Marcel's decision. The details are defaults Marcel c
 - It is wording only, on the membership page and where technicians apply. Staff decide each case; nothing happens by itself.
 - It says what Skycar does for the technician. It doesn't take away the customer's rights under Australian Consumer Law.
 - It also belongs in the technician contract, once the lawyer has answered question 8 in `docs/CONTRACTORS.md`.
+
+## D-059 — "I'm on my way" opens the job
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **The technician confirms a job as their next one as they set off. From that moment the customer is told, the trip shows, and
+  photos can be added.** It is one tap, which also opens Google Maps.
+- Someone who forgot taps "I'm already here" at the door. It opens the same things, and the customer sees "has arrived".
+- Only one job at a time is the next one. Choosing another pauses the first, and its customer sees that updates are paused.
+- It needs the day of the booking and a held payment. Work still starts at the booked time.
+- There is still no live map: a website can't read the phone's location while Google Maps is open.
+- See `docs/TECHNICIAN_TRIPS.md`. Needs `20270224090000_care_on_my_way_opens_job.sql`, just before the website that uses it.
+
+## D-060 — A booked job is one step at a time
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions, after doing a job on a phone. The details are defaults Marcel can change.
+
+- **The job in progress is organised into job information and an easy way to tap through: start driving, arrived, before photo,
+  the price matches the repair, after photo, repair completed.**
+- **Once a job is confirmed the technician sees only what they're paid, not the AI quote.** "Confirmed" starts when the customer picks them.
+- **Saving a photo never sends the page back to the top.**
+- "The price matches" is the technician's own check before starting. "No" leads to additional work (D-018). The booked price never changes.
+- Photos stay compulsory for repairs and optional for cleaning (D-019). The page says which photo is missing and which are saved.
+- No database change. See `docs/TECHNICIAN_TRIPS.md`.
+
+## D-061 — Technicians have a Profile page with their settings
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **A Profile button in the technician's bottom bar. "Your profile", goals and the rest leave the job inbox.**
+- **Settings: turn off visibility, delete the account, update the profile, change the password, change payment information.**
+- Turning visibility off stops new jobs. Booked jobs carry on, and prices already sent can still be chosen.
+- The description and phone number change at once. Name, business name, ABN and insurance change after staff check them.
+- Bank details are changed on Stripe's own page. Skycar never sees them.
+- An account can't be deleted while a job, sign-off, problem, payout, 7-day guarantee or warranty reserve is open. Records of finished
+  jobs are kept for tax law and past customers.
+- See `docs/TECHNICIAN_PROFILE.md`, with three questions for the lawyer. Needs `20270225090000_care_technician_settings.sql`, just before
+  the website that uses it.
+
+## D-063 — Customers have until the end of the next day to sign off
+Date: 2027-01-02
+Status: The rules in bold are Marcel's decisions. The legal wording is a draft for a lawyer.
+
+- **A job nobody answers finishes by itself at the end of the next day, no longer the same day**, so paint can be looked at in daylight.
+  This changes D-020. Needs `20270227090000_care_sign_off_next_day.sql`, just before the website that says so.
+- The draft terms now say what Skycar is responsible for, what happens when a customer stops a job halfway, and that one technician
+  business belongs to Skycar's founder. The guarantee page says what the 2-year warranty doesn't cover.
+- Adding a booking from another phone needs the phone number on it (`docs/GUEST_GARAGE.md`).
+- **Customer details are hidden from technicians as far as the job allows.** They see the first name only, never the phone number while
+  the chat is on, and no address before the booking or after the sign-off. A return visit shows the address again.
+
+## D-068 — The technician app is built around the next job, the answer and the pay
+Date: 2027-01-02
+Status: Marcel agreed to the structure in bold from a picture. The details are defaults Marcel can change.
+
+- **The bottom bar is Jobs, Calendar, Pay and Profile.** Payouts is now called Pay.
+- **Jobs starts with this week's pay and the next job, then short rows for what needs an answer.** "I'm on my way" is on the next job itself.
+- **A request fits one screen, with Approve always at the bottom.** This changes D-034: the answer is given on the request's page, not in
+  the list, and "Next request" leads on to the next customer.
+- **Pay shows the money that is on its way and the money that was sent, job by job.** An unpaid booking is never counted as money on its way.
+- No database change. See `docs/TECHNICIAN_INBOX.md`, `docs/QUICK_QUOTES.md` and `docs/TECHNICIAN_PAY.md`.
