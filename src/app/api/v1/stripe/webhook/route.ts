@@ -4,6 +4,7 @@
 import {createSupabaseTrustedServerClient} from '@/server/supabase/server';
 import {recordPaidCheckout,recordStripeRefunds} from '@/server/care/journey/payments';
 import {recordPaidVoucher,recordVoucherRefunds} from '@/server/vouchers/vouchers';
+import {recordPayLater} from '@/server/care/pay-later';
 import {stripeWebhookSecret} from '@/server/payments/stripe-core.mjs';
 import {handleStripeWebhook} from '@/server/payments/stripe-webhook.mjs';
 import {getPublicEnvironment} from '@/server/env';
@@ -16,7 +17,7 @@ export async function POST(request:Request){
  try{
   return reply(await handleStripeWebhook({raw,signature:request.headers.get('stripe-signature'),source:'platform',secret,expectLive:getPublicEnvironment()==='production',
    handlers:{
-    checkoutPaid:(paid:Parameters<typeof recordPaidCheckout>[1])=>recordPaidCheckout(createSupabaseTrustedServerClient(),paid),
+    checkoutPaid:async(paid:Parameters<typeof recordPaidCheckout>[1])=>{const db=createSupabaseTrustedServerClient();if(await recordPaidCheckout(db,paid)==='held')await recordPayLater(db,paid);},
     voucherPaid:recordPaidVoucher,
     refundActivity:async(paymentIntent:string)=>{if(await recordStripeRefunds(createSupabaseTrustedServerClient(),paymentIntent)==='unknown')await recordVoucherRefunds(paymentIntent);},
    }}));

@@ -717,3 +717,13 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
 - A booking from another phone is asked about first ("Is this yours?"), because an email can be mistyped.
 - Saved car details that nobody claims are deleted after a year.
 - See `docs/GUEST_GARAGE.md`.
+
+## D-049 — Bigger jobs can be paid over time
+Date: 2027-01-01
+Status: The rule in bold is Marcel's decision. The details are defaults Marcel can change. Off until `PAY_LATER` is set, and real
+payments need Marcel's yes to the fee.
+
+- **Customers can pay for bigger jobs over time.** "Bigger" is $1,000 or more.
+- It is Zip, because Stripe's terms for Afterpay don't allow car services. Skycar pays Zip's fee and the price stays the same.
+- Zip pays Skycar in full at booking, so holding, sign-off, payouts and refunds work as for a card.
+- See `docs/PAY_LATER.md`.

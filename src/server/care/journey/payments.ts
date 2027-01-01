@@ -5,6 +5,7 @@ import { JourneyError } from './http';
 import type { JourneyAccess } from './repository';
 import { recordExtraWorkPaid, syncExtraWorkRefunds } from '@/server/care/extra-work-payments';
 import { createCareCheckoutSession, retrieveCheckoutSession, expireCheckoutSession, createFullRefund, retrieveRefund, listRefunds } from '@/server/payments/stripe';
+import { bookingCheckoutExcludes } from '@/server/care/pay-later';
 import { runRefund, runRefundCheck, readRefunds, isDefinitiveStripeFailure } from '@/server/care/refund-flow.mjs';
 import { paidCareCheckout } from '@/server/payments/stripe-core.mjs';
 import { closeCheckout } from '@/server/payments/close-checkout.mjs';
@@ -45,6 +46,7 @@ export async function careCheckout(access: JourneyAccess, appOrigin: string) {
       amountCents: payment.amount_cents,
       description: `Skycar ${access.source.service === 'cleaning' ? 'car care' : 'repair'}: ${access.source.vehicle}`,
       returnUrl: `${appOrigin}/care/journey/${access.id}?checkout_session={CHECKOUT_SESSION_ID}`,
+      excludedMethods: await bookingCheckoutExcludes(access.db, access.id, payment.amount_cents),
     });
   } catch { throw new JourneyError('UNAVAILABLE'); }
   if (typeof session.client_secret !== 'string' || !/^cs_(test|live)_/.test(session.id)) throw new JourneyError('UNAVAILABLE');

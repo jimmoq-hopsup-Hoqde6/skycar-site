@@ -59,13 +59,15 @@ function Figures({ data }: { data: Dashboard }) {
 
     <section className="technician-panel" aria-labelledby="dashboard-money"><h2 id="dashboard-money">Money {words}</h2>
       <dl className="dashboard-money">
-        <Amount label="Customers paid" cents={sums.customers_paid_cents}>{many(sums.payments, 'card payment')}, including GST and before refunds.{included && ` That includes ${included}.`}</Amount>
+        <Amount label="Customers paid" cents={sums.customers_paid_cents}>{many(sums.payments, sums.pay_later_payments ? 'payment' : 'card payment')}, including GST and before refunds.{included && ` That includes ${included}.`}</Amount>
         <Amount label="Refunded" cents={sums.refunded_cents}>{sums.refunds ? `Sent back to customers in ${many(sums.refunds, 'refund')}.` : 'Nothing sent back to customers.'}</Amount>
         <Amount label="Paid to technicians" cents={sums.technicians_paid_cents}>For {many(sums.jobs_paid_out, 'finished job')}.{sums.reserves_cents > 0 && ' That includes anything kept for their warranty reserves.'}</Amount>
         <Amount label="Skycar keeps" cents={sums.kept_cents}>
           {sums.jobs_paid_out ? <>What’s left from {sums.jobs_paid_out === 1 ? 'that finished job' : `those ${sums.jobs_paid_out} finished jobs`} after refunds, any referral discount and paying the technician.
-            {' '}About {money(sums.gst_cents)} of it is GST to set aside for the tax office, which leaves {money(sums.kept_cents - sums.gst_cents)} before Stripe’s card fees.</> : 'No technician payouts yet, so nothing to count.'}
+            {' '}About {money(sums.gst_cents)} of it is GST to set aside for the tax office, which leaves {money(sums.kept_cents - sums.gst_cents)} before {sums.pay_later_payments ? 'card and Zip' : 'Stripe’s card'} fees.</> : 'No technician payouts yet, so nothing to count.'}
         </Amount>
+        {sums.pay_later_payments > 0 && <Amount label="Paid over time with Zip" cents={sums.pay_later_cents}>{many(sums.pay_later_payments, 'payment')}, already counted in “Customers paid”.
+          {' '}Zip and Stripe took {money(sums.pay_later_fees_cents)} in fees for {sums.pay_later_payments === 1 ? 'it' : 'them'}, which “Skycar keeps” doesn’t take off.{sums.pay_later_fees_missing > 0 && ` The fee for ${many(sums.pay_later_fees_missing, 'payment')} isn’t known yet.`}</Amount>}
       </dl>
       <p className="technician-note">“Skycar keeps” only counts jobs once the technician is paid, so these amounts don’t add up to “Customers paid”. The GST is an estimate. Check it with your accountant.</p>
       <div className="dashboard-held"><h3>Held right now: {money(sums.held_now_cents)}</h3><p>Paid by customers for jobs that aren’t settled yet. Most of it will go to technicians, or back to customers if a job is refunded, so don’t count it as Skycar’s.</p></div>

@@ -71,6 +71,8 @@ export function careCheckoutParams(input) {
       quantity: 1,
       price_data: { currency: 'aud', unit_amount: input.amountCents, product_data: { name: input.description.slice(0, 250) } },
     }],
+    // Left out when undefined. Stripe then shows every payment method that is switched on in its dashboard.
+    excluded_payment_method_types: input.excludedMethods,
     metadata: { skycar_payment_id: input.paymentId, skycar_journey_id: input.journeyId },
     payment_intent_data: { metadata: { skycar_payment_id: input.paymentId, skycar_journey_id: input.journeyId } },
   };

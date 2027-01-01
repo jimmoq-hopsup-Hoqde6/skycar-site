@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { payLaterRules } from "@/domain/care/pay-later.mjs";
 import { lookupKeepDays } from "@/server/vehicle/lookup-results";
 import { carScanMode } from "@/server/vehicle/identify-http";
 import { cleaningPricesOn } from "@/server/care/cleaning";
@@ -56,7 +57,7 @@ export default async function PrivacyPage() {
     </ul>
     <p>Some of these companies store or handle information outside Australia, including in the United States.</p>
     <h2>Card details</h2>
-    <p>Stripe collects your card details directly. Skycar never sees or stores your full card number.</p>
+    <p>Stripe collects your card details directly. Skycar never sees or stores your full card number.{payLaterRules(process.env) && " If you choose to pay over time with Zip, you give your details to Zip, and Stripe tells Zip about the payment. Zip decides whether to lend you the money under its own privacy policy. We only learn whether it was paid and what it cost us."}</p>
     <h2>Cookies</h2>
     <p>We use cookies only to keep you signed in to let you reopen a request you sent without an account, and to remember technicians you keep without an account. If you send a request without an account, your phone also remembers it for 30 days so you can find it again: the car, when you sent it and a private code, never your contact details or photos. Your phone also remembers which replies from technicians it has already told you about. Stripe may set its own cookies to prevent fraud when you pay.</p>
     <h2>Keeping it safe, and for how long</h2>
