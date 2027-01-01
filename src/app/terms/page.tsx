@@ -22,14 +22,14 @@ export default async function TermsPage() {
     <p>An estimate from photos or selected damage is a guide only. It is not an offer. A technician reviews the job and confirms the price in a quote. The quote shows one total price in Australian dollars, including GST and Skycar’s service fee, and the date it expires.</p>
     <p>If the technician finds that the job is different from what was described, no extra work is done and no extra amount is charged unless you agree to a new quote first. You approve and pay for any extra work before it starts. If you say no, your original job stays at the price you accepted.</p>
     <h2>Booking</h2>
-    <p>Choosing a quote and time is a booking request. Your booking is confirmed only when Skycar tells you it is.</p>
+    <p>You choose a technician’s quote and then a time. If you pick one of the technician’s free times, we hold it for one hour and your booking is confirmed once you have paid. If you don’t pay in that hour, the time is released and you aren’t charged. If you suggest another time, the technician has to agree to it first. Skycar tells you when your booking is confirmed.</p>
     {cleaningPricesOn() && <p>Some technicians set their cleaning and detailing prices in advance. If you book one of those prices, the technician has already agreed to it, so your time is held straight away. Pay within {PAY_WITHIN_MINUTES} minutes to confirm it. If you don’t, the time is released, you aren’t charged, and you can choose another.</p>}
     {cleaningPlansOn() && <p>A regular cleaning plan is a reminder, not a subscription. Nothing is booked or charged until you book and pay for a clean yourself. There is no minimum, and you can skip a clean or stop the plan at any time. Each clean has the price shown when you book it.</p>}
     {rushOn(process.env) && <p>The 24-hour service is optional. Its extra is shown before you send your request and is part of each total price. If the work doesn’t start within 24 hours of your request, you don’t pay the extra. If you have already paid it, we refund it.</p>}
     <h2>Who does the work</h2>
     <p>You buy the service from Skycar. Independent technicians carry it out for us.</p>
     <h2>Paying</h2>
-    <p>You pay after the booking is confirmed and before the work starts. Stripe processes the payment to Skycar. We pay the technician only after the job is finished, as described below.</p>
+    <p>You pay the full price when you book, before the work starts. Stripe processes the payment to Skycar. We pay the technician only after the job is finished, as described below.</p>
     {payerLinksOn(process.env) && <p>You can ask someone else to pay by sending them your booking’s payment link. The booking stays yours: you agree on the time, look over the work and sign it off, and you can cancel it. They pay only the amount shown. If we refund the booking, the money goes back to the card they paid with.</p>}
     <h2>Checking the work</h2>
     <p>When the technician is done, look over the work and the photos that day. Then sign off the work in your booking, or tell us what is wrong so the technician can come back. While an issue is open, the technician isn’t paid.</p>
