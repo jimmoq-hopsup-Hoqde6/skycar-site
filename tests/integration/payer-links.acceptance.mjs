@@ -69,6 +69,8 @@ export async function verifyPayerLinks({ sql, quote, result }) {
   assert.equal(state(id).status, 'paid'); assert.equal(emails(id), 'payer_paid:pending');
   assert.deepEqual(view(token), { status: 'paid', customer: 'Anna', service: 'repair', vehicle: 'Mazda 3 2021', amount_cents: 50600 });
   reject(openSql(token), 'PAYER_LINK_CLOSED'); reject(createSql(id), 'INVALID_TRANSITION'); reject(`select public.care_payer_link_end(${q(id)})`, 'INVALID_TRANSITION');
+  // The queue hands out 50 at a time, and other tests leave emails in it, so this one goes to the front.
+  sql(`update public.care_journey_notifications set available_at='2000-01-01' where journey_id=${q(id)} and kind='payer_paid'`);
   assert.equal(call(`select email from public.care_claim_journey_notifications(50) where journey_id=${q(id)} and kind='payer_paid'`), 'anna@payer.test');
   // Cancelled and refunded afterwards: the payer's page follows, and who paid stays known.
   sql(`update public.care_journeys set state='cancelled' where id=${q(id)}`);
