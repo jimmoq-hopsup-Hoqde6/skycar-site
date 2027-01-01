@@ -71,6 +71,8 @@ Every quote is shown in one list, the best-rated technicians nearby first (D-044
 After their trial, technicians need the membership to be sent new jobs, once that rule is switched on: see
 [MEMBERSHIP.md](MEMBERSHIP.md).
 
+A 24-hour job goes to top technicians first, for an hour: see [RUSH_SERVICE.md](RUSH_SERVICE.md).
+
 ## What happens next
 
 - Each technician gets one email with a link to the job (see [NOTIFICATIONS.md](NOTIFICATIONS.md)), and

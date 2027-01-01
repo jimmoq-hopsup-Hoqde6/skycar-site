@@ -73,6 +73,7 @@ import { verifyCareRefundHardening } from "./care-refund-hardening.acceptance.mj
 import { verifySavedTechnicians } from "./saved-technicians.acceptance.mjs";
 import { verifyCareWaits } from "./care-waits.acceptance.mjs";
 import { verifyPriceFirst } from "./price-first.acceptance.mjs";
+import { verifyRushService } from "./rush-service.acceptance.mjs";
 import { verifyInvoices } from "./invoices.acceptance.mjs";
 import { verifyTechnicianApplications } from "./technician-applications.acceptance.mjs";
 import { verifyCleaningPrices } from "./cleaning-prices.acceptance.mjs";
@@ -257,6 +258,7 @@ before(() => {
     '20270211090000_technician_packs.sql',
     '20270211100000_customer_rewards.sql',
     '20270212090000_care_referral_points_only.sql',
+    '20270213090000_care_rush_service.sql',
     '20270214090000_care_technician_week.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
@@ -640,6 +642,7 @@ test('A waiting customer gets a time, technicians a reminder, and a late answer 
 
 test('A technician sends a price, and the two agree on one time that nobody else has (20270131090000, D-034)', async () => {
   await verifyPriceFirst({ sql, quote, result });
+  await verifyRushService({ sql, quote, result });
 });
 
 test('A booking for a Garage car keeps all its photos, its estimate and its photo checks (20270203090000)', () => {

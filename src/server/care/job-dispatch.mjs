@@ -6,9 +6,10 @@ const log = (event, fields = {}) => console.error(JSON.stringify({ event, ...fie
  * request is already saved, and a failed run is picked up again later.
  * `needs` is what the selected damage calls for (see jobNeeds), when the customer selected any.
  * `listPrices` also adds the quotes from technicians' cleaning price lists (docs/CLEANING_PRICES.md).
- * @param {{ db: any, id?: string | null, needs?: string[] | null, limit?: number, listPrices?: boolean }} options
+ * `rush` also looks after 24-hour jobs: it ends those that are over and sends the others on to everyone (docs/RUSH_SERVICE.md).
+ * @param {{ db: any, id?: string | null, needs?: string[] | null, limit?: number, listPrices?: boolean, rush?: boolean }} options
  */
-export async function dispatchJobs({ db, id = null, needs = null, limit = 5, listPrices = false }) {
+export async function dispatchJobs({ db, id = null, needs = null, limit = 5, listPrices = false, rush = false }) {
   const summary = { ran: 0, invited: 0, failed: 0 };
   const run = async (requestId, args = {}) => {
     try {
@@ -19,6 +20,9 @@ export async function dispatchJobs({ db, id = null, needs = null, limit = 5, lis
     } catch { summary.failed++; log('job_dispatch_failed', { id: requestId }); }
   };
   if (id) await run(id, needs ? { p_needs: needs } : {});
+  if (rush) try {
+    if ((await db.rpc('care_rush_run', { p_limit: 50 })).error) throw new Error('RUSH_FAILED');
+  } catch { summary.failed++; log('rush_run_failed'); }
   try {
     const { data, error } = await db.rpc('care_due_job_dispatches', { p_limit: limit });
     if (error || !Array.isArray(data)) throw new Error('DUE_FAILED');

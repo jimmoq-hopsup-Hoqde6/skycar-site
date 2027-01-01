@@ -1,7 +1,9 @@
 import 'server-only';
 // The customer and the technician they chose agree on the day and time, which confirms the booking (D-034).
 // The database checks again who this is, whose turn it is and whether the time is free.
-import { freeTimes, jobMinutes, readTimeCommand, readTimeView, SUGGEST_DAYS } from '@/domain/care/agree-time.mjs';
+import { jobMinutes, readTimeCommand, readTimeView, SUGGEST_DAYS } from '@/domain/care/agree-time.mjs';
+import { timesToOffer } from '@/domain/care/needed.mjs';
+import { readNeededFor } from './needed';
 import { readTechnicianCalendar } from '@/domain/technician/calendar.mjs';
 import { emailCustomerNow, emailTechnicianNow, kickJourneyNotifications } from '@/server/notifications/run';
 import { readSavedEstimate } from '@/server/quoting/job-estimates.mjs';
@@ -13,15 +15,19 @@ type Person = { db: Db; id: string; role: 'customer' | 'technician'; actor: stri
 const CLOSED = { open: false, offer: null, minutes: 180, suggestions: [] };
 
 /** The technician's next free times. An extra: without them, both still pick a time themselves. */
-async function suggestions(db: Db, expert: string, minutes: number) {
-  const [account, profile] = await Promise.all([
+async function suggestions(db: Db, id: string, expert: string, minutes: number) {
+  const [needed, account, profile] = await Promise.all([
+    readNeededFor(db, id),
     db.from('care_technician_accounts').select('user_id').eq('expert_id', expert).eq('active', true).maybeSingle(),
     db.from('care_experts').select('insurance_valid_until').eq('id', expert).maybeSingle(),
   ]);
   if (!account.data || !profile.data) return [];
   const { data, error } = await db.rpc('care_technician_calendar', { p_actor: account.data.user_id, p_days: SUGGEST_DAYS });
   if (error) return [];
-  try { return freeTimes(readTechnicianCalendar(data), { minutes, now: Date.now(), lastDay: profile.data.insurance_valid_until }); } catch { return []; }
+  const now = Date.now(), lastDay: string = profile.data.insurance_valid_until, free = (wanted: Parameters<typeof timesToOffer>[1]['wanted']) => timesToOffer(readTechnicianCalendar(data), { minutes, now, lastDay, wanted });
+  // Times that fit what the customer asked for. If none are left, the technician's next free ones.
+  const wanted = needed && { ...needed, deadline: needed.rush?.active ? needed.rush.deadline : null };
+  try { const fitting = free(wanted); return fitting.length ? fitting : free(null); } catch { return []; }
 }
 
 /** The caller has already checked that this person may open the booking. */
@@ -35,7 +41,7 @@ export async function readTime({ db, id, service }: Person) {
   if (booking?.state !== 'booking_requested' || booking.starts_at || !booking.expert_id) return readTimeView(CLOSED);
   // A new time takes as long as the last one, unless the technician says otherwise.
   const minutes = offer.data ? (Date.parse(offer.data.ends_at) - Date.parse(offer.data.starts_at)) / 60_000 : jobMinutes(service, await readSavedEstimate(db, id));
-  return readTimeView({ open: true, offer: offer.data, minutes, suggestions: await suggestions(db, booking.expert_id, minutes) });
+  return readTimeView({ open: true, offer: offer.data, minutes, suggestions: await suggestions(db, id, booking.expert_id, minutes) });
 }
 
 export async function runTimeCommand(request: Request, person: Person) {

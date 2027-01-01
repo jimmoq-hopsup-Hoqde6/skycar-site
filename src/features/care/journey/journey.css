@@ -566,3 +566,10 @@ html body .journey-shell .journey-chat-open { border: 1px solid var(--line); bac
   .journey-status { margin-top: 0; }
   .journey-status > .eyebrow { display: none; }
 }
+/* Free times that came with a price (D-047): tapping one chooses it. */
+html body .journey-shell .journey-offered { display: grid; gap: 8px; }
+html body .journey-shell .journey-offered button { width: 100%; min-height: 52px; margin: 0; padding: 10px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised, #3a3f45); color: var(--text); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+html body .journey-shell .journey-offered button[aria-pressed=true] { border-color: var(--accent); background: var(--accent); color: #111315; }
+.journey-offered small { display: block; font-size: 14px; font-weight: 500; }
+html body .journey-shell .journey-chosen-time { margin: 0 0 8px; font-size: 22px; font-weight: 750; line-height: 1.3; color: var(--text); }
+html body .journey-shell .journey-top { display: block; width: fit-content; margin: 0 0 8px; padding: 4px 10px; border: 1px solid #8c9299; border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--text); }

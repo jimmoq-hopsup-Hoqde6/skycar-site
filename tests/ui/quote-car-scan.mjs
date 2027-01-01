@@ -77,7 +77,7 @@ try {
   assert.equal(await page.locator('input[name="postcode"]').inputValue(), '5000', 'the area is not asked twice');
   // Only what is still missing is asked: no second choice of service or car, and straight on to the contact details.
   await page.getByRole('heading', { level: 2, name: 'Check your job' }).waitFor(); await page.getByText('STEP 1 OF 2').waitFor();
-  assert.equal(await page.getByText('Choose from Garage').count() + await page.getByRole('radio').count(), 0, 'service and car are not asked again');
+  assert.equal(await page.getByText('Choose from Garage').count() + await page.getByRole('radio', { name: /^(Repair|Cleaning)/ }).count(), 0, 'service and car are not asked again');
   await shot(page, '4c-check-job');
   await page.getByRole('button', { name: 'Change area' }).click(); await page.getByLabel('Postcode', { exact: true }).fill('5700');
   await page.getByRole('button', { name: 'Back', exact: true }).click(); await page.getByRole('button', { name: 'Continue', exact: true }).click();

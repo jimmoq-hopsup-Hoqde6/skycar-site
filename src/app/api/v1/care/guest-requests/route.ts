@@ -7,6 +7,8 @@ import { saveJobEstimate } from '@/server/quoting/job-estimates.mjs';
 import { savePhotoChecks } from '@/server/quoting/photo-checks';
 import { sendJobToTechnicians } from '@/server/care/job-dispatch-run';
 import { cleaningPricesOn, saveCleaningChoice } from '@/server/care/cleaning';
+import { checkRush, saveNeeded } from '@/server/care/needed';
+import type { readNeeded } from '@/domain/care/needed.mjs';
 import { dispatchJobs } from '@/server/care/job-dispatch.mjs';
 import { jobNeeds } from '@/domain/care/job-types.mjs';
 import { readEstimateRequest } from '@/domain/quoting/estimate';
@@ -25,7 +27,7 @@ export const runtime = 'nodejs';
 export const POST = guestHandler({
   enabled: () => featureEnabled('CARE'),
   receiptHeaders: (key: string, receipt: {id:string}) => ({'Set-Cookie':guestCookie(requireSupabaseSecretConfig().secretKey,receipt.id,key,getPublicEnvironment()!=='demo')}),
-  save: async (key: string, payload: Record<string,unknown>, request: Request, photos: {bytes: Buffer; mimeType: string; hash: string}[], estimateAreas?: unknown, photoChecks?: unknown, savedTechnician?: unknown, cleaning?: unknown, other = false, vehicleId?: string, car?: Record<string,unknown>) => {
+  save: async (key: string, payload: Record<string,unknown>, request: Request, photos: {bytes: Buffer; mimeType: string; hash: string}[], estimateAreas?: unknown, photoChecks?: unknown, savedTechnician?: unknown, cleaning?: unknown, other = false, vehicleId?: string, car?: Record<string,unknown>, needed?: ReturnType<typeof readNeeded>) => {
     let secretKey:string;
     try { ({secretKey}=requireSupabaseSecretConfig()); }
     catch(error) {
@@ -33,17 +35,19 @@ export const POST = guestHandler({
       throw new GuestError('UNAVAILABLE');
     }
     const client = createSupabaseTrustedServerClient();
+    await checkRush(needed);
+    const prepare = (id: string) => saveNeeded(client, id, needed);
     let receipt: {id:string}, actor: string | null = null;
     if (vehicleId) {
       const session = await createSupabaseServerClient();
       actor = await garageCustomer(session);
-      receipt = await saveGarageIntake({session,client,actor,key,vehicleId,payload,photos});
+      receipt = await saveGarageIntake({session,client,actor,key,vehicleId,payload,photos,prepare});
     } else {
       // Vercel owns this header. Never retain raw network addresses in the queue.
       const address = request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim();
       if (!address) throw new GuestError('UNAVAILABLE');
       const fingerprint = createHmac('sha256',secretKey).update(address).digest('hex');
-      receipt = await saveGuestIntake({client,key,payload,fingerprint,photos,other,car:featureEnabled('ACCOUNTS') ? car : null});
+      receipt = await saveGuestIntake({client,key,payload,fingerprint,photos,other,car:featureEnabled('ACCOUNTS') ? car : null,prepare});
       await addOwnGuestBooking(client,request.headers.get('cookie'),receipt.id);
     }
     await askSavedTechnicianFirst(request, receipt.id, savedTechnician, client);

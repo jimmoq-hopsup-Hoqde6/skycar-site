@@ -1,6 +1,6 @@
-import {journeyAccess,journeySnapshot,journeyCommand} from '@/server/care/journey/repository';
+import {chooseQuoteTime,journeyAccess,journeySnapshot,journeyCommand} from '@/server/care/journey/repository';
 import {journeyBoundary,journeyJson,commandBody,identifier,JourneyError} from '@/server/care/journey/http';
-import {alertStaff,kickJourneyNotifications} from '@/server/notifications/run';
+import {alertStaff,emailTechnicianNow,kickJourneyNotifications} from '@/server/notifications/run';
 import {tellChosenTechnician} from '@/server/care/agree-time';
 import {STAFF_ALERT_FOR_ACTION} from '@/server/notifications/staff-alerts.mjs';
 import {kickJobDispatch} from '@/server/care/job-dispatch-run';
@@ -17,6 +17,13 @@ export async function GET(request:Request,{params}:Context){return journeyBounda
 export async function POST(request:Request,{params}:Context){return journeyBoundary(async()=>{
  const access=await journeyAccess(request,(await params).id);const body=await commandBody(request);
  if(Object.keys(body).some(k=>!['action','payload'].includes(k))||!['update_details','select_quote','request_cancel','confirm_completion','report_completion_issue'].includes(String(body.action)))throw new JourneyError('VALIDATION_FAILED');
+ // With one of the technician's times the booking is confirmed at once: nobody has to answer, and staff have nothing to do (D-047).
+ if(body.action==='select_quote'&&body.payload&&typeof body.payload==='object'&&Object.hasOwn(body.payload,'starts_at')){
+  const key=identifier(request.headers.get('idempotency-key'));
+  const booked=await chooseQuoteTime(access,key,body.payload as Record<string,unknown>);
+  kickJourneyNotifications();emailTechnicianNow(access.db,'time_agreed_technician',access.id,key);
+  return journeyJson(booked,200,access.account);
+ }
  const result=await journeyCommand(access,String(body.action),identifier(request.headers.get('idempotency-key')),body.payload);
  // A new postcode can need different technicians.
  if(body.action==='update_details')kickJobDispatch(access.id);else kickJourneyNotifications();

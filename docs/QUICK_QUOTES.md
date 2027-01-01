@@ -1,13 +1,14 @@
 # Quick quotes, and agreeing on a time
 
-A technician answers with a price. The day and time come later, with the one customer who chose them (D-034).
+A technician answers with a price, and free times from their calendar go with it ([RUSH_SERVICE.md](RUSH_SERVICE.md), D-047). If none suits,
+or none was offered, the day and time come later, with the one customer who chose them (D-034).
 
 ## The technician's list
 
 `/technician/jobs` starts with the customers who are waiting for a price, longest wait first. Each card has the first photo, the car,
 the distance, what the customer wrote and the AI estimate, and three buttons:
 
-- **Approve $485** sends the middle of the AI estimate. One tap.
+- **Approve $485** sends the middle of the AI estimate, with the free times shown above it. One tap.
 - **Change price** has the price with $50 steps. Outside the estimate, the technician taps a reason. Own words are only needed for
   "Something else" and for a price more than 25% above the estimate. Without an AI estimate the button says "Set your price".
 - **Can't do it** declines, after one question.
@@ -20,7 +21,7 @@ and reason is still saved for the quoting AI (`care_quote_estimate_decisions`).
 
 ## Agreeing on the day and time
 
-Once a customer has chosen, both sides get the panel "Pick a day and time" ("Agree on a day and time" for the technician), right above their chat. It works with the chat off too.
+When a customer chooses without tapping an offered time, both sides get the panel "Pick a day and time" ("Agree on a day and time" for the technician), right above their chat. It works with the chat off too.
 
 1. Either side suggests a time: one of the technician's next free times from their calendar with one tap, or their own day and start.
    The technician can also change how long the job takes. It starts at three hours for one damaged area, one more for each further

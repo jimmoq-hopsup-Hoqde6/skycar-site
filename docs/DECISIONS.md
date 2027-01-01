@@ -785,3 +785,15 @@ Status: The rules in bold are Marcel's. The details are defaults Marcel can chan
 - The amounts are what really arrives (their price, GST if they charge it, less an agreed reserve), from confirmed jobs only. No forecasts.
 - Every technician page is black and silver, like the calendar and the rest of the app. Staff pages stay white. Marcel hasn't chosen this page by page; it follows from black and silver through the whole app.
 - See `docs/TECHNICIAN_CALENDAR.md`.
+
+## D-047 — When do you need it: a window, offered times and a 24-hour service
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **A customer says when they need it: in the next 7 or 14 days, with a preferred day if they like. Technicians send times from their
+  calendar with the price, and the customer taps one.** That books it. This changes D-034, where a price never came with a time.
+- **Someone in a hurry can pay a fixed extra for a start within 24 hours. All of it goes to the technician: no 15% service fee.**
+- **Top technicians see these jobs first for about an hour, then everyone. They earn that with 50 finished jobs
+  and an average of at least 4.8, never by paying.** The minimum of 5 ratings is a default.
+- The extra is $80 for the technician and $88 for the customer with GST. Nobody pays it if the work doesn't start in time.
+- The 24-hour service is off until `RUSH_SERVICE` is set. See `docs/RUSH_SERVICE.md`.
