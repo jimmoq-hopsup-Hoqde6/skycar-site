@@ -112,8 +112,9 @@ try {
   await page.getByRole('button', { name: 'See prices' }).click();
   await page.getByRole('heading', { name: 'Choose your clean' }).waitFor();
   const pack = page.getByRole('region', { name: 'Inside and out' });
-  await pack.locator('.menu-price').getByText('$126.50').waitFor(); await pack.getByText('Vacuum: seats').waitFor();
-  assert.deepEqual(await page.locator('.menu-package h2').allInnerTexts(), ['Exterior clean', 'Inside and out', 'Deep interior clean', 'Exterior detail and polish', 'Full detail']);
+  await pack.locator('.clean-price').getByText('$126.50').waitFor(); await pack.getByText('Vacuum: seats').waitFor();
+  assert.deepEqual(await page.locator('.menu-package h3').allInnerTexts(), ['Basic interior', 'Exterior clean', 'Inside and out', 'Deep interior clean', 'Exterior detail and polish', 'Full detail', 'Pre-sale detail']);
+  assert.equal(await page.getByRole('group', { name: 'How often?' }).count(), 0, 'plans are switched off');
   await look(page, 'customer-menu', true);
   await pack.getByText('2 technicians near you').click();
   await pack.getByText('New on Skycar').waitFor();

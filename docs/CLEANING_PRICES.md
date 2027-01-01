@@ -22,7 +22,7 @@ A saved technician who was asked first still has the job to themselves until the
 
 ## Where things are
 
-- Services, sizes and limits: `src/domain/care/cleaning.mjs`. The ids are also in the database checks.
+- Services (seven since D-042), sizes and limits: `src/domain/care/cleaning.mjs`. The ids are also in the database checks.
 - Server: `src/server/care/cleaning.ts`. Technicians' own prices never reach a customer's browser, only totals.
 - Database: `20270121090000_care_cleaning_prices.sql`. It replaces `care_claim_journey_notifications` only.
 

@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { lookupKeepDays } from "@/server/vehicle/lookup-results";
 import { carScanMode } from "@/server/vehicle/identify-http";
 import { cleaningPricesOn } from "@/server/care/cleaning";
+import { cleaningPlansOn } from "@/server/care/cleaning-plans";
 import { featureEnabled } from "@/server/env";
 import { LegalPage } from "@/features/legal/legal-page";
 import { vouchersOnSale } from "@/server/vouchers/vouchers";
@@ -28,6 +29,7 @@ export default async function PrivacyPage() {
       {guestGarage && <li>If you send a request without an account, we keep your car’s details{carLookup && ', with its number plate if you scanned or typed it,'} together with the request, its photos, invoice and technician, so you can open them in a Garage. Only someone who confirms the email on the request can add it to theirs. Technicians don’t see the plate. If nobody adds it within a year, we delete the saved car details.</li>}
       <li>What you tell us about the damage, the clean or anything else you want done, and any photos you add. Photos can show a number plate or your surroundings, so check them before you send them.</li>
       <li>Your quotes, bookings, messages about a job, payments, invoices, refunds, reviews and the technicians you keep for next time.</li>
+      {cleaningPlansOn() && <li>If you have a regular cleaning plan: how often, and which cleans you booked or skipped. We use your email to remind you of the next one until you stop the plan.</li>}
       {featureEnabled("CHAT") && <li>The messages you and the technicians who quote for you send each other about a job. Personal details such as phone numbers, emails and addresses are blocked there. If we email you about a new message, the email doesn’t include what it says.</li>}
       {vouchersOnSale() && <li>If you buy a gift voucher: your name and email, the name of the person it’s for, your message, and their email if you ask us to send it. We only use their email to send the voucher.</li>}
       {referralsOn() && <li>If you use a friend’s code, whose code it was. We compare your account, email and phone number with earlier bookings to check that you’re new. Your friend sees that someone used their code, not who.</li>}

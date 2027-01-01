@@ -1,46 +1,52 @@
 "use client";
 // Cleaning price lists on the booking page (D-027): choose a package, then a free time, and it's booked.
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { CAR_SIZES, CLEANING_PACKAGES, PAY_WITHIN_MINUTES, carSize, cleaningPackage, durationText, timesByDay } from '@/domain/care/cleaning.mjs';
+import { CAR_SIZES, CLEANING_PACKAGES, PAY_WITHIN_MINUTES, carSize, cleaningPackage, durationText, planText, timesByDay, usualTime } from '@/domain/care/cleaning.mjs';
 import { api, clock, money, JourneyApiError, type Cleaning, type Quote } from './types';
 import { useKeepChecking, useSlow } from '@/features/care/keep-checking';
 import { SignalNote } from '@/features/care/signal-note';
+import { CleanOften } from '@/features/quoting/clean-often';
+import { CleaningIncludes } from '@/features/quoting/cleaning-includes';
+import '@/features/quoting/cleaning-menu.css';
 import './cleaning.css';
 
 export function ChooseCleaning({ id, account, cleaning, onChanged }: { id: string; account: string; cleaning: Cleaning; onChanged: () => Promise<void> | void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { choice } = cleaning;
+  const [weeks, setWeeks] = useState(choice?.every_weeks ?? null);
+  const [picked, setPicked] = useState(choice?.package ?? '');
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     const form = new FormData(event.currentTarget);
     setBusy(true); setError('');
     try {
-      const result = await api(`/api/v1/care/journey/${id}/cleaning`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'choose', package: form.get('package'), size: form.get('size') }) });
+      const result = await api(`/api/v1/care/journey/${id}/cleaning`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'choose', package: form.get('package'), size: form.get('size'), ...(cleaning.plans && weeks && cleaningPackage(String(form.get('package')))?.regular ? { every_weeks: weeks } : {}) }) });
       if (result.account !== account) throw new Error('Your account changed. Refresh before continuing.');
       await onChanged();
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Your choice could not be saved.'); }
     finally { setBusy(false); }
   }
   const form = <form onSubmit={save} className="cleaning-choose" key={`${choice?.package}:${choice?.size}`}><fieldset disabled={busy}>
-    <label className="care-field">Service<select name="package" required defaultValue={choice?.package ?? ''}><option value="" disabled>Choose a service</option>{CLEANING_PACKAGES.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+    <label className="care-field">Service<select name="package" required value={picked} onChange={event => setPicked(event.target.value)}><option value="" disabled>Choose a service</option>{CLEANING_PACKAGES.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
     <label className="care-field">Car size<select name="size" required defaultValue={choice?.size ?? ''}><option value="" disabled>Choose a size</option>{CAR_SIZES.map(size => <option key={size.id} value={size.id}>{size.name}: {size.detail}</option>)}</select></label>
+    {cleaning.plans && !cleaning.plan && cleaningPackage(picked)?.regular && <CleanOften weeks={weeks} onChange={setWeeks}/>}
     {error && <p role="alert">{error}</p>}
     <button className="care-entry-button" type="submit">{busy ? 'Finding prices…' : choice ? 'Update prices' : 'See prices'}</button>
   </fieldset></form>;
   return <section className="journey-panel" aria-labelledby="cleaning-choice"><p className="eyebrow">YOUR CLEAN</p>
-    {choice ? <><h2 id="cleaning-choice">{cleaningPackage(choice.package)!.name}</h2><p>{carSize(choice.size)!.name} car</p><details><summary>Change service or car size</summary>{form}</details></>
+    {choice ? <><h2 id="cleaning-choice">{cleaningPackage(choice.package)!.name}</h2><p>{carSize(choice.size)!.name} car{choice.every_weeks && !cleaning.plan ? `, ${planText(choice.every_weeks)}. You book and pay for one clean at a time.` : ''}</p><CleaningIncludes item={cleaningPackage(choice.package)!} folded/><details><summary>Change service or car size</summary>{form}</details></>
       : <><h2 id="cleaning-choice">See prices now</h2><p>Choose a service and your car’s size to see what technicians near you charge.</p>{form}</>}
   </section>;
 }
 
-/** Pick one of the technician's free times and book it. */
-export function BookCleaning({ id, account, quote, area, ready, children, onBooked, onBack }: { id: string; account: string; quote: Quote; area: string; ready: boolean; children: ReactNode; onBooked: () => Promise<void> | void; onBack: () => void }) {
+/** Pick one of the technician's free times and book it. `usual`: the time of a regular clean, picked already when it is free. */
+export function BookCleaning({ id, account, quote, area, usual, usualAddress = '', ready, children, onBooked, onBack }: { id: string; account: string; quote: Quote; area: string; usual?: string; usualAddress?: string; ready: boolean; children: ReactNode; onBooked: () => Promise<void> | void; onBack: () => void }) {
   const [times, setTimes] = useState<string[] | null>(null);
   const [day, setDay] = useState(0);
   const [picked, setPicked] = useState('');
-  const [address, setAddress] = useState('');
+  const [address, setAddress] = useState(usualAddress);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // A lost answer is asked again with the same key and details, so it can never book twice.
@@ -53,8 +59,10 @@ export function BookCleaning({ id, account, quote, area, ready, children, onBook
       const result = await api(`/api/v1/care/journey/${id}/cleaning?quote=${quote.id}`, { signal });
       if (result.account !== account || !Array.isArray(result.data?.times)) throw new Error('We couldn’t load the free times.');
       setTimes(result.data.times);
+      const same = usual ? usualTime(result.data.times, usual) : null;
+      if (same) { setDay(timesByDay(result.data.times).findIndex(item => item.times.includes(same))); setPicked(same); }
     } catch (caught) { if (!signal?.aborted) setError(caught instanceof Error ? caught.message : 'We couldn’t load the free times.'); }
-  }, [id, account, quote.id]);
+  }, [id, account, quote.id, usual]);
   useEffect(() => {
     const controller = new AbortController();
     queueMicrotask(() => void load(controller.signal));
@@ -83,6 +91,7 @@ export function BookCleaning({ id, account, quote, area, ready, children, onBook
   return <form className="journey-panel journey-choice cleaning-book" onSubmit={book}>
     <h3 ref={title} tabIndex={-1}>{quote.expert_name} · {money(quote.total_price_cents)} total</h3>
     <p className="journey-booking-meta">All fees and GST included. Takes about {durationText(minutes)}. Adelaide time.</p>
+    {usual && !!days.length && !times?.some(time => Date.parse(time) === Date.parse(usual)) && <p role="status">Your usual time isn’t free, so please check the day and time below.</p>}
     {!times && !error && <p role="status">Loading free times…</p>}
     {times && !days.length && <p role="status">No free times in the next two weeks. Go back and choose another technician.</p>}
     {shown && <fieldset disabled={busy || !!attempt}><legend className="sr-only">Choose a time</legend>

@@ -1,7 +1,8 @@
 import 'server-only';
 // Cleaning price lists (D-027, docs/CLEANING_PRICES.md): prices before a request, the customer's choice, free times,
 // booking at once, and letting go of times nobody paid for.
-import { PAY_WITHIN_MINUTES, cleaningScope, customerOffers, readCleaningChoice } from '@/domain/care/cleaning.mjs';
+import { PAY_WITHIN_MINUTES, cleaningPackage, cleaningScope, customerOffers, readCleaningChoice, readCleaningPlan, readPlanWeeks } from '@/domain/care/cleaning.mjs';
+import { cleaningPlansOn, repeatCleaning, type Customer } from '@/server/care/cleaning-plans';
 import { JourneyError, identifier } from '@/server/care/journey/http';
 import { recordPaidCheckout } from '@/server/care/journey/payments';
 import type { JourneyAccess } from '@/server/care/journey/repository';
@@ -16,7 +17,7 @@ export const cleaningPricesOn = () => featureEnabled('CARE') && featureEnabled('
 function failed(error: { code?: string; message: string }): never {
   throw new JourneyError(error.code === 'P0001' ? error.message : 'UNAVAILABLE');
 }
-const customer = (access: JourneyAccess) => {
+export const cleaningCustomer = (access: JourneyAccess): Customer => {
   if (!cleaningPricesOn() || access.source.service !== 'cleaning' || access.admin) throw new JourneyError('NOT_FOUND');
   return { p_journey: access.id, p_actor: access.actor, p_guest_key: access.guestKey };
 };
@@ -27,16 +28,20 @@ export async function cleaningOffers(postcode: string, size: string) {
   return customerOffers(data);
 }
 
-/** Saves the package and size. `who` is the customer; the database checks it again. */
-export async function saveCleaningChoice(db: Db, who: { p_journey: string; p_actor: string | null; p_guest_key: string | null }, value: unknown) {
-  let choice;
-  try { choice = readCleaningChoice(value); } catch { throw new JourneyError('VALIDATION_FAILED'); }
+/** Saves the package, size and how often. `who` is the customer; the database checks it again. */
+export async function saveCleaningChoice(db: Db, who: Customer, value: unknown) {
+  let choice, weeks: number | null;
+  try {
+    const { every_weeks, ...rest } = value as Record<string, unknown>;
+    weeks = readPlanWeeks(every_weeks); choice = readCleaningChoice(rest);
+  } catch { throw new JourneyError('VALIDATION_FAILED'); }
   const { error } = await db.rpc('care_cleaning_choose', { ...who, p_package: choice.package, p_size: choice.size, p_scope: cleaningScope(choice.package, choice.size) });
   if (error) failed(error);
+  if (cleaningPlansOn()) await repeatCleaning(db, who, cleaningPackage(choice.package)?.regular ? weeks : null);
 }
 
 export async function chooseCleaning(access: JourneyAccess, value: unknown) {
-  await saveCleaningChoice(access.db, customer(access), value);
+  await saveCleaningChoice(access.db, cleaningCustomer(access), value);
   await refreshCleaning(access);
 }
 
@@ -47,7 +52,7 @@ export async function refreshCleaning(access: Pick<JourneyAccess, 'db' | 'id'>) 
 }
 
 export async function cleaningTimes(access: JourneyAccess, quote: unknown): Promise<string[]> {
-  const { data, error } = await access.db.rpc('care_cleaning_times', { ...customer(access), p_quote: identifier(quote) });
+  const { data, error } = await access.db.rpc('care_cleaning_times', { ...cleaningCustomer(access), p_quote: identifier(quote) });
   if (error) failed(error);
   return data;
 }
@@ -55,22 +60,26 @@ export async function cleaningTimes(access: JourneyAccess, quote: unknown): Prom
 export async function bookCleaning(access: JourneyAccess, key: string, body: Record<string, unknown>) {
   const { quote_id, starts_at, address } = body;
   if (typeof starts_at !== 'string' || !Number.isFinite(Date.parse(starts_at)) || typeof address !== 'string') throw new JourneyError('VALIDATION_FAILED');
-  const { data, error } = await access.db.rpc('care_cleaning_book', { ...customer(access), p_key: key, p_quote: identifier(quote_id), p_starts: starts_at, p_address: address });
+  const { data, error } = await access.db.rpc('care_cleaning_book', { ...cleaningCustomer(access), p_key: key, p_quote: identifier(quote_id), p_starts: starts_at, p_address: address });
   if (error) failed(error);
   return data;
 }
 
-/** What the booking page needs: the package chosen, and until when an unpaid time is held. */
+/** What the booking page needs: the package chosen, until when an unpaid time is held, and the regular cleaning plan. */
 export async function cleaningSummary(access: Pick<JourneyAccess, 'db' | 'id'>) {
-  const [choice, booking, listed] = await Promise.all([
-    access.db.from('care_cleaning_choices').select('package,size').eq('request_id', access.id).maybeSingle(),
+  const plans = cleaningPlansOn();
+  const [choice, booking, listed, plan] = await Promise.all([
+    access.db.from('care_cleaning_choices').select(plans ? 'package,size,every_weeks' : 'package,size').eq('request_id', access.id).maybeSingle(),
     access.db.from('care_cleaning_bookings').select('booked_at,closed_at').eq('journey_id', access.id).maybeSingle(),
     access.db.from('care_reviewed_quotes').select('id').eq('journey_id', access.id).eq('from_price_list', true).in('status', ['issued', 'selected']),
+    plans ? access.db.rpc('care_cleaning_plan', { p_journey: access.id }) : null,
   ]);
   if (choice.error || booking.error || listed.error) return undefined;
   return {
-    choice: choice.data, booked: Boolean(booking.data), listed: listed.data.map(row => row.id as string),
+    choice: choice.data as { package: string; size: string; every_weeks?: number | null } | null, booked: Boolean(booking.data), listed: listed.data.map(row => row.id as string),
     held_until: booking.data && !booking.data.closed_at ? new Date(Date.parse(booking.data.booked_at) + PAY_WITHIN_MINUTES * 60000).toISOString() : null,
+    // An extra: without it the booking works as a single clean.
+    ...(plans ? { plans: true, plan: plan?.error ? null : readCleaningPlan(plan?.data) } : {}),
   };
 }
 

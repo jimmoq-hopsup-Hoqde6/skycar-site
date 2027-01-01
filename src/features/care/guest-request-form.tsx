@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { QUOTE_HANDOFF_KEY } from '@/domain/quoting/estimate';
 import { checkCoverage, isPostcodeShape, normalisePostcode, type CoverageOutcome } from '@/domain/care/coverage';
-import { carSize, cleaningPackage, readCleaningChoice } from '@/domain/care/cleaning.mjs';
+import { carSize, cleaningPackage, planText, readCleaningChoice, readPlanWeeks } from '@/domain/care/cleaning.mjs';
 import { garageCarId } from '@/domain/care/service-choices';
 import type { SupportContact } from '@/domain/care/support-contact';
 import { CoverageConfirmed, CoverageNotice, CoveragePostcodeError } from './coverage-notice';
@@ -41,7 +41,7 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
   const estimateAreas = useRef<unknown[] | null>(null);
   const photoChecks = useRef<unknown[]>([]);
   // The cleaning package and car size chosen from the price list (D-027).
-  const [cleaning, setCleaning] = useState<{ package: string; size: string } | null>(null);
+  const [cleaning, setCleaning] = useState<{ package: string; size: string; every_weeks?: number } | null>(null);
   // Technicians nearby already have a price for it, so a time comes next instead of a quote.
   const [priced, setPriced] = useState(false);
   // What the customer already told us on the screens before this one. The form then only asks for the rest:
@@ -61,7 +61,7 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
       setGarageCar(garageCarId(handoff.vehicle_id) ?? null);
       if (Array.isArray(handoff?.areas)) estimateAreas.current = handoff.areas;
       if (Array.isArray(handoff?.checks)) photoChecks.current = handoff.checks;
-      if (handoff.cleaning) try { setCleaning(readCleaningChoice(handoff.cleaning)); setPriced(handoff.priced === true); } catch { /* they can choose on the booking page */ }
+      if (handoff.cleaning) try { const { every_weeks: every, ...choice } = handoff.cleaning, weeks = readPlanWeeks(every); setCleaning({ ...readCleaningChoice(choice), ...(weeks ? { every_weeks: weeks } : {}) }); setPriced(handoff.priced === true); } catch { /* they can choose on the booking page */ }
       if (typeof handoff?.vehicle === 'string' && vehicle.current && !vehicle.current.value) vehicle.current.value = handoff.vehicle.slice(0, 160);
       for (const name of ['suburb', 'postcode']) {
         const field = form.current?.elements.namedItem(name);
@@ -263,7 +263,7 @@ export function GuestRequestForm({ initialService = 'repair', supportContact = n
       <div className="guest-step-heading"><p className="eyebrow">STEP {position + 1} OF {shown.length}</p><h2 ref={stepTitle} tabIndex={-1}>{[known ? 'Check your job' : other ? 'What would you like done?' : 'What needs attention?', other ? 'Where is it?' : 'Where is your car?', 'How can we reach you?'][step]}</h2><p>{[known ? 'This is what technicians will see. Change anything that isn’t right.' : other ? 'Technicians price it from your photos and your description.' : 'Choose the care you need and tell us about your car.', 'We’ll check that we cover your area.', 'Your technician sees your name and phone only once your booking is confirmed.'][step]}</p></div>
       <fieldset data-step="0" hidden={step !== 0} disabled={busy || uncertain}><legend className="sr-only">Service and vehicle</legend>
         {other && <input type="hidden" name="other" value="yes"/>}{known || other || paired.length ? <input type="hidden" name="service" value={service}/> : <div className="guest-service-options">{(['repair', 'cleaning'] as const).map(value => <label key={value} className="guest-service-choice"><input type="radio" name="service" value={value} checked={service === value} onChange={() => { serviceNow.current = value; setService(value); clearArea(); }}/><AppIcon name={value === 'repair' ? 'garage' : 'care'}/><strong>{value === 'repair' ? 'Repair' : 'Cleaning'}</strong><span>{value === 'repair' ? 'Scratches & dents' : 'Detail & refresh'}</span><span className="guest-choice-check"><AppIcon name="check"/></span></label>)}</div>}
-        {cleaning && <p className="care-help">Your choice: <strong>{cleaningPackage(cleaning.package)!.name}</strong>, {carSize(cleaning.size)!.name.toLowerCase()} car. <Link href="/care/cleaning">Change</Link></p>}
+        {cleaning && <p className="care-help">Your choice: <strong>{cleaningPackage(cleaning.package)!.name}</strong>, {carSize(cleaning.size)!.name.toLowerCase()} car{cleaning.every_weeks ? `, ${planText(cleaning.every_weeks)}` : ''}. <Link href={`/care/cleaning?package=${cleaning.package}${cleaning.every_weeks ? `&every=${cleaning.every_weeks}` : ''}`}>Change</Link></p>}
         {known?.place && <p className="care-help">Your area: {known.place}. <button type="button" className="guest-inline-button" onClick={() => moveTo(1)}>Change area</button></p>}
         {!known && !other && <p className="care-help">Not a car? <Link href="/care/other">Get a price for anything else</Link></p>}{!known && !other && <div className="booking-vehicle-choice"><div><p className="eyebrow">CHOOSE YOUR CAR</p><strong>Enter your car below</strong><span>No account needed</span></div><Link href="/care/request/garage"><AppIcon name="garage"/><strong>Choose from Garage</strong><span>Pick a saved car. You’ll need to sign in.</span></Link></div>}<label className="care-field">{other ? 'What is it?' : 'Your car'}<input ref={vehicle} name="vehicle" required minLength={3} maxLength={160} readOnly={!!garageCar} placeholder={other ? 'For example: caravan, jet ski or shop sign' : 'Make, model and year'} autoComplete="off"/></label>{garageCar && <p className="care-help">From your Garage. You’ll find this booking in My Jobs.</p>}
         <label className="care-field">{other ? 'Describe the job' : 'What would you like done?'}<textarea ref={description} name="description" required minLength={10} maxLength={2000} rows={4} placeholder={other ? 'e.g. A 30 cm scratch along the side, white paint. Or: four metal shelves, 1.2 m long, to be painted black.' : service === 'repair' ? 'e.g. A scratch on the rear bumper and a small dent on the door.' : 'e.g. A full interior clean and an exterior detail.'}/></label>

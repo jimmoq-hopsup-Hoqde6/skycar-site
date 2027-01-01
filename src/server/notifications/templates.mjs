@@ -178,6 +178,15 @@ const copy = {
     lines: ['Your technician found something that isn’t in your quote.', 'Open your booking to see the work and its price. It only goes ahead if you approve and pay for it. If you say no, your original job stays at the same price.'],
     action: 'See the extra work',
   }),
+  // A regular cleaning plan (cleaning-reminders.mjs), a week before the next visit.
+  clean_due: ({ appointment }) => ({
+    subject: 'Time to book your next Skycar clean',
+    heading: 'Your next clean is coming up',
+    lines: [appointment ? `Your usual time would be ${appointment}.` : 'Your next regular clean is about a week away.', 'It isn’t booked yet. Open your plan to book it, skip this one or stop the plan. You only pay for the cleans you book.'],
+    action: 'Book or skip it',
+    hash: '#plan',
+    footer: 'You’re receiving this because you have a regular cleaning plan with Skycar. You can stop it any time from the same page.',
+  }),
   // Chat messages (message-emails.mjs), also outside the queue. The message itself is never in the email.
   new_message: () => ({
     subject: 'New message from a Skycar technician',

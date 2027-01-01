@@ -6,6 +6,7 @@ import { AppIcon } from '@/components/app-icon';
 import { ApiError, garageApi, garageAccountPage, type Vehicle, type Page } from './types';
 import { SamplePicture } from './sample-picture';
 import { GarageFrame } from './garage-frame';
+import { CleaningAdvert } from '@/features/care/cleaning-advert';
 import { YourRequest } from '@/features/care/your-request';
 import { VehicleEditor } from './vehicle-editor';
 import { PlateStep, usePlateLookup, type ByHand } from './plate-step';
@@ -21,7 +22,7 @@ type Command = { kind: 'save' | 'archive'; vehicle: Vehicle | null; accountId: s
 type Mutation = { command: Command; status: 'pending' | 'uncertain' | 'success' | 'error'; result?: Vehicle; error?: ApiError };
 const asError = (error: unknown) => error instanceof ApiError ? error : new ApiError('INTERNAL_ERROR', 'Something went wrong. Please try again.', {}, true);
 
-export function Garage({ plateLookup = 'off' }: { plateLookup?: CarScanMode }) {
+export function Garage({ plateLookup = 'off', cleaningPlans = false }: { plateLookup?: CarScanMode; cleaningPlans?: boolean }) {
   const [archived, setArchived] = useState(false);
   const [page, setPage] = useState<Page<Vehicle>>({ items: [], nextCursor: null });
   const [loading, setLoading] = useState(true);
@@ -183,6 +184,7 @@ export function Garage({ plateLookup = 'off' }: { plateLookup?: CarScanMode }) {
       </article>)}</div>}
       {page.nextCursor && !error && <button className="secondary-button load-more" disabled={loading} onClick={() => refresh(page.nextCursor)}>{loading ? 'Loading…' : 'Load more vehicles'}</button>}
     </>}
+    {cleaningPlans && accountId && !loading && !error && !editor && !archived && !!page.items.length && <CleaningAdvert place="garage" car={page.items.length === 1 ? page.items[0].id : undefined}/>}
     {accountId && !loading && !error && !editor && <GarageInvoices key={accountId} accountId={accountId} />}
     {!loading && !error && !editor && <div className="garage-quick-actions"><Link href="/care/request/garage"><AppIcon name="care"/><span>Request car care</span><AppIcon name="arrow"/></Link><Link href="/garage/jobs"><AppIcon name="jobs"/><span>Follow your requests</span><AppIcon name="arrow"/></Link></div>}
     <footer className="garage-footer">Your vehicle details stay connected to your account. · <Link href="/auth/sign-out">Sign out on this device</Link></footer>
