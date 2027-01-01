@@ -50,6 +50,16 @@ export async function runTimeCommand(request: Request, person: Person) {
   catch (error) { throw error instanceof JourneyError ? error : new JourneyError('VALIDATION_FAILED'); }
   const { db, id, role } = person;
   const who = { p_role: role, p_actor: person.actor, p_guest_key: person.guestKey ?? null, p_journey: id, p_id: command.id };
+  if (command.action === 'book') {
+    if (role !== 'customer') throw new JourneyError('FORBIDDEN');
+    // The time is as long as the job takes, not as short as the page says. Once booked, the same tap sent again is only repeated.
+    const now = await readTime(person);
+    if (now.open && Date.parse(command.ends_at) - Date.parse(command.starts_at) !== now.minutes * 60_000) throw new JourneyError('SLOT_UNAVAILABLE');
+    const { error } = await db.rpc('care_time_book', { p_actor: person.actor, p_guest_key: person.guestKey ?? null, p_journey: id, p_id: command.id, p_starts: command.starts_at, p_ends: command.ends_at });
+    if (error) throw new JourneyError(error.code === 'P0001' ? error.message : 'UNAVAILABLE');
+    // Both hear about it once it is paid.
+    return readTime(person);
+  }
   const { data: changed, error } = command.action === 'offer'
     ? await db.rpc('care_time_offer', { ...who, p_starts: command.starts_at, p_ends: command.ends_at })
     : await db.rpc('care_time_accept', who);

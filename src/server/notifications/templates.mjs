@@ -115,10 +115,10 @@ const copy = {
     action: 'See arrival time',
   }),
   // Cleaning booked and paid straight from a price list (D-027).
-  cleaning_booked: ({ appointment }) => ({
-    subject: appointment ? `New cleaning job: ${appointment}` : 'New cleaning job booked',
+  cleaning_booked: ({ appointment, service }) => ({
+    subject: `New ${service === 'cleaning' ? 'cleaning ' : ''}job${appointment ? `: ${appointment}` : ' booked'}`,
     heading: 'You have a new booking',
-    lines: [appointment ? `A customer booked and paid for a job from your price list on ${appointment}.` : 'A customer booked and paid for a job from your price list.', 'Open it to see the address, the car and what’s included. If you can’t do it, reply to this email straight away.'],
+    lines: [appointment ? `A customer booked and paid for one of your free times, on ${appointment}.` : 'A customer booked and paid for one of your free times.', 'Open it to see the address and the details. If you can’t do it, reply to this email straight away.'],
     action: 'View the job',
     path: '/technician/jobs/',
     footer: 'You’re receiving this because you’re a Skycar technician.',
@@ -139,7 +139,7 @@ const copy = {
   booking_released: () => ({
     subject: 'Your Skycar time is no longer held',
     heading: 'Your time is no longer held',
-    lines: ['We held your cleaning time for you, but it wasn’t paid for in time, so others can book it again. You haven’t been charged.', 'Your request is still here. Open it to choose a new time.'],
+    lines: ['We held your time for you, but it wasn’t paid for in time, so others can book it again. You haven’t been charged.', 'Your request is still here. Open it to choose a new time.'],
     action: 'Choose a new time',
   }),
   fix_needed: () => ({

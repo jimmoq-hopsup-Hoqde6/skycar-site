@@ -149,6 +149,7 @@ export async function verifyRushService({ sql, quote, result }) {
   assert.equal(open(lostQuote).length, 1, 'the time is gone from the other price');
   assert.equal(sql(`select starts_at=${tomorrowAt(9)} from public.care_journeys where id=${q(won.id)}`), 't');
   assert.equal(sql(`select count(*) from public.care_waits where journey_id=${q(won.id)} and kind='booking'`), '0');
+  assert.equal(last(`select public.care_time_held_until(${q(won.id)}) > clock_timestamp()`), 't', 'held for an hour until it is paid (D-056)');
   if (won === job) assert.equal(JSON.parse(last(tapSql(job, priced.quote_id, tomorrowAt(9), tap))).replayed, true, 'sent twice, booked once');
   // A blocked day takes the time away too, and a time that was taken never stops a price.
   sql(`insert into public.care_technician_busy_times(id,expert_id,starts_at,ends_at) values(gen_random_uuid(),${q(one.expert)},${tomorrowAt(24)},${tomorrowAt(48)})`);

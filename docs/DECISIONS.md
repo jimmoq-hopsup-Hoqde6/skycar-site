@@ -859,3 +859,14 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
 - The reminder is an email. It goes to each person once, whether or not they rated, and has a link to stop it.
 - Off until Skycar has its own Google Business Profile and its link is in the settings.
 - See `docs/GOOGLE_REVIEWS.md`.
+
+## D-056 — Tap a free time, pay straight away
+Date: 2027-01-01
+Status: The rule in bold is Marcel's decision. The details are defaults Marcel can change.
+
+- **A customer who picks one of the technician's free times can pay at once. Nobody has to say yes first.** This changes D-034, where
+  every time waited for the other side. A time that isn't on the list still does.
+- Free means: inside the technician's published hours, not blocked, not booked, and at least two hours away.
+- The time is held for one hour. Unpaid, it opens again, and the customer keeps the technician and the price.
+- "Booking confirmed" and the technician's "New job" emails are sent once it is paid.
+- See `docs/QUICK_QUOTES.md`.

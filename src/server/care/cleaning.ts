@@ -3,6 +3,7 @@ import 'server-only';
 // booking at once, and letting go of times nobody paid for.
 import { PAY_WITHIN_MINUTES, cleaningPackage, cleaningScope, customerOffers, readCleaningChoice, readCleaningPlan, readPlanWeeks } from '@/domain/care/cleaning.mjs';
 import { cleaningPlansOn, repeatCleaning, type Customer } from '@/server/care/cleaning-plans';
+import { tellChosenTechnician } from '@/server/care/agree-time';
 import { JourneyError, identifier } from '@/server/care/journey/http';
 import { recordPaidCheckout } from '@/server/care/journey/payments';
 import type { JourneyAccess } from '@/server/care/journey/repository';
@@ -89,9 +90,14 @@ export async function cleaningSummary(access: Pick<JourneyAccess, 'db' | 'id'>) 
  * Runs even when price lists are switched off, so no booking is left behind.
  */
 export async function releaseUnpaidCleaning(db: Db) {
-  const due = await db.rpc('care_cleaning_unpaid', { p_limit: 10 });
+  return await releaseUnpaid(db, 'care_cleaning_unpaid', 'care_cleaning_release', cleaningPricesOn()) + await releaseUnpaid(db, 'care_time_unpaid', 'care_time_release', true);
+}
+
+/** Cleaning booked from a price list, and any job booked by tapping a free time (D-056). */
+async function releaseUnpaid(db: Db, list: string, release: string, expected: boolean) {
+  const due = await db.rpc(list, { p_limit: 10 });
   // Before the database script has run there is nothing to do.
-  if (due.error) { if (cleaningPricesOn()) console.error(JSON.stringify({ event: 'cleaning_release_failed' })); return 0; }
+  if (due.error) { if (expected) console.error(JSON.stringify({ event: 'time_release_failed', list })); return 0; }
   let released = 0;
   for (const { journey_id, session_id } of due.data as { journey_id: string; session_id: string | null }[]) {
     try {
@@ -102,9 +108,12 @@ export async function releaseUnpaidCleaning(db: Db) {
         if (paid) { await recordPaidCheckout(db, paid); continue; }
         if (session.status !== 'expired') continue;
       }
-      const { data, error } = await db.rpc('care_cleaning_release', { p_journey: journey_id, p_session: session_id });
+      const { data, error } = await db.rpc(release, { p_journey: journey_id, p_session: session_id });
       if (error) throw new Error('RELEASE_FAILED');
-      if (data) released++;
+      if (!data) continue;
+      released++;
+      // Without a time it's an ordinary chosen job again, so the technician can suggest one too.
+      if (release === 'care_time_release') await tellChosenTechnician(db, journey_id, `${journey_id}-released`);
     } catch { console.error(JSON.stringify({ event: 'cleaning_release_failed', journey_id })); }
   }
   return released;

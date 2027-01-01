@@ -23,7 +23,11 @@ and reason is still saved for the quoting AI (`care_quote_estimate_decisions`).
 
 When a customer chooses without tapping an offered time, both sides get the panel "Pick a day and time" ("Agree on a day and time" for the technician), right above their chat. It works with the chat off too.
 
-1. Either side suggests a time: one of the technician's next free times from their calendar with one tap, or their own day and start.
+The customer also sees the technician's next free times. **Tapping one books it at once, and paying is next** (D-056). It is held for an
+hour. Unpaid, the time opens again and the customer keeps the technician and the price (`care_time_book`, `care_time_release`). For any
+other time:
+
+1. Either side suggests a time. The technician can use one of their own free times with one tap.
    The technician can also change how long the job takes. It starts at three hours for one damaged area, one more for each further
    area, and at most eight. Cleaning is two.
 2. The other side accepts it or suggests another. Only the latest suggestion counts, and nobody can accept their own.
@@ -40,7 +44,7 @@ when a technician hasn't answered within an hour in the daytime ([WAITING.md](WA
 ## API
 
 `GET`/`POST /api/v1/care/journey/{id}/time` and `/api/v1/technician/jobs/{id}/time`. `POST` takes
-`{"action":"offer","id":"<uuid>","starts_at":"…","ends_at":"…"}` or `{"action":"accept","id":"<uuid>"}`, and answers like `GET`:
+`{"action":"offer","id":"<uuid>","starts_at":"…","ends_at":"…"}`, the same with `"book"` for a free time (customer only), or `{"action":"accept","id":"<uuid>"}`, and answers like `GET`:
 `{"open":true,"offer":{"id":"…","by":"customer","starts_at":"…","ends_at":"…"},"minutes":180,"suggestions":[…]}`. A repeated `id` is
 saved once. `open` is false once a time is agreed.
 

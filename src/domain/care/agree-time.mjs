@@ -58,12 +58,13 @@ const exact = (value, keys) => value !== null && typeof value === 'object' && !A
 const instant = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value) && Number.isFinite(Date.parse(value));
 const slotOk = value => instant(value.starts_at) && instant(value.ends_at) && Date.parse(value.ends_at) > Date.parse(value.starts_at);
 
-/** @param {any} value @returns {({ action: 'offer', id: string } & Slot) | { action: 'accept', id: string }} */
+/** `book`: the customer takes one of the free times, without waiting for a yes (D-056). */
+/** @param {any} value @returns {({ action: 'offer' | 'book', id: string } & Slot) | { action: 'accept', id: string }} */
 export function readTimeCommand(value) {
   if (value?.action === 'accept' && exact(value, ['action', 'id']) && uuid(value.id)) return { action: 'accept', id: value.id.toLowerCase() };
-  if (value?.action === 'offer' && exact(value, ['action', 'id', 'starts_at', 'ends_at']) && uuid(value.id) && slotOk(value)) {
+  if ((value?.action === 'offer' || value?.action === 'book') && exact(value, ['action', 'id', 'starts_at', 'ends_at']) && uuid(value.id) && slotOk(value)) {
     const length = Date.parse(value.ends_at) - Date.parse(value.starts_at);
-    if (length >= 30 * MINUTE && length <= 10 * HOUR) return { action: 'offer', id: value.id.toLowerCase(), starts_at: value.starts_at, ends_at: value.ends_at };
+    if (length >= 30 * MINUTE && length <= 10 * HOUR) return { action: value.action, id: value.id.toLowerCase(), starts_at: value.starts_at, ends_at: value.ends_at };
   }
   throw new Error('Unsupported time command');
 }

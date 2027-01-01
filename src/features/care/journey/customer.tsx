@@ -191,7 +191,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  const slow=useSlow(busy),slowRead=useSlow(loading);
  const refunded=data?.payment.status==='refunded'&&['booking_requested','scheduled'].includes(data.state);
  // Booked from a price list, but not paid yet (D-027).
- const held=data?.state==='scheduled'&&['not_requested','awaiting_payment'].includes(data.payment.status)?data.cleaning?.held_until??null:null;
+ const held=data?.state==='scheduled'&&['not_requested','awaiting_payment'].includes(data.payment.status)?data.held_until??data.cleaning?.held_until??null:null;
  // Someone else was asked to pay, and hasn't yet (docs/PAYER_LINKS.md).
  const otherPays=data?.state==='scheduled'&&['not_requested','awaiting_payment'].includes(data.payment.status)&&data.payer?.status==='waiting'&&!data.staff_view?data.payer:null;
  const selected=data?.quotes.find(q=>q.id===data.selected_quote_id);

@@ -1,6 +1,6 @@
 import {chooseQuoteTime,journeyAccess,journeySnapshot,journeyCommand} from '@/server/care/journey/repository';
 import {journeyBoundary,journeyJson,commandBody,identifier,JourneyError} from '@/server/care/journey/http';
-import {alertStaff,emailTechnicianNow,kickJourneyNotifications} from '@/server/notifications/run';
+import {alertStaff,kickJourneyNotifications} from '@/server/notifications/run';
 import {tellChosenTechnician} from '@/server/care/agree-time';
 import {STAFF_ALERT_FOR_ACTION} from '@/server/notifications/staff-alerts.mjs';
 import {kickJobDispatch} from '@/server/care/job-dispatch-run';
@@ -21,7 +21,7 @@ export async function POST(request:Request,{params}:Context){return journeyBound
  if(body.action==='select_quote'&&body.payload&&typeof body.payload==='object'&&Object.hasOwn(body.payload,'starts_at')){
   const key=identifier(request.headers.get('idempotency-key'));
   const booked=await chooseQuoteTime(access,key,body.payload as Record<string,unknown>);
-  kickJourneyNotifications();emailTechnicianNow(access.db,'time_agreed_technician',access.id,key);
+  // Both hear about it once it is paid (D-056).
   return journeyJson(booked,200,access.account);
  }
  const result=await journeyCommand(access,String(body.action),identifier(request.headers.get('idempotency-key')),body.payload);

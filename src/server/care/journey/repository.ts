@@ -236,6 +236,8 @@ export async function journeySnapshot(access:JourneyAccess) {
  const wait=j&&['review','quotes_ready','booking_requested'].includes(j.state)?await journeyWait(access.db,access.id,j.state==='booking_requested'?'booking':'quote'):null;
  // Rain around each offered or booked time. Left out while forecasts are switched off.
  const details=j?.customer_details||access.initialDetails;
+ // A free time the customer tapped is held for an hour until it is paid (D-056). Without this the page only leaves the deadline out.
+ const heldUntil=j?.state==='scheduled'&&['not_requested','awaiting_payment'].includes(results[3].data?.status??'not_requested')?(await access.db.rpc('care_time_held_until',{p_journey:access.id})).data as string|null:null;
  const weather=(j?.state==='quotes_ready'&&visibleQuotes.length)||(j?.starts_at&&['booking_requested','scheduled'].includes(j.state))?await pageForecast(details.postcode):undefined;
  const invoices=j?.state==='completed'?await bookingInvoices(access.db,access.id):[];
  const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await savedJobPhotos(access,'completion'):[];
@@ -244,6 +246,7 @@ export async function journeySnapshot(access:JourneyAccess) {
  const visits=j?.state==='completed'?await fixVisits(access.db,access.id,!access.admin).catch(()=>[]):[];
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details,revision:j?.revision||0,
   ...(technicianReview?{technician_review:technicianReview}:{}),...(repairShare?{repair_share:repairShare}:{}),...(askedFirst?{asked_first:askedFirst}:{}),...(wait?{wait}:{}),...(needed?{needed}:{}),
+  ...(heldUntil?{held_until:heldUntil}:{}),
   ...(cleaning?{cleaning:{choice:cleaning.choice,booked:cleaning.booked,held_until:cleaning.held_until,...(cleaning.plans?{plans:true,plan:cleaning.plan}:{})}}:{}),
   quotes:visibleQuotes.map(({rush_cents,rush_gst_cents,...q})=>({...q,...(rush_cents?{extra_cents:rush_cents+rush_gst_cents}:{}),...(times.has(q.id)?{times:times.get(q.id)}:{}),...(top.has(q.expert_id)?{top:true}:{}),...((levels.get(q.expert_id)??1)>1?{level:levels.get(q.expert_id)}:{}),...(cleaning?.listed.includes(q.id)?{from_price_list:true}:{}),...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),...(repairs[q.expert_id]?{repairs:repairs[q.expert_id]}:{}),...nearby(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(farAbove({...q,rush_cents,rush_gst_cents})?{far_above_estimate:true}:{}),...(weather===undefined||!q.starts_at?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
