@@ -2,7 +2,7 @@
 // set, so merging this changes nothing until the owner switches it on in the hosting settings.
 import { after } from 'next/server';
 import { createSupabaseTrustedServerClient } from '@/server/supabase/server';
-import { featureEnabled } from '@/server/env';
+import { featureEnabled, requireSupabaseSecretConfig } from '@/server/env';
 import { autoFinishOn } from '@/domain/care/finish-job.mjs';
 import { createResendSender } from './email-sender.mjs';
 import { dispatchJourneyNotifications, supabaseNotificationStore } from './dispatcher.mjs';
@@ -14,6 +14,8 @@ import { followUpWaits } from '@/server/care/waits.mjs';
 import { sendStaffAlert } from './staff-alerts.mjs';
 import { sendMessageEmails } from './message-emails.mjs';
 import { renderJourneyEmail } from './templates.mjs';
+import { googleReviewUrl } from '@/domain/care/google-review.mjs';
+import { sendGoogleReviewEmails } from '@/server/care/google-reviews.mjs';
 
 export function emailNotificationsEnabled() {
   return process.env.NOTIFICATIONS_EMAIL === 'on' && Boolean(process.env.RESEND_API_KEY) && Boolean(process.env.SKYCAR_PUBLIC_URL);
@@ -89,6 +91,13 @@ export async function runMessageEmails(limit = 10, journeyId: string | null = nu
 export function kickMessageEmails(journeyId: string) {
   if (!emailNotificationsEnabled()) return;
   after(async () => { try { await runMessageEmails(2, journeyId); } catch { console.warn(JSON.stringify({ event: 'message_email_dispatch_failed' })); } });
+}
+
+// Ask for a Google review once, a day after the job ended (docs/GOOGLE_REVIEWS.md).
+export async function runGoogleReviewEmails(limit = 25) {
+  const reviewUrl = googleReviewUrl(process.env);
+  if (!emailNotificationsEnabled() || !reviewUrl) return { disabled: true };
+  return sendGoogleReviewEmails({ db: createSupabaseTrustedServerClient(), send: emailSender(), reviewUrl, baseUrl: process.env.SKYCAR_PUBLIC_URL ?? '', secret: requireSupabaseSecretConfig().secretKey, limit });
 }
 
 // Tell staff about a customer action once the response has been sent. `key` is the customer's own

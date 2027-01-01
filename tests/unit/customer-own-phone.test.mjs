@@ -12,6 +12,6 @@ test('a technician login on the customer’s phone only stops ratings and a yes 
   assert.ok(files.length > 10);
   const refusing = [];
   for (const name of files) if ((await readFile(new URL(name, root), 'utf8')).includes('privilegedReviewer')) refusing.push(name);
-  assert.deepEqual(refusing.sort(), ['repair-photos/route.ts', 'review/route.ts', 'saved-technician/route.ts']);
+  assert.deepEqual(refusing.sort(), ['repair-photos/route.ts', 'review/google/route.ts', 'review/route.ts', 'saved-technician/route.ts']);
   assert.doesNotMatch(await readFile(new URL('../../src/server/care/cleaning.ts', import.meta.url), 'utf8'), /privilegedReviewer/);
 });

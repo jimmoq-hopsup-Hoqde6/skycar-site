@@ -847,3 +847,15 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
 - An instant payout sends everything that is ready, up to Stripe's limit of $9,999. The technician sees the fee before they tap.
 - If the bank sends it back, the free one is given back, or the next one has no fee.
 - See `docs/INSTANT_PAYOUTS.md`.
+
+
+## D-055 — Asking every customer for a Google review
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **After rating the technician, the customer is asked for a Google review of Skycar, with one tap, and reminded once a day later.**
+- **Everyone is asked.** The stars they gave are never looked at, because Google doesn't allow asking only happy customers.
+- A review never earns points, credit or a gift. Google removes rewarded reviews.
+- The reminder is an email. It goes to each person once, whether or not they rated, and has a link to stop it.
+- Off until Skycar has its own Google Business Profile and its link is in the settings.
+- See `docs/GOOGLE_REVIEWS.md`.

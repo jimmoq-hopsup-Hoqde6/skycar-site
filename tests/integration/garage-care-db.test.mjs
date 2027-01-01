@@ -65,6 +65,7 @@ import { verifyTechnicianPacks } from './technician-packs.acceptance.mjs';
 import { verifyCustomerRewards } from './customer-rewards.acceptance.mjs';
 import { verifyGoals } from './goals.acceptance.mjs';
 import { verifyPayerLinks } from "./payer-links.acceptance.mjs";
+import { verifyGoogleReviews } from "./google-reviews.acceptance.mjs";
 import { verifySavedCars } from "./saved-cars.acceptance.mjs";
 import { verifyGarageCarPage } from "./garage-car-page.acceptance.mjs";
 import { verifySharedLimits } from "./photo-check-limits.acceptance.mjs";
@@ -271,6 +272,7 @@ before(() => {
     '20270219090000_care_job_photo_rules.sql',
     '20270220090000_care_technician_levels.sql',
     '20270221090000_care_instant_payouts.sql',
+    '20270222090000_care_google_review_reminders.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -703,4 +705,8 @@ test('A customer unlocks one reward by what they spent and another by five frien
 
 test('Someone else pays the booking once through a private link, and the customer is told (20270218090000, D-052)', async () => {
   await verifyPayerLinks({ sql, quote, result });
+});
+
+test('Every customer whose job ended is asked once for a Google review, whatever they rated (20270222090000, D-055)', async () => {
+  await verifyGoogleReviews({ sql, quote, run });
 });

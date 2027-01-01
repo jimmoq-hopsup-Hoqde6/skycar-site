@@ -20,11 +20,11 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
-/** The shared Skycar email layout. `body` is a list of plain-text lines. */
-export function emailHtml({ heading, body, link, action = undefined, footer = undefined }) {
+/** The shared Skycar email layout. `body` is a list of plain-text lines. `site` is only needed when the button leaves Skycar. */
+export function emailHtml({ heading, body, link, action = undefined, footer = undefined, site = link }) {
   return `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-${emailBrand(link)}
+${emailBrand(site)}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:0 0 12px 12px;padding:12px 28px 28px">
 <tr><td style="padding-top:16px;font-size:22px;font-weight:700">${escapeHtml(heading)}</td></tr>
 ${body.map(line => `<tr><td style="padding-top:12px;font-size:16px;line-height:1.5">${escapeHtml(line)}</td></tr>`).join('\n')}

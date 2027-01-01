@@ -26,7 +26,7 @@ try {
   const now = new Date().toISOString(), later = hours => new Date(Date.now() + hours * 3600000).toISOString();
   const facts = { rating_average: 4.8, rating_count: 12, jobs_completed: 34, next_available: '2027-01-07' };
   const headers = { 'X-Skycar-Account': account };
-  let state = 'completed', review = 'awaiting_review', payment = 'held', rated = false, saved = false, asked, quotes = [], openedToAll = 0;
+  let state = 'completed', review = 'awaiting_review', payment = 'held', rated = false, saved = false, googleLink = 'https://g.page/r/Synthetic123/review', asked, quotes = [], openedToAll = 0;
   const quote = { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', expert_id: expert, expert_name: 'Paint Studio', expert_description: 'Repairer', scope_summary: 'Bumper scratch repair', total_price_cents: 55000, currency: 'AUD', status: 'issued', expires_at: later(24), starts_at: later(48), ends_at: later(52) };
   await page.route(`**/api/v1/care/journey/${id}`, route => {
     if (route.request().method() === 'POST') {
@@ -42,7 +42,7 @@ try {
   await page.route(`**/api/v1/care/journey/${id}/problem`, route => route.fulfill({ json: { data: { open: null, last: null, visits: [] } }, headers }));
   await page.route(`**/api/v1/care/journey/${id}/review`, route => {
     if (route.request().method() === 'POST') { assert.deepEqual(route.request().postDataJSON(), { stars: 5, comment: '', account }); rated = true; return route.fulfill({ json: { data: { submitted: true } }, headers }); }
-    return route.fulfill({ json: { data: { expert: 'Paint Studio', expert_id: expert, eligible: true, submitted: rated, saved } }, headers });
+    return route.fulfill({ json: { data: { expert: 'Paint Studio', expert_id: expert, eligible: true, submitted: rated, saved, google_review: googleLink } }, headers });
   });
   await page.route(`**/api/v1/care/journey/${id}/saved-technician`, route => { const body = route.request().postDataJSON(); assert.deepEqual(Object.keys(body).sort(), ['account', 'keep']); saved = body.keep; return route.fulfill({ json: { data: { saved } }, headers }); });
   await page.route(`**/api/v1/care/journey/${id}/ask-everyone`, route => { assert.deepEqual(route.request().postDataJSON(), { account }); openedToAll++; asked = { ...asked, waiting: false }; return route.fulfill({ json: { data: { asked: true } }, headers }); });
@@ -66,6 +66,33 @@ try {
   await prompt.getByText('Paint Studio is saved for your next service.').waitFor();
   await fits();
   await shot('kept', prompt);
+
+  // Everyone who rated is asked for a Google review in the same words. Opening it is noted once, so no email follows.
+  const google = prompt.getByRole('link', { name: 'Review Skycar on Google' });
+  const opens = [];
+  await page.route(`**/api/v1/care/journey/${id}/review/google`, route => { opens.push(route.request().postDataJSON()); return route.fulfill({ json: { data: { opened: true } }, headers }); });
+  await page.context().route('https://g.page/**', route => route.fulfill({ contentType: 'text/html', body: 'Google' }));
+  const [popup] = await Promise.all([page.context().waitForEvent('page'), google.click()]);
+  assert.equal(popup.url(), googleLink);
+  await popup.close();
+  assert.deepEqual(opens, [{ account }]);
+  googleLink = null;
+  await page.reload();
+  await prompt.getByRole('heading', { name: 'Thanks for your rating' }).waitFor();
+  assert.equal(await google.count(), 0, 'nobody is asked while Skycar has no Google profile');
+
+  // The link in the reminder email.
+  const stops = [];
+  await page.route('**/api/v1/care/reviews/stop', route => { stops.push(route.request().postDataJSON()); return route.fulfill(stops.length === 1 ? { status: 503, json: { error: {} } } : { json: { data: { stopped: true } } }); });
+  await page.goto(`${origin}/care/reviews/stop?booking=${id}&key=${'a'.repeat(64)}`);
+  const stop = page.getByRole('button', { name: 'Stop review emails' });
+  await stop.click();
+  await page.getByText('That didn’t go through. Please try again.').waitFor();
+  await shot('stop');
+  await stop.click();
+  await page.getByRole('heading', { name: 'You won’t get review emails' }).waitFor();
+  assert.deepEqual(stops.at(-1), { booking: id, key: 'a'.repeat(64) });
+  await page.goto(`${origin}/care/journey/${id}`);
 
   // Hidden while a problem or refund is open. The rating already given is not touched.
   review = 'issue_reported';
