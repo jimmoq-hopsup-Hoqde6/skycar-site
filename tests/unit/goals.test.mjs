@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { goalList, readGoalFacts } from '../../src/domain/goals/goals.mjs';
 import { sendRewardEmails, renderRewardEmail } from '../../src/server/goals/reward-emails.mjs';
-import { checkAddress, customerRewardOn, giftFor, packOn, readGift } from '../../src/domain/goals/pack.mjs';
+import { checkAddress, customerRewardOn, giftFor, packOn, readGift, readPack } from '../../src/domain/goals/pack.mjs';
 import { createPackHandlers, packFault } from '../../src/server/goals/pack-http.mjs';
 import { createGoalsHandlers, goalsFault } from '../../src/server/goals/goals-http.mjs';
 
@@ -57,6 +57,9 @@ test('the reward is only there while it is switched on, and its bar stays full o
   assert.deepEqual([149999, 150000, 200000].map(total_cents => giftFor({ ...pack, target_cents: 200000, close_cents: 150000, total_cents, earned: total_cents >= 200000 }).close), [false, true, false], 'a customer is told when they are close');
   const closed = giftFor({ ...pack, total_cents: 160000, close_cents: 150000, needs_garage: true });
   assert.deepEqual(closed, { ...gift, percent: 0, needs_garage: true }, 'without a Garage nothing says how far the bar is'); assert.deepEqual(readGift(closed), closed);
+  const bonus = { car_points: 50, cars_max: 2, cars: 1, friend_points: 100, friends: 0, invite: true };
+  assert.deepEqual(readGift(giftFor(readPack({ ...pack, bonus }))).bonus, bonus); assert.equal(giftFor({ ...pack, earned: true, bonus }).bonus, undefined); assert.equal('bonus' in giftFor({ ...pack, bonus, needs_garage: true }), false);
+  assert.throws(() => readPack({ ...pack, bonus: { ...bonus, cars: -1 } }));
   assert.equal(customerRewardOn({}), false); assert.equal(customerRewardOn({ CUSTOMER_REWARD: 'on' }), true);
   assert.equal(giftFor({ ...pack, total_cents: 1200, earned: true }).percent, 100, 'a later refund takes nothing back');
 });

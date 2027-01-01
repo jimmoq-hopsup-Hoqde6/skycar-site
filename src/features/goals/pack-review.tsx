@@ -13,7 +13,7 @@ const KINDS = {
   technicians: { path: '/api/v1/operations/technician-packs', id: 'packs', title: 'Gifts to post', word: 'gift',
     rule: 'A first gift at $5,000 of turnover and a second at $15,000 in total, before GST and the Skycar fee. Technicians don’t see what it is or that it follows from turnover.' },
   customers: { path: '/api/v1/operations/customer-rewards', id: 'customer-rewards', title: 'Customer rewards to post', word: 'reward',
-    rule: 'One reward once a customer has spent $2,000 in total on finished jobs. Customers don’t see what it is or the amount. They appear here once they’ve told us where to send it.' },
+    rule: 'One reward once a customer has 2,000 points: one for each dollar spent on finished jobs, 50 for an extra car and 100 for a referred friend. Customers don’t see what it is or how many points it takes. They appear here once they’ve told us where to send it.' },
 } as const;
 
 /** Staff see who has earned a reward and where to post it, and mark it as sent (docs/GOALS.md). */
@@ -48,7 +48,7 @@ export function PackReview({ kind }: { kind: keyof typeof KINDS }) {
     {notice && <p role="status">{notice}</p>}
     {!open.length && !error && <p>Nothing to post right now.</p>}
     <ul className="membership-list">{open.map(item => <li key={`${item.person_id}:${item.gift}`}>
-      <div><strong>{item.name}</strong> {kind === 'technicians' && <> · {giftName(item.gift)}</>} · {dollars(item.total_cents)}
+      <div><strong>{item.name}</strong> {kind === 'technicians' && <> · {giftName(item.gift)}</>} · {kind === 'customers' ? `${Math.floor(item.total_cents / 100).toLocaleString('en-AU')} points` : dollars(item.total_cents)}
         {item.address ? <address className="pack-address">{addressLines(item.address).map(line => <span key={line}>{line}</span>)}</address> : <p>Hasn’t given a postal address yet. Their goals page asks for it.</p>}</div>
       {item.address && <div className="membership-actions">{asking === item.person_id
         ? <><button type="button" className="membership-primary" disabled={busy} onClick={() => void sent(item)}>Yes, it’s posted</button><button type="button" disabled={busy} onClick={() => setAsking('')}>Not yet</button></>

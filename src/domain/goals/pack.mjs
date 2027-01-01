@@ -12,13 +12,23 @@ const CLOSED = { percent: 0, earned: false, close: false, address: null, sent_at
 
 /** What the person's own page gets: how full the bar is and whether they are close, never turnover, spending or an amount.
  * Full only once it is earned, and then it stays full, also after a refund. @param {ReturnType<typeof readPack>} pack */
-export const giftFor = ({ total_cents, from_cents, target_cents, earned, address, sent_at, previous_sent_at, close_cents, needs_garage }) => needs_garage ? { ...CLOSED } : ({
-  percent: earned ? 100 : Math.max(0, Math.min(99, Math.floor((total_cents - from_cents) / (target_cents - from_cents) * 100))), earned, close: !earned && close_cents !== undefined && total_cents >= close_cents, address, sent_at, previous_sent_at });
+export const giftFor = ({ total_cents, from_cents, target_cents, earned, address, sent_at, previous_sent_at, close_cents, needs_garage, bonus }) => needs_garage ? { ...CLOSED } : ({
+  percent: earned ? 100 : Math.max(0, Math.min(99, Math.floor((total_cents - from_cents) / (target_cents - from_cents) * 100))), earned, close: !earned && close_cents !== undefined && total_cents >= close_cents, address, sent_at, previous_sent_at, ...(bonus && !earned && { bonus }) });
+
+/** Bonus points on the customers' bar. `invite` is false while referrals are switched off.
+ * @typedef {{ car_points: number, cars_max: number, cars: number, friend_points: number, friends: number, invite: boolean }} Bonus */
+/** @param {any} value @returns {{ bonus?: Bonus }} */
+function readBonus(value) {
+  if (value === undefined) return {};
+  const [car_points, cars_max, cars, friend_points, friends] = [value?.car_points, value?.cars_max, value?.cars, value?.friend_points, value?.friends];
+  if (![car_points, cars_max, cars, friend_points, friends].every(cents)) fail();
+  return { bonus: { car_points, cars_max, cars, friend_points, friends, invite: value.invite === true } };
+}
 
 /** @param {any} value */
 export function readGift(value) {
   if (!Number.isSafeInteger(value?.percent) || value.percent < 0 || value.percent > 100 || typeof value.earned !== 'boolean' || typeof value.close !== 'boolean' || ![value.sent_at, value.previous_sent_at].every(at => at === null || time(at))) fail();
-  return { percent: /** @type {number} */ (value.percent), earned: /** @type {boolean} */ (value.earned), close: /** @type {boolean} */ (value.close), address: readAddress(value.address), sent_at: /** @type {string | null} */ (value.sent_at), previous_sent_at: /** @type {string | null} */ (value.previous_sent_at), ...(value.needs_garage === true && { needs_garage: true }) };
+  return { percent: /** @type {number} */ (value.percent), earned: /** @type {boolean} */ (value.earned), close: /** @type {boolean} */ (value.close), address: readAddress(value.address), sent_at: /** @type {string | null} */ (value.sent_at), previous_sent_at: /** @type {string | null} */ (value.previous_sent_at), ...(value.needs_garage === true && { needs_garage: true }), ...readBonus(value.bonus) };
 }
 
 export const STATES = ['SA', 'VIC', 'NSW', 'QLD', 'WA', 'TAS', 'ACT', 'NT'];
@@ -51,7 +61,7 @@ export const addressLines = address => [address.name, address.street, `${address
 export function readPack(value) {
   if (!cents(value?.total_cents) || !cents(value.from_cents) || !cents(value.target_cents) || value.target_cents <= value.from_cents || typeof value.earned !== 'boolean' || ![value.sent_at, value.previous_sent_at].every(at => at === null || time(at))) fail();
   return { total_cents: /** @type {number} */ (value.total_cents), from_cents: /** @type {number} */ (value.from_cents), target_cents: /** @type {number} */ (value.target_cents), earned: /** @type {boolean} */ (value.earned),
-    ...(cents(value.close_cents) && { close_cents: /** @type {number} */ (value.close_cents) }), address: readAddress(value.address), sent_at: /** @type {string | null} */ (value.sent_at), previous_sent_at: /** @type {string | null} */ (value.previous_sent_at), ...(value.needs_garage === true && { needs_garage: true }) };
+    ...(cents(value.close_cents) && { close_cents: /** @type {number} */ (value.close_cents) }), address: readAddress(value.address), sent_at: /** @type {string | null} */ (value.sent_at), previous_sent_at: /** @type {string | null} */ (value.previous_sent_at), ...(value.needs_garage === true && { needs_garage: true }), ...readBonus(value.bonus) };
 }
 /** @param {any} value @returns {{ person_id: string, gift: number, name: string, total_cents: number, address: PostalAddress | null, asked_at: string | null, sent_at: string | null }[]} */
 export function readPacks(value) {

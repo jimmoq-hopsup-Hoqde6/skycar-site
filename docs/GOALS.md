@@ -72,8 +72,15 @@ then set `CUSTOMER_REWARD=on`. The technicians' gifts have their own switch.
 **The bar lives in the Garage, and setting up the Garage opens it** (Marcel's decision). Without a Garage customers see an invitation instead,
 and neither the page nor its data says how far the bar is.
 
+**Bonus points** (Marcel's decision): 50 for an extra car in the Garage and 100 for a referred friend. A dollar spent is one point, so the
+reward takes 2,000 points. Customers see what each bonus gives, never how many points it takes. Nothing depends on chance.
+
 These are defaults Marcel can change:
 
+- **Extra car:** the first car sets up the Garage, the next two give 50 points each. Each needs a number plate, and a plate counts once,
+  also when the car is removed and added again. The numbers are in `customer_bonus()`.
+- **Referred friend:** by the rules in `REFERRALS.md`, on top of the $25: new to Skycar, with the customer's code, first job finished and confirmed, ten a year.
+  The points go again if that job is refunded. Shown only while `REFERRALS=on`.
 - **Spent** is what the customer paid by card, GST included, for finished and confirmed jobs, with extra work, less what was refunded.
   Credit and vouchers don't count. Bookings made without an account count once they are in the customer's Garage. Earlier jobs count too.
 - **Once per customer.** Once an address is given, a later refund doesn't take it back. Before that, it does.
@@ -81,12 +88,13 @@ These are defaults Marcel can change:
 - **In the app only:** in the Garage, with one line on My Jobs and the goals page that leads there. No email or text goes out, because that could count as advertising (Spam Act).
 - **Address and staff:** as for technicians, under "Customer rewards to post" on `/operations/technicians`. Customers appear there only once
   they have given an address. The address is deleted when the reward is marked as sent.
-- **If a customer asks how it is earned:** say it follows from the finished jobs they paid for. Never that it is random.
+- **If a customer asks how it is earned:** say it follows from the finished jobs they paid for and the bonus points. Never that it is random.
 - **The same secret rule:** nothing in this repository says what the reward is.
 
 Questions before switching it on:
 
-- Lawyer: may a reward tied to spending be shown without saying the amount or what it is? Which conditions must be shown with it?
+- Lawyer: may a reward tied to spending be shown without saying the amount or what it is? Which conditions must be shown with it? Are the
+  bonus points for an extra car and a referred friend fine as they are (no chance involved), and what must be said about them?
 - Accountant: how are the reward and its postage recorded, and can GST on them be claimed?
 
 ## The look

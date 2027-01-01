@@ -1,6 +1,7 @@
 begin;
 
--- A surprise reward posted to a customer once they have spent enough with Skycar (docs/GOALS.md). Only adds. Needs 20270209090000.
+-- A surprise reward posted to a customer once they have spent enough with Skycar (docs/GOALS.md). One dollar is one point, and an extra
+-- car or a referred friend adds bonus points. Only adds. Needs 20270209090000 and the referrals in 20270118090000.
 -- What it is stays out of this public repository. Works like the technicians' gifts in 20270211090000, on its own.
 -- The row starts when the customer says where to post it, and from then on the reward is theirs. The address is deleted when staff
 -- mark it as sent.
@@ -32,19 +33,40 @@ language sql stable security definer set search_path = '' as $$
   where j.completion_review_state = 'confirmed' and public.goals_job_counts(j.id)
 $$;
 
+-- Bonus points, never by chance. An extra car is every number plate after the first car, two at most: a plate counts once, so removing a
+-- car and adding it again gives nothing. A friend counts by the referral rules (docs/REFERRALS.md): new to Skycar, first job finished,
+-- at most ten a year, and not once that job is refunded.
+create function public.customer_bonus(p_user uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('car_points', 50, 'cars_max', 2, 'friend_points', 100,
+    'cars', (select greatest(0, least(2, count(distinct plate) + least(count(*) filter (where plate is null), 1) - 1, count(distinct plate)))
+      from (select nullif(regexp_replace(upper(registration), '[^A-Z0-9]', '', 'g'), '') as plate from public.vehicles where owner_id = p_user) cars),
+    'friends', (select count(*) from public.care_referrals f
+      join public.care_credits c on c.id = f.reward_credit_id and c.voided_at is null
+      join public.care_payments p on p.journey_id = f.journey_id and p.status = 'held'
+      where f.referrer_user_id = p_user))
+$$;
+
+-- How far the bar is, with each bonus point worth one dollar.
+create function public.customer_reward_total(p_user uuid) returns bigint
+language sql stable security definer set search_path = '' as $$
+  select public.customer_spent_cents(p_user) + 100 * ((b ->> 'cars')::bigint * (b ->> 'car_points')::bigint + (b ->> 'friends')::bigint * (b ->> 'friend_points')::bigint)
+  from public.customer_bonus(p_user) b
+$$;
+
 -- The bar belongs to the Garage: it opens once there is a car in it, and everything spent before that counts. Once the customer has said
 -- where to post the reward it stays open, also without a car. With an address: where to post it, which can be changed until it is sent.
 create function public.customer_reward(p_actor uuid, p_address jsonb default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare spent bigint; reward public.customer_rewards; car boolean;
+declare total bigint; reward public.customer_rewards; car boolean;
 begin
   if p_actor is null or not exists (select 1 from public.user_roles where user_id = p_actor and role = 'customer') then
     raise exception using errcode = 'P0001', message = 'FORBIDDEN';
   end if;
-  spent := public.customer_spent_cents(p_actor);
+  total := public.customer_reward_total(p_actor);
   car := exists (select 1 from public.vehicles where owner_id = p_actor and archived_at is null);
   if p_address is not null then
-    if (spent < public.customer_reward_target_cents() or not car) and not exists (select 1 from public.customer_rewards where user_id = p_actor) then
+    if (total < public.customer_reward_target_cents() or not car) and not exists (select 1 from public.customer_rewards where user_id = p_actor) then
       raise exception using errcode = 'P0001', message = 'NOT_EARNED';
     end if;
     insert into public.customer_rewards as t (user_id, address, asked_at) values (p_actor, p_address, clock_timestamp())
@@ -55,9 +77,10 @@ begin
     end if;
   end if;
   select * into reward from public.customer_rewards where user_id = p_actor;
-  return jsonb_build_object('total_cents', spent, 'from_cents', 0, 'target_cents', public.customer_reward_target_cents(),
-    'close_cents', public.customer_reward_close_cents(), 'earned', spent >= public.customer_reward_target_cents() or reward.user_id is not null,
-    'address', reward.address, 'sent_at', reward.sent_at, 'previous_sent_at', null, 'needs_garage', not car and reward.user_id is null);
+  return jsonb_build_object('total_cents', total, 'from_cents', 0, 'target_cents', public.customer_reward_target_cents(),
+    'close_cents', public.customer_reward_close_cents(), 'earned', total >= public.customer_reward_target_cents() or reward.user_id is not null,
+    'address', reward.address, 'sent_at', reward.sent_at, 'previous_sent_at', null, 'needs_garage', not car and reward.user_id is null,
+    'bonus', public.customer_bonus(p_actor));
 end $$;
 
 -- Staff see the rewards to post and those sent. Someone who hasn't given an address yet isn't listed: there is nothing to do.
@@ -68,7 +91,7 @@ begin
     raise exception using errcode = 'P0001', message = 'FORBIDDEN';
   end if;
   return (select coalesce(jsonb_agg(jsonb_build_object('person_id', t.user_id, 'gift', 1, 'name', coalesce(t.address ->> 'name', 'Customer'),
-      'total_cents', public.customer_spent_cents(t.user_id), 'address', t.address, 'asked_at', t.asked_at, 'sent_at', t.sent_at)
+      'total_cents', public.customer_reward_total(t.user_id), 'address', t.address, 'asked_at', t.asked_at, 'sent_at', t.sent_at)
       order by t.sent_at nulls first, t.asked_at), '[]') from public.customer_rewards t);
 end $$;
 
@@ -90,7 +113,8 @@ end $$;
 
 alter table public.customer_rewards enable row level security;
 revoke all on public.customer_rewards from public, anon, authenticated, service_role;
-revoke all on function public.customer_reward_target_cents(), public.customer_reward_close_cents(), public.customer_spent_cents(uuid) from public, anon, authenticated;
+revoke all on function public.customer_reward_target_cents(), public.customer_reward_close_cents(), public.customer_spent_cents(uuid),
+  public.customer_bonus(uuid), public.customer_reward_total(uuid) from public, anon, authenticated;
 revoke all on function public.customer_reward(uuid, jsonb), public.customer_reward_list(uuid), public.customer_reward_sent(uuid, uuid, timestamptz) from public, anon, authenticated;
 grant execute on function public.customer_reward(uuid, jsonb), public.customer_reward_list(uuid), public.customer_reward_sent(uuid, uuid, timestamptz) to service_role;
 

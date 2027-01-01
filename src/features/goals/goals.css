@@ -73,3 +73,8 @@ html body .goals .goals-pack :is(input,select){box-sizing:border-box;width:100%;
 @keyframes reward-words{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 }
 .goals.garage-reward{max-width:none;margin:28px 0;padding:0}.garage-reward[hidden]{display:none}.garage-reward .goals-pack{margin:0;scroll-margin:24px}
+html body .reward-bonus{display:grid;gap:10px;margin-top:6px;padding-top:18px;border-top:1px solid #3a3f45;text-align:left}
+html body .goals .reward-bonus h3{margin:0 0 2px;font-size:15px;font-weight:600;letter-spacing:0;color:var(--goal-muted)}
+html body .goals .reward-bonus :is(a,button,h3+div){display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 14px;border:1px solid #3a3f45;border-radius:14px;background:#ffffff0a;color:var(--goal-text);font:inherit;text-align:left;text-decoration:none}
+.reward-bonus svg{flex:none;width:22px;height:22px;color:#cfd3d7}.reward-bonus span{flex:1;min-width:0}.reward-bonus :is(strong,small){display:block}.reward-bonus strong{font-weight:600}.reward-bonus small{margin-top:2px;color:var(--goal-muted);font-size:14px;line-height:1.35}
+.reward-bonus b{flex:none;padding:5px 10px;border-radius:20px;background:linear-gradient(135deg,#fff,#b9bfc5);color:#060708;font-size:13px;font-weight:600;white-space:nowrap}
