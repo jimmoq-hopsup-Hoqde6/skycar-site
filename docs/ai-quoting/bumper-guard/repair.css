@@ -1,0 +1,37 @@
+#realRepair{width:100%;display:flex;align-items:center;gap:15px;padding:10px;background:linear-gradient(115deg,#0a2039,#133c61);color:white;border:0;border-radius:18px;text-align:left;margin:0 0 22px}
+#realRepair img{width:90px;height:78px;object-fit:cover;object-position:45% 41%;border-radius:12px}
+#realRepair small{font-weight:500;color:#b6eeff;line-height:1.28;margin:0 0 4px}
+#realRepair b{display:block;font-size:18px;line-height:1.25}
+#realRepair span:last-child{width:12px;height:12px;border-top:2px solid #baffff;border-right:2px solid #baffff;transform:rotate(45deg);margin:0 12px 0 auto;flex:none}
+#skycar .repairPrimary{display:flex;align-items:center;gap:18px;padding:12px}
+.repairPrimary strong{font-size:21px}
+.repairPrimary .repairThumb{width:36%;height:114px}
+.repairThumb{position:relative;overflow:hidden;padding:0;border:0;display:block;width:100%;height:clamp(110px,32vw,200px);background:#d2ddeb}
+.repairThumb img{display:block;width:100%;height:100%;object-fit:cover}
+.repairThumb span{position:absolute;bottom:0;left:0;right:0;padding:18px 4px 7px;font-size:14px;color:#fff;background:linear-gradient(transparent,#001025df)}
+.shot0 img{object-position:45% 40%}
+.shot1 img{transform:scale(1.8);transform-origin:40% 53%}
+.shot3 img{object-position:50% 56%;transform:scale(1.8);transform-origin:33% 52%}
+.repairChoice p{margin:4px 0 14px}
+.repairPair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seeFinish{width:100%;margin-bottom:6px}
+.repairRadio{display:grid;gap:10px}
+#skycar .repairRadio button{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:13px;text-align:left;align-items:start;background:white;color:var(--ink);font-weight:400}
+#skycar .repairRadio button[aria-pressed=true]{background:#edf6ff;box-shadow:0 0 0 1px var(--blue) inset;color:#064eb8}
+.repairRadio b:before{content:'';display:inline-block;vertical-align:-2px;width:12px;height:12px;border-radius:50%;border:2px solid #adbed0;margin-right:8px}
+.repairRadio [aria-pressed=true] b:before{background:var(--blue);box-shadow:0 0 0 2px white inset;border-color:var(--blue)}
+.repairRadio strong{font-size:18px;white-space:nowrap}
+.repairRadio em{grid-column:1/-1;font-style:normal;font-weight:600;font-size:14px;color:#006a54}
+#skycar .repairSummary{background:#0b233d;color:white;font-variant-numeric:tabular-nums}
+.repairSummary .row{margin-bottom:8px;align-items:baseline}
+.repairSummary .row b{white-space:nowrap}
+.repairSummary .separate{color:#c1d4eb}
+.repairSummary .discount,.repairSummary small{color:#9aefe1}
+.repairSummary .repairTotal{font-size:19px;font-weight:650;padding-top:12px;border-top:1px solid #ffffff4a;margin:12px 0 4px}
+.repairTotal b{font-size:25px}
+.repairSummary button.cta{background:#a5efff;color:#062542;margin-top:16px}
+.repairNote{text-align:center;margin:16px auto 0}
+#skycar dialog.repairViewer{padding:14px;width:min(94%,680px);max-height:95dvh}
+.repairViewer img{display:block;width:100%;max-height:57dvh;object-fit:contain;border-radius:12px;background:#09192a}
+.repairViewer::backdrop{background:#020d1bcb}
+@media(max-width:370px){#realRepair{gap:10px}#realRepair img{width:68px}#realRepair b{font-size:16px}#skycar .repairChoice{padding:12px}#skycar .repairRadio button{gap:4px;padding:10px}.repairThumb span{font-size:13px}}
