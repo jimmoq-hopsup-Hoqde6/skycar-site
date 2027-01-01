@@ -15,6 +15,7 @@ import {pageForecast} from '@/server/weather/run';
 import {cleaningPricesOn,cleaningSummary,refreshCleaning} from '@/server/care/cleaning';
 import {technicianDistances} from '@/server/technician/travel-repository';
 import {openTimes,readNeededFor,settleRush,topTechnicians} from '@/server/care/needed';
+import {technicianLevels} from '@/server/technician/levels-repository';
 import {bookingInvoices,invoicesOn} from '@/server/care/invoices';
 import {careJobPrice} from '@/domain/care/pricing.mjs';
 import {farAboveLimitCents} from '@/domain/quoting/job-estimate.mjs';
@@ -217,7 +218,7 @@ export async function journeySnapshot(access:JourneyAccess) {
  }
  // When they need it, the times offered with each price and who is a top technician (docs/RUSH_SERVICE.md). Extras.
  const choosing=j?.state==='quotes_ready'?visibleQuotes:[];
- const [needed,times,top]=await Promise.all([readNeededFor(access.db,access.id),openTimes(access.db,choosing.map(q=>q.id)),topTechnicians(access.db,choosing.map(q=>q.expert_id))]);
+ const [needed,times,top,levels]=await Promise.all([readNeededFor(access.db,access.id),openTimes(access.db,choosing.map(q=>q.id)),topTechnicians(access.db,choosing.map(q=>q.expert_id)),technicianLevels(access.db,choosing.map(q=>q.expert_id))]);
  const wait=j&&['review','quotes_ready','booking_requested'].includes(j.state)?await journeyWait(access.db,access.id,j.state==='booking_requested'?'booking':'quote'):null;
  // Rain around each offered or booked time. Left out while forecasts are switched off.
  const details=j?.customer_details||access.initialDetails;
@@ -228,7 +229,7 @@ export async function journeySnapshot(access:JourneyAccess) {
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details,revision:j?.revision||0,
   ...(technicianReview?{technician_review:technicianReview}:{}),...(askedFirst?{asked_first:askedFirst}:{}),...(wait?{wait}:{}),...(needed?{needed}:{}),
   ...(cleaning?{cleaning:{choice:cleaning.choice,booked:cleaning.booked,held_until:cleaning.held_until}}:{}),
-  quotes:visibleQuotes.map(({rush_cents,rush_gst_cents,...q})=>({...q,...(rush_cents?{extra_cents:rush_cents+rush_gst_cents}:{}),...(times.has(q.id)?{times:times.get(q.id)}:{}),...(top.has(q.expert_id)?{top:true}:{}),...(cleaning?.listed.includes(q.id)?{from_price_list:true}:{}),...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),...nearby(q.expert_id),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(farAbove({...q,rush_cents,rush_gst_cents})?{far_above_estimate:true}:{}),...(weather===undefined||!q.starts_at?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
+  quotes:visibleQuotes.map(({rush_cents,rush_gst_cents,...q})=>({...q,...(rush_cents?{extra_cents:rush_cents+rush_gst_cents}:{}),...(times.has(q.id)?{times:times.get(q.id)}:{}),...(top.has(q.expert_id)?{top:true}:{}),...((levels.get(q.expert_id)??1)>1?{level:levels.get(q.expert_id)}:{}),...(cleaning?.listed.includes(q.id)?{from_price_list:true}:{}),...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),...nearby(q.expert_id),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(farAbove({...q,rush_cents,rush_gst_cents})?{far_above_estimate:true}:{}),...(weather===undefined||!q.starts_at?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
   ...(weather!==undefined&&j?.starts_at?{weather:bookingForecast(weather,j.starts_at,j.ends_at)}:{}),
   events:results[2].data||[],photos:photos.map(v=>v.slot),arrival_photos:arrival.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),

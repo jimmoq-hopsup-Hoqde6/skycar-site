@@ -1,5 +1,6 @@
 "use client";
 import Link from 'next/link';
+import {levelLabel} from '@/domain/technician/levels.mjs';
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {DamagePhotos} from '../damage-photos';
 import {forgetCheckedPostcode,readCheckedPostcode} from '../checked-postcode';
@@ -202,7 +203,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
  const quoteGroups=groupQuotes(availableQuotes);
  const quoteCard=(q:Quote)=>data&&<article className="journey-quote journey-booking-card" key={q.expert_id??q.id} aria-label={`Quote from ${q.expert_name}`}>
     <div className="technician-quote-header"><p className="eyebrow">{q.from_price_list?'READY TO BOOK':'YOUR QUOTE'} · {q.expert_name}</p>
-     {q.top&&<p className="journey-top">Top technician</p>}
+     {(q.top||levelLabel(q.level))&&<p className="journey-top">{levelLabel(q.top?3:q.level)}</p>}
      {q.technician&&<TechnicianProfileFacts profile={q.technician} km={q.distance_km}/>}
      {q.expert_id&&<Link className="technician-profile-link" href={'/care/technicians/'+q.expert_id+'/reviews'} aria-label={`Profile and reviews for ${q.expert_name}`}>Profile and reviews</Link>}
     </div>
