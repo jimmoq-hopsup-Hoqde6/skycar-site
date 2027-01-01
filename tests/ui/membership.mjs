@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
+import { mockSettings } from './technician-settings-mock.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const PORT = 3218, origin = `http://127.0.0.1:${PORT}`, shots = '.garage-qa';
@@ -41,7 +42,8 @@ try {
     profile: { expert_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', business_name: 'Synthetic Panel Care', description: 'Repairs', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' } } } }));
 
   // While the rule is off nobody is warned or asked to agree to anything.
-  await tech.goto(`${origin}/technician/jobs`);
+  await mockSettings(tech, account);
+  await tech.goto(`${origin}/technician/profile`);
   await tech.getByRole('link', { name: 'Membership' }).click();
   await tech.getByRole('heading', { name: 'You focus on the job. We take care of the rest.' }).waitFor();
   await tech.getByText('$5,120', { exact: true }).waitFor();
@@ -58,7 +60,7 @@ try {
   await tech.reload();
   await tech.getByText(/your jobs keep coming and there’s nothing to pay/).waitFor();
   await tech.goto(`${origin}/technician/jobs`);
-  await tech.getByRole('heading', { name: 'Set your job filters' }).or(tech.getByText('Synthetic Panel Care')).first().waitFor();
+  await tech.getByRole('heading', { name: 'No jobs shared yet' }).waitFor(); await tech.waitForLoadState('networkidle');
   assert.equal(await tech.getByRole('link', { name: 'See my membership' }).count(), 0);
 
   // On: a warning in the last 60 days, then stay, change their mind, and find out it ended meanwhile.

@@ -10,16 +10,12 @@ import {api,date,dateRange,money,JourneyApiError} from '@/features/care/journey/
 import {withoutEstimate,MAX_REASON,MIN_REASON,PRICE_REASONS} from '@/domain/quoting/job-estimate.mjs';
 import {markDetails,type JobPhotoCheck} from '@/domain/quoting/photo-scan';
 import {Rings} from '@/features/quoting/rings';
-import {CleaningPricesPanel} from './cleaning-prices';
-import {TechnicianFilterSummary} from './filters';
-import {ProfilePhotoPanel} from './profile-photo';
+import {KeepLocationFresh} from './filters';
+import {StoppedNotice} from './profile';
 import {aboutKm} from '@/domain/technician/travel.mjs';
 import {MembershipNotice} from './membership';
-import {NewsNotice} from '@/features/news/technician-news';
-import {LevelCard} from './level';
 import {reloadOldPage} from '@/features/app-version';
 import {TechnicianNav} from './nav';
-import {GoalsCard} from '@/features/goals/goals';
 import type {readCustomerAnswer} from '@/domain/care/finish-job.mjs';
 import {CustomerAnswer} from './customer-answer';
 import {useKeepChecking} from '@/features/care/keep-checking';
@@ -29,7 +25,7 @@ import {ContactAddress,TechnicianTripPanel} from './trip';
 import {JobSteps} from './job-steps';
 import {jobStep} from '@/domain/technician/job-steps.mjs';
 import {clock} from '@/domain/care/when.mjs';
-import {BoardSummary,BookedJobs,FinishedJobs,NeedsYou,RushLabel,WaitingForCustomer} from './job-board';
+import {BoardSummary,BookedJobs,NeedsYou,RushLabel,WaitingForCustomer} from './job-board';
 import {jobBoard,type Mark} from '@/domain/technician/job-board.mjs';
 import {jobPhotosRequired} from '@/domain/care/job-photos.mjs';
 import {WorkProblem} from '@/features/care/journey/work-problem';
@@ -313,20 +309,14 @@ export function TechnicianInbox({id}:{id?:string}){
     {notice&&!stepping&&<section className="technician-panel" role="status"><p>{notice}</p>{!detail&&id&&<Link href="/technician/jobs">Return to your inbox</Link>}</section>}
     {tryAgain&&!stepping&&<section className="technician-panel" role="status">{tryAgain}</section>}
     {job&&profile&&!stepping&&<section className="technician-profile"><h2>{profile.business_name}</h2></section>}
-    {inbox&&<BoardSummary parts={[{href:'#needs-you',count:board.you.length,label:board.you.length===1?'needs you':'need you',tone:'amber'},{href:'#to-price',count:waiting.length,label:'to price',tone:waiting.some(({request})=>request.plan?.deadline)?'gold':'plain'},{href:'#booked',count:board.days.reduce((sum,{rows})=>sum+rows.length,0),label:'booked',tone:'green'},{href:board.them.length?'#waiting-for-customer':'#sent',count:board.them.length+sent.length,label:'waiting for the customer',tone:'plain'},{href:'#finished',count:board.months.reduce((sum,{rows})=>sum+rows.length,0),label:'finished',tone:'plain'}]}/>}
+    {inbox&&account&&<><KeepLocationFresh key={`location:${account}`} account={account}/><StoppedNotice key={`stopped:${account}`} account={account}/></>}
+    {inbox&&<BoardSummary parts={[{href:'#needs-you',count:board.you.length,label:board.you.length===1?'needs you':'need you',tone:'amber'},{href:'#to-price',count:waiting.length,label:'to price',tone:waiting.some(({request})=>request.plan?.deadline)?'gold':'plain'},{href:'#booked',count:board.days.reduce((sum,{rows})=>sum+rows.length,0),label:'booked',tone:'green'},{href:board.them.length?'#waiting-for-customer':'#sent',count:board.them.length+sent.length,label:'waiting for the customer',tone:'plain'},{href:'/technician/profile#finished',count:board.months.reduce((sum,{rows})=>sum+rows.length,0),label:'finished',tone:'plain'}]}/>}
     {inbox&&jobs.length===0&&<section className="technician-panel" aria-label="Your technician jobs"><h2>No jobs shared yet</h2><p>Skycar sends you jobs that match the work you can do, the distance you travel and your open hours. Keep your availability up to date so you’re asked.</p></section>}
     {inbox&&<NeedsYou rows={board.you} extras={inbox}/>}
     {waiting.length>0&&<section id="to-price" aria-labelledby="waiting-title"><h2 id="waiting-title" className="quick-title">{waiting.length===1?'1 customer is waiting for your price':`${waiting.length} customers are waiting for your price`}</h2><p className="quick-intro">Approve the price, or change it and say why. Your free times go with it. Skycar adds its fee and GST.</p><ul className="quick-list">{waiting.map(requestCard)}</ul></section>}
     {inbox&&jobs.length>0&&<BookedJobs days={board.days} extras={{...inbox,tap:board.tap}}/>}
     {inbox&&<WaitingForCustomer rows={board.them} extras={inbox}/>}
     {sent.length>0&&<section id="sent" aria-labelledby="sent-title"><h2 id="sent-title" className="quick-title">Prices you’ve sent</h2><ul className="quick-list">{sent.map(requestCard)}</ul></section>}
-    {inbox&&profile&&<section className="technician-profile" aria-label="Your profile"><p className="technician-eyebrow">YOUR PROFILE</p><h2>{profile.business_name}</h2><p>{profile.description}</p><p>{profile.services.map(service=>service==='repair'?'Repair':'Cleaning').join(' · ')}</p>{profile.postcodes.length>5?<details><summary>You cover {profile.postcodes.length} postcodes</summary><p>{profile.postcodes.join(', ')}</p></details>:<p>Service postcodes: {profile.postcodes.join(', ')}</p>}<FinishedJobs months={board.months} more={inbox.has_more} extras={inbox}/></section>}
-    {inbox&&account&&<GoalsCard key={`goals:${account}`} side="technician" account={account}/>}
-    {inbox&&account&&<LevelCard key={`level:${account}`} account={account}/>}
-    {inbox?.top&&<section className="technician-panel"><h2>{inbox.top.top?'You’re a top technician':'Become a top technician'}</h2><p>{inbox.top.top?'You see 24-hour jobs an hour before anyone else, and customers see “Top technician” on your price.':`Top technicians see 24-hour jobs an hour before anyone else. It takes ${inbox.top.need_jobs} finished jobs, ${inbox.top.need_ratings} ratings and an average of ${inbox.top.need_average} stars.`}</p>{!inbox.top.top&&<p>You have {inbox.top.jobs} {inbox.top.jobs===1?'job':'jobs'} and {inbox.top.ratings} {inbox.top.ratings===1?'rating':'ratings'}{inbox.top.average!==null&&`, with an average of ${inbox.top.average}`}.</p>}</section>}
-    {inbox&&account&&<ProfilePhotoPanel key={`photo:${account}`}/>}
-    {inbox&&account&&<><TechnicianFilterSummary key={account} account={account}/><CleaningPricesPanel key={`${account}:prices`} account={account}/></>}
-    {inbox&&account&&<NewsNotice key={`news:${account}`} account={account}/>}
     {inbox&&account&&<MembershipNotice key={`membership:${account}`} account={account}/>}
     {job&&<>
       {stepping&&<JobSteps step={step} notice={notice} error={error} again={tryAgain||null}>

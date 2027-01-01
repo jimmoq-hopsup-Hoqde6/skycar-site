@@ -41,6 +41,16 @@ export function TechnicianPayouts() {
     } catch (caught) { setBusy(false); setError(caught instanceof JourneyApiError || caught instanceof Error ? caught.message : "We could not open Stripe. Please try again."); }
   }
 
+  // Stripe keeps the bank details, so they can only be changed there.
+  async function openStripe() {
+    setBusy(true); setError("");
+    try {
+      const { data } = await api("/api/v1/technician/payouts/instant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ open: "stripe" }) });
+      if (typeof data?.url !== "string" || !data.url.startsWith("https://connect.stripe.com/")) throw new Error("We could not open Stripe. Please try again.");
+      window.location.assign(data.url);
+    } catch (caught) { setBusy(false); setError(caught instanceof Error ? caught.message : "We could not open Stripe. Please try again."); }
+  }
+
   return <main className="technician-shell">
     <TechnicianNav current="/technician/payouts" />
     <section className="technician-panel">
@@ -49,7 +59,8 @@ export function TechnicianPayouts() {
       <p>Customers pay Skycar when their booking is confirmed, and Skycar holds the money. Once you’ve recorded the work and the job is finished, Skycar pays you automatically: your full quoted price, plus GST if you’re GST-registered.</p>
       {error && <p className="technician-error" role="alert">{error}</p>}
       {!status && !error && <p role="status">Checking your payout setup…</p>}
-      {status?.state === "ready" && <p className="technician-note">Payouts go to the bank account you gave Stripe. {status.gst_registered ? "You’re paid GST on your price." : "You’re paid your price without GST."} To change this, contact Skycar.</p>}
+      {status?.state === "ready" && <p className="technician-note">Payouts go to the bank account you gave Stripe. {status.gst_registered ? "You’re paid GST on your price." : "You’re paid your price without GST."} To change your GST answer, contact Skycar.</p>}
+      {status?.state === "ready" && <><button type="button" disabled={busy} onClick={() => void openStripe()}>{busy ? "Opening Stripe…" : "Change my bank details"}</button><p className="technician-note">This opens your own page at Stripe. Skycar never sees your bank details.</p></>}
       {status && status.state !== "ready" && <form onSubmit={start}>
         <fieldset disabled={busy}>
           <legend>Are you registered for GST?</legend>

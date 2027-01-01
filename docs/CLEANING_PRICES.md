@@ -5,7 +5,7 @@ booked at once. Repairs, and cleaning jobs nobody has priced, are still quoted.
 
 ## Flow
 
-1. **Technician:** *My work → Set my prices* (`/technician/prices`). An empty box means "not offered". Only technicians staff
+1. **Technician:** *Profile → Set my prices* (`/technician/prices`). An empty box means "not offered". Only technicians staff
    approved for cleaning see it. Customers only see prices from technicians who ticked "Car cleaning" in their job filters; if it
    isn't ticked, the page says so and can tick it.
 2. **Customer:** car scan → `/care/cleaning` (area, car size, every service with what's included and prices) → contact details →

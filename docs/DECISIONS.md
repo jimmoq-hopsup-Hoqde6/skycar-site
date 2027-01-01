@@ -917,3 +917,17 @@ Status: The rules in bold are Marcel's decisions, after doing a job on a phone. 
 - "The price matches" is the technician's own check before starting. "No" leads to additional work (D-018). The booked price never changes.
 - Photos stay compulsory for repairs and optional for cleaning (D-019). The page says which photo is missing and which are saved.
 - No database change. See `docs/TECHNICIAN_TRIPS.md`.
+
+## D-061 — Technicians have a Profile page with their settings
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **A Profile button in the technician's bottom bar. "Your profile", goals and the rest leave the job inbox.**
+- **Settings: turn off visibility, delete the account, update the profile, change the password, change payment information.**
+- Turning visibility off stops new jobs. Booked jobs carry on, and prices already sent can still be chosen.
+- The description and phone number change at once. Name, business name, ABN and insurance change after staff check them.
+- Bank details are changed on Stripe's own page. Skycar never sees them.
+- An account can't be deleted while a job, sign-off, problem, payout, 7-day guarantee or warranty reserve is open. Records of finished
+  jobs are kept for tax law and past customers.
+- See `docs/TECHNICIAN_PROFILE.md`, with three questions for the lawyer. Needs `20270225090000_care_technician_settings.sql`, just before
+  the website that uses it.
