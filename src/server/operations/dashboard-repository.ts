@@ -17,7 +17,9 @@ export const dashboard = createDashboardHandler({
     if (error) throw dashboardFault(error.code === 'P0001' ? error.message : 'UNAVAILABLE');
     const reserves = await db.rpc('care_reserves_total');
     if (reserves.error) throw dashboardFault('UNAVAILABLE');
-    return { ...data, money: { ...data.money, reserves_cents: reserves.data } };
+    const later = await db.rpc('care_pay_later_figures', { p_actor: auth.data.user.id, p_period: period });
+    if (later.error) throw dashboardFault('UNAVAILABLE');
+    return { ...data, money: { ...data.money, ...later.data, reserves_cents: reserves.data } };
   },
   practice: () => !process.env.STRIPE_SECRET_KEY?.startsWith('sk_live_'),
 });

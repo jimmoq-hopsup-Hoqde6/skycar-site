@@ -52,7 +52,7 @@ export function invoiceView({ number, kind, issued_at, journey_id, document: d }
       ...(d.gst ? [[adjustment ? 'GST included in this reduction' : 'GST included in the total', money(d.gst_cents)]] : []),
       ...(adjustment ? [] : [
         ...(d.voucher_cents ? [['Paid with gift voucher', money(d.voucher_cents)]] : []),
-        ...(d.card_cents ? [['Paid by card', money(d.card_cents)]] : []),
+        ...(d.card_cents ? [[d.paid_with !== 'zip' ? 'Paid by card' : lines.length > 1 ? 'Paid with Zip and by card' : 'Paid with Zip', money(d.card_cents)]] : []),
         ['Left to pay', money(0)],
       ]),
     ],

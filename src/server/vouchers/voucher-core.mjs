@@ -17,7 +17,7 @@ export function newVoucherSecrets() {
   };
 }
 
-export function voucherCheckoutParams({ voucherId, amountCents, returnUrl, buyerEmail }) {
+export function voucherCheckoutParams({ voucherId, amountCents, returnUrl, buyerEmail, excludedMethods }) {
   return {
     mode: 'payment',
     ui_mode: 'embedded_page',
@@ -25,6 +25,7 @@ export function voucherCheckoutParams({ voucherId, amountCents, returnUrl, buyer
     client_reference_id: voucherId,
     customer_email: buyerEmail,
     line_items: [{ quantity: 1, price_data: { currency: 'aud', unit_amount: amountCents, product_data: { name: 'Skycar gift voucher' } } }],
+    excluded_payment_method_types: excludedMethods,
     metadata: { skycar_voucher_id: voucherId },
     payment_intent_data: { metadata: { skycar_voucher_id: voucherId } },
   };

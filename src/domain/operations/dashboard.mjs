@@ -38,6 +38,9 @@ export function readDashboard(value) {
       ...numbers(value.money, ['kept_cents', 'gst_cents'], whole),
       // Technicians' warranty reserves (D-025).
       ...numbers({ reserves_cents: 0, ...value.money }, ['reserves_cents']),
+      // Paid over time with Zip (D-049). Already part of customers_paid_cents.
+      ...numbers({ pay_later_cents: 0, pay_later_payments: 0, pay_later_fees_cents: 0, pay_later_fees_missing: 0, ...value.money },
+        ['pay_later_cents', 'pay_later_payments', 'pay_later_fees_cents', 'pay_later_fees_missing']),
     },
     months: /** @type {any[]} */ (value.months).map(item => {
       check(object(item) && /^\d{4}-\d{2}$/.test(item.month) && count(item.cents));

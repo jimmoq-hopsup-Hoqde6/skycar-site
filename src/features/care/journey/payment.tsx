@@ -7,12 +7,12 @@ import {FriendCode} from '@/features/referrals/friend-code';
 import {VoucherCode} from '@/features/vouchers/voucher-code';
 import {useKeepChecking,useSlow} from '@/features/care/keep-checking';
 import {SignalNote} from '@/features/care/signal-note';
-import {api,clock,money,JourneyApiError,type Journey,type JourneyPayment} from './types';
+import {api,clock,money,JourneyApiError,type Journey,type JourneyPayment,type PayLater} from './types';
 
 const NEEDS_REVIEW='We received a payment we need to check. Skycar will contact you; please don’t pay again.';
 // The booking whose payment was just checked.
 let cameBackFor='';
-export function JourneyPayment({id,account,payment,confirmed,reported,totalCents,credit,friendCodes,giftVouchers,protection,heldUntil=null,onChanged}:{id:string;heldUntil?:string|null;protection:ReactNode;credit:NonNullable<Journey['credit']>|null;friendCodes:boolean;giftVouchers:boolean;confirmed:boolean;reported:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
+export function JourneyPayment({id,account,payment,confirmed,reported,totalCents,credit,friendCodes,giftVouchers,payLater,protection,heldUntil=null,onChanged}:{id:string;heldUntil?:string|null;protection:ReactNode;credit:NonNullable<Journey['credit']>|null;friendCodes:boolean;giftVouchers:boolean;payLater?:PayLater;confirmed:boolean;reported:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
  const [phase,setPhase]=useState<'idle'|'starting'|'open'|'confirming'>('idle');
  const [error,setError]=useState<string|null>(null);
  const mountRef=useRef<HTMLDivElement>(null);const checkoutRef=useRef<EmbeddedCheckout|null>(null);
@@ -21,6 +21,7 @@ export function JourneyPayment({id,account,payment,confirmed,reported,totalCents
 
  // Back from Stripe: confirm the session with the server, then refresh the journey. The session stays in the address
  // until there is an answer, so a lost signal or a reload checks the same payment again.
+ const offersZip=payLater?.offered===true;
  const [lost,setLost]=useState(false);const confirming=useRef(false);const panel=useRef<HTMLElement>(null);
  const confirmReturn=useCallback(async()=>{
   const url=new URL(window.location.href),session=url.searchParams.get('checkout_session');
@@ -29,6 +30,8 @@ export function JourneyPayment({id,account,payment,confirmed,reported,totalCents
   try{
    const {data,account:seen}=await api(`/api/v1/care/journey/${id}/checkout?session=${encodeURIComponent(session)}`);
    if(seen===account&&data?.status==='not_paid')setError('Your payment was not completed. You can try again below.');
+   // Back from Zip without paying: it said no, or the customer left.
+   if(seen===account&&data?.status==='awaiting_payment'&&offersZip)setError('Your payment was not completed. You can try again, or pay by card.');
    if(seen===account&&data?.status==='needs_review')setError(NEEDS_REVIEW);
   }catch(e){
    if(e instanceof JourneyApiError&&e.retryable){setLost(true);return;}
@@ -36,7 +39,7 @@ export function JourneyPayment({id,account,payment,confirmed,reported,totalCents
   }finally{confirming.current=false;}
   url.searchParams.delete('checkout_session');window.history.replaceState(null,'',url.pathname+url.search+url.hash);
   setLost(false);setPhase('idle');onChanged();
- },[id,account,onChanged]);
+ },[id,account,onChanged,offersZip]);
  useEffect(()=>{queueMicrotask(()=>void confirmReturn());},[confirmReturn]);
  // A paid booking shows this panel further down the page, as a new one. Bring the result into view there as well.
  useEffect(()=>{
@@ -80,6 +83,7 @@ export function JourneyPayment({id,account,payment,confirmed,reported,totalCents
  if(payment.status==='held')return <section ref={panel} className="journey-panel journey-payment journey-payment-held" aria-label="Payment">
   <p className="eyebrow">{confirmed?'PAYMENT RECEIVED':'PAYMENT HELD BY SKYCAR'}</p><h2>{payment.amount_cents?`You’ve paid ${money(payment.amount_cents)}`:'Paid with your gift voucher'}</h2>
   <CreditLines credit={credit} paid/>
+  {payLater?.used&&payment.amount_cents>0&&<p>You paid with Zip. Skycar has the full amount, and you repay Zip on the plan you chose with them.</p>}
   <p>{confirmed&&reported?'You don’t pay anything more while the problem is put right.':confirmed?'The job is finished. No further payment is needed.':'Skycar holds your payment until the job is finished and there are no open issues.'}</p>
  </section>;
  if(payment.status==='refunding')return <section ref={panel} className="journey-panel journey-payment" aria-label="Payment">
@@ -88,7 +92,7 @@ export function JourneyPayment({id,account,payment,confirmed,reported,totalCents
  </section>;
  if(payment.status==='refunded')return <section ref={panel} className="journey-panel journey-payment" aria-label="Payment">
   <p className="eyebrow">PAYMENT REFUNDED</p><h2>{payment.amount_cents?`Skycar refunded ${money(payment.amount_cents)}`:'Your booking was refunded'}</h2>
-  {payment.amount_cents>0&&<p>The refund goes back to the card or wallet you paid with. Banks usually show it within 5–10 business days.</p>}
+  {payment.amount_cents>0&&<p>{payLater?.used?'The refund goes back to your Zip account. Zip usually shows it within 3–5 business days.':'The refund goes back to the card or wallet you paid with. Banks usually show it within 5–10 business days.'}</p>}
   {returned>0&&<p>{money(returned)} went back onto your gift voucher. You have at least 90 days to use it.</p>}
  </section>;
  if(payment.status==='unavailable')return <section ref={panel} className="journey-panel journey-payment" aria-label="Payment"><p className="eyebrow">PAYMENT</p><p role="status">We couldn’t check your payment right now. Refresh in a moment — please don’t pay again until it shows.</p></section>;
@@ -103,7 +107,8 @@ export function JourneyPayment({id,account,payment,confirmed,reported,totalCents
   {phase==='idle'&&canEnterCode&&<FriendCode id={id} account={account} onSaved={onChanged}/>}
   {phase==='idle'&&giftVouchers&&cardCents>0&&<VoucherCode id={id} onSaved={onChanged}/>}
   {phase!=='open'&&<button className="care-entry-button" type="button" disabled={phase==='starting'} onClick={()=>void start()}>{phase==='starting'?(cardCents?'Opening secure checkout…':'One moment…'):cardCents?`Pay ${money(cardCents)} securely`:'Pay with your voucher'}</button>}
-  {cardCents>0&&<p className="care-help">Card, Apple Pay and Google Pay are processed by Stripe. Skycar never sees your card number.</p>}</>}
+  {cardCents>0&&<p className="care-help">Card, Apple Pay and Google Pay are processed by Stripe. Skycar never sees your card number.</p>}
+  {cardCents>0&&offersZip&&<p className="care-help journey-pay-later"><strong>Or pay over time with Zip.</strong> Choose Zip on the payment form. The price is the same. Zip is a separate company that lends you the money, so its own checks, fees and terms apply.</p>}</>}
   <div ref={mountRef} className="journey-payment-checkout"/>
   {phase!=='confirming'&&protection}
  </section>;

@@ -49,6 +49,8 @@ try {
   await fits(); await shot('2-sent');
 
   await next({ wait: wait({ emails: false }) });
+  // Guests see "To find it again" either way, so wait for the words that only show while email is off.
+  await box.getByText('Your request is saved.').waitFor();
   await box.getByText('To find it again, open Skycar on this phone.').waitFor();
   assert.equal(await box.getByText('We’ll email you').count(), 0, 'no promise of an email while email is off');
 

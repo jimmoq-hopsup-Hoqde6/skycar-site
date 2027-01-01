@@ -15,6 +15,8 @@ import {pageForecast} from '@/server/weather/run';
 import {cleaningPricesOn,cleaningSummary,refreshCleaning} from '@/server/care/cleaning';
 import {technicianDistances} from '@/server/technician/travel-repository';
 import {bookingInvoices,invoicesOn} from '@/server/care/invoices';
+import {payLaterOffered,payLaterRules} from '@/domain/care/pay-later.mjs';
+import {paidOverTime} from '@/server/care/pay-later';
 import {careJobPrice} from '@/domain/care/pricing.mjs';
 import {farAboveLimitCents} from '@/domain/quoting/job-estimate.mjs';
 import {readSavedEstimate} from '@/server/quoting/job-estimates.mjs';
@@ -217,6 +219,11 @@ export async function journeySnapshot(access:JourneyAccess) {
  const details=j?.customer_details||access.initialDetails;
  const weather=(j?.state==='quotes_ready'&&visibleQuotes.length)||(j?.starts_at&&['booking_requested','scheduled'].includes(j.state))?await pageForecast(details.postcode):undefined;
  const invoices=j?.state==='completed'?await bookingInvoices(access.db,access.id):[];
+ // Paying over time with Zip (D-049): from what price, whether this booking can, and whether it was paid that way.
+ const paymentNow=paymentSummary(results[3].data),later=payLaterRules(process.env);
+ const toPay=(results[5].data as {card_cents?:number}|null)?.card_cents??quotes.find(q=>q.id===j?.selected_quote_id)?.total_price_cents??0;
+ const payLater={...(later?{from_cents:later.from_cents,offered:j?.state==='scheduled'&&payLaterOffered(process.env,{cents:toPay,endsAt:j.ends_at})}:{}),
+  ...(['held','refunding','refunded'].includes(paymentNow.status)&&await paidOverTime(access.db,access.id)?{used:true}:{})};
  const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await photoManifest(access,'completion'):[];
  const arrival=access.admin||['in_progress','completed'].includes(j?.state??'')?await photoManifest(access,'arrival'):[];
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details,revision:j?.revision||0,
@@ -230,7 +237,7 @@ export async function journeySnapshot(access:JourneyAccess) {
   ...(aftercare?{aftercare}:{}),...(finishBy?{finish_by:finishBy}:{}),...(idCard?{technician_card:idCard}:{}),...(cancelTogether?{cancel_together:cancelTogether}:{}),
   assessment:{mode:'expert_review'},payment:results[3].error?{status:'unavailable' as const}:paymentSummary(results[3].data),
   // An extra: without it the booking shows the full price, and the card is still charged the right amount.
-  ...(!results[5].error&&results[5].data?{credit:results[5].data}:{}),...(access.admin?{staff_view:true}:{}),friend_codes:referralsOn(),gift_vouchers:featureEnabled('VOUCHERS'),...(invoices.length?{invoices}:{}),
+  ...(!results[5].error&&results[5].data?{credit:results[5].data}:{}),...(access.admin?{staff_view:true}:{}),...(Object.keys(payLater).length?{pay_later:payLater}:{}),friend_codes:referralsOn(),gift_vouchers:featureEnabled('VOUCHERS'),...(invoices.length?{invoices}:{}),
   // The invoice comes with the sign-off (D-023).
   ...(invoicesOn()&&j?.completion_review_state==='awaiting_review'&&!invoices.length&&results[3].data?.status==='held'&&!results[3].data.partial_refunded_cents?{invoice_next:true}:{}),
   ...(access.admin?{payout:results[4].error||results[6].error?{status:'unavailable' as const}:payoutRow(results[4].data,results[6].data)}:{})};

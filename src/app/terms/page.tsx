@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { agreedRefundsOn } from "@/domain/care/cancel-together.mjs";
 import { autoFinishOn } from "@/domain/care/finish-job.mjs";
+import { payLaterRules } from "@/domain/care/pay-later.mjs";
 import { LegalPage } from "@/features/legal/legal-page";
 import { PAY_WITHIN_MINUTES } from "@/domain/care/cleaning.mjs";
 import { cleaningPricesOn } from "@/server/care/cleaning";
@@ -10,9 +11,10 @@ import { featureEnabled } from "@/server/env";
 
 export const metadata: Metadata = { title: "Terms of service | Skycar", description: "How quotes, bookings, payments and refunds work with Skycar." };
 
-// The commercial rules here follow docs/DECISIONS.md D-011 to D-027, and docs/GIFT_VOUCHERS.md. Change both together.
+// The commercial rules here follow docs/DECISIONS.md D-011 to D-049, and docs/GIFT_VOUCHERS.md. Change both together.
 export default async function TermsPage() {
   await connection();
+  const payLater = payLaterRules(process.env);
   return <LegalPage title="Terms of service" other={{ href: "/privacy", label: "Privacy" }}>
     <p>These terms apply when you use Skycar to ask for a car repair or clean. Nothing in them takes away your rights under Australian Consumer Law.</p>
     <h2>Estimates and quotes</h2>
@@ -25,6 +27,7 @@ export default async function TermsPage() {
     <p>You buy the service from Skycar. Independent technicians carry it out for us.</p>
     <h2>Paying</h2>
     <p>You pay after the booking is confirmed and before the work starts. Stripe processes the payment to Skycar. We pay the technician only after the job is finished, as described below.</p>
+    {payLater && <p>Jobs of ${(payLater.from_cents / 100).toLocaleString("en-AU")} or more can also be paid over time with Zip, if the work is booked within the next few weeks and Zip approves you. The price is the same. Zip pays Skycar the full amount when you book, and you repay Zip under your own agreement with them, including any fees they charge.</p>}
     <h2>Checking the work</h2>
     <p>When the technician is done, look over the work and the photos that day. Then sign off the work in your booking, or tell us what is wrong so the technician can come back. While an issue is open, the technician isn’t paid.</p>
     {autoFinishOn(process.env) && <p>If you do neither by the end of that day, Adelaide time, the job finishes by itself and we pay the technician. If the work is done after 8 pm, you have until the end of the next day. We don’t do this while an issue is open. Your satisfaction guarantee and your rights under Australian Consumer Law stay the same.</p>}
@@ -32,7 +35,7 @@ export default async function TermsPage() {
     <p>Report it from your booking or contact us. Our services come with guarantees that cannot be excluded under Australian Consumer Law, including that they are provided with due care and skill. If we don’t meet them, you may be entitled to have the problem fixed, a refund, or compensation, depending on how serious it is.</p>
     <p>Every service also has our <Link href="/guarantee">satisfaction guarantee</Link>, which adds to those rights.</p>
     <h2>Cancelling and refunds</h2>
-    <p>You can ask to cancel from your booking any time before the work starts. If you have already paid and the work hasn’t started, we refund the full amount. If we or the technician cancel, we refund the full amount.{agreedRefundsOn(process.env) && ' If you and the technician agree to cancel, before or during the work, the job stops and we refund everything you paid straight away.'} Refunds go back to the card you paid with. Only Skycar can issue them.</p>
+    <p>You can ask to cancel from your booking any time before the work starts. If you have already paid and the work hasn’t started, we refund the full amount. If we or the technician cancel, we refund the full amount.{agreedRefundsOn(process.env) && ' If you and the technician agree to cancel, before or during the work, the job stops and we refund everything you paid straight away.'} Refunds go back to the card you paid with{payLater && ", or to your Zip account if you paid with Zip"}. Only Skycar can issue them.</p>
     {featureEnabled("VOUCHERS") && <>
       <h2 id="gift-vouchers">Gift vouchers</h2>
       <ul>

@@ -47,6 +47,7 @@ import { verifyCancelTogether } from './cancel-together.acceptance.mjs';
 import { verifyFinishOnTheDay } from './finish-on-the-day.acceptance.mjs';
 import { verifyExtraWork } from "./extra-work.acceptance.mjs";
 import { verifyTechnicianReserve } from './technician-reserve.acceptance.mjs';
+import { verifyPayLater } from './pay-later.acceptance.mjs';
 import { verifyWorkProblems } from "./work-problems.acceptance.mjs";
 import { verifyMessages } from "./messages.acceptance.mjs";
 import { verifyTechnicianTrips } from "./technician-trips.acceptance.mjs";
@@ -241,6 +242,7 @@ before(() => {
     '20270203090000_care_garage_photo_requests.sql',
     '20270204090000_car_picture_library.sql',
     '20270205090000_care_guest_garage.sql',
+    '20270216090000_care_pay_later.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -623,4 +625,8 @@ test('A booking for a Garage car keeps all its photos, its estimate and its phot
 
 test('A booking sent without an account goes into the Garage of whoever owns its email, and nobody else’s (20270205090000)', () => {
   verifyGuestGarage({ sql, quote, auth });
+});
+
+test('Zip payments are remembered with their fee, counted for staff only and named on the invoice (20270216090000, D-049)', () => {
+  verifyPayLater({ sql, quote });
 });
