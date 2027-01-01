@@ -19,6 +19,7 @@ the owner had it removed because nobody would recognise it. Don't bring back gar
 - If the app's scripts don't arrive, for example on a weak signal, the small script in the page takes the opening away by itself: at once when a script fails, 1.5 seconds after an unanswered touch, or after 8 seconds. The links behind it work without scripts.
 - With "reduce motion" on, there is no light show or sweep. Without WebGL the plain logo artwork is shown. Neither delays anyone.
 - The pictures in `public/images/opening` are renders of one 3D scene, one light per picture, made by `scripts/opening/render-sign.py`. The app mixes them live, which is how the light moves. The layout they assume is `STACK` in `src/components/skycar-logo.tsx`; if the logo changes, render them again.
+- The light keeps the time of the sound. A phone needs a moment before a sound is heard, so the light waits for it, for 1.5 seconds at most. After that the light goes ahead and the sound joins in where the light is.
 - `src/features/opening/timeline.ts` holds the timing; `scripts/sounds/make-signature.py` makes the sound. Change them together.
 - The sound is calculated, not recorded, and contains no third-party material. The lettering outlines come from Archivo (SIL Open Font License 1.1).
 
