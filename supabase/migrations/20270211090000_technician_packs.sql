@@ -1,11 +1,13 @@
 begin;
 
--- A surprise reward (the "pack"), posted once to each technician after their first $5,000 (docs/GOALS.md). Only adds.
+-- Surprise gifts ("packs") posted to a technician when their turnover reaches each amount below (docs/GOALS.md). Only adds.
+-- They come one after another: the next one starts once the one before it has been posted.
 -- What it is stays out of this public repository.
 -- The row starts when we tell the technician or they say where to post it, and from then on the reward is theirs.
 -- The address is deleted when staff mark the pack as sent.
 create table public.technician_packs (
-  expert_id uuid primary key references public.care_experts(id),
+  expert_id uuid not null references public.care_experts(id),
+  gift integer not null check (gift >= 1),
   address jsonb check (jsonb_typeof(address) = 'object' and octet_length(address::text) <= 1000),
   asked_at timestamptz,
   sent_at timestamptz,
@@ -14,6 +16,7 @@ create table public.technician_packs (
   tell_at timestamptz,
   tell_tries integer not null default 0,
   told_at timestamptz,
+  primary key (expert_id, gift),
   check ((address is not null) = (asked_at is not null and sent_at is null)),
   check (sent_at is null or asked_at is not null)
 );
@@ -33,46 +36,66 @@ language sql stable security definer set search_path = '' as $$
   where j.expert_id = p_expert and j.completion_review_state = 'confirmed' and public.goals_job_counts(j.id)
 $$;
 
-create function public.technician_pack_target_cents() returns bigint language sql immutable set search_path = '' as $$ select 500000::bigint $$;
+-- Total turnover for each gift. Another gift is one more number here.
+create function public.technician_pack_targets() returns bigint[] language sql immutable set search_path = '' as $$ select array[500000, 1500000]::bigint[] $$;
 
--- The signed-in technician's own pack. With an address: where to post it, which can be changed until it is sent.
+-- The gift a technician is on, where its bar starts and ends, and its row if there is one. After the last gift it stays there.
+create function public.technician_pack_now(p_expert uuid, out gift integer, out from_cents bigint, out target_cents bigint, out pack public.technician_packs)
+language plpgsql stable security definer set search_path = '' as $$
+declare targets bigint[] := public.technician_pack_targets();
+begin
+  gift := least((select count(*) from public.technician_packs t where t.expert_id = p_expert and t.sent_at is not null) + 1, array_length(targets, 1));
+  from_cents := coalesce(targets[gift - 1], 0);
+  target_cents := targets[gift];
+  select * into pack from public.technician_packs t where t.expert_id = p_expert and t.gift = technician_pack_now.gift;
+end $$;
+
+-- The signed-in technician's own gift. With an address: where to post it, which can be changed until it is sent.
 create function public.technician_pack(p_actor uuid, p_address jsonb default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare expert uuid; turnover bigint; pack public.technician_packs;
+declare expert uuid; turnover bigint; now_on record;
 begin
   select a.expert_id into expert from public.care_technician_accounts a join public.care_experts e on e.id = a.expert_id
     where a.user_id = p_actor and a.active and e.active
       and exists (select 1 from public.user_roles where user_id = p_actor and role = 'technician');
   if not found then raise exception using errcode = 'P0001', message = 'FORBIDDEN'; end if;
   turnover := public.technician_turnover_cents(expert);
+  select * into now_on from public.technician_pack_now(expert);
   if p_address is not null then
-    if turnover < public.technician_pack_target_cents() and not exists (select 1 from public.technician_packs where expert_id = expert) then
-      raise exception using errcode = 'P0001', message = 'NOT_EARNED';
-    end if;
-    insert into public.technician_packs as t (expert_id, address, asked_at) values (expert, p_address, clock_timestamp())
-      on conflict (expert_id) do update set address = excluded.address, asked_at = clock_timestamp()
+    if (now_on.pack).sent_at is not null then raise exception using errcode = 'P0001', message = 'ALREADY_SENT'; end if;
+    if turnover < now_on.target_cents and (now_on.pack).expert_id is null then raise exception using errcode = 'P0001', message = 'NOT_EARNED'; end if;
+    insert into public.technician_packs as t (expert_id, gift, address, asked_at) values (expert, now_on.gift, p_address, clock_timestamp())
+      on conflict (expert_id, gift) do update set address = excluded.address, asked_at = clock_timestamp()
         where t.sent_at is null and t.address is distinct from excluded.address;
-    if exists (select 1 from public.technician_packs where expert_id = expert and sent_at is not null) then
+    -- Staff marked it as sent in the same moment.
+    if exists (select 1 from public.technician_packs t where t.expert_id = expert and t.gift = now_on.gift and t.sent_at is not null) then
       raise exception using errcode = 'P0001', message = 'ALREADY_SENT';
     end if;
+    select * into now_on from public.technician_pack_now(expert);
   end if;
-  select * into pack from public.technician_packs where expert_id = expert;
-  return jsonb_build_object('turnover_cents', turnover, 'target_cents', public.technician_pack_target_cents(),
-    'earned', turnover >= public.technician_pack_target_cents() or pack.expert_id is not null, 'address', pack.address, 'sent_at', pack.sent_at);
+  return jsonb_build_object('turnover_cents', turnover, 'from_cents', now_on.from_cents, 'target_cents', now_on.target_cents,
+    'earned', turnover >= now_on.target_cents or (now_on.pack).expert_id is not null, 'address', (now_on.pack).address, 'sent_at', (now_on.pack).sent_at,
+    'previous_sent_at', (select t.sent_at from public.technician_packs t where t.expert_id = expert and t.gift = now_on.gift - 1));
 end $$;
 
--- Staff see everyone who has reached it. Packs still to post come first.
+-- Staff see every gift that is due or sent. Those still to post come first.
 create function public.technician_pack_list(p_actor uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
   if p_actor is null or not exists (select 1 from public.user_roles where user_id = p_actor and role = 'admin') then
     raise exception using errcode = 'P0001', message = 'FORBIDDEN';
   end if;
-  return (select coalesce(jsonb_agg(jsonb_build_object('expert_id', e.id, 'business_name', e.business_name, 'turnover_cents', e.turnover,
-      'address', t.address, 'asked_at', t.asked_at, 'sent_at', t.sent_at) order by t.sent_at nulls first, t.asked_at nulls last, e.business_name), '[]')
-    from (select id, business_name, active, public.technician_turnover_cents(id) as turnover from public.care_experts) e
-    left join public.technician_packs t on t.expert_id = e.id
-    where t.expert_id is not null or (e.active and e.turnover >= public.technician_pack_target_cents()));
+  return (
+    with technician as (select e.id, e.business_name, e.active, public.technician_turnover_cents(e.id) as turnover from public.care_experts e),
+    due as (
+      select t.expert_id, t.gift, t.address, t.asked_at, t.sent_at from public.technician_packs t
+      union all
+      select e.id, n.gift, null, null, null from technician e cross join lateral public.technician_pack_now(e.id) n
+        where e.active and (n.pack).expert_id is null and e.turnover >= n.target_cents
+    )
+    select coalesce(jsonb_agg(jsonb_build_object('expert_id', e.id, 'gift', d.gift, 'business_name', e.business_name, 'turnover_cents', e.turnover,
+      'address', d.address, 'asked_at', d.asked_at, 'sent_at', d.sent_at) order by d.sent_at nulls first, d.asked_at nulls last, e.business_name), '[]')
+    from due d join technician e on e.id = d.expert_id);
 end $$;
 
 -- p_asked_at is the address staff were looking at. If it has changed since, nothing is marked. Repeating it is fine.
@@ -83,50 +106,52 @@ begin
   if p_actor is null or not exists (select 1 from public.user_roles where user_id = p_actor and role = 'admin') then
     raise exception using errcode = 'P0001', message = 'FORBIDDEN';
   end if;
-  select * into pack from public.technician_packs where expert_id = p_expert for update;
-  if pack.asked_at is null then raise exception using errcode = 'P0001', message = 'NOT_FOUND'; end if;
-  if pack.asked_at is distinct from p_asked_at then raise exception using errcode = 'P0001', message = 'ADDRESS_CHANGED'; end if;
+  select * into pack from public.technician_packs t where t.expert_id = p_expert and t.asked_at = p_asked_at for update;
+  if not found then
+    raise exception using errcode = 'P0001', message = case when exists (select 1 from public.technician_packs t where t.expert_id = p_expert and t.address is not null)
+      then 'ADDRESS_CHANGED' else 'NOT_FOUND' end;
+  end if;
   if pack.sent_at is not null then return; end if;
-  update public.technician_packs set sent_at = clock_timestamp(), sent_by = p_actor, address = null where expert_id = p_expert;
+  update public.technician_packs t set sent_at = clock_timestamp(), sent_by = p_actor, address = null where t.expert_id = p_expert and t.gift = pack.gift;
   insert into public.audit_events(actor_user_id, action, resource_type, resource_id) values (p_actor, 'technician_pack.sent', 'technician_pack', p_expert::text);
 end $$;
 
--- Technicians to email that a reward is unlocked. A row is handed out again after 10 minutes, five times at most, until
+-- Technicians to email that a gift is unlocked. A row is handed out again after 10 minutes, five times at most, until
 -- technician_pack_told. Someone who has already said where to post it knows about it.
-create function public.technician_packs_to_tell(p_limit integer) returns table (expert_id uuid, email text)
+create function public.technician_packs_to_tell(p_limit integer) returns table (expert_id uuid, gift integer, email text)
 language plpgsql security definer set search_path = '' as $$
 #variable_conflict use_column
 begin
   if p_limit is null or p_limit not between 1 and 50 then raise exception 'VALIDATION_FAILED'; end if;
-  insert into public.technician_packs(expert_id)
-    select e.id from public.care_experts e
+  insert into public.technician_packs(expert_id, gift)
+    select e.id, n.gift from public.care_experts e cross join lateral public.technician_pack_now(e.id) n
     where e.active and exists (select 1 from public.care_technician_accounts a where a.expert_id = e.id and a.active)
-      and not exists (select 1 from public.technician_packs t where t.expert_id = e.id)
-      and public.technician_turnover_cents(e.id) >= public.technician_pack_target_cents()
+      and (n.pack).expert_id is null and public.technician_turnover_cents(e.id) >= n.target_cents
     on conflict do nothing;
   return query
   with due as (
-    select t.expert_id from public.technician_packs t
+    select t.expert_id, t.gift from public.technician_packs t
     where t.told_at is null and t.asked_at is null and t.tell_tries < 5 and coalesce(t.tell_at, '-infinity') < clock_timestamp() - interval '10 minutes'
     order by t.tell_at nulls first limit p_limit for update skip locked
   ), claimed as (
-    update public.technician_packs t set tell_at = clock_timestamp(), tell_tries = t.tell_tries + 1 from due where t.expert_id = due.expert_id returning t.expert_id
+    update public.technician_packs t set tell_at = clock_timestamp(), tell_tries = t.tell_tries + 1 from due
+      where t.expert_id = due.expert_id and t.gift = due.gift returning t.expert_id, t.gift
   )
-  select c.expert_id, u.email::text from claimed c
+  select c.expert_id, c.gift, u.email::text from claimed c
   join public.care_technician_accounts a on a.expert_id = c.expert_id and a.active
   join auth.users u on u.id = a.user_id where u.email is not null;
 end $$;
 
-create function public.technician_pack_told(p_expert uuid) returns void language sql security definer set search_path = '' as $$
-  update public.technician_packs set told_at = clock_timestamp() where expert_id = p_expert and told_at is null;
+create function public.technician_pack_told(p_expert uuid, p_gift integer) returns void language sql security definer set search_path = '' as $$
+  update public.technician_packs set told_at = clock_timestamp() where expert_id = p_expert and gift = p_gift and told_at is null;
 $$;
 
 alter table public.technician_packs enable row level security;
 revoke all on public.technician_packs from public, anon, authenticated, service_role;
-revoke all on function public.technician_turnover_cents(uuid), public.technician_pack_target_cents(), public.technician_pack(uuid, jsonb),
+revoke all on function public.technician_turnover_cents(uuid), public.technician_pack_targets(), public.technician_pack_now(uuid), public.technician_pack(uuid, jsonb),
   public.technician_pack_list(uuid), public.technician_pack_sent(uuid, uuid, timestamptz),
-  public.technician_packs_to_tell(integer), public.technician_pack_told(uuid) from public, anon, authenticated;
+  public.technician_packs_to_tell(integer), public.technician_pack_told(uuid, integer) from public, anon, authenticated;
 grant execute on function public.technician_pack(uuid, jsonb), public.technician_pack_list(uuid), public.technician_pack_sent(uuid, uuid, timestamptz),
-  public.technician_packs_to_tell(integer), public.technician_pack_told(uuid) to service_role;
+  public.technician_packs_to_tell(integer), public.technician_pack_told(uuid, integer) to service_role;
 
 commit;

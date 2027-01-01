@@ -70,7 +70,7 @@ try {
   await fits(tech); await tech.screenshot({ path: `${shots}/goals-technician.png`, fullPage: true });
 
   // ---- The surprise reward, while it is switched on ----
-  let pack = { percent: 64, earned: false, address: null, sent_at: null }, refusal = true;
+  let pack = { percent: 64, earned: false, address: null, sent_at: null, previous_sent_at: null }, refusal = true;
   const asked = [];
   await tech.unroute('**/api/v1/technician/goals');
   await tech.route('**/api/v1/technician/goals', route => {
@@ -106,14 +106,19 @@ try {
   await parcel.getByText('Adelaide SA 5000').waitFor();
   assert.deepEqual(asked, [{ name: 'Sam Example', street: '1 Test Street', suburb: 'Adelaide', state: 'SA', postcode: '5000' }]);
   await parcel.getByRole('button', { name: 'Change the address' }).click(); assert.equal(await parcel.getByLabel('Suburb').inputValue(), 'Adelaide');
-  pack = { ...pack, address: null, sent_at: '2027-01-05T02:00:00Z' };
-  await tech.reload(); await tech.getByText('We posted it on 5 January 2027.').waitFor();
+  // Posted: the bar starts again for the next gift.
+  pack = { percent: 12, earned: false, address: null, sent_at: null, previous_sent_at: '2027-01-05T02:00:00Z' };
+  await tech.reload(); await tech.getByRole('region', { name: 'Your next gift from Skycar' }).getByText('We posted your last gift on 5 January 2027.').waitFor();
+  assert.equal(await parcel.locator('.reward-step[data-passed]').count(), 0); assert.equal(await parcel.getByRole('button').count(), 0);
+  await fits(tech); await tech.screenshot({ path: `${shots}/pack-next.png`, fullPage: true });
+  pack = { ...pack, percent: 100, earned: true, sent_at: '2027-06-05T02:00:00Z' };
+  await tech.reload(); await tech.getByRole('region', { name: 'Your gift is on its way' }).getByText('We posted it on 5 June 2027.').waitFor();
   assert.doesNotMatch(await tech.locator('main').innerText(), /turnover|\$/i);
 
   // ---- Staff ----
   const staff = await open(), at = '2027-01-04T02:00:00.123456+00:00', marks = [];
-  const item = (n, name, more) => ({ expert_id: `${n}1111111-1111-4111-8111-111111111111`, business_name: name, turnover_cents: 512000, address: null, asked_at: null, sent_at: null, ...more });
-  let packs = [item(1, 'Synthetic Panel Care', { address: asked[0], asked_at: at }), item(2, 'Synthetic Detailing', {}), item(3, 'Synthetic Wheels', { asked_at: at, sent_at: at })], on = true;
+  const item = (n, name, more) => ({ expert_id: `${n}1111111-1111-4111-8111-111111111111`, gift: 1, business_name: name, turnover_cents: 512000, address: null, asked_at: null, sent_at: null, ...more });
+  let packs = [item(1, 'Synthetic Panel Care', { address: asked[0], asked_at: at }), item(2, 'Synthetic Detailing', { gift: 2, turnover_cents: 1512000 }), item(3, 'Synthetic Wheels', { asked_at: at, sent_at: at })], on = true;
   await staff.route('**/api/v1/operations/**', route => route.fulfill(refuse(503, 'Not in this test.')));
   await staff.route('**/api/v1/operations/technician-applications', route => route.fulfill({ json: { data: { applications: [] } } }));
   await staff.route('**/api/v1/operations/technician-packs', route => {
@@ -121,12 +126,12 @@ try {
     return route.fulfill({ json: { data: { on, packs } } });
   });
   await staff.goto(`${origin}/operations/technicians`);
-  const post = staff.getByRole('region', { name: 'Rewards to post' });
+  const post = staff.getByRole('region', { name: 'Gifts to post' });
   await post.getByText('Adelaide SA 5000').waitFor(); await post.getByText('Hasn’t given a postal address yet.', { exact: false }).waitFor();
   await fits(staff); await post.screenshot({ path: `${shots}/pack-staff.png` });
   await post.getByRole('button', { name: 'Mark as sent: Synthetic Panel Care' }).click(); assert.equal(marks.length, 0);
   await post.getByRole('button', { name: 'Yes, it’s posted' }).click();
-  await post.getByText('Synthetic Panel Care’s reward is marked as sent.').waitFor(); await post.getByText('Sent already (2)').waitFor();
+  await post.getByText('Synthetic Panel Care’s gift is marked as sent.').waitFor(); await post.getByText('Sent already (2)').waitFor();
   assert.deepEqual(marks, [{ expert_id: packs[0].expert_id, asked_at: at }]);
   on = false; packs = [packs[1]]; await staff.reload(); await staff.getByRole('heading', { name: 'Nothing to review' }).waitFor(); await staff.waitForLoadState('networkidle');
   assert.equal(await post.count(), 0, 'switched off, nobody is listed who hasn’t asked');

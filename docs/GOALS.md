@@ -23,9 +23,9 @@ Customers open theirs from My Jobs (`/garage/goals`), technicians from their job
 - Badges are private. Customers don't see a technician's badges, and technicians don't see a customer's.
 - "New badge" is remembered on the device only.
 
-## The surprise reward for technicians
+## The surprise gifts for technicians
 
-Marcel's decisions: a technician gets one reward, sent to their home, after their first $5,000 turnover, measured on
+Marcel's decisions: a technician gets a first gift, sent to their home, at $5,000 turnover and a second at $15,000, measured on
 the technician's own turnover without GST and the 15% fee. **The technician doesn't know what it is.** They see a bar with a locked
 gift, and are told that it will be sent to their home once it is unlocked. **Turnover is not mentioned to them: it is a gift.** So their
 pages, the answers those pages load and the email carry no turnover, dollar amount or target, only how full the bar is.
@@ -34,18 +34,21 @@ pages, the answers those pages load and the email carry no turnover, dollar amou
 no email goes out. To switch it on: run `20270211090000_technician_packs.sql`, then set `TECHNICIAN_PACK=on`.
 
 - **Turnover** is the technician's own price for each job, with extra work, before the Skycar fee and GST. $5,000 is about $6,325 in
-  customer prices. Only jobs that were paid for, finished and confirmed count. A part refund takes off the same share. The 10% warranty
+  customer prices, $15,000 about $18,975. Only jobs that were paid for, finished and confirmed count. A part refund takes off the same share. The 10% warranty
   reserve is not taken off.
 - **The secret:** this repository is public, and so is the code of every page. So nothing in it says what the reward is: not the pages, the
   staff page, the emails, these docs or a commit message. Marcel knows.
 - **The bar** is on the goals page and, in one line, on the job inbox. Once unlocked, "Collect" asks where to send it. The address
   can be changed until it is sent.
-- **The message** is an email from the scheduled call, once per technician. It needs `NOTIFICATIONS_EMAIL=on`; the app shows the unlocked
+- **The message** is an email from the scheduled call, once per gift. It needs `NOTIFICATIONS_EMAIL=on`; the app shows the unlocked
   reward either way.
 - **If a technician asks how it is earned:** say it follows from the work they finish with Skycar. Never that it is random or a number of jobs.
-- **One each, once.** Jobs finished before it was switched on count too. Once the email is due or an address is given, a later refund
-  doesn't take the reward back.
-- **Staff:** "Rewards to post" on `/operations/technicians` lists who has earned one and where it goes. "Mark as sent" is refused
+- **One after another:** $15,000 is read as the total since the start, not $15,000 more. The bar for the second gift starts empty once the
+  first has been posted. What the second gift is hasn't been decided, and nothing after it: the amounts are one list in
+  `technician_pack_targets()`. Each gift comes once.
+- **Earlier jobs and refunds:** jobs finished before it was switched on count too. Once the email is due or an address is given, a later
+  refund doesn't take the gift back.
+- **Staff:** "Gifts to post" on `/operations/technicians` lists who has earned one and where it goes. "Mark as sent" is refused
   if the address changed in the meantime. Nothing orders or posts the pack: staff do that by hand.
 - **The address** is seen by that technician and staff only, is used for the parcel only and is deleted when the pack is marked as sent.
 

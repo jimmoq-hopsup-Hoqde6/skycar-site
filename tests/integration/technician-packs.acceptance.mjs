@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-// 20270211090000: one surprise reward for each technician, after their first $5,000.
+// 20270211090000: surprise gifts for technicians at $5,000 and $15,000 of turnover.
 export function verifyTechnicianPacks({ sql, quote }) {
   const service = statement => sql(`begin; set local role service_role; ${statement}; commit;`).split('\n').filter(Boolean).at(-1);
   const reject = (statement, code) => assert.throws(() => service(statement), error => `${error.message}\n${error.stderr ?? ''}`.includes(code), code);
   for (const role of ['anon', 'authenticated', 'service_role']) for (const action of ['select', 'insert', 'update', 'delete'])
     assert.equal(sql(`select has_table_privilege('${role}','public.technician_packs','${action}')`), 'f');
-  for (const fn of ['technician_turnover_cents(uuid)', 'technician_pack(uuid,jsonb)', 'technician_pack_list(uuid)', 'technician_pack_sent(uuid,uuid,timestamptz)', 'technician_packs_to_tell(integer)', 'technician_pack_told(uuid)'])
+  for (const fn of ['technician_turnover_cents(uuid)', 'technician_pack(uuid,jsonb)', 'technician_pack_list(uuid)', 'technician_pack_sent(uuid,uuid,timestamptz)', 'technician_packs_to_tell(integer)', 'technician_pack_told(uuid,integer)', 'technician_pack_now(uuid)'])
     for (const role of ['anon', 'authenticated']) assert.equal(sql(`select has_function_privilege('${role}','public.${fn}','execute')`), 'f', fn);
 
   const user = role => { const id = randomUUID(); sql(`insert into auth.users(id) values(${quote(id)}); delete from public.user_roles where user_id=${quote(id)}; insert into public.user_roles(user_id,role) values(${quote(id)},${quote(role)})`); return id; };
@@ -38,7 +38,7 @@ export function verifyTechnicianPacks({ sql, quote }) {
 
   // Not paid, not confirmed yet, or not finished: none of these count.
   job(300000); job(400000, { paid: false }); job(400000, { review: 'awaiting_review' }); job(400000, { state: 'scheduled', review: null }); job(600000, { by: two, paid: false });
-  assert.deepEqual(own(one.user), { turnover_cents: 300000, target_cents: 500000, earned: false, address: null, sent_at: null });
+  assert.deepEqual(own(one.user), { turnover_cents: 300000, from_cents: 0, target_cents: 500000, earned: false, address: null, sent_at: null, previous_sent_at: null });
   reject(ask(one.user), 'NOT_EARNED'); assert.deepEqual(list(), []);
   // Extra work counts; one cent short isn't enough.
   const last = job(80000);
@@ -55,7 +55,7 @@ export function verifyTechnicianPacks({ sql, quote }) {
   assert.deepEqual(JSON.parse(tell()), [one.expert]); assert.deepEqual(JSON.parse(tell()), []);
   const later = () => sql(`update public.technician_packs set tell_at=now()-interval '11 minutes' where expert_id=${quote(one.expert)}`);
   later(); assert.deepEqual(JSON.parse(tell()), [one.expert]);
-  service(`select public.technician_pack_told(${quote(one.expert)})`); later(); assert.deepEqual(JSON.parse(tell()), []);
+  service(`select public.technician_pack_told(${quote(one.expert)},1)`); later(); assert.deepEqual(JSON.parse(tell()), []);
   assert.deepEqual(list().map(item => [item.business_name, item.address, item.asked_at]), [['Pack one', null, null]]);
 
   service(ask(one.user)); service(ask(one.user));
@@ -73,7 +73,16 @@ export function verifyTechnicianPacks({ sql, quote }) {
   const [done] = list();
   assert.equal(done.address, null, 'the address is gone'); assert.ok(done.sent_at);
   assert.equal(sql(`select count(*) from public.audit_events where action='technician_pack.sent' and resource_id=${quote(one.expert)}`), '1');
-  reject(ask(one.user), 'ALREADY_SENT'); assert.equal(own(one.user).address, null);
+  // Then the second gift, at $15,000 in total. The bar starts where the first one ended.
+  reject(ask(one.user), 'NOT_EARNED');
+  const next = own(one.user); assert.deepEqual([next.from_cents, next.target_cents, next.earned, next.address, next.sent_at], [500000, 1500000, false, null, null]); assert.ok(next.previous_sent_at);
+  job(1199998); assert.equal(own(one.user).earned, false); assert.equal(list().length, 1);
+  job(1); assert.equal(own(one.user).earned, true);
+  assert.deepEqual(list().map(item => [item.gift, item.address, !!item.sent_at]), [[2, null, false], [1, null, true]]);
+  assert.deepEqual(JSON.parse(tell()), [one.expert], 'told about the second one too');
+  service(ask(one.user)); reject(sent({ ...done, asked_at: '2020-01-01T00:00:00Z' }), 'ADDRESS_CHANGED');
+  service(sent(list()[0])); assert.deepEqual(list().map(item => !!item.sent_at), [true, true]);
+  reject(ask(one.user), 'ALREADY_SENT'); assert.equal(own(one.user).address, null); assert.ok(own(one.user).sent_at);
   reject(sent({ expert_id: two.expert, asked_at: done.asked_at }), 'NOT_FOUND');
   // Half the customer's money back takes off half of the technician's price.
   const half = job(200000, { by: two });

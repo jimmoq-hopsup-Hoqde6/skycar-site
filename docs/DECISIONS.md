@@ -724,7 +724,7 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
 
 - **Customers and technicians each have a list of goals, like a reward unlock list.**
 - Each goal unlocks a badge. No reward worth money is shown until Marcel has chosen one.
-- **After their first $5,000 turnover, a technician is sent one surprise reward. Turnover is the technician's
+- **At $5,000 turnover a technician is sent a surprise gift, and a second at $15,000. Turnover is the technician's
   own, without GST and the 15% fee. The technician sees a bar with a locked gift, not what it is or that it follows from turnover, and is told when
   it is unlocked.**
   It stays off (`TECHNICIAN_PACK`) until the lawyer and accountant have answered.

@@ -633,6 +633,6 @@ test('Goals count only this person’s finished jobs (20270209090000)', () => {
   verifyGoals({ sql, quote });
 });
 
-test('A technician earns one reward, and only staff see where to post it (20270211090000)', () => {
+test('A technician earns a first and a second gift, and only staff see where to post it (20270211090000)', () => {
   verifyTechnicianPacks({ sql, quote });
 });

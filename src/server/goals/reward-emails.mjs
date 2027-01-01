@@ -18,10 +18,10 @@ export async function sendRewardEmails({ db, send, baseUrl, limit = 10 }) {
   const summary = { claimed: due.data.length, sent: 0 };
   for (const row of due.data) {
     let outcome = 'failed';
-    try { ({ outcome } = await send({ to: row.email, ...renderRewardEmail(baseUrl), idempotencyKey: `skycar-reward-${row.expert_id}` })); } catch { /* tried again later */ }
+    try { ({ outcome } = await send({ to: row.email, ...renderRewardEmail(baseUrl), idempotencyKey: `skycar-reward-${row.expert_id}-${row.gift}` })); } catch { /* tried again later */ }
     if (outcome !== 'sent') { console.warn(JSON.stringify({ event: 'reward_email_not_sent', expert_id: row.expert_id, outcome })); continue; }
     summary.sent += 1;
-    const told = await db.rpc('technician_pack_told', { p_expert: row.expert_id });
+    const told = await db.rpc('technician_pack_told', { p_expert: row.expert_id, p_gift: row.gift });
     if (told.error) console.warn(JSON.stringify({ event: 'reward_email_finish_failed', expert_id: row.expert_id }));
   }
   return summary;

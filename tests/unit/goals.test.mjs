@@ -47,11 +47,13 @@ test('the reward is only there while it is switched on, and its bar stays full o
     const api = createGoalsHandlers(async () => ({ account: 'a', data: technician, pack }), { logger: { info() {}, error() {}, warn() {} } });
     return (await (await api.technician(new Request('https://skycar.test/api/v1/technician/goals'))).json()).data;
   };
-  const pack = { turnover_cents: 499999, target_cents: 500000, earned: false, address: null, sent_at: null };
-  const gift = { percent: 99, earned: false, address: null, sent_at: null };
+  const pack = { turnover_cents: 499999, from_cents: 0, target_cents: 500000, earned: false, address: null, sent_at: null, previous_sent_at: null };
+  const gift = { percent: 99, earned: false, address: null, sent_at: null, previous_sent_at: null };
   assert.deepEqual(await read(undefined), technician); assert.deepEqual(await read(pack), { ...technician, pack: gift }, 'no turnover or dollar amount goes to the technician');
   assert.deepEqual(readGift(gift), gift); assert.throws(() => readGift({ ...gift, percent: 101 }));
   assert.deepEqual([0, 324050, 900000].map(turnover_cents => giftFor({ ...pack, turnover_cents }).percent), [0, 64, 99]);
+  const second = { ...pack, from_cents: 500000, target_cents: 1500000 };
+  assert.deepEqual([400000, 500000, 1000000, 1499999].map(turnover_cents => giftFor({ ...second, turnover_cents }).percent), [0, 0, 50, 99], 'the second bar starts empty');
   assert.equal(giftFor({ ...pack, turnover_cents: 1200, earned: true }).percent, 100, 'a later refund takes nothing back');
 });
 
@@ -59,11 +61,11 @@ test('technicians are told about a surprise gift, without a word about turnover'
   assert.match(renderRewardEmail('https://skycar.test').text, /What’s inside is a surprise/); assert.doesNotMatch(JSON.stringify(renderRewardEmail('https://skycar.test')), /turnover|\$\d/i);
   assert.match(renderRewardEmail('https://skycar.test').text, /https:\/\/skycar\.test\/technician\/goals/);
   const calls = [], mails = [], warn = console.warn; console.warn = () => {};
-  const db = { rpc: async (name, args) => { calls.push([name, args]); return { data: name === 'technician_packs_to_tell' ? [{ expert_id: 'one', email: 'one@skycar.test' }, { expert_id: 'two', email: 'two@skycar.test' }] : null, error: null }; } };
+  const db = { rpc: async (name, args) => { calls.push([name, args]); return { data: name === 'technician_packs_to_tell' ? [{ expert_id: 'one', gift: 1, email: 'one@skycar.test' }, { expert_id: 'two', gift: 2, email: 'two@skycar.test' }] : null, error: null }; } };
   const send = async mail => { mails.push(mail); return { outcome: mail.to.startsWith('one') ? 'sent' : 'retry' }; };
   assert.deepEqual(await sendRewardEmails({ db, send, baseUrl: 'https://skycar.test', limit: 5 }), { claimed: 2, sent: 1 }); console.warn = warn;
-  assert.deepEqual(mails.map(mail => mail.idempotencyKey), ['skycar-reward-one', 'skycar-reward-two']);
-  assert.deepEqual(calls, [['technician_packs_to_tell', { p_limit: 5 }], ['technician_pack_told', { p_expert: 'one' }]], 'a failed one is tried again');
+  assert.deepEqual(mails.map(mail => mail.idempotencyKey), ['skycar-reward-one-1', 'skycar-reward-two-2']);
+  assert.deepEqual(calls, [['technician_packs_to_tell', { p_limit: 5 }], ['technician_pack_told', { p_expert: 'one', p_gift: 1 }]], 'a failed one is tried again');
 });
 
 test('a postal address is checked, and nobody can ask while the pack is switched off', async () => {

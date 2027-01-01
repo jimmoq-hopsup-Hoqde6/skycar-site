@@ -1,4 +1,4 @@
-// The surprise reward (the "pack") for a technician's first $5,000 (docs/GOALS.md). The database decides who has earned it.
+// The surprise reward (the "pack") when a technician's turnover reaches $5,000, then $15,000 (docs/GOALS.md). The database decides who has earned it.
 // Never write here or on any page what it is: this code is public. Technicians see a gift, and never a word about turnover.
 
 /** Off until the owner's lawyer and accountant have answered. @param {Record<string, string | undefined>} env */
@@ -6,12 +6,13 @@ export const packOn = env => env.TECHNICIAN_PACK === 'on';
 
 /** What the technician's own page gets: how full the bar is, never turnover or a dollar amount. Full only once it is earned, and
  * then it stays full, also after a refund. @param {ReturnType<typeof readPack>} pack */
-export const giftFor = ({ turnover_cents, target_cents, earned, address, sent_at }) => ({ percent: earned ? 100 : Math.min(99, Math.floor(turnover_cents / target_cents * 100)), earned, address, sent_at });
+export const giftFor = ({ turnover_cents, from_cents, target_cents, earned, address, sent_at, previous_sent_at }) => ({
+  percent: earned ? 100 : Math.max(0, Math.min(99, Math.floor((turnover_cents - from_cents) / (target_cents - from_cents) * 100))), earned, address, sent_at, previous_sent_at });
 
 /** @param {any} value */
 export function readGift(value) {
-  if (!Number.isSafeInteger(value?.percent) || value.percent < 0 || value.percent > 100 || typeof value.earned !== 'boolean' || !(value.sent_at === null || time(value.sent_at))) fail();
-  return { percent: /** @type {number} */ (value.percent), earned: /** @type {boolean} */ (value.earned), address: readAddress(value.address), sent_at: /** @type {string | null} */ (value.sent_at) };
+  if (!Number.isSafeInteger(value?.percent) || value.percent < 0 || value.percent > 100 || typeof value.earned !== 'boolean' || ![value.sent_at, value.previous_sent_at].every(at => at === null || time(at))) fail();
+  return { percent: /** @type {number} */ (value.percent), earned: /** @type {boolean} */ (value.earned), address: readAddress(value.address), sent_at: /** @type {string | null} */ (value.sent_at), previous_sent_at: /** @type {string | null} */ (value.previous_sent_at) };
 }
 
 export const STATES = ['SA', 'VIC', 'NSW', 'QLD', 'WA', 'TAS', 'ACT', 'NT'];
@@ -42,15 +43,15 @@ export const addressLines = address => [address.name, address.street, `${address
 
 /** @param {any} value */
 export function readPack(value) {
-  if (!cents(value?.turnover_cents) || !cents(value.target_cents) || typeof value.earned !== 'boolean' || !(value.sent_at === null || time(value.sent_at))) fail();
-  return { turnover_cents: /** @type {number} */ (value.turnover_cents), target_cents: /** @type {number} */ (value.target_cents), earned: /** @type {boolean} */ (value.earned),
-    address: readAddress(value.address), sent_at: /** @type {string | null} */ (value.sent_at) };
+  if (!cents(value?.turnover_cents) || !cents(value.from_cents) || !cents(value.target_cents) || value.target_cents <= value.from_cents || typeof value.earned !== 'boolean' || ![value.sent_at, value.previous_sent_at].every(at => at === null || time(at))) fail();
+  return { turnover_cents: /** @type {number} */ (value.turnover_cents), from_cents: /** @type {number} */ (value.from_cents), target_cents: /** @type {number} */ (value.target_cents), earned: /** @type {boolean} */ (value.earned),
+    address: readAddress(value.address), sent_at: /** @type {string | null} */ (value.sent_at), previous_sent_at: /** @type {string | null} */ (value.previous_sent_at) };
 }
-/** @param {any} value @returns {{ expert_id: string, business_name: string, turnover_cents: number, address: PostalAddress | null, asked_at: string | null, sent_at: string | null }[]} */
+/** @param {any} value @returns {{ expert_id: string, gift: number, business_name: string, turnover_cents: number, address: PostalAddress | null, asked_at: string | null, sent_at: string | null }[]} */
 export function readPacks(value) {
   if (!Array.isArray(value)) fail();
   return value.map(item => {
-    if (!text(item?.expert_id) || !text(item.business_name) || !cents(item.turnover_cents) || ![item.asked_at, item.sent_at].every(at => at === null || time(at))) fail();
-    return { expert_id: item.expert_id, business_name: item.business_name, turnover_cents: item.turnover_cents, address: readAddress(item.address), asked_at: item.asked_at, sent_at: item.sent_at };
+    if (!text(item?.expert_id) || !Number.isSafeInteger(item.gift) || item.gift < 1 || !text(item.business_name) || !cents(item.turnover_cents) || ![item.asked_at, item.sent_at].every(at => at === null || time(at))) fail();
+    return { expert_id: item.expert_id, gift: item.gift, business_name: item.business_name, turnover_cents: item.turnover_cents, address: readAddress(item.address), asked_at: item.asked_at, sent_at: item.sent_at };
   });
 }

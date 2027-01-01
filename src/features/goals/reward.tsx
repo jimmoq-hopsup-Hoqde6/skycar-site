@@ -38,14 +38,14 @@ export function Reward({ pack, account, onSaved }: { pack: Pack; account: string
   const described = (name: string) => ({ 'aria-invalid': !!wrong[name] || undefined, 'aria-describedby': wrong[name] ? `pack-${name}` : undefined });
   const ready = pack.earned && !pack.address && !pack.sent_at;
   return <section className="goals-pack" aria-labelledby="goals-pack" data-ready={ready || undefined}>
-    <h2 id="goals-pack">{pack.sent_at ? 'Your gift is on its way' : pack.earned ? 'You’ve unlocked a gift' : 'A gift from Skycar'}</h2>
+    <h2 id="goals-pack">{pack.sent_at ? 'Your gift is on its way' : pack.earned ? 'You’ve unlocked a gift' : pack.previous_sent_at ? 'Your next gift from Skycar' : 'A gift from Skycar'}</h2>
     <div className="reward-track">
       <progress value={pack.percent} max={100} aria-label="On the way to your gift"/>
       <ol aria-hidden="true">{[20, 40, 60, 80].map(step => <li key={step}><span className="reward-step" data-passed={pack.percent >= step || undefined}>{pack.percent >= step && <AppIcon name="check"/>}</span></li>)}<li><Gift locked={!pack.earned}/></li></ol>
       <div className="reward-bar" aria-hidden="true"><i style={{ width: `${pack.percent}%` }}/></div>
     </div>
     {pack.sent_at ? <p>We posted it on {day(pack.sent_at)}. Thank you for the great work.</p>
-      : !pack.earned ? <p>The bar fills as you finish jobs. What’s inside is a surprise.</p>
+      : !pack.earned ? <>{pack.previous_sent_at && <p>We posted your last gift on {day(pack.previous_sent_at)}. Thank you for the great work.</p>}<p>The bar fills as you finish jobs. What’s inside is a surprise.</p></>
       : pack.address && !editing ? <><p>We’ll send it to:</p><address>{addressLines(pack.address).map(line => <span key={line}>{line}</span>)}</address><button type="button" className="goals-button goals-quiet" onClick={() => setEditing(true)}>Change the address</button></>
       : !editing ? <><p>Thank you for your great work. We’ll send it to your home, and what’s inside is a surprise.</p><button type="button" className="goals-button" onClick={() => setEditing(true)}>Collect</button></>
       : <form noValidate onSubmit={event => void save(event)} onChange={event => { const { name } = event.target as unknown as HTMLInputElement; setWrong(now => ({ ...now, [name]: '' })); }}>
@@ -69,7 +69,7 @@ export function RewardCard({ pack, href }: { pack: Pack; href: string }) {
   return <Link className="goals-card" href={href}>
     <Gift locked={!pack.earned}/>
     {pack.earned ? <span><strong>You’ve unlocked a gift</strong><small>We’ll send it to your home. Tell us where.</small></span>
-      : <span><strong>A gift from Skycar</strong><progress className="goal-progress" value={pack.percent} max={100} aria-label="On the way to your gift"/><small>It fills as you finish jobs.</small></span>}
+      : <span><strong>{pack.previous_sent_at ? 'Your next gift from Skycar' : 'A gift from Skycar'}</strong><progress className="goal-progress" value={pack.percent} max={100} aria-label="On the way to your gift"/><small>It fills as you finish jobs.</small></span>}
     <AppIcon name="arrow"/>
   </Link>;
 }
