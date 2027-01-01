@@ -76,14 +76,14 @@ try {
   // With a car the bar is in the Garage.
   await page.route('**/api/v1/garage/vehicles/*/photo*', route => route.fulfill({ status: 204, headers }));
   await page.route('**/api/v1/garage/vehicles/*/picture*', route => route.fulfill({ status: 204, headers }));
-  reward = { ...open40, bonus: { car_points: 50, cars_max: 2, cars: 0, friend_points: 100, friends: 0, invite: true } }; cars = [{ id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', make: 'Toyota', model: 'Corolla', variant: null, year: 2021, year_to: null, registration: null, registration_state: null, body_style: 'hatch', colour: 'white', revision: 1, archived_at: null }];
+  reward = { ...open40, bonus: { car_points: 50, cars_max: 2, cars: 0, friend_points: 250, friends: 0, invite: true } }; cars = [{ id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', make: 'Toyota', model: 'Corolla', variant: null, year: 2021, year_to: null, registration: null, registration_state: null, body_style: 'hatch', colour: 'white', revision: 1, archived_at: null }];
   await page.goto(`${origin}/garage/goals`); await page.locator('.reward-card').getByText('A reward from Skycar').waitFor(); await page.locator('.reward-card').click();
   await page.getByRole('region', { name: 'A reward from Skycar' }).getByText('The bar grows with every finished job.').waitFor();
   await fits(page); await bar.screenshot({ path: `${shots}/reward-locked.png` }); await page.locator('.own-photo').waitFor(); await page.waitForLoadState('networkidle'); await page.screenshot({ path: `${shots}/reward-garage.png`, fullPage: true, style: '.app-dock{display:none}' });
   const sooner = page.getByRole('region', { name: 'Get there sooner' });
-  assert.equal(await sooner.getByRole('link', { name: /Invite a friend/ }).getAttribute('href'), '/garage/invite');
+  assert.equal(await sooner.getByRole('link', { name: /Invite a friend/ }).getAttribute('href'), '/garage/invite');  await sooner.getByText('+250 points').waitFor();
   await sooner.getByRole('button', { name: /Add another car.*50 points/ }).click(); await page.locator('.garage-editor').waitFor();
-  reward = { ...reward, percent: 50, bonus: { ...reward.bonus, cars: 2, friends: 1, invite: true } };
+  reward = { ...reward, percent: 57, bonus: { ...reward.bonus, cars: 2, friends: 1, invite: true } };
   await page.goto(`${origin}/garage`); await sooner.getByText('100 bonus points are yours.').waitFor(); await sooner.getByText('1 friend counts already.').waitFor(); assert.equal(await sooner.getByRole('button').count(), 0);
   await fits(page); await bar.screenshot({ path: `${shots}/reward-bonus-done.png`, style: '.app-dock{display:none}' });
   reward = { ...reward, percent: 78, close: true };

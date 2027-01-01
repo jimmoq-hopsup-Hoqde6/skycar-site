@@ -38,7 +38,7 @@ $$;
 -- at most ten a year, and not once that job is refunded.
 create function public.customer_bonus(p_user uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('car_points', 50, 'cars_max', 2, 'friend_points', 100,
+  select jsonb_build_object('car_points', 50, 'cars_max', 2, 'friend_points', 250,
     'cars', (select greatest(0, least(2, count(distinct plate) + least(count(*) filter (where plate is null), 1) - 1, count(distinct plate)))
       from (select nullif(regexp_replace(upper(registration), '[^A-Z0-9]', '', 'g'), '') as plate from public.vehicles where owner_id = p_user) cars),
     'friends', (select count(*) from public.care_referrals f

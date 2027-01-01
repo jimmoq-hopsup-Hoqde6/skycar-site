@@ -38,7 +38,7 @@ export function verifyCustomerRewards({ sql, quote }) {
   // Not paid, not confirmed, not finished, or somebody else's: none of these count, and credit isn't money spent.
   job(100000, { credit: 5000 }); job(90000, { paid: false }); job(90000, { review: 'awaiting_review' }); job(90000, { state: 'scheduled', review: null }); job(90000, { guestOf: null }); job(7000, { guestOf: two });
   assert.deepEqual(own(one), { total_cents: 100000, from_cents: 0, target_cents: 200000, close_cents: 150000, earned: false, address: null, sent_at: null, previous_sent_at: null, needs_garage: false,
-    bonus: { car_points: 50, cars_max: 2, cars: 0, friend_points: 100, friends: 0 } });
+    bonus: { car_points: 50, cars_max: 2, cars: 0, friend_points: 250, friends: 0 } });
   assert.deepEqual([own(two).total_cents, own(two).needs_garage], [7000, true], 'no car yet, and what was spent is kept');
   // A booking added to the Garage and extra work count, less what was given back.
   const added = job(80000, { guestOf: one });
@@ -76,7 +76,7 @@ export function verifyCustomerRewards({ sql, quote }) {
   sql(`insert into public.care_credits(id,kind,owner_user_id,amount_cents,expires_at) values(${quote(used)},'referral_friend',null,2000,now()+interval '1 year'),(${quote(earned)},'referral_reward',${quote(two)},2500,now()+interval '1 year');
     insert into public.care_referrals(journey_id,referrer_user_id,friend_credit_id) values(${quote(friend.id)},${quote(two)},${quote(used)})`);
   assert.deepEqual(points(two), [17000, 2, 0], 'not before the friend’s job is confirmed');
-  sql(`update public.care_referrals set settled_at=now(),reward_credit_id=${quote(earned)} where journey_id=${quote(friend.id)}`); assert.deepEqual(points(two), [27000, 2, 1]);
+  sql(`update public.care_referrals set settled_at=now(),reward_credit_id=${quote(earned)} where journey_id=${quote(friend.id)}`); assert.deepEqual(points(two), [42000, 2, 1]);
   sql(`update public.care_credits set voided_at=now() where id=${quote(earned)}`); assert.deepEqual(points(two), [17000, 2, 0], 'the friend got their money back');
   const plated = randomUUID(); sql(`insert into public.vehicles(id,owner_id,make,model,registration) values(${quote(plated)},${quote(worker)},'Kia','One','TST009')`);
   assert.equal(sql(`select public.customer_bonus(${quote(worker)})->>'cars'`), '0', 'one car with a plate is the first car');

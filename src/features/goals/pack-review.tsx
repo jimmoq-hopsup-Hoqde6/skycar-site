@@ -13,7 +13,7 @@ const KINDS = {
   technicians: { path: '/api/v1/operations/technician-packs', id: 'packs', title: 'Gifts to post', word: 'gift',
     rule: 'A first gift at $5,000 of turnover and a second at $15,000 in total, before GST and the Skycar fee. Technicians don’t see what it is or that it follows from turnover.' },
   customers: { path: '/api/v1/operations/customer-rewards', id: 'customer-rewards', title: 'Customer rewards to post', word: 'reward',
-    rule: 'One reward once a customer has 2,000 points: one for each dollar spent on finished jobs, 50 for an extra car and 100 for a referred friend. Customers don’t see what it is or how many points it takes. They appear here once they’ve told us where to send it.' },
+    rule: 'One reward once a customer has 2,000 points: one for each dollar spent on finished jobs, 50 for an extra car and 250 for a referred friend. Customers don’t see what it is or how many points it takes. They appear here once they’ve told us where to send it.' },
 } as const;
 
 /** Staff see who has earned a reward and where to post it, and mark it as sent (docs/GOALS.md). */

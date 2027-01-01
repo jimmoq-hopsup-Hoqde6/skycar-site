@@ -730,6 +730,6 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
   It stays off (`TECHNICIAN_PACK`) until the lawyer and accountant have answered.
 - **A customer unlocks one surprise reward at $2,000 spent in total, on the same kind of bar, with a note when they are close. The amount is never
   mentioned to them. The bar lives in the Garage, and setting up the Garage opens it.
-  An extra car gives 50 bonus points and a referred friend 100.** It stays off (`CUSTOMER_REWARD`) until the reward exists and the lawyer and accountant have answered.
+  An extra car gives 50 bonus points and a referred friend 250.** It stays off (`CUSTOMER_REWARD`) until the reward exists and the lawyer and accountant have answered.
 - Only real, finished jobs count, and any rating counts, high or low.
 - See `docs/GOALS.md`.

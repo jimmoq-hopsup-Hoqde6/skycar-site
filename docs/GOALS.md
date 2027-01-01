@@ -72,7 +72,7 @@ then set `CUSTOMER_REWARD=on`. The technicians' gifts have their own switch.
 **The bar lives in the Garage, and setting up the Garage opens it** (Marcel's decision). Without a Garage customers see an invitation instead,
 and neither the page nor its data says how far the bar is.
 
-**Bonus points** (Marcel's decision): 50 for an extra car in the Garage and 100 for a referred friend. A dollar spent is one point, so the
+**Bonus points** (Marcel's decision): 50 for an extra car in the Garage and 250 for a referred friend. A dollar spent is one point, so the
 reward takes 2,000 points. Customers see what each bonus gives, never how many points it takes. Nothing depends on chance.
 
 These are defaults Marcel can change:
