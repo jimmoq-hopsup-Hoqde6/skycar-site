@@ -6,3 +6,6 @@
 .technician-trip-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 16px; }
 .technician-shell .technician-trip-go { display: inline-flex; align-items: center; justify-content: center; flex: 1 1 200px; min-height: 52px; padding: 12px 20px; border: 1px solid #15181b; border-radius: 12px; background: #15181b; color: #fff; font: inherit; font-weight: 700; text-decoration: none; }
 .technician-trip-secondary { display: inline-flex; align-items: center; min-height: 44px; color: #15181b; text-underline-offset: 3px; }
+.technician-next { display: block; margin-top: 2px; }
+.technician-trip-swap { padding: 12px 14px; border: 1px solid #c9ccd0; border-radius: 12px; }
+#next-job, #before-photos { scroll-margin-top: 90px; }

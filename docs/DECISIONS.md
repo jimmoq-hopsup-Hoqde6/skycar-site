@@ -461,8 +461,8 @@ and paint job, not for cleaning. The details below are defaults Marcel can chang
 - **Every repair and paint job needs one to three before photos to start and one to three after photos to finish**,
   "Something else" jobs (D-036) included. This applies to Skycar staff who record it too. The database enforces it.
 - **For cleaning and detailing the photos are optional**, because there are too many angles. The technician can still add them.
-- The technician takes the before photos on arrival. They can be saved up to an hour early, only so that a technician who
-  arrives early isn't held up; the pages don't mention it (Marcel, 1 January 2027). Saved photos can't be replaced.
+- The technician takes the before photos on arrival. They open when the technician taps "I'm on my way" or "I'm already here"
+  (D-057). Staff who record a job can save them up to an hour early. Saved photos can't be replaced.
 - The customer sees the before photos once work starts, and both sets when the job is done.
 - Jobs already under way when this is released have no before photos and can still be finished.
 - A return visit to fix a repair (D-016) needs its own before and after photos before the technician can finish it. The customer
@@ -871,3 +871,15 @@ Status: The rule in bold is Marcel's decision. The details are defaults Marcel c
 - The time is held for one hour. Unpaid, it opens again, and the customer keeps the technician and the price.
 - "Booking confirmed" and the technician's "New job" emails are sent once it is paid.
 - See `docs/QUICK_QUOTES.md`.
+
+## D-057 — "I'm on my way" opens the job
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **The technician confirms a job as their next one as they set off. From that moment the customer is told, the trip shows, and
+  photos can be added.** It is one tap, which also opens Google Maps.
+- Someone who forgot taps "I'm already here" at the door. It opens the same things, and the customer sees "has arrived".
+- Only one job at a time is the next one. Choosing another pauses the first, and its customer sees that updates are paused.
+- It needs the day of the booking and a held payment. Work still starts at the booked time.
+- There is still no live map: a website can't read the phone's location while Google Maps is open.
+- See `docs/TECHNICIAN_TRIPS.md`. Needs `20270224090000_care_on_my_way_opens_job.sql`, just before the website that uses it.

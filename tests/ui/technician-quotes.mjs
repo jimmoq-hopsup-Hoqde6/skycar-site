@@ -13,10 +13,15 @@ try{
  let account=accountA,state='review',invited=true,quotes=[],failAfterSave=false,denial=0,changedWrite=false,sequence=0,arrival=null;const commands=[],arrivalUploads=[],stored=new Map();
  const profile=()=>({expert_id:account,business_name:account===accountA?'Synthetic Quote Expert':'Other Scoped Expert',description:'Synthetic mobile repair specialist.',services:['repair'],postcodes:['5000'],insurance_valid_until:'2030-12-31'});
  const now=new Date().toISOString(),start=new Date(Date.now()+86400000).toISOString(),end=new Date(Date.now()+90000000).toISOString(),expiry=new Date(Date.now()+3600000).toISOString();
- let appointmentStart=start;
+ let appointmentStart=start,trip=null;
  const job=()=>({id,kind:'guest',vehicle:'Toyota Corolla 2020',service:'repair',description:'Private bumper scratch',postcode:'5000',state,access:['review','quotes_ready'].includes(state)?'invited':'selected',created_at:now,appointment:['review','quotes_ready','booking_requested'].includes(state)?null:{starts_at:appointmentStart,ends_at:end},contact:state==='scheduled'?{name:'Private Owner',phone:'0400000000',address:'1 Test Street'}:null,photos:[]});
  await tech.route(/\/api\/v1\/technician\/jobs(?:\/.*)?$/,async route=>{
-  const req=route.request();if(req.method()==='GET'){
+  const req=route.request();
+  if(/\/trip$/.test(req.url())){
+   if(req.method()==='POST'){assert.deepEqual(req.postDataJSON(),{action:'arrive',payload:{}});const at=new Date().toISOString();trip={status:'arrived',set_off_at:at,expected_at:null,arrived_at:at};}
+   return route.fulfill({json:{data:req.method()==='POST'?{status:'arrived'}:{state,trip,paid:true,other:null}},headers:{'X-Skycar-Account':account}});
+  }
+  if(req.method()==='GET'){
    if(!invited)return route.fulfill({status:404,json:{error:{message:'Job unavailable',retryable:false}}});
    if(/arrival-photos\/1$/.test(req.url()))return route.fulfill({body:arrival,contentType:'image/jpeg',headers:{'X-Skycar-Account':account}});
    return route.fulfill({json:{data:{profile:profile(),job:job(),arrival_photos:account===accountA&&arrival&&['scheduled','in_progress'].includes(state)?[1]:[],own_quotes:account===accountA?quotes.map(({expert_name,expert_description,...q})=>{void expert_name;void expert_description;return {...q,technician_price_cents:q.total_price_cents,total_price_cents:62618};}):[]}},headers:{'X-Skycar-Account':account}});
@@ -53,7 +58,9 @@ try{
  await tech.getByRole('button',{name:'Refresh jobs'}).click();await tech.getByRole('heading',{name:'The customer picked you'}).waitFor();assert.equal(await tech.getByRole('button',{name:'Set your price'}).count(),0);assert.equal(await tech.locator('address').count(),0);
  state='scheduled';await tech.getByRole('button',{name:'Refresh jobs'}).click();await tech.getByText('1 Test Street',{exact:false}).waitFor();
  assert.equal(await tech.getByRole('button',{name:'Start work',exact:true}).count(),0,'future appointment cannot be started');
- appointmentStart=new Date(Date.now()-60000).toISOString();await tech.getByRole('button',{name:'Refresh jobs'}).click();await tech.getByText('Save your before photos first.').waitFor();
+ appointmentStart=new Date(Date.now()-60000).toISOString();await tech.getByRole('button',{name:'Refresh jobs'}).click();await tech.getByRole('button',{name:'I’m already here'}).waitFor();
+ assert.equal(await tech.getByRole('button',{name:'Start work',exact:true}).count()+await tech.getByLabel('Add before photos').count(),0,'the tap opens photos and start');
+ await tech.getByRole('button',{name:'I’m already here'}).click();await tech.getByText('Save your before photos first.').waitFor();
  assert.equal(await tech.getByRole('button',{name:'Start work',exact:true}).isDisabled(),true,'work cannot start without before photos');assert.equal(await tech.getByRole('button',{name:'Save before photos'}).isDisabled(),true);
  const photo=Buffer.from(await tech.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=64;c.getContext('2d').fillRect(0,0,64,64);return c.toDataURL('image/png').split(',')[1];}),'base64');
  await tech.getByLabel('Add before photos').setInputFiles({name:'arrival.png',mimeType:'image/png',buffer:photo});await tech.getByRole('button',{name:'Remove photo 1'}).waitFor();

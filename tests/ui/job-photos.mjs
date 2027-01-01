@@ -13,7 +13,7 @@ try {
   const shot = async (page, name) => { if (process.env.SKYCAR_SHOTS) await page.screenshot({ path: `${process.env.SKYCAR_SHOTS}/${name}.png` }); };
 
   const at = hours => new Date(Date.now() + hours * 3600000).toISOString(), created = at(-200);
-  let service = 'repair', state = 'completed', jobStarts = at(-1), visitStarts = at(24), fixed = false, loseUpload = true;
+  let service = 'repair', state = 'completed', jobStarts = at(-1), visitStarts = at(24), fixed = false, loseUpload = true, trip = null;
   const photos = { before: null, after: null }, uploads = [], commands = [];
   const visits = () => photos.before || photos.after ? [{ round: 1, before: photos.before ? 1 : 0, after: photos.after ? 1 : 0 }] : [];
   const mine = { 'X-Skycar-Account': account }, theirs = { 'X-Skycar-Account': `guest:${id}` };
@@ -24,6 +24,10 @@ try {
   await tech.route(/\/api\/v1\/technician\/jobs\/.*$/, async route => {
     const request = route.request(), path = new URL(request.url()).pathname;
     const fix = path.match(/fix-photos\/(before|after)(\/1\/1)?$/);
+    if (path.endsWith('/trip')) {
+      if (request.method() === 'POST') trip = { status: 'arrived', set_off_at: at(0), expected_at: null, arrived_at: at(0) };
+      return route.fulfill({ headers: mine, json: { data: request.method() === 'POST' ? { status: 'arrived' } : { state, trip, paid: true, other: null } } });
+    }
     if (request.method() === 'GET') {
       if (fix) return image(route, photos[fix[1]], mine);
       if (/-photos\/1$/.test(path)) return image(route, picture, mine);
@@ -57,13 +61,13 @@ try {
       events: service === 'repair' ? [{ id: 1, type: 'completion_issue_reported', occurred_at: at(-30) }] : [], photos: [], arrival_photos: jobPhotos(), completion_photos: state === 'completed' ? jobPhotos() : [], ...(visits().length && service === 'repair' ? { fix_visits: visits() } : {}), completion_review: { state: state === 'completed' ? 'awaiting_review' : null } } } });
   });
 
-  // A booked repair: the page says to take the photos on arrival, and a technician who is early isn't held up.
+  // A booked repair: the photos are for the arrival, and open with the technician's tap, however early they are (D-057).
   state = 'scheduled'; jobStarts = at(2); await tech.goto(`${origin}/technician/jobs/${id}`);
-  await tech.getByText('When you arrive, take photos of what you’ll work on, before you start work. You’ll add them here on the day.').waitFor();
+  await tech.getByText('When you arrive, take photos of what you’ll work on, before you start work. They open here when you tap', { exact: false }).waitFor();
   assert.equal(await tech.getByLabel('Add before photos').count(), 0); await tech.getByRole('heading', { name: 'Before photos' }).evaluate(element => element.scrollIntoView({ block: 'center' })); await shot(tech, 'arrival');
-  jobStarts = at(0.5); await tech.reload(); await tech.getByText(/^When you arrive, take one to three photos of what you’ll work on/).waitFor();
+  await tech.getByRole('button', { name: 'I’m already here' }).click(); await tech.getByText(/^When you arrive, take one to three photos of what you’ll work on/).waitFor();
   assert.equal(await tech.getByLabel('Add before photos').count(), 1); assert.equal(await tech.locator('main').getByText(/hour before/i).count(), 0);
-  state = 'completed'; jobStarts = at(-1);
+  state = 'completed'; jobStarts = at(-1); trip = null;
 
   // A return visit for a repair. Nothing can be added until an hour before it.
   await tech.goto(`${origin}/technician/jobs/${id}`);
@@ -98,6 +102,7 @@ try {
   // Cleaning: nothing is asked for, but a chosen photo is never left behind by accident.
   service = 'cleaning'; state = 'scheduled'; photos.before = photos.after = null; await tech.reload();
   await tech.getByRole('heading', { name: 'Before photos (optional)' }).waitFor();
+  await tech.getByRole('button', { name: 'I’m already here' }).click(); await tech.getByText('Optional · 0/3').waitFor();
   const start = tech.getByRole('button', { name: 'Start work', exact: true }); assert.equal(await start.isEnabled(), true); await tech.getByText('Optional · 0/3').waitFor();
   await tech.getByRole('heading', { name: 'Before photos (optional)' }).evaluate(element => element.scrollIntoView()); await shot(tech, 'cleaning-before');
   await tech.getByLabel('Add before photos').setInputFiles({ name: 'seat.jpg', mimeType: 'image/jpeg', buffer: clean }); await tech.getByText('Save or remove the photos you chose first.').waitFor(); assert.equal(await start.isDisabled(), true);

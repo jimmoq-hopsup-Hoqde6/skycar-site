@@ -6,6 +6,7 @@ import {featureEnabled} from '@/server/env';
 import {technicianFault,requireTechnicianAccount} from './http.mjs';
 import {customerAnswer} from '@/domain/care/finish-job.mjs';
 import {finishDeadline} from '@/server/care/finish-job';
+import {listTrips} from '@/server/care/trips';
 import {technicianContact} from '@/domain/care/messages.mjs';
 import {unreadMessages} from '@/server/care/messages';
 import {readCancelTogether} from '@/server/care/cancel-together';
@@ -59,9 +60,9 @@ async function rainJobs(jobs:ListedJob[]) {
 }
 export async function readTechnician(id?:string) {
   if(!id){const result=await access();const jobs:ListedJob[]=result.data.jobs,expert=result.data.profile.expert_id;
-   const [requests,top,rain_jobs,new_messages,distance]=await Promise.all([quickRequests(result.db,{...result.data.profile,actor:result.actor},result.data.jobs),topProgress(result.db,expert),rainJobs(jobs),unreadMessages(result.db,'technician',jobs.map(job=>job.id),result.actor),ownDistances(result.db,expert,jobs.map(job=>job.postcode))]);
+   const [requests,top,rain_jobs,new_messages,distance,trips]=await Promise.all([quickRequests(result.db,{...result.data.profile,actor:result.actor},result.data.jobs),topProgress(result.db,expert),rainJobs(jobs),unreadMessages(result.db,'technician',jobs.map(job=>job.id),result.actor),ownDistances(result.db,expert,jobs.map(job=>job.postcode)),listTrips(result.db,jobs.filter(job=>job.state==='scheduled').map(job=>job.id))]);
    const distances=Object.fromEntries(jobs.flatMap(job=>{const km=distance(job.postcode);return km===undefined?[]:[[job.id,km]];}));
-   return {account:result.actor,data:{...result.data,...(requests?{requests}:{}),...(top?{top}:{}),rain_jobs,new_messages,distances}};}
+   return {account:result.actor,data:{...result.data,...(requests?{requests}:{}),...(top?{top}:{}),rain_jobs,new_messages,distances,...(trips?{trips}:{})}};}
   const result=await detailAccess(id);let photos;
   try{photos=await photoManifest(result.media);}catch{throw technicianFault('UNAVAILABLE');}
   const quotes=await result.db.from('care_reviewed_quotes').select('id,scope_summary,technician_price_cents,total_price_cents,currency,status,expires_at,starts_at,ends_at').eq('journey_id',id).eq('expert_id',result.data.profile.expert_id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(20);
