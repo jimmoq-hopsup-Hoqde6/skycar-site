@@ -105,7 +105,7 @@ function PhotoCheckNote({check,prices}:{check:JobPhotoCheck;prices:boolean}){
   return <figcaption><strong>AI photo check · {check.label}</strong><ol>{check.marks.map((mark,index)=><li key={index}>{markDetails(mark)}{prices&&mark.similar.low_cents!==null&&`. ${mark.similar.jobs} similar past repairs: ${estimateRange(mark.similar.low_cents,mark.similar.high_cents)} before GST`}</li>)}</ol></figcaption>;
 }
 
-function PrivatePhoto({id,slot,account,set='request',check,prices=false,onSettled}:{prices?:boolean;onSettled?:(slot:number,shown:boolean)=>void;id:string;slot:number;account:string;set?:'request'|'arrival'|'completion';check?:JobPhotoCheck}){
+function PrivatePhoto({id,slot,account,set='request',check,prices=false,revision=0,onSettled}:{prices?:boolean;revision?:number;onSettled?:(slot:number,shown:boolean)=>void;id:string;slot:number;account:string;set?:'request'|'arrival'|'completion';check?:JobPhotoCheck}){
   const element=useRef<HTMLImageElement>(null);const[failed,setFailed]=useState(false);const[attempt,setAttempt]=useState(0);const[ready,setReady]=useState(false);const[large,setLarge]=useState('');const settle=useRef(onSettled);useEffect(()=>{settle.current=onSettled;});
   const fail=()=>{setFailed(true);settle.current?.(slot,false);};const loaded=()=>{setReady(true);settle.current?.(slot,true);};
   useEffect(()=>{const controller=new AbortController();let url:string|undefined;const image=element.current;
@@ -115,6 +115,9 @@ function PrivatePhoto({id,slot,account,set='request',check,prices=false,onSettle
     }).catch(()=>{if(!controller.signal.aborted){setFailed(true);settle.current?.(slot,false);}});
     return()=>{controller.abort();if(image)image.removeAttribute('src');if(url)URL.revokeObjectURL(url);};
   },[id,slot,account,set,attempt]);
+  // A refresh asks again for a photo that didn't load, and leaves the others alone.
+  const broken=useRef(false);useEffect(()=>{broken.current=failed;});
+  useEffect(()=>{if(broken.current)queueMicrotask(()=>{setReady(false);setFailed(false);setAttempt(value=>value+1);});},[revision]);
   const name=`${{request:'Request',arrival:'Before',completion:'Completion'}[set]} photo ${slot}`;
   const open=ready&&<button type="button" aria-label={`Open ${name.toLowerCase()} large`} onClick={()=>setLarge(element.current?.src??'')}><span aria-hidden="true">Enlarge</span></button>;
   if(failed)return <figure><figcaption>This photo didn’t load.</figcaption><button type="button" onClick={()=>{setReady(false);setFailed(false);setAttempt(value=>value+1);}}>Try this photo again</button></figure>;
@@ -122,10 +125,10 @@ function PrivatePhoto({id,slot,account,set='request',check,prices=false,onSettle
     {check&&<PhotoCheckNote check={check} prices={prices}/>}{large&&<LargePhoto src={large} label={name} check={check} onClose={()=>setLarge('')}/>}</figure>;
 }
 
-function RepairGallery({detail,account,onSettled}:{detail:Detail;account:string;onSettled?:(slot:number,shown:boolean)=>void}) {
+function RepairGallery({detail,account,revision,onSettled}:{revision?:number;detail:Detail;account:string;onSettled?:(slot:number,shown:boolean)=>void}) {
   const { job, photo_groups: groups = [], estimate } = detail;
   const pricing = job.access === 'invited';
-  const image = (slot:number) => <PrivatePhoto key={slot} prices={pricing} account={account} id={job.id} slot={slot} onSettled={onSettled} check={detail.photo_checks?.find(check => check.slot === slot)}/>;
+  const image = (slot:number) => <PrivatePhoto key={slot} prices={pricing} revision={revision} account={account} id={job.id} slot={slot} onSettled={onSettled} check={detail.photo_checks?.find(check => check.slot === slot)}/>;
   const guidance = !!detail.photo_checks?.length && <p>The AI ringed the damage it could see. It can miss marks or get them wrong, so check each photo yourself.</p>;
   if (!groups.length) return job.photos?.length ? <>{guidance}<div className="technician-photos">{job.photos.map(image)}</div></> : <p>The customer didn’t add any photos.</p>;
   const slots = photoSlots(groups);
@@ -286,7 +289,7 @@ export function TechnicianInbox({id}:{id?:string}){
   // The booked time can come while this page is open.
   useEffect(()=>{const wait=startsAt-Date.now();if(!(wait>0&&wait<43_200_000))return;const timer=window.setTimeout(()=>setCheckedAt(Date.now()),wait+500);return()=>window.clearTimeout(timer);},[startsAt]);
   const pay=detail?.own_quotes?.find(quote=>quote.status==='selected');
-  const savedPhotos=(set:'arrival'|'completion')=>{const slots=set==='arrival'?detail?.arrival_photos:detail?.completion_photos;return !!slots?.length&&<><p className="job-saved"><span aria-hidden="true">✓</span> {slots.length} {set==='arrival'?'before':'after'} {slots.length===1?'photo':'photos'} saved</p><div className="technician-photos">{slots.map(slot=><PrivatePhoto key={`${account}:${id}:${set}:${slot}`} account={account} id={id!} slot={slot} set={set}/>)}</div></>;};
+  const savedPhotos=(set:'arrival'|'completion')=>{const slots=set==='arrival'?detail?.arrival_photos:detail?.completion_photos;return !!slots?.length&&<><p className="job-saved"><span aria-hidden="true">✓</span> {slots.length} {set==='arrival'?'before':'after'} {slots.length===1?'photo':'photos'} saved</p><div className="technician-photos">{slots.map(slot=><PrivatePhoto key={`${account}:${id}:${set}:${slot}`} account={account} id={id!} slot={slot} set={set} revision={photoRevision}/>)}</div></>;};
   // Says what is missing instead of showing a button that can't be used.
   const savePhotos=(set:'arrival'|'completion')=>{const word=set==='arrival'?'before':'after';return files.length||preparing||busy?<button className="job-step-main" disabled={!files.length||held} onClick={()=>void send('upload',{photos:set})}>Save {word} photos</button>
     :<p className="job-missing">No {word} photo saved yet.{needsPhotos&&(set==='arrival'?' You can’t start without one.':' The repair can’t be completed without one.')}</p>;};
@@ -304,7 +307,7 @@ export function TechnicianInbox({id}:{id?:string}){
     <div className="technician-toolbar"><span role="status">{loading?'Loading your jobs…':visible?'Up to date':''}</span><button type="button" disabled={loading||busy||answering!==''} onClick={()=>void load()}>Refresh jobs</button></div>
     {error&&!(visible&&stepping)&&<section className="technician-error" role="alert"><h2>{lost&&!status?'Your signal is weak':status===403?'Technician access required':status===404?'Job unavailable':'We couldn’t load your jobs'}</h2><p>{lost?'Your jobs couldn’t be updated just now. We’ll keep trying by ourselves. Answers you’ve sent are saved.':error}</p>{[401,403].includes(status)&&<Link href={`/auth/sign-in?next=${encodeURIComponent(next)}`}>Sign in as a technician</Link>}{status===404&&<Link href="/technician/jobs">Return to your inbox</Link>}</section>}
     {kept&&<p className="technician-checking" aria-hidden="true">One moment…</p>}
-    <div key={`${account}:${profile?.expert_id}:${id||'inbox'}`} className="technician-private" hidden={!visible&&!kept} data-hidden={kept||undefined} inert={!visible}>
+    <div key={`${account}:${profile?.expert_id}:${id||'inbox'}`} className="technician-private" hidden={!visible&&!kept} style={kept?{visibility:'hidden'}:undefined} inert={!visible}>
     {notice&&!stepping&&<section className="technician-panel" role="status"><p>{notice}</p>{!detail&&id&&<Link href="/technician/jobs">Return to your inbox</Link>}</section>}
     {tryAgain&&!stepping&&<section className="technician-panel" role="status">{tryAgain}</section>}
     {job&&profile&&!stepping&&<section className="technician-profile"><h2>{profile.business_name}</h2></section>}
@@ -357,7 +360,7 @@ export function TechnicianInbox({id}:{id?:string}){
       <section className="technician-panel"><p className="technician-eyebrow">{job.access==='invited'?'NEW REQUEST · NOT BOOKED YET':'YOUR JOB'}</p><h2>{job.vehicle}</h2><h3>{states[job.state].title}</h3><p>{stateText}</p><p className="technician-description">{booked?withoutEstimate(job.description):job.description}</p><p>Service postcode {job.postcode}{typeof detail?.distance_km==='number'&&` · ${aboutKm(detail.distance_km)} from where you start`}</p>{job.appointment&&<p><strong>{dateRange(job.appointment.starts_at,job.appointment.ends_at)}</strong><br/>{['scheduled','in_progress','completed'].includes(job.state)?'Confirmed appointment':'Not confirmed yet'}</p>}</section>
       {booked&&<section className="technician-panel"><h2>Customer and address</h2>{job.contact?<ContactAddress contact={job.contact}/>:<p>You’ll see the customer’s name, phone and address once the booking is confirmed.</p>}</section>}
       {!booked&&!!detail?.own_quotes?.length&&<section className="technician-panel"><h2>Your price</h2>{detail.own_quotes.map(quote=><article key={quote.id} className="technician-saved-quote"><strong>{quote.technician_price_cents?`Your price ${money(quote.technician_price_cents)} before GST`:money(quote.total_price_cents)} · {QUOTE_STATUS[quote.status]}</strong>{quote.technician_price_cents?<p>Customer total {money(quote.total_price_cents)}, including Skycar’s service fee and GST.</p>:null}<p>{quote.scope_summary}</p><p>{quote.starts_at&&quote.ends_at&&<>{dateRange(quote.starts_at,quote.ends_at)}<br/></>}Valid until {date(quote.expires_at)}</p></article>)}</section>}
-      {detail && <section id="customer-photos" className="technician-panel customer-photos"><h2>{job.service==='repair'?'Customer’s photos of the damage':'Customer’s photos'}</h2>{!!job.photos?.length&&<p>The customer sent these with their request. Tap a photo to see it large.</p>}<RepairGallery key={`${account}:${id}:photos`} detail={detail} account={account} onSettled={slot => setReadPhotos(previous => previous.has(slot) ? previous : new Set([...previous,slot]))}/></section>}
+      {detail && <section id="customer-photos" className="technician-panel customer-photos"><h2>{job.service==='repair'?'Customer’s photos of the damage':'Customer’s photos'}</h2>{!!job.photos?.length&&<p>The customer sent these with their request. Tap a photo to see it large.</p>}<RepairGallery key={`${account}:${id}:photos`} revision={photoRevision} detail={detail} account={account} onSettled={slot => setReadPhotos(previous => previous.has(slot) ? previous : new Set([...previous,slot]))}/></section>}
       {booked&&<section className="technician-panel" id="your-payment"><h2>Your payment</h2>{pay?.technician_price_cents?<p><strong className="job-pay">{money(pay.technician_price_cents)}</strong> before GST</p>:null}{pay&&<p>{withoutEstimate(pay.scope_summary)}</p>}<p>Skycar pays you{pay?.technician_price_cents?' this':' your agreed price'}, plus GST if you’re registered, once the customer has signed off the finished job.</p><p className="technician-note">Every job has a 7-day satisfaction guarantee. If the customer isn’t happy, you come back and put it right at no extra cost.</p></section>}
       {job.access==='selected'&&<BookingWeather role="technician" forecast={readBookingForecast(detail?.weather)}/>}
       {job.access==='invited'&&detail?.estimate&&<JobEstimatePanel estimate={detail.estimate}/>}
