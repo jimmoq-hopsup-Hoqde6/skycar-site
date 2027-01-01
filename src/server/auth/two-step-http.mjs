@@ -42,6 +42,7 @@ export function createTwoStepHandlers(dependencies, boundaryOptions = {}) {
     state(request) {
       return withApiBoundary(request, API_ROUTE_TEMPLATES.authTwoStep, async () => {
         const access = await account();
+        if (await dependencies.textCode?.(access.claims)) return apiResult({ step: 'text' }, privateHeaders);
         if (access.claims.aal === 'aal2') return apiResult({ step: 'done' }, privateHeaders);
         if (access.factor) return apiResult({ step: 'code' }, privateHeaders);
         await requireStaff(access);

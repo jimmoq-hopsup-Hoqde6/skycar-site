@@ -4,8 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { authCall, withNext } from "./auth-entry";
+import { TextCodeForm } from "./text-code";
 
-type Step = "loading" | "code" | "setup" | "email" | "signed-out" | "failed";
+type Step = "loading" | "text" | "code" | "setup" | "email" | "signed-out" | "failed";
 type Phone = { factor: string; secret: string; link: string; picture: string };
 
 const problem = (error: unknown) => error instanceof Error ? error.message : "Something went wrong. Please try again.";
@@ -20,8 +21,8 @@ export function TwoStepForm({ flow, nextPath }: { flow?: string; nextPath?: stri
   const load = useCallback(async () => {
     try {
       const { step: now } = await authCall("/api/v1/auth/two-step", "GET");
-      if (now === "done") { window.location.replace(typeof nextPath === "string" && nextPath.startsWith("/operations/") ? nextPath : "/operations/care"); return; }
-      setMessage(""); setStep(now === "code" || now === "setup" || now === "email" ? now : "failed");
+      if (now === "done") { window.location.replace(typeof nextPath === "string" && /^\/(?:operations|technician)\//.test(nextPath) ? nextPath : "/operations/care"); return; }
+      setMessage(""); setStep(now === "text" || now === "code" || now === "setup" || now === "email" ? now : "failed");
     } catch (error) {
       const status = (error as { status?: number }).status;
       setMessage(problem(error)); setStep(status === 401 || status === 403 ? "signed-out" : "failed");
@@ -51,6 +52,7 @@ export function TwoStepForm({ flow, nextPath }: { flow?: string; nextPath?: stri
   if (step === "loading") return <div className="auth-form"><p role="status">Checking your sign-in…</p></div>;
   if (step === "signed-out") return <div className="auth-form">{alert}<Link href={withNext("/auth/sign-in", nextPath)}>Sign in</Link></div>;
   if (step === "failed") return <div className="auth-form">{alert}<button type="button" onClick={() => void load()}>Try again</button></div>;
+  if (step === "text") return <TextCodeForm flow={flow} nextPath={nextPath} />;
   if (step === "email") return <div className="auth-form">
     <h2>First, show it’s you</h2>
     <p>We’ll email you a link. Open it, choose a new password, and you’ll come back here to set up your phone.</p>

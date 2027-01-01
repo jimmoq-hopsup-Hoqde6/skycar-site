@@ -92,7 +92,7 @@ function Goals({ side }: { side: Side }) {
 export function CustomerGoals() { return <GarageFrame trail="Your goals"><Goals side="customer"/></GarageFrame>; }
 export function TechnicianGoals() { return <main className="technician-shell"><TechnicianNav/><Goals side="technician"/></main>; }
 
-/** One line on My Jobs and on the technician's job inbox. Silent when it can't load: the jobs matter more. */
+/** One line on My Jobs and on the technician's Profile page. Silent when it can't load: the jobs matter more. */
 export function GoalsCard({ side, account }: { side: Side; account?: string }) {
   const [state, setState] = useState<{ list: List; pack: Awaited<ReturnType<typeof load>>['pack']; fresh?: Goal } | null>(null);
   useEffect(() => {

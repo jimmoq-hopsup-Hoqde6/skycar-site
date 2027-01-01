@@ -146,6 +146,10 @@ export function createAuthHandlers(dependencies, boundaryOptions = {}) {
         }
         if (error) fault('INVALID_CREDENTIALS', 401, 'Email or password is incorrect.');
         const destination = redirectTo ?? await defaultWorkspace(client, data?.user);
+        // Technicians enter a code we text them, once on each phone.
+        if (await dependencies.textCodeNeeded?.(data) && !destination.startsWith('/auth/two-step')) {
+          return apiResult({ redirectTo: twoStepPath(destination) }, { headers: { Vary: 'Cookie' } });
+        }
         // Whoever has set up a phone enters its code. Once the setting is on, staff without one are taken to set it up.
         const second = verifiedFactor(data?.user)
           || (dependencies.staffStepRequired?.() && await defaultWorkspace(client, data?.user) === '/operations/care');

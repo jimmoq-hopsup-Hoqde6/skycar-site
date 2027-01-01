@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { careJobPrice } from '../../src/domain/care/pricing.mjs';
 import { coverageRoute } from './support/coverage-fixture.mjs';
+import { mockSettings } from './technician-settings-mock.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const origin = 'http://127.0.0.1:3251', id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', account = `guest:${id}`, tech = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '-p', '3251'], { stdio: 'ignore', env: { ...process.env, SKYCAR_ENV: 'demo', VEHICLE_LOOKUP: 'practice', FEATURE_CARE: 'true', FEATURE_CLEANING_PRICES: 'true' } });
@@ -36,9 +37,10 @@ try {
     }
     return route.fulfill({ headers, json: { data: { open: true, offers_cleaning: true, prices } } });
   });
+  await mockSettings(work, tech);
   await work.route('**/api/v1/technician/jobs', route => route.fulfill({ headers, json: { data: { jobs: [], has_more: false, profile: { expert_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', business_name: 'Synthetic Car Care', description: 'Cleaning', services: ['cleaning'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' } } } }));
   await work.route('**/api/v1/technician/job-types', route => route.fulfill({ headers, json: { data: { services: ['cleaning'], job_types: ['cleaning'] } } }));
-  await work.goto(`${origin}/technician/jobs`);
+  await work.goto(`${origin}/technician/profile`);
   await work.getByRole('heading', { name: 'Set your cleaning prices' }).waitFor();
   await look(work, 'technician-my-work');
   await work.getByRole('link', { name: 'Set my prices' }).click();
@@ -61,7 +63,7 @@ try {
   await work.getByRole('button', { name: 'Save my prices' }).click();
   await work.getByText('Customers can now see and book').waitFor();
   assert.deepEqual(prices, [['small', 8000, 90], ['medium', 10000, 90], ['large', 12950, 120]].map(([size, price_cents, minutes]) => ({ package: 'inside_out', size, price_cents, minutes })));
-  await work.goto(`${origin}/technician/jobs`);
+  await work.goto(`${origin}/technician/profile`);
   await work.getByRole('heading', { name: 'Your cleaning prices' }).waitFor();
 
   // "Car cleaning" isn't ticked: the page says the prices are hidden, and one tap adds it to the other jobs.

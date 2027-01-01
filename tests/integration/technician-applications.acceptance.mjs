@@ -54,7 +54,7 @@ export async function verifyTechnicianApplications({ sql, auth, quote, result, g
   // The second way to apply (20270129090000): same checks, no business name. Applying again as a business drops the kind.
   const contractor = user();
   const kind = id => sql(`select applicant_kind from public.care_technician_applications where user_id=${quote(id)}::uuid`);
-  const contract = (actor, changes = {}) => submit(actor, { business_name: 'Sam E.', ...changes }).replace('care_submit_technician_application', 'care_submit_contractor_application');
+  const contract = (actor, changes = {}) => submit(actor, { business_name: 'Sam E.', phone: '0400 000 057', ...changes }).replace('care_submit_technician_application', 'care_submit_contractor_application');
   assert.equal(kind(applicant), 'business');
   fails(auth(contractor, contract(contractor)), 'permission denied');
   fails(service(contract(user(false))), 'FORBIDDEN');

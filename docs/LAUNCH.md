@@ -24,6 +24,7 @@ its own address, such as `app.skycar.au`.
 - [ ] **Staff sign-in.** Every staff member has set up their phone, then `FEATURE_STAFF_TWO_STEP=true` ([steps](STAFF_SIGN_IN.md)).
 - [ ] **Technicians.** At least three with current insurance, postcodes, published hours and Stripe payouts ready. Each one has
       confirmed the jobs they can do in their job inbox: nothing is sent to them until then ([rules](JOB_DISPATCH.md)).
+- [ ] **Technicians' codes.** The sender name is approved and texts arrive, then `TECHNICIAN_PHONE_CHECK=on` ([steps](TECHNICIAN_PHONES.md)).
 - [ ] **Cleaning prices.** Cleaners have set theirs, then `FEATURE_CLEANING_PRICES=true` ([steps](CLEANING_PRICES.md)).
 - [ ] **Regular cleaning.** Cleaning prices are on, then `FEATURE_CLEANING_PLANS=true` ([steps](CLEANING_PLANS.md)).
 - [ ] **Legal pages.** The owner has approved `/privacy`, `/terms` and `/guarantee`, ideally after a lawyer's review, then set

@@ -8,19 +8,21 @@ const CHECKS = {
   rush: value => value === null || instant(value),
   // Null when it couldn't be read: the job is then never called paid.
   paid: one(true, false),
+  // The drive to a booked job. 'none' until they say they're on their way, and null when it couldn't be read.
+  trip: one('none', 'driving', 'paused', 'arrived'),
   // Who suggested the open time, while the two agree on one.
   time_from: one('technician', 'customer'),
   answer: one('waiting', 'finished', 'problem'),
   fix: one('needs_time', 'time_offered', 'booked', 'support'),
   fix_at: value => value === null || instant(value),
 };
-/** @typedef {{ rush: string | null, paid: boolean | null, time_from: 'technician' | 'customer' | null, answer: 'waiting' | 'finished' | 'problem' | null, fix: 'needs_time' | 'time_offered' | 'booked' | 'support' | null, fix_at: string | null }} Mark */
+/** @typedef {{ rush: string | null, paid: boolean | null, trip: 'none' | 'driving' | 'paused' | 'arrived' | null, time_from: 'technician' | 'customer' | null, answer: 'waiting' | 'finished' | 'problem' | null, fix: 'needs_time' | 'time_offered' | 'booked' | 'support' | null, fix_at: string | null }} Mark */
 /** @typedef {{ id: string, state: string, access: string, created_at: string, appointment: { starts_at: string, ends_at: string } | null }} BoardJob */
 /** `tone`: green is settled, amber needs care, red is a problem, blue is under way, plain is none of these.
  * @typedef {{ group: 'you' | 'booked' | 'them' | 'done', tone: 'green' | 'amber' | 'red' | 'blue' | 'plain', label: string, at: string | null, rush: string | null }} Place */
 
 /** @type {Mark} */
-export const NO_MARK = Object.freeze({ rush: null, paid: null, time_from: null, answer: null, fix: null, fix_at: null });
+export const NO_MARK = Object.freeze({ rush: null, paid: null, trip: null, time_from: null, answer: null, fix: null, fix_at: null });
 
 /** What the server knows about the technician's own jobs, by job. @param {any} value @param {string[]} ids @returns {Record<string, Mark>} */
 export function readMarks(value, ids) {
@@ -39,7 +41,11 @@ export function placeJob(job, mark = NO_MARK, now = Date.now()) {
   if (job.state === 'booking_requested') return mark.time_from === 'technician' ? place('them', 'plain', 'Waiting for the customer to accept your time') : place('you', 'amber', mark.time_from === 'customer' ? 'The customer suggested a time' : 'Agree on a day and time');
   if (job.state === 'in_progress') return place('you', 'blue', 'Work started');
   if (job.state === 'scheduled') {
+    // The one job they are on their way to, or at (D-059).
+    if (mark.trip === 'driving') return place('you', 'blue', 'Your next job: you’re on your way');
+    if (mark.trip === 'arrived') return place('you', 'blue', 'Your next job: you’ve arrived');
     if (job.appointment && Date.parse(job.appointment.ends_at) <= now) return place('you', 'amber', 'The booked time has passed');
+    if (mark.trip === 'paused') return place('booked', 'amber', 'Trip paused');
     return mark.paid === true ? place('booked', 'green', 'Confirmed and paid') : mark.paid === false ? place('booked', 'amber', 'Not paid yet') : place('booked', 'plain', 'Booked');
   }
   if (job.state === 'cancellation_requested') return place('them', 'red', 'Cancellation requested');
@@ -74,7 +80,12 @@ export function jobBoard(jobs, marks = {}, now = Date.now()) {
     const month = DAY.format(new Date(ended(row))).slice(0, 7), last = months.at(-1);
     if (last?.month === month) last.rows.push(row); else months.push({ month, rows: [row] });
   }
+  // Today's first booking they can still set off for, while no other job is the next one.
+  const trip = row => marks[row.job.id]?.trip, going = rows.some(row => row.job.state === 'scheduled' && ['driving', 'arrived'].includes(trip(row)));
+  const today = days.find(({ day }) => day === DAY.format(now));
+  const tap = going ? null : today?.rows.find(row => row.job.state === 'scheduled' && trip(row) === 'none' && marks[row.job.id].paid === true)?.job.id ?? null;
   return {
+    tap,
     // A 24-hour job comes first, then a problem, then work that is under way.
     you: pick('you').sort((a, b) => sooner(time(a.rush), time(b.rush)) || urgency[a.tone] - urgency[b.tone] || soonest(a, b)),
     days, them: pick('them').sort(soonest),

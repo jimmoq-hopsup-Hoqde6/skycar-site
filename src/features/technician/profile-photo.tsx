@@ -54,7 +54,7 @@ export function PhotoPicker({ file, saved, disabled, invalid, onChange }: { file
 export const PHOTO_ADVICE = 'A clear photo of your face, looking at the camera, in good light. Work gear is ideal. No sunglasses, hats, filters or other people.';
 export const PHOTO_USE = 'Skycar checks it’s you. Customers never see it while they compare quotes, only on your Skycar ID card once they’ve booked and paid.';
 
-/** On the job inbox: technicians add or change their photo here. */
+/** On Update my profile: technicians add or change their photo here. */
 export function ProfilePhotoPanel() {
   const [state, setState] = useState<PhotoState | null>(null);
   const [file, setFile] = useState<File | null>(null);

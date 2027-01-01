@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdir } from 'node:fs/promises';
+import { mockSettings } from './technician-settings-mock.mjs';
 import { createServer } from 'node:http';
 import { coverageRoute } from './support/coverage-fixture.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -82,7 +83,6 @@ try {
   await tech.goto(`${origin}/technician/jobs`);
   const card = name => tech.locator('.quick-card', { hasText: name }), fast = card('Mazda 3 2021'), slow = card('Toyota Corolla 2020');
   await fast.getByText('24-hour job, $80 extra for you').waitFor(); await fast.getByText('Start by Wed 13 Jan, 9:30 am.', { exact: false }).waitFor();
-  await tech.getByText('You have 4 jobs and 3 ratings, with an average of 4.9.').waitFor();
   await fast.getByRole('button', { name: 'Approve $500' }).waitFor(); await fits(tech); await shot(fast, '3-technician-24-hours');
   // Approving stays one tap. The times Skycar found go along.
   await fast.getByRole('button', { name: 'Approve $500' }).click(); await tech.getByText('$500 sent for the Mazda 3 2021 with 2 free times.', { exact: false }).waitFor();
@@ -96,6 +96,8 @@ try {
   await slow.getByRole('checkbox', { name: 'Fri 15 Jan, 1:00 pm to 4:00 pm' }).waitFor(); await fits(tech); await shot(slow, '4-technician-times');
   await slow.getByRole('button', { name: 'Approve $500' }).click(); await tech.getByText('with 3 free times', { exact: false }).waitFor();
   assert.deepEqual(commands[1].payload.times.map(item => item.starts_at), [at(14, 8), at(15, 13), at(16, 8)]);
+  // What it takes to see them first is on their profile.
+  await mockSettings(tech, account); await tech.goto(`${origin}/technician/profile`); await tech.getByText('You have 4 jobs and 3 ratings, with an average of 4.9.').waitFor();
   await tech.close();
 
   // ---- The customer taps a time, and that books it ----

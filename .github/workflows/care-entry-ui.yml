@@ -79,6 +79,9 @@ jobs:
           node tests/ui/technician-price-reasons.mjs
           node tests/ui/technician-trip.mjs
           node tests/ui/job-board.mjs
+          node tests/ui/technician-settings.mjs
+          node tests/ui/technician-phones.mjs
+          node tests/ui/job-steps.mjs
           node tests/ui/messages.mjs
           node tests/ui/messages-from-quote.mjs
           node tests/ui/extra-work.mjs

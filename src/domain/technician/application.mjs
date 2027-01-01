@@ -1,3 +1,4 @@
+import { MOBILE_HINT, mobileNumber } from './phone.mjs';
 // Technician application rules shared by the form, the API and its tests. The database checks them again.
 const TEXT_FIELDS = {
   contact_name: [2, 120, 'Enter your full name.'],
@@ -46,7 +47,7 @@ export function readTechnicianApplication(value, now = new Date()) {
     if (result[field].length < min || result[field].length > max) errors[field] = message;
   }
   result.phone = typeof value.phone === 'string' ? value.phone.trim() : '';
-  if (!/^[0-9+ ()-]{8,20}$/.test(result.phone)) errors.phone = 'Enter a phone number we can call.';
+  if (!mobileNumber(result.phone) || !/^[0-9+ ()-]{8,20}$/.test(result.phone)) errors.phone = MOBILE_HINT;
   result.abn = typeof value.abn === 'string' ? value.abn.replace(/\s/g, '') : '';
   if (!isAbn(result.abn)) errors.abn = 'Check your ABN. It has 11 digits.';
   result.services = list(value.services);

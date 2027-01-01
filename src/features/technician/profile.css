@@ -1,0 +1,22 @@
+/* The technician's Profile page. Colours come from technician.css, because only technicians open it. */
+.profile-head h1{overflow-wrap:anywhere}
+html body .technician-shell label.profile-switch{flex-direction:row;align-items:center;justify-content:space-between;gap:16px;margin:0;min-height:48px;cursor:pointer}
+.profile-switch strong,.profile-switch small{display:block}.profile-switch strong{font-size:18px}
+.profile-switch small,.profile-list small{margin-top:3px;font-size:14px;font-weight:400;line-height:1.4;color:var(--muted)}
+html body .technician-shell .profile-switch input{appearance:none;flex:none;position:relative;width:60px;height:34px;min-height:0;margin:0;padding:0;border:0;border-radius:34px;background:#4a5056;cursor:pointer;transition:background .15s}
+.profile-switch input::after{content:"";position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .15s}
+html body .technician-shell .profile-switch input:checked{background:#dfe3e6}.profile-switch input:checked::after{transform:translateX(26px);background:#15181b}
+.profile-switch input:disabled{opacity:.6}
+.profile-stopped{margin:16px 0;padding:14px 16px;border:1px solid var(--warn-line);border-radius:14px;background:var(--warn);color:var(--warn-text);line-height:1.5}
+.profile-stopped a{color:inherit;font-weight:700;display:inline-flex;align-items:center;min-height:44px}.profile-stopped ul{margin:6px 0 0;padding-left:20px}
+.profile-list{list-style:none;margin:12px 0 28px;padding:0;border-radius:18px;background:var(--panel);overflow:hidden}
+.profile-list li+li{border-top:1px solid var(--line)}
+.profile-list a{display:flex;align-items:center;gap:16px;min-height:64px;padding:12px 18px;color:var(--text);text-decoration:none}
+.profile-list a:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+.profile-list a>span{flex:1;min-width:0}.profile-list strong,.profile-list small{display:block}.profile-list strong{font-size:17px;font-weight:600}
+.profile-list svg{flex:none;width:22px;height:22px;color:var(--muted)}.profile-list a>svg:last-child{width:18px}
+.profile-list a[data-warn] small{color:var(--warn-text)}
+.profile-current{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:8px 18px;margin:14px 0}.profile-current dt{color:var(--muted)}.profile-current dd{margin:0;overflow-wrap:anywhere}
+html body .technician-pages .technician-shell button.profile-delete{background:#7d1f17;border-color:#7d1f17;color:#fff}
+@media(prefers-reduced-motion:reduce){.profile-switch input,.profile-switch input::after{transition:none}}
+.phone-number{font-size:20px}.phone-confirmed{margin:-4px 0 14px;font-weight:600}.phone-check{display:grid;gap:12px;margin:0 0 18px;justify-items:start}.phone-check label{width:100%}.phone-check p{margin:0}

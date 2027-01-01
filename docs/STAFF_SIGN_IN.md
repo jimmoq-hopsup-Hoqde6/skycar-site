@@ -2,7 +2,8 @@
 
 Staff see every customer and can give refunds, so a password alone should not open the staff pages. With
 `FEATURE_STAFF_TWO_STEP=true`, every staff read or change also needs a six-digit code from an authenticator app, entered
-once at sign-in. Customers and technicians are never asked. No database script is needed.
+once at sign-in. Customers are never asked. Technicians have
+their own code, by text ([rules](TECHNICIAN_PHONES.md)). No database script is needed.
 
 ## How it works
 

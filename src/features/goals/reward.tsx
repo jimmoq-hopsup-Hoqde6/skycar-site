@@ -133,7 +133,7 @@ function FriendsGift({ gift, account, inviteShown, onSaved }: { gift: NonNullabl
   </section>;
 }
 
-/** The same bar in one line on the technician's job inbox, and for the customer on My Jobs and the goals page. It opens the bar. */
+/** The same bar in one line on the technician's Profile page, and for the customer on My Jobs and the goals page. It opens the bar. */
 export function RewardCard({ side, pack }: { side: Side; pack: Pack }) {
   const copy = COPY[side], gift = !waiting(pack) && waiting(pack.friends_gift);
   return <Link className="goals-card reward-card" href={copy.page}>

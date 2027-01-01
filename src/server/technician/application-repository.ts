@@ -1,5 +1,6 @@
 import 'server-only';
 import { requireStaffStep } from '@/server/auth/staff-step';
+import { technicianPhoneMode } from '@/server/auth/sign-in-code.mjs';
 import { featureEnabled } from '@/server/env';
 import { createSupabaseServerClient, createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import type { TechnicianApplicationInput } from '@/features/technician/application-api';
@@ -38,6 +39,8 @@ export async function submitApplication({ applicant_kind: kind, ...payload }: Te
   const { actor, db } = await account();
   if (!featureEnabled('ACCOUNTS')) throw applicationFault('ACCOUNTS_CLOSED');
   if (kind === 'contractor' && !featureEnabled('CONTRACTORS')) throw applicationFault('CONTRACTORS_CLOSED');
+  const mode = technicianPhoneMode();
+  if (mode !== 'off' && result(await db.rpc('care_phone_ready', { p_actor: actor, p_phone: payload.phone, p_practice: mode === 'practice' })) !== true) throw applicationFault('PHONE_NEEDS_CHECK');
   return result(await db.rpc(kind === 'contractor' ? 'care_submit_contractor_application' : 'care_submit_technician_application', { p_actor: actor, p_payload: payload }));
 }
 export async function listApplications() {
