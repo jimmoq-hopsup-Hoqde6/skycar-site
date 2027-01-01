@@ -729,3 +729,13 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
   and an average of at least 4.8, never by paying.** The minimum of 5 ratings is a default.
 - The extra is $80 for the technician and $88 for the customer with GST. Nobody pays it if the work doesn't start in time.
 - The 24-hour service is off until `RUSH_SERVICE` is set. See `docs/RUSH_SERVICE.md`.
+
+## D-048 — Three technician levels
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
+
+- **The top level takes 50 finished jobs and an average of at least 4.8 stars.** It also takes at least 5 ratings.
+- **The top level gets one free instant payout a week.** That is built separately and reads the same rule.
+- The level in between, Pro, takes 10 finished jobs, 3 ratings and an average of 4.5.
+- Declined jobs and the membership never count, and levels don't reset.
+- Off until `TECHNICIAN_LEVELS=on`. See `docs/TECHNICIAN_LEVELS.md`.
