@@ -32,7 +32,7 @@ export function PriceSplit({ id, account, revision }: { id: string; account: str
   }).catch(() => { if (!signal?.aborted) setFailed(true); }), [url, account]);
   useEffect(() => { const controller = new AbortController(); void read(controller.signal); return () => controller.abort(); }, [read, revision]);
 
-  if (!request) return failed ? <section className="technician-panel"><h2>Price for the insurer</h2><p role="status">We couldn’t check whether your customer needs your price split up.</p><button type="button" onClick={() => void read()}>Try again</button></section> : null;
+  if (!request) return failed ? <section className="technician-panel"><h2>Price for the insurer</h2><p role="status">We couldn’t check whether your customer needs your price split up.</p><button type="button" onClick={() => void read()}>Check again</button></section> : null;
   if (!rows) return <section className="technician-panel" id="price-split"><h2>Price split sent</h2><p>You split your price on {invoiceDate(request.split_at!)}. It’s on the customer’s itemised invoice.</p>
     <button type="button" onClick={() => setRows(startRows(request))}>Correct it</button></section>;
 
