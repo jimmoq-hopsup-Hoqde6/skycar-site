@@ -46,6 +46,9 @@ no email goes out. To switch it on: run `20270211090000_technician_packs.sql`, t
 - **One after another:** $15,000 is read as the total since the start, not $15,000 more. The bar for the second gift starts empty once the
   first has been posted. What the second gift is hasn't been decided, and nothing after it: the amounts are one list in
   `technician_pack_targets()`. Each gift comes once.
+- **For paying members only:** `technician_pack_members_from()` says from which gift on a technician must be past the trial and paying for
+  the membership (D-044). It is empty now, so both gifts are for everyone. Others don't see such a gift. Once they start paying, turnover
+  from before counts. An unlocked one stays theirs if they stop. It needs `20270210090000` to be in first.
 - **Earlier jobs and refunds:** jobs finished before it was switched on count too. Once the email is due or an address is given, a later
   refund doesn't take the gift back.
 - **Staff:** "Gifts to post" on `/operations/technicians` lists who has earned one and where it goes. "Mark as sent" is refused

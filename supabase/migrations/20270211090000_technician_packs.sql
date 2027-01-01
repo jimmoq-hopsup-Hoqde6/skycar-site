@@ -39,12 +39,28 @@ $$;
 -- Total turnover for each gift. Another gift is one more number here.
 create function public.technician_pack_targets() returns bigint[] language sql immutable set search_path = '' as $$ select array[500000, 1500000]::bigint[] $$;
 
--- The gift a technician is on, where its bar starts and ends, and its row if there is one. After the last gift it stays there.
+-- From this gift on, only for technicians who pay for their membership after the trial. Null: none of the gifts is for members only.
+create function public.technician_pack_members_from() returns integer language sql immutable set search_path = '' as $$ select null::integer $$;
+
+-- Past the trial and agreed to pay (20270210090000_*, D-044). Only asked once a gift is for members only.
+create function public.technician_pack_member(p_expert uuid) returns boolean language plpgsql stable security definer set search_path = '' as $$
+begin
+  return coalesce((public.care_job_membership_view(p_expert) ->> 'required')::boolean and public.care_job_membership_view(p_expert) ->> 'state' = 'member', false);
+end $$;
+
+-- The gift a technician is on, where its bar starts and ends, and its row if there is one. After the last
+-- gift open to them it stays there. A members' gift that was already unlocked stays theirs if they stop paying.
 create function public.technician_pack_now(p_expert uuid, out gift integer, out from_cents bigint, out target_cents bigint, out pack public.technician_packs)
 language plpgsql stable security definer set search_path = '' as $$
-declare targets bigint[] := public.technician_pack_targets();
+declare targets bigint[] := public.technician_pack_targets(); last_gift integer := array_length(targets, 1);
 begin
-  gift := least((select count(*) from public.technician_packs t where t.expert_id = p_expert and t.sent_at is not null) + 1, array_length(targets, 1));
+  -- Two steps, so the membership is never looked up without need: an "and" may check both sides.
+  if last_gift >= public.technician_pack_members_from() then
+    if not public.technician_pack_member(p_expert) then
+      last_gift := greatest(public.technician_pack_members_from() - 1, (select max(t.gift) from public.technician_packs t where t.expert_id = p_expert));
+    end if;
+  end if;
+  gift := least((select count(*) from public.technician_packs t where t.expert_id = p_expert and t.sent_at is not null) + 1, last_gift);
   from_cents := coalesce(targets[gift - 1], 0);
   target_cents := targets[gift];
   select * into pack from public.technician_packs t where t.expert_id = p_expert and t.gift = technician_pack_now.gift;
@@ -148,7 +164,7 @@ $$;
 
 alter table public.technician_packs enable row level security;
 revoke all on public.technician_packs from public, anon, authenticated, service_role;
-revoke all on function public.technician_turnover_cents(uuid), public.technician_pack_targets(), public.technician_pack_now(uuid), public.technician_pack(uuid, jsonb),
+revoke all on function public.technician_turnover_cents(uuid), public.technician_pack_targets(), public.technician_pack_members_from(), public.technician_pack_member(uuid), public.technician_pack_now(uuid), public.technician_pack(uuid, jsonb),
   public.technician_pack_list(uuid), public.technician_pack_sent(uuid, uuid, timestamptz),
   public.technician_packs_to_tell(integer), public.technician_pack_told(uuid, integer) from public, anon, authenticated;
 grant execute on function public.technician_pack(uuid, jsonb), public.technician_pack_list(uuid), public.technician_pack_sent(uuid, uuid, timestamptz),

@@ -7,7 +7,7 @@ export function verifyTechnicianPacks({ sql, quote }) {
   const reject = (statement, code) => assert.throws(() => service(statement), error => `${error.message}\n${error.stderr ?? ''}`.includes(code), code);
   for (const role of ['anon', 'authenticated', 'service_role']) for (const action of ['select', 'insert', 'update', 'delete'])
     assert.equal(sql(`select has_table_privilege('${role}','public.technician_packs','${action}')`), 'f');
-  for (const fn of ['technician_turnover_cents(uuid)', 'technician_pack(uuid,jsonb)', 'technician_pack_list(uuid)', 'technician_pack_sent(uuid,uuid,timestamptz)', 'technician_packs_to_tell(integer)', 'technician_pack_told(uuid,integer)', 'technician_pack_now(uuid)'])
+  for (const fn of ['technician_turnover_cents(uuid)', 'technician_pack(uuid,jsonb)', 'technician_pack_list(uuid)', 'technician_pack_sent(uuid,uuid,timestamptz)', 'technician_packs_to_tell(integer)', 'technician_pack_told(uuid,integer)', 'technician_pack_now(uuid)', 'technician_pack_member(uuid)'])
     for (const role of ['anon', 'authenticated']) assert.equal(sql(`select has_function_privilege('${role}','public.${fn}','execute')`), 'f', fn);
 
   const user = role => { const id = randomUUID(); sql(`insert into auth.users(id) values(${quote(id)}); delete from public.user_roles where user_id=${quote(id)}; insert into public.user_roles(user_id,role) values(${quote(id)},${quote(role)})`); return id; };
@@ -83,6 +83,19 @@ export function verifyTechnicianPacks({ sql, quote }) {
   service(ask(one.user)); reject(sent({ ...done, asked_at: '2020-01-01T00:00:00Z' }), 'ADDRESS_CHANGED');
   service(sent(list()[0])); assert.deepEqual(list().map(item => !!item.sent_at), [true, true]);
   reject(ask(one.user), 'ALREADY_SENT'); assert.equal(own(one.user).address, null); assert.ok(own(one.user).sent_at);
+  // A third gift for paying members only. No such gift exists yet, so the two lists and the membership are stood in for here.
+  const names = ['technician_pack_targets()', 'technician_pack_members_from()', 'technician_pack_member(uuid)'];
+  const real = names.map(name => sql(`select pg_get_functiondef('public.${name}'::regprocedure)`));
+  const paying = yes => sql(`create or replace function public.technician_pack_member(p_expert uuid) returns boolean language plpgsql stable security definer set search_path = '' as $$ begin return ${yes}; end $$`);
+  try {
+    sql(`create or replace function public.technician_pack_targets() returns bigint[] language sql immutable set search_path = '' as $$ select array[500000, 1500000, 1500100]::bigint[] $$;
+      create or replace function public.technician_pack_members_from() returns integer language sql immutable set search_path = '' as $$ select 3 $$`);
+    paying(false); assert.equal(own(one.user).target_cents, 1500000); assert.ok(own(one.user).sent_at, 'others never see it'); reject(ask(one.user), 'ALREADY_SENT');
+    paying(true); assert.deepEqual([own(one.user).target_cents, own(one.user).earned], [1500100, false]);
+    job(100); assert.equal(own(one.user).earned, true); paying(false); assert.equal(own(one.user).target_cents, 1500000);
+    paying(true); service(ask(one.user)); paying(false); assert.deepEqual([own(one.user).target_cents, own(one.user).address], [1500100, address], 'an unlocked one stays theirs');
+    sql(`delete from public.technician_packs where expert_id=${quote(one.expert)} and gift=3`);
+  } finally { for (const definition of real) sql(definition); }
   reject(sent({ expert_id: two.expert, asked_at: done.asked_at }), 'NOT_FOUND');
   // Half the customer's money back takes off half of the technician's price.
   const half = job(200000, { by: two });
