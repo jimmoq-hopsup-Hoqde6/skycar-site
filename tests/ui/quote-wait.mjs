@@ -90,7 +90,7 @@ try {
   await page.getByText('We aim to confirm it by 2:30 pm.').waitFor();
   await fits(); await shot('6-confirming', page.locator('.journey-status'));
   await next({ ...booked, state: 'scheduled' });
-  await page.getByRole('heading', { name: 'Your appointment is confirmed' }).waitFor();
+  await page.getByRole('heading', { name: 'Last step: pay to secure your booking' }).waitFor();
 
   // Nothing is asked again once the wait is over.
   const before = reads;
