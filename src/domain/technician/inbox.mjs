@@ -5,9 +5,9 @@ import {readJobEstimate} from '../quoting/job-estimate.mjs';
 import {readJobPhotoChecks} from '../quoting/photo-scan.ts';
 import {readQuickRequests} from './quick-quote.mjs';
 import {readPhotoGroups} from '../quoting/repair-photos.ts';
+import {readMarks} from './job-board.mjs';
 import {readKm} from './travel.mjs';
 import {readPlan,readTopProgress} from '../care/needed.mjs';
-import {isTripList} from '../care/trip.mjs';
 export const technicianStates = Object.freeze(['review','quotes_ready','booking_requested','scheduled','in_progress','completed','cancellation_requested']);
 const uuid = value => typeof value==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const object = value => value!==null && typeof value==='object' && !Array.isArray(value);
@@ -34,10 +34,10 @@ export function readTechnicianJob(value,{id,detail=false,withPhotos=detail}={}) 
   return value;
 }
 export function readTechnicianInbox(value) {
-  if(!exact(value,['profile','jobs','has_more',...['requests','rain_jobs','new_messages','distances','top','trips'].filter(key=>Object.hasOwn(value??{},key))]) || ['rain_jobs','new_messages'].some(key=>Object.hasOwn(value,key)&&(!Array.isArray(value[key])||!value[key].every(uuid))) || (Object.hasOwn(value,'distances')&&(!object(value.distances)||!Object.entries(value.distances).every(([id,km])=>uuid(id)&&readKm(km)!==undefined))) || !Array.isArray(value.jobs) || value.jobs.length>50 || typeof value.has_more!=='boolean') throw new Error('Unsupported technician inbox');
+  if(!exact(value,['profile','jobs','has_more',...['requests','rain_jobs','new_messages','distances','marks','top'].filter(key=>Object.hasOwn(value??{},key))]) || ['rain_jobs','new_messages'].some(key=>Object.hasOwn(value,key)&&(!Array.isArray(value[key])||!value[key].every(uuid))) || (Object.hasOwn(value,'distances')&&(!object(value.distances)||!Object.entries(value.distances).every(([id,km])=>uuid(id)&&readKm(km)!==undefined))) || !Array.isArray(value.jobs) || value.jobs.length>50 || typeof value.has_more!=='boolean') throw new Error('Unsupported technician inbox');
   readTechnicianProfile(value.profile);value.jobs.forEach(job=>readTechnicianJob(job));
   if(new Set(value.jobs.map(job=>job.id)).size!==value.jobs.length)throw new Error('Duplicate technician job');
-  if(Object.hasOwn(value,'trips')&&!isTripList(value.trips))throw new Error('Unsupported trips');
+  if(Object.hasOwn(value,'marks'))readMarks(value.marks,value.jobs.filter(job=>job.access==='selected').map(job=>job.id));
   if(Object.hasOwn(value,'top'))readTopProgress(value.top);
   if(Object.hasOwn(value,'requests'))readQuickRequests(value.requests,value.jobs.filter(job=>job.access==='invited').map(job=>job.id));
   return value;

@@ -39,7 +39,7 @@ try {
       if (dropReply) { dropReply = false; return route.abort('failed'); }
       return route.fulfill({ json: { data: { status: trip.status } }, headers });
     }
-    if (path.endsWith('/jobs')) return route.fulfill({ json: { data: { profile, has_more: false, trips: trip ? { [id]: trip.status } : {}, jobs: [{ ...job, id: later, vehicle: 'Mazda CX-5 2022', appointment: { starts_at: iso(50 + 2880), ends_at: iso(170 + 2880) } }, job] } }, headers });
+    if (path.endsWith('/jobs')) return route.fulfill({ json: { data: { profile, has_more: false, marks: Object.fromEntries([id, later].map(key => [key, { rush: null, paid: true, trip: key === id && trip ? trip.status : 'none', time_from: null, answer: null, fix: null, fix_at: null }])), jobs: [{ ...job, id: later, vehicle: 'Mazda CX-5 2022', appointment: { starts_at: iso(50 + 2880), ends_at: iso(170 + 2880) } }, job] } }, headers });
     if (path.endsWith(id)) return route.fulfill({ json: { data: { profile, own_quotes: [], completion_photos: [], job: { ...job, photos: [], contact: { name: 'Sam Example', phone: '0400 000 000', address: '14 Example Street', suburb: 'Norwood', postcode: '5067' } } } }, headers });
     return route.fulfill({ status: 503, json: { error: { message: 'Not part of this test', retryable: false } } });
   });
@@ -57,7 +57,7 @@ try {
 
   // The schedule lists confirmed work by day, soonest first, and opens the booking.
   await tech.goto(`${origin}/technician/jobs`);
-  const schedule = tech.getByRole('region', { name: 'Your schedule' });
+  const schedule = tech.getByRole('region', { name: 'Booked jobs' });
   await schedule.getByRole('heading', { name: 'Today' }).waitFor();
   assert.match(await schedule.innerText(), /Today[\s\S]*9:30[\s\S]*Corolla[\s\S]*Thursday 31 December[\s\S]*CX-5/);
   assert.equal(await schedule.getByText('Leaving now? Open it and tap “I’m on my way”').count(), 1, 'only the first job today');
@@ -133,7 +133,7 @@ try {
   await panel.getByText('You’ve arrived, and the customer can see it.').waitFor(); await pick.waitFor({ state: 'attached' });
   assert.deepEqual(commands.at(-1).command, { action: 'arrive', payload: {} });
   assert.equal(maps.length, 2, 'already there, so no Maps');
-  await tech.goto(`${origin}/technician/jobs`); await schedule.getByText('Your next job · you’ve arrived').waitFor();
+  await tech.goto(`${origin}/technician/jobs`); await tech.getByRole('region', { name: 'Needs you' }).getByRole('link', { name: /Corolla.*Your next job: you’ve arrived/ }).waitFor(); await shoot(tech, 'technician-next-job');
   // Even once the booked time is over.
   trip = null; await tech.clock.setFixedTime(now + 180 * 60000); await tech.goto(`${origin}/technician/jobs/${id}`);
   await panel.getByText('This booking’s time has passed.', { exact: false }).waitFor();

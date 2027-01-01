@@ -83,7 +83,7 @@ const early=await request(technician,`/api/v1/technician/jobs/${id}`,{method:'PO
 await request(technician,`/api/v1/technician/jobs/${id}/arrival-photos`,{method:'POST',form:form(),status:409});
 const trip=(await request(technician,`/api/v1/technician/jobs/${id}/trip`)).data;assert.equal(trip.trip,null);assert.equal(trip.paid,true);assert.equal(trip.other,null);
 assert.equal((await request(technician,`/api/v1/technician/jobs/${id}/trip`,{method:'POST',body:{action:'arrive',payload:{}}})).data.status,'arrived');
-assert.equal((await request(technician,'/api/v1/technician/jobs')).data.trips[id],'arrived');checks+=5;
+assert.equal((await request(technician,'/api/v1/technician/jobs')).data.marks[id].trip,'arrived');checks+=5;
 await request(technician,`/api/v1/technician/jobs/${id}/arrival-photos`,{method:'POST',form:form(),status:201});
 await request(customer,`/api/v1/care/journey/${id}/photos/1?kind=arrival`,{status:404});
 await tech('start');

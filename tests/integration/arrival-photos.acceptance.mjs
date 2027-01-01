@@ -50,7 +50,7 @@ export function verifyArrivalPhotos({ sql, quote }) {
     fails(begin(id), 'ARRIVAL_PHOTOS_REQUIRED');
     equal(state(id), 'scheduled');
     equal(sql(`select count(*) from public.care_journey_events where journey_id=${quote(id)}`), '0');
-    // Staff who record it don't have to say they're there. The technician does (D-057).
+    // Staff who record it don't have to say they're there. The technician does (D-059).
     if (actor === tech) { fails(photos(id, ARRIVAL_EVIDENCE), 'INVALID_TRANSITION'); onMyWay(id); }
     equal(sql(photos(id, undefined, actor)), 't');
     fails(begin(id), 'ARRIVAL_PHOTOS_REQUIRED');

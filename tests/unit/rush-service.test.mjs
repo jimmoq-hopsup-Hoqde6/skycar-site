@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays, dayRange, readNeeded, readNeededView, readOfferedTimes, readPlan, readTopProgress, rushOn, timesToOffer } from '../../src/domain/care/needed.mjs';
+import { adelaideWall } from '../../src/domain/care/agree-time.mjs';
 import { readTechnicianCommand } from '../../src/domain/technician/commands.mjs';
 import { readTechnicianInbox } from '../../src/domain/technician/inbox.mjs';
 import { quickRequest, readQuickRequests } from '../../src/domain/technician/quick-quote.mjs';
@@ -28,13 +29,21 @@ test('a customer picks a window with a day inside it, or the 24-hour service at 
 });
 test('suggested times fit the window, the preferred day and the 24 hours', () => {
   const offer = wanted => timesToOffer(calendar, { minutes: 180, now, lastDay: '2030-01-01', wanted });
-  assert.deepEqual(days(offer(null)), ['2027-01-12', '2027-01-13', '2027-01-14']);
-  assert.deepEqual(days(offer({ last_day: '2027-01-26', day: '2027-01-20', deadline: null })), ['2027-01-19', '2027-01-20', '2027-01-21']);
+  const wall = times => times.map(item => adelaideWall(Date.parse(item.starts_at)).slice(8));
+  // The next free days, each at another part of the day. Today from noon.
+  assert.deepEqual(wall(offer(null)), ['12T12:00', '13T11:00', '14T14:00']);
+  assert.deepEqual(wall(offer({ last_day: '2027-01-26', day: '2027-01-20', deadline: null })), ['20T08:00', '20T11:00', '20T14:00']);
+  // Hours from 6 am to 10 pm, as on the test site: still a normal working day.
+  const long = { ...calendar, days: calendar.days.map(item => ({ ...item, open: [{ starts: '06:00', ends: '22:00' }] })) };
+  assert.deepEqual(wall(timesToOffer(long, { minutes: 180, now, lastDay: '2030-01-01', wanted: { last_day: null, day: '2027-01-20', deadline: null } })), ['20T08:00', '20T11:30', '20T15:00']);
+  // Nearly full on that day: one time there, the others close by.
+  const busy = { ...calendar, days: calendar.days.map(item => item.date === '2027-01-20' ? { ...item, open: [{ starts: '08:00', ends: '11:30' }] } : item) };
+  assert.deepEqual(wall(timesToOffer(busy, { minutes: 180, now, lastDay: '2030-01-01', wanted: { last_day: null, day: '2027-01-20', deadline: null } })), ['19T11:00', '20T08:00', '21T14:00']);
   // Not free on the day they'd like: the days around it.
   assert.deepEqual(days(offer({ last_day: '2027-01-19', day: '2027-01-15', deadline: null })), ['2027-01-13', '2027-01-14', '2027-01-16']);
   // Start within 24 hours: today from noon (three hours' notice), tomorrow before 9 am.
   const deadline = new Date(now + 86_400_000).toISOString(), soon = offer({ last_day: '2027-01-13', day: null, deadline });
-  assert.deepEqual(days(soon), ['2027-01-12', '2027-01-13']); assert.ok(soon.every(item => item.starts_at <= deadline));
+  assert.deepEqual(wall(soon), ['12T12:00', '12T14:00', '13T08:30']); assert.ok(soon.every(item => item.starts_at <= deadline));
   assert.deepEqual(timesToOffer(calendar, { minutes: 180, now, lastDay: '2027-01-11', wanted: null }), [], 'never after the insurance ends');
 });
 test('a technician sends up to three different times with a price, or none', () => {

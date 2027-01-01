@@ -48,25 +48,4 @@ export function directionsUrl(contact) {
   return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination: place, travelmode: 'driving', dir_action: 'navigate' })}`;
 }
 
-/** Confirmed work, soonest first, grouped by Adelaide day. */
-export function jobSchedule(jobs) {
-  const days = new Map();
-  const booked = jobs.filter(job => job.access === 'selected' && job.appointment && ['scheduled', 'in_progress'].includes(job.state));
-  for (const job of booked.sort((a, b) => Date.parse(a.appointment.starts_at) - Date.parse(b.appointment.starts_at))) {
-    const key = day(Date.parse(job.appointment.starts_at));
-    days.set(key, [...(days.get(key) ?? []), job]);
-  }
-  return [...days].map(([key, list]) => ({ day: key, jobs: list }));
-}
-
-/** The schedule's word for each trip, by job. Only an extra: the list works without it. @returns {value is Record<string, 'driving' | 'paused' | 'arrived'>} */
-export const isTripList = value => record(value) && Object.values(value).every(status => ['driving', 'paused', 'arrived'].includes(status));
-
-/** Today's first booking that hasn't started, when the technician hasn't said they're on their way to any job. */
-export function jobToTap(days, trips, now = Date.now()) {
-  if (!trips || Object.values(trips).some(status => status !== 'paused')) return null;
-  const today = days.find(({ day: key }) => isToday(key, now));
-  return today?.jobs.find(job => job.state === 'scheduled' && !trips[job.id])?.id ?? null;
-}
-
 export const isToday = (key, now = Date.now()) => key === day(now);

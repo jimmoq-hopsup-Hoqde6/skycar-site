@@ -1,6 +1,6 @@
 # On the way to a booking
 
-The technician taps a booking under "Your schedule" (`/technician/jobs`), then **I'm on my way** as they leave (D-057).
+The technician taps a booking under "Booked jobs" (`/technician/jobs`), then **I'm on my way** as they leave (D-059).
 That one tap makes it their next job, tells the customer, opens Google Maps with the address, and opens the before photos.
 Order of a job:
 

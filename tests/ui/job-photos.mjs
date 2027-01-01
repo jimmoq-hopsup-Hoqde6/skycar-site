@@ -61,7 +61,7 @@ try {
       events: service === 'repair' ? [{ id: 1, type: 'completion_issue_reported', occurred_at: at(-30) }] : [], photos: [], arrival_photos: jobPhotos(), completion_photos: state === 'completed' ? jobPhotos() : [], ...(visits().length && service === 'repair' ? { fix_visits: visits() } : {}), completion_review: { state: state === 'completed' ? 'awaiting_review' : null } } } });
   });
 
-  // A booked repair: the photos are for the arrival, and open with the technician's tap, however early they are (D-057).
+  // A booked repair: the photos are for the arrival, and open with the technician's tap, however early they are (D-059).
   state = 'scheduled'; jobStarts = at(2); await tech.goto(`${origin}/technician/jobs/${id}`);
   await tech.getByText('When you arrive, take photos of what you’ll work on, before you start work. They open here when you tap', { exact: false }).waitFor();
   assert.equal(await tech.getByLabel('Add before photos').count(), 0); await tech.getByRole('heading', { name: 'Before photos' }).evaluate(element => element.scrollIntoView({ block: 'center' })); await shot(tech, 'arrival');

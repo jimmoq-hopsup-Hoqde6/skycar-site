@@ -462,7 +462,7 @@ and paint job, not for cleaning. The details below are defaults Marcel can chang
   "Something else" jobs (D-036) included. This applies to Skycar staff who record it too. The database enforces it.
 - **For cleaning and detailing the photos are optional**, because there are too many angles. The technician can still add them.
 - The technician takes the before photos on arrival. They open when the technician taps "I'm on my way" or "I'm already here"
-  (D-057). Staff who record a job can save them up to an hour early. Saved photos can't be replaced.
+  (D-059). Staff who record a job can save them up to an hour early. Saved photos can't be replaced.
 - The customer sees the before photos once work starts, and both sets when the job is done.
 - Jobs already under way when this is released have no before photos and can still be finished.
 - A return visit to fix a repair (D-016) needs its own before and after photos before the technician can finish it. The customer
@@ -872,7 +872,29 @@ Status: The rule in bold is Marcel's decision. The details are defaults Marcel c
 - "Booking confirmed" and the technician's "New job" emails are sent once it is paid.
 - See `docs/QUICK_QUOTES.md`.
 
-## D-057 — "I'm on my way" opens the job
+## D-057 — Suggested times are spread over the day
+Date: 2027-01-01
+Status: The rule in bold is Marcel's decision. The details are defaults Marcel can change.
+
+- **Skycar suggests no time before 8 am, unless the technician chooses to start earlier.** They do that by adding the time to their price,
+  or by having hours that never fit a start from 8 am.
+- Suggested work is also done by 6 pm. A 24-hour job can be earlier or later when nothing else fits.
+- With a preferred day, the three times are a morning, a midday and an afternoon on that day. Otherwise they are on the next free days.
+- A customer who suggests their own time can start at 8 am or later. Cleaning price lists still show every free time in the cleaner's hours.
+- See `docs/RUSH_SERVICE.md`.
+
+## D-058 — Payments outside Skycar aren't accepted
+Date: 2027-01-01
+Status: The rule in bold is Marcel's decision. The details are defaults Marcel can change.
+
+- **Technicians may not take payment for a Skycar job outside Skycar. If they do and don't declare it, their account is paused or
+  blocked, and Skycar handles no warranty for that work.**
+- It is about jobs that came through Skycar, extra work included. Work they find themselves isn't affected.
+- It is wording only, on the membership page and where technicians apply. Staff decide each case; nothing happens by itself.
+- It says what Skycar does for the technician. It doesn't take away the customer's rights under Australian Consumer Law.
+- It also belongs in the technician contract, once the lawyer has answered question 8 in `docs/CONTRACTORS.md`.
+
+## D-059 — "I'm on my way" opens the job
 Date: 2027-01-01
 Status: The rules in bold are Marcel's decisions. The details are defaults Marcel can change.
 

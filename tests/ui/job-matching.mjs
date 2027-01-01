@@ -47,7 +47,7 @@ try {
   });
   await tech.goto(`${origin}/technician/jobs`);
   await tech.getByRole('heading', { name: 'Set your job filters' }).waitFor();
-  await tech.getByText('Service postcode 5159 · About 12 km away').waitFor();
+  await tech.getByText('Repair · 5159 · About 12 km away').waitFor();
   // A long postcode list stays folded away, and the job uses the technician's own wording.
   assert.equal(await tech.getByText('5000, 5006, 5007').isVisible(), false);
   await tech.getByText('You cover 6 postcodes').click();

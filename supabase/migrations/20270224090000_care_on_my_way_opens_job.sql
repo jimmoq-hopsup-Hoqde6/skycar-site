@@ -1,6 +1,6 @@
 begin;
 
--- "I'm on my way" opens the job (Marcel, 2027-01-01, D-057). One tap as the technician leaves makes it their next job:
+-- "I'm on my way" opens the job (Marcel, 2027-01-01, D-059). One tap as the technician leaves makes it their next job:
 -- the customer is told and sees the trip, and the before photos open. Only one job at a time is the next one.
 -- Replaces care_trip_command from 20270108090000 and one condition in care_arrival_photos from 20270102090000.
 create or replace function public.care_trip_command(p_actor uuid, p_key uuid, p_action text, p_id uuid, p_payload jsonb)

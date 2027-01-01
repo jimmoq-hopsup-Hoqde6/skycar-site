@@ -78,6 +78,7 @@ jobs:
           node tests/ui/job-photos.mjs
           node tests/ui/technician-price-reasons.mjs
           node tests/ui/technician-trip.mjs
+          node tests/ui/job-board.mjs
           node tests/ui/messages.mjs
           node tests/ui/messages-from-quote.mjs
           node tests/ui/extra-work.mjs

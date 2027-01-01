@@ -5,7 +5,7 @@ or none was offered, the day and time come later, with the one customer who chos
 
 ## The technician's list
 
-`/technician/jobs` starts with the customers who are waiting for a price, longest wait first. Each card has the first photo, the car,
+On `/technician/jobs` ([TECHNICIAN_INBOX.md](TECHNICIAN_INBOX.md)) the customers who are waiting for a price come 24-hour jobs first, then longest wait first. Each card has the first photo, the car,
 the distance, what the customer wrote and the AI estimate, and three buttons:
 
 - **Approve $485** sends the middle of the AI estimate, with the free times shown above it. One tap.
@@ -23,7 +23,7 @@ and reason is still saved for the quoting AI (`care_quote_estimate_decisions`).
 
 When a customer chooses without tapping an offered time, both sides get the panel "Pick a day and time" ("Agree on a day and time" for the technician), right above their chat. It works with the chat off too.
 
-The customer also sees the technician's next free times. **Tapping one books it at once, and paying is next** (D-056). It is held for an
+The customer also sees the technician's free times, spread over the day from 8 am to 6 pm (D-057). **Tapping one books it at once, and paying is next** (D-056). It is held for an
 hour. Unpaid, the time opens again and the customer keeps the technician and the price (`care_time_book`, `care_time_release`). For any
 other time:
 

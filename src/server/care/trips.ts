@@ -37,13 +37,6 @@ async function otherNextJob({ db, id }: Job) {
   return jobs.data.find(other => other.id === trips.data[0]?.journey_id) ?? null;
 }
 
-/** For the technician's schedule: how far along each booked job is. Undefined when it can't be read, as it is only an extra. */
-export async function listTrips(db: Job['db'], ids: string[]) {
-  if (!ids.length) return {};
-  const { data, error } = await db.from('care_trips').select('journey_id,status').in('journey_id', ids);
-  return error ? undefined : Object.fromEntries(data.map(trip => [trip.journey_id, trip.status])) as Record<string, 'driving' | 'paused' | 'arrived'>;
-}
-
 /** The database checks again who this is and what the job allows. */
 export async function runTripCommand(request: Request, { db, id, actor }: Job & { actor: string }) {
   const key = identifier(request.headers.get('idempotency-key'));

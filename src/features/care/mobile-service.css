@@ -19,6 +19,9 @@
   font-size: 14px;
   line-height: 1.55;
 }
+.mobile-service p:first-child {
+  margin-top: 0;
+}
 .mobile-service ul {
   display: grid;
   gap: 10px;

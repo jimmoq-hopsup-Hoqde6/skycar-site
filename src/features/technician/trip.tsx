@@ -1,36 +1,17 @@
 "use client";
 // The technician's next job. One tap as they leave tells the customer, opens Google Maps and opens the before photos
-// (D-057). No location is shared.
+// (D-059). No location is shared.
 import Link from 'next/link';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { directionsUrl, DRIVE_MINUTES, isToday, jobSchedule, jobToTap, readTripView, tripWindow } from '@/domain/care/trip.mjs';
+import { directionsUrl, DRIVE_MINUTES, readTripView, tripWindow } from '@/domain/care/trip.mjs';
 import { api, JourneyApiError } from '@/features/care/journey/types';
 import './trip.css';
 
 type Appointment = { starts_at: string; ends_at: string };
-type Trips = Record<string, 'driving' | 'paused' | 'arrived'>;
 type View = ReturnType<typeof readTripView>;
 type Contact = Record<string, string> | null;
-type ScheduledJob = { id: string; vehicle: string; postcode: string; state: string; access: string; appointment: Appointment | null };
 const adelaide = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Adelaide', ...options });
 const clock = (value: string) => adelaide({ hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(value));
-
-const TRIP_LABEL = { driving: 'Your next job · you’re on your way', paused: 'Paused', arrived: 'Your next job · you’ve arrived' } as const;
-
-export function TechnicianSchedule({ jobs, trips }: { jobs: ScheduledJob[]; trips?: Trips }) {
-  const days = jobSchedule(jobs) as { day: string; jobs: (ScheduledJob & { appointment: Appointment })[] }[];
-  const tap = jobToTap(days, trips);
-  const note = (job: ScheduledJob) => job.state !== 'scheduled' ? null : trips?.[job.id] ? TRIP_LABEL[trips[job.id]] : job.id === tap ? 'Leaving now? Open it and tap “I’m on my way”' : null;
-  return <section className="technician-panel technician-schedule" aria-label="Your schedule"><h2>Your schedule</h2>
-    {!days.length && <p>No confirmed bookings yet. They appear here once a customer’s booking is confirmed.</p>}
-    {days.map(({ day, jobs: list }) => <div key={day}>
-      <h3>{isToday(day) ? 'Today' : adelaide({ weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(list[0].appointment.starts_at))}</h3>
-      <ul>{list.map(job => <li key={job.id}><Link href={`/technician/jobs/${job.id}`}>
-        <strong>{clock(job.appointment.starts_at)}</strong><span>{job.vehicle}<br />Postcode {job.postcode}{job.state === 'in_progress' ? ' · Work started' : ''}{note(job) && <strong className="technician-next">{note(job)}</strong>}</span><span aria-hidden="true">→</span>
-      </Link></li>)}</ul>
-    </div>)}
-  </section>;
-}
 
 export function ContactAddress({ contact }: { contact: Record<string, string> }) {
   const url = directionsUrl(contact), lines = <>{contact.address}<br />{contact.suburb} {contact.postcode}</>;

@@ -9,17 +9,17 @@ html body .technician-pages .technician-shell :is(a,button,summary,ul,input,sele
 html body .technician-pages .technician-shell :is(label,span):is(:has(input:focus-visible),input:focus-visible+span){outline-color:#fff}
 
 /* Cards. */
-html body .technician-pages .technician-shell :is(.technician-panel,.technician-profile,.technician-jobs a,.quick-card,.news-post,.level-list>li){background:var(--panel);border-color:transparent}
+html body .technician-pages .technician-shell :is(.technician-panel,.technician-profile,.quick-card,.news-post,.level-list>li){background:var(--panel);border-color:transparent}
 html body .technician-pages .technician-shell :is(.agree-time[data-answer],.journey-chat[data-unread],.level-list>li[data-now]){border-color:var(--muted)}
 
 /* Boxes inside a card, and pictures before they arrive. */
-html body .technician-pages .technician-shell :is(.damage-photos,.membership-results div,.filter-location,.quick-thumb,.technician-photos img,.profile-photo>:is(img,svg),.offer-wanted,.news-kind,.level-medal[data-ahead]){background:var(--inset);border-color:var(--line);color:var(--text)}
+html body .technician-pages .technician-shell :is(.damage-photos,.membership-results div,.payment-rule-result,.filter-location,.quick-thumb,.technician-photos img,.profile-photo>:is(img,svg),.offer-wanted,.news-kind,.level-medal[data-ahead]){background:var(--inset);border-color:var(--line);color:var(--text)}
 html body .technician-pages .technician-shell .damage-photo-card{background:var(--panel);border-color:var(--line)}
 html body .technician-pages .technician-shell .repair-card{color-scheme:dark;background:var(--inset);border-color:var(--line)}
 html body .technician-pages .technician-shell .price-save{background:var(--bg)}
 
 /* Lines. */
-html body .technician-pages .technician-shell :is(form+form,.technician-saved-quote,.availability-day,fieldset.price-row,.price-save,.technician-schedule li+li,.membership-list li,.application-ways li,.application-kind,.quick-reasons span,.damage-upload,.journey-quote-chat,.price-split-line,.price-split-row,.membership-facts div,.offer-times>label){border-color:var(--line)}
+html body .technician-pages .technician-shell :is(form+form,.technician-saved-quote,.availability-day,fieldset.price-row,.price-save,.membership-list li,.application-ways li,.application-kind,.quick-reasons span,.damage-upload,.journey-quote-chat,.price-split-line,.price-split-row,.membership-facts div,.offer-times>label){border-color:var(--line)}
 html body .technician-pages .technician-shell blockquote{border-color:var(--muted)}
 
 /* Quiet words. */

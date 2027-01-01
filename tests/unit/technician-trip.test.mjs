@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { directionsUrl, isToday, isTripList, jobSchedule, jobToTap, readTripCommand, readTripView, tripWindow } from '../../src/domain/care/trip.mjs';
+import { directionsUrl, isToday, readTripCommand, readTripView, tripWindow } from '../../src/domain/care/trip.mjs';
 
 const at = '2026-12-28T00:00:00.000Z';
 
@@ -35,23 +35,6 @@ test('directions need a street address and are safely encoded', () => {
   assert.equal(url.origin + url.pathname, 'https://www.google.com/maps/dir/');
   assert.deepEqual(Object.fromEntries(url.searchParams), { api: '1', destination: '2/14 King & Queen St, Norwood 5067, Australia', travelmode: 'driving', dir_action: 'navigate' });
   for (const contact of [null, {}, { address: ' ', suburb: 'Norwood' }]) assert.equal(directionsUrl(contact), null);
-});
-
-test('the schedule holds confirmed work only, soonest first, by Adelaide day', () => {
-  const job = (id, starts_at, extra = {}) => ({ id, access: 'selected', state: 'scheduled', appointment: { starts_at, ends_at: starts_at }, ...extra });
-  const days = jobSchedule([job('c', '2026-12-28T14:00:00Z'), job('b', '2026-12-28T01:00:00Z'), job('a', '2026-12-27T22:30:00Z', { state: 'in_progress' }),
-    job('x', at, { state: 'booking_requested' }), job('y', at, { state: 'completed' }), job('z', at, { access: 'invited' }), job('n', at, { appointment: null })]);
-  assert.deepEqual(days.map(entry => [entry.day, entry.jobs.map(item => item.id)]), [['2026-12-28', ['a', 'b']], ['2026-12-29', ['c']]]);
-});
-
-test('the schedule points at the first job still to tap today, and only while no other job is the next one', () => {
-  const now = Date.parse('2026-12-27T22:00:00Z'), job = (id, starts_at, state = 'scheduled') => ({ id, access: 'selected', state, appointment: { starts_at, ends_at: starts_at } });
-  const days = jobSchedule([job('done', '2026-12-27T21:00:00Z', 'in_progress'), job('a', '2026-12-27T23:00:00Z'), job('b', '2026-12-28T01:00:00Z'), job('later', '2026-12-29T01:00:00Z')]);
-  assert.equal(jobToTap(days, {}, now), 'a');
-  assert.equal(jobToTap(days, { a: 'paused' }, now), 'b');
-  for (const trips of [undefined, { a: 'driving' }, { b: 'arrived' }]) assert.equal(jobToTap(days, trips, now), null);
-  assert.equal(jobToTap(days.slice(1), {}, now), null);
-  assert.ok(isTripList({ a: 'driving' }) && !isTripList({ a: 'lost' }) && !isTripList([]));
 });
 
 test('the technician learns which other job is the next one', () => {
