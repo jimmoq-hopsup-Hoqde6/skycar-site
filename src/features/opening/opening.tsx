@@ -6,7 +6,7 @@ import { SkycarLogo } from "@/components/skycar-logo";
 import { createSignPicture, type SignPicture } from "./sign-picture";
 import { OPENING_SEEN } from "./launch";
 import { REVEAL_EVENT } from "./reveal";
-import { playSound, playTouched, prepareSound, setSoundOn, soundAllowedNow, soundFromFirstTouch, soundOn } from "./sounds";
+import { playSound, playTouched, prepareSound, setSoundOn, soundAllowedNow, soundFromFirstTouch, soundOn, soundPosition } from "./sounds";
 import { BEATS, openingFrame, restingFrame } from "./timeline";
 import "./opening.css";
 
@@ -14,6 +14,8 @@ import "./opening.css";
 type Stage = "waiting" | "playing" | "ready" | "revealing" | "gone";
 const SIGN_IN = "/auth/sign-in", AUTO_START_MS = 4500, REVEAL_MS = 1000;
 const settled = BEATS.end;
+// The light waits this long for the sound to be heard, so the two start together.
+const WAIT_FOR_SOUND_MS = 1500;
 
 function markSeen() { try { sessionStorage.setItem(OPENING_SEEN, "1"); } catch { /* It may show again. */ } }
 
@@ -27,13 +29,19 @@ export function Opening() {
   const [shown, setShown] = useState(false);
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), first = useRef<HTMLButtonElement>(null);
   const started = useRef<number | null>(null), now = useRef<Stage>("waiting"), heard = useRef(false), target = useRef<string | null>(null);
+  // While the sound plays, the light keeps its time. `since`: when the touch came. `met`: they have started together.
+  const withSoundSince = useRef<{ since: number; met: boolean; waiting: boolean } | null>(null);
   const go = useCallback((next: Stage) => { now.current = next; setStage(next); }, []);
 
+  const lightAt = useCallback(() => withSoundSince.current?.waiting || started.current === null ? 0 : (performance.now() - started.current) / 1000, []);
   const start = useCallback((withSound: boolean, touched = true) => {
-    started.current = performance.now(); setWords(0); go("playing");
-    if (withSound) { heard.current = true; if (touched) playTouched("signature"); else void playSound("signature"); }
-  }, [go]);
-  const finish = useCallback(() => { started.current = performance.now() - settled * 1000; setWords(3); go("ready"); }, [go]);
+    started.current = performance.now(); setWords(0); go("playing"); withSoundSince.current = null;
+    if (!withSound) return;
+    heard.current = true;
+    if (touched) playTouched("signature", lightAt); else void playSound("signature", lightAt);
+    withSoundSince.current = { since: performance.now(), met: false, waiting: true };
+  }, [go, lightAt]);
+  const finish = useCallback(() => { withSoundSince.current = null; started.current = performance.now() - settled * 1000; setWords(3); go("ready"); }, [go]);
 
   const reveal = useCallback(() => {
     if (now.current === "revealing" || now.current === "gone") return;
@@ -44,8 +52,7 @@ export function Opening() {
   useEffect(() => {
     let live = true, timer: number | undefined;
     async function begin() {
-      const sofar = soundFromFirstTouch();
-      if (sofar !== null) { start(false); heard.current = true; started.current = performance.now() - sofar * 1000; return; }
+      if (soundFromFirstTouch(lightAt)) { start(false); heard.current = true; withSoundSince.current = { since: performance.now(), met: false, waiting: true }; return; }
       const allowed = await soundAllowedNow();
       if (!live || now.current !== "waiting") return;
       if (allowed && soundOn()) start(true, false);
@@ -58,14 +65,14 @@ export function Opening() {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) finish(); else void begin();
     });
     return () => { live = false; cancelAnimationFrame(setup); window.clearTimeout(timer); };
-  }, [finish, go, start]);
+  }, [finish, go, lightAt, start]);
 
   // Another screen asks for the sign, for example after signing in.
   useEffect(() => {
     const onReveal = (event: Event) => {
       event.preventDefault(); markSeen();
       // Joins the opening where the light breaks over the sign.
-      setLeaving(true); setShown(true); started.current = performance.now() - (BEATS.logo - .1) * 1000; setWords(3); go("ready");
+      withSoundSince.current = null; setLeaving(true); setShown(true); started.current = performance.now() - (BEATS.logo - .1) * 1000; setWords(3); go("ready");
     };
     // Coming back with the browser's back button must not leave the sign across the page.
     const onReturn = (event: PageTransitionEvent) => { if (event.persisted && now.current !== "gone") { setShown(false); setLeaving(false); go("gone"); } };
@@ -83,6 +90,14 @@ export function Opening() {
     const began = performance.now();
     const tick = (time: number) => {
       frame = requestAnimationFrame(tick);
+      const together = withSoundSince.current;
+      if (together) {
+        const at = soundPosition(), clock = performance.now(), behind = at ? clock - at * 1000 - (started.current ?? clock) : 0;
+        if (at === null || together.met && behind > 600) { together.waiting = false; withSoundSince.current = null; } // No sound, or it has stopped for lack of signal.
+        else if (at > 0) { started.current = (started.current ?? clock) + (!together.met || Math.abs(behind) > 120 ? behind : behind * .1); together.met = true; together.waiting = false; }
+        else if (together.waiting && clock - together.since < WAIT_FOR_SOUND_MS) started.current = clock;
+        else together.waiting = false;
+      }
       const seconds = started.current === null ? 0 : (performance.now() - started.current) / 1000;
       if (now.current === "playing") {
         setWords(BEATS.words.filter(beat => seconds >= beat).length);
@@ -91,7 +106,7 @@ export function Opening() {
       // Once everything has settled, half the frames are enough and save battery.
       if (seconds > settled && time - last < 30) return;
       last = time;
-      picture?.draw(started.current === null ? restingFrame((performance.now() - began) / 1000) : openingFrame(seconds));
+      picture?.draw(started.current === null || withSoundSince.current?.waiting ? restingFrame((performance.now() - began) / 1000) : openingFrame(seconds));
     };
     frame = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(frame); picture?.dispose(); };
