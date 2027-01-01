@@ -15,6 +15,7 @@ import {TechnicianFilterSummary} from './filters';
 import {ProfilePhotoPanel} from './profile-photo';
 import {aboutKm} from '@/domain/technician/travel.mjs';
 import {MembershipNotice} from './membership';
+import {NewsNotice} from '@/features/news/technician-news';
 import {TechnicianNav} from './nav';
 import type {readCustomerAnswer} from '@/domain/care/finish-job.mjs';
 import {CustomerAnswer} from './customer-answer';
@@ -263,6 +264,7 @@ export function TechnicianInbox({id}:{id?:string}){
     {inbox&&profile&&<section className="technician-profile"><h2>{profile.business_name}</h2><p>{profile.description}</p><p>{profile.services.map(service=>service==='repair'?'Repair':'Cleaning').join(' · ')}</p>{profile.postcodes.length>5?<details><summary>You cover {profile.postcodes.length} postcodes</summary><p>{profile.postcodes.join(', ')}</p></details>:<p>Service postcodes: {profile.postcodes.join(', ')}</p>}</section>}
     {inbox&&account&&<ProfilePhotoPanel key={`photo:${account}`}/>}
     {inbox&&account&&<><TechnicianFilterSummary key={account} account={account}/><CleaningPricesPanel key={`${account}:prices`} account={account}/></>}
+    {inbox&&account&&<NewsNotice key={`news:${account}`} account={account}/>}
     {inbox&&account&&<MembershipNotice key={`membership:${account}`} account={account}/>}
     {job&&<>
       <section className="technician-panel"><p className="technician-eyebrow">{job.access==='invited'?'NEW REQUEST · NOT BOOKED YET':'YOUR JOB'}</p><h2>{job.vehicle}</h2><h3>{states[job.state].title}</h3><p>{states[job.state].detail}</p><p className="technician-description">{job.description}</p><p>Service postcode {job.postcode}{typeof detail?.distance_km==='number'&&` · ${aboutKm(detail.distance_km)} from where you start`}</p>{job.appointment&&<p><strong>{dateRange(job.appointment.starts_at,job.appointment.ends_at)}</strong><br/>{['scheduled','in_progress','completed'].includes(job.state)?'Confirmed appointment':'Not confirmed yet'}</p>}</section>

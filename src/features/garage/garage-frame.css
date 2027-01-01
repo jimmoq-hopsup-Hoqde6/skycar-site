@@ -42,6 +42,7 @@ body:has(.garage-app){background:#060708}
 /* A drawn or sample car stands free on a glossy floor. The floor is only light, so it has no edge on the page's black. */
 .garage-scene{position:relative;width:100%;aspect-ratio:3/2;background:url(/images/glossy-floor.webp) center/100% 100%}
 .garage-drawn-car{position:absolute;inset:0;width:100%;height:100%}
-.garage-app .garage-scene .garage-sample-car{object-fit:contain;transform:translateY(1%) scale(.98)}
+.garage-app .garage-scene .garage-sample-car{object-fit:contain;transform:translateY(-4%) scale(.98)}
+.garage-reflection{position:absolute;inset:0;width:100%;height:100%;filter:blur(.6px)}
 .garage-no-picture,.garage-scene small{position:absolute;margin:0;color:var(--muted);text-align:center}
 .garage-no-picture{inset:0;display:grid;place-content:center;padding:18px 32px;font-size:14px;line-height:1.5}.garage-scene small{inset:auto 0 6px;font-size:12px}

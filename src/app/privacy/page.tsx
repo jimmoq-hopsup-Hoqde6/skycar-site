@@ -8,6 +8,7 @@ import { featureEnabled } from "@/server/env";
 import { LegalPage } from "@/features/legal/legal-page";
 import { vouchersOnSale } from "@/server/vouchers/vouchers";
 import { referralsOn } from "@/server/referrals/settings.mjs";
+import { rewardsTeaserOn } from "@/server/rewards/early-access-http.mjs";
 import { weatherMode } from "@/server/weather/met";
 import { googleCalendarMode } from "@/server/google/settings.mjs";
 import { photoScanEnabled } from "@/server/quoting/photo-scan-http";
@@ -33,10 +34,11 @@ export default async function PrivacyPage() {
       {featureEnabled("CHAT") && <li>The messages you and the technicians who quote for you send each other about a job. Personal details such as phone numbers, emails and addresses are blocked there. If we email you about a new message, the email doesn’t include what it says.</li>}
       {vouchersOnSale() && <li>If you buy a gift voucher: your name and email, the name of the person it’s for, your message, and their email if you ask us to send it. We only use their email to send the voucher.</li>}
       {referralsOn() && <li>If you use a friend’s code, whose code it was. We compare your account, email and phone number with earlier bookings to check that you’re new. Your friend sees that someone used their code, not who.</li>}
+      {rewardsTeaserOn(process.env) && <li>If you ask to hear about Skycar rewards: your email, when you asked and the words you agreed to. We only use it to email you about rewards. Email us to be taken off the list, and we’ll delete it.</li>}
       <li>For technicians: name, a photo of themselves, business details, service area, insurance details, working hours, blocked times,{cleaningPricesOn() && ' cleaning prices,'} payout status, any warranty reserve, and when they set off, pause and arrive for a booking. If they choose “Use my location”, their latest location to about 100 metres, so we can send them jobs nearby. We only get it while they have Skycar open, keep only the latest one, and delete it after 12 hours or when they turn it off. Customers never see it.</li>
       {featureEnabled("BUSINESS") && <li>For business accounts: the business name, ABN, and the name and phone number of the person we deal with. Skycar staff use them to check the business.</li>}
       {googleCalendar && <li>For technicians who connect Google Calendar: the times they’re busy in their main calendar for the next 60 days. Google doesn’t tell us what the events are.</li>}
-      <li>A scrambled form of your network address when you send a request without an account{photoScanEnabled() && " or have a photo checked"}{carLookup && " or have your car looked up"}, so we can stop spam. We don’t keep the address itself.</li>
+      <li>A scrambled form of your network address when you send a request without an account{photoScanEnabled() && " or have a photo checked"}{carLookup && " or have your car looked up"}{rewardsTeaserOn(process.env) && " or sign up for rewards news"}, so we can stop spam. We don’t keep the address itself.</li>
     </ul>
     <p>We collect these from you. If you leave out the details a form asks for, we may not be able to quote or book the job.</p>
     <h2>Why we use it</h2>

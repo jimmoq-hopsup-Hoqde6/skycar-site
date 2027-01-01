@@ -39,6 +39,8 @@ export function readDashboard(value) {
       // Technicians' warranty reserves (D-025).
       ...numbers({ reserves_cents: 0, ...value.money }, ['reserves_cents']),
     },
+    // People waiting to hear about rewards, or null while the teaser is off.
+    early_access: count(value.early_access) ? /** @type {number} */ (value.early_access) : null,
     months: /** @type {any[]} */ (value.months).map(item => {
       check(object(item) && /^\d{4}-\d{2}$/.test(item.month) && count(item.cents));
       return { month: /** @type {string} */ (item.month), cents: /** @type {number} */ (item.cents) };
