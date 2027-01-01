@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
+import { mockSettings } from './technician-settings-mock.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const PORT = 3287, origin = `http://127.0.0.1:${PORT}`, shots = '.garage-qa';
@@ -118,9 +119,10 @@ try {
   const tech = await open();
   await tech.route('**/api/v1/technician/**', route => route.fulfill(refuse(503, 'Not in this test.')));
   await tech.route('**/api/v1/technician/goals', route => route.fulfill({ headers, json: { data: { photo: 1, hours: 5, jobs: 14, ratings: 9 } } }));
+  await mockSettings(tech, account);
   await tech.route('**/api/v1/technician/jobs', route => route.fulfill({ headers, json: { data: { jobs: [], has_more: false,
     profile: { expert_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', business_name: 'Synthetic Panel Care', description: 'Repairs', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' } } } }));
-  await tech.goto(`${origin}/technician/jobs`);
+  await tech.goto(`${origin}/technician/profile`);
   await tech.getByText('New badge: Skycar Ten').waitFor(); await fits(tech);
   await tech.locator('.goals-card').screenshot({ path: `${shots}/goals-inbox.png` });
   await tech.locator('.goals-card').click();
@@ -144,10 +146,10 @@ try {
   assert.equal(await parcel.getByRole('progressbar').getAttribute('value'), '64'); assert.equal(await parcel.locator('.reward-medal[data-locked]').count(), 1);
   assert.equal(await parcel.getByRole('button').count(), 0, 'nothing to collect yet');
   await fits(tech); await tech.screenshot({ path: `${shots}/pack-locked.png`, fullPage: true });
-  await tech.goto(`${origin}/technician/jobs`); await tech.locator('.goals-card').getByText('A gift from Skycar').waitFor(); await fits(tech);
+  await tech.goto(`${origin}/technician/profile`); await tech.locator('.goals-card').getByText('A gift from Skycar').waitFor(); await fits(tech);
   await tech.locator('.goals-card').screenshot({ path: `${shots}/pack-inbox.png` });
   pack = { ...pack, percent: 100, earned: true };
-  await tech.goto(`${origin}/technician/jobs`); await tech.getByText('You’ve unlocked a gift').waitFor(); await fits(tech);
+  await tech.goto(`${origin}/technician/profile`); await tech.getByText('You’ve unlocked a gift').waitFor(); await fits(tech);
   await tech.locator('.goals-card').click();
   await tech.getByRole('region', { name: 'You’ve unlocked a gift' }).waitFor(); assert.equal(await parcel.locator('.reward-medal[data-locked]').count(), 0);
   await tech.locator('.goals-pack[data-unlocking]').waitFor(); await tech.waitForTimeout(1800);

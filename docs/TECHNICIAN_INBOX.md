@@ -6,9 +6,11 @@
 2. **Waiting for your price**: the quick quotes ([QUICK_QUOTES.md](QUICK_QUOTES.md)), 24-hour jobs first, then the longest wait.
 3. **Booked jobs**: by day, soonest first, with booked return visits. Today's first paid one says to tap "I'm on my way".
 4. **Waiting for the customer**: sign-off, an offered time, a cancellation, and below it the prices already sent.
-5. **Your profile**: finished jobs by month, newest month open.
 
-The line at the top counts each group and jumps to it.
+Finished jobs, goals and everything else about the technician are on the Profile page ([TECHNICIAN_PROFILE.md](TECHNICIAN_PROFILE.md)). The
+inbox only adds one line when something stops new jobs.
+
+The line at the top counts each group and jumps to it. "Finished" opens the Profile page.
 
 Colours are light and always come with words: a gold frame for a 24-hour job (until work starts or the 24 hours are over), a green tick for
 "Confirmed and paid", amber for something to take care of (also "Not paid yet"), red for a problem, blue for work under way.

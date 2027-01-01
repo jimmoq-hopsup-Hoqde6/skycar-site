@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
+import { mockSettings } from './technician-settings-mock.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const origin = 'http://127.0.0.1:3263', uuid = n => `${String(n).repeat(8)}-1111-4111-8111-111111111111`;
 const shots = process.env.SKYCAR_SHOTS || '.garage-qa';
@@ -45,8 +46,9 @@ try {
   await page.goto(`${origin}/technician/jobs`);
   await page.getByRole('heading', { name: '2 customers are waiting for your price' }).waitFor();
   // Every job is in one place only, in the order the technician needs them.
-  assert.deepEqual(await page.locator('.technician-shell h2').evaluateAll(all => all.map(node => node.textContent).slice(0, 5)), ['Needs you', '2 customers are waiting for your price', 'Booked jobs', 'Waiting for the customer', 'Coastline Paint Repair']);
-  for (const { vehicle } of jobs) assert.equal(await page.getByText(vehicle, { exact: true }).count(), 1, vehicle);
+  assert.deepEqual(await page.locator('.technician-shell h2').evaluateAll(all => all.map(node => node.textContent).slice(0, 5)), ['Needs you', '2 customers are waiting for your price', 'Booked jobs', 'Waiting for the customer']);
+  for (const { vehicle } of jobs.filter(job => !/Jazz|Golf/.test(job.vehicle))) assert.equal(await page.getByText(vehicle, { exact: true }).count(), 1, vehicle);
+  assert.equal(await page.getByText(/Jazz|Golf/).count(), 0, 'finished jobs are on the profile');
   assert.match(await page.getByRole('navigation', { name: 'Your jobs at a glance' }).innerText(), /1\s*needs you[\s\S]*2\s*to price[\s\S]*3\s*booked[\s\S]*1\s*waiting for the customer/);
 
   // The 24-hour job comes first, in gold, although the other customer asked earlier.
@@ -62,13 +64,15 @@ try {
   await fits(); await mkdir(shots, { recursive: true }); await page.screenshot({ path: `${shots}/job-board.png`, fullPage: true });
   await booked.scrollIntoViewIfNeeded(); await booked.screenshot({ path: `${shots}/job-board-booked.png` });
 
-  // Finished work is kept in the profile by month, with only the newest month open.
-  const mine = section('Your profile'), older = mine.getByRole('link', { name: /VW Golf/ });
+  // Finished work is kept in the profile by month, with only the newest month open. The count here leads there.
+  await mockSettings(page, uuid('b'));
+  await page.getByRole('link', { name: /2\s*finished/ }).click(); await page.waitForURL('**/technician/profile#finished');
+  const mine = section('Your finished jobs'), older = mine.getByRole('link', { name: /VW Golf/ });
   await mine.getByRole('link', { name: /Honda Jazz.*Finished/ }).waitFor(); assert.match(await mine.innerText(), /January 2027\s*1 job[\s\S]*December 2026\s*1 job/);
   assert.equal(await older.isVisible(), false); await mine.getByText('December 2026').click(); await older.waitFor();
   await mine.screenshot({ path: `${shots}/job-board-profile.png` });
   for (const width of [320, 1280]) { await page.setViewportSize({ width, height: 900 }); await fits(); }
-  await page.screenshot({ path: `${shots}/job-board-wide.png`, fullPage: true });
+  await page.goto(`${origin}/technician/jobs`); await booked.waitFor(); await page.screenshot({ path: `${shots}/job-board-wide.png`, fullPage: true });
   await page.getByRole('link', { name: /Ford Ranger/ }).click(); await page.waitForURL(`**/technician/jobs/${uuid(5)}`);
 
   // When the payments can't be read, nothing is called paid.

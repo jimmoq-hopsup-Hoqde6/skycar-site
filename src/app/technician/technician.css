@@ -74,3 +74,6 @@ html body .technician-pages .technician-shell progress::-webkit-progress-value{b
 html body .technician-pages .technician-shell progress::-moz-progress-bar{background:var(--solid)}
 html body .technician-pages .technician-shell .membership-steps li::before{background:var(--solid);color:var(--on-solid)}
 html body .technician-pages .technician-shell .membership-steps li::after{background:var(--line)}
+
+/* The Profile page brings its own shapes; the switch and the red button keep their own colours. */
+html body .technician-pages .technician-shell .profile-stopped a{color:inherit}

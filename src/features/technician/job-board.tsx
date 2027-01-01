@@ -8,8 +8,8 @@ import type { jobBoard, Place } from '@/domain/technician/job-board.mjs';
 import { date } from '@/features/care/journey/types';
 import './job-board.css';
 
-type Job = { id: string; vehicle: string; service: string; description: string; postcode: string; state: string; access: string; created_at: string; appointment: { starts_at: string; ends_at: string } | null };
-export type Board = ReturnType<typeof jobBoard<Job>>;
+export type BoardJob = { id: string; vehicle: string; service: string; description: string; postcode: string; state: string; access: string; created_at: string; appointment: { starts_at: string; ends_at: string } | null };
+export type Board = ReturnType<typeof jobBoard<BoardJob>>;
 type Row = Board['you'][number];
 type Extras = { tap?: string | null;  rain_jobs?: string[]; new_messages?: string[]; distances?: Record<string, number> };
 const adelaide = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Adelaide', ...options });

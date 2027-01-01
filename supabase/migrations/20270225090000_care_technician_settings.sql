@@ -157,7 +157,8 @@ declare
 begin
   if p_description is null or length(btrim(p_description)) not between 10 and 1000 or (p_phone is not null) <> applied
     or p_phone !~ '^[0-9+ ()-]{8,20}$' then raise exception using errcode = 'P0001', message = 'VALIDATION_FAILED'; end if;
-  update public.care_experts set description = btrim(p_description), updated_at = clock_timestamp() where id = expert;
+  update public.care_experts set description = btrim(p_description), updated_at = clock_timestamp() where id = expert and active;
+  if not found then raise exception using errcode = 'P0001', message = 'FORBIDDEN'; end if;
   update public.care_technician_applications set phone = btrim(p_phone) where expert_id = expert and user_id = p_actor and applied;
   insert into public.audit_events(actor_user_id, action, resource_type, resource_id, metadata)
     values (p_actor, 'care.technician_details_saved', 'care_expert', expert::text, '{}'::jsonb);
@@ -183,7 +184,8 @@ begin
       raise exception using errcode = 'P0001', message = 'INSURANCE_EXPIRED'; end if;
   exception when invalid_datetime_format or datetime_field_overflow then raise exception using errcode = 'P0001', message = 'VALIDATION_FAILED';
   end;
-  perform 1 from public.care_experts where id = expert for no key update;
+  perform 1 from public.care_experts where id = expert and active for no key update;
+  if not found then raise exception using errcode = 'P0001', message = 'FORBIDDEN'; end if;
   if (select count(*) from public.audit_events where actor_user_id = p_actor and action = 'care.technician_change_sent'
       and created_at > clock_timestamp() - interval '1 day') >= 10 then raise exception using errcode = 'P0001', message = 'TOO_MANY'; end if;
   delete from public.care_technician_changes where expert_id = expert and status <> 'approved';
@@ -258,6 +260,8 @@ begin
     and exists (select 1 from public.care_technician_invitations i where i.journey_id = j.id and i.expert_id = expert and i.active)
     order by j.id for update;
   perform 1 from public.care_experts where id = expert for update;
+  -- The button was tapped twice: the other one finished while this one waited.
+  if exists (select 1 from public.care_closed_technicians where user_id = p_actor) then return; end if;
   open_items := public.care_technician_open_items(expert);
   if (open_items ->> 'bookings')::integer + (open_items ->> 'unfinished')::integer + (open_items ->> 'unpaid')::integer > 0
     or open_items ->> 'guarantee_until' is not null or (open_items ->> 'reserve_cents')::integer > 0 then

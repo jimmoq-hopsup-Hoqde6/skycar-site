@@ -64,7 +64,7 @@ export function TechnicianLevel() {
   </main>;
 }
 
-/** One line in the job inbox. Silent while levels are switched off or can't load: the jobs matter more. */
+/** One line on the Profile page. Silent while levels are switched off or can't load: the jobs matter more. */
 export function LevelCard({ account }: { account: string }) {
   const [own, setOwn] = useState<OwnLevel | null>(null);
   useEffect(() => {

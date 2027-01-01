@@ -8,6 +8,7 @@ their account for Skycar staff to approve. Everything here stays hidden until `F
 - **Sign-up** (`/auth/sign-up`) asks for an email only. The emailed link opens `/auth/confirm`, and the
   person then chooses a password. Choosing it *after* the link stops someone registering another
   person's email with a password they already know.
+- **Change in the app**: a technician who knows their password changes it under Profile, without an email ([TECHNICIAN_PROFILE.md](TECHNICIAN_PROFILE.md)).
 - **Reset** (`/auth/forgot-password`) uses the same link and password screens. Passwords can only be set
   within an hour of using an emailed link; being signed in is not enough. Other devices are signed out.
 - Replies are the same whether or not an email has an account.

@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
+import { mockSettings } from './technician-settings-mock.mjs';
 import { drawPortrait } from './support/portrait.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -106,7 +107,8 @@ try {
     if (url.pathname.includes('/technician/photo/')) return route.fulfill({ contentType: 'image/jpeg', body: picture });
     return route.fulfill({ status: 503, json: { error: { message: 'Not part of this test' } } });
   });
-  await tech.goto(`${origin}/technician/jobs`);
+  await mockSettings(tech, technician);
+  await tech.goto(`${origin}/technician/profile/details`);
   const box = tech.locator('section', { has: tech.locator('#profile-photo-title') });
   await box.getByRole('heading', { name: 'Add your photo to get jobs' }).waitFor();
   await box.getByLabel('Add your photo', { exact: true }).setInputFiles({ name: 'me.jpg', mimeType: 'image/jpeg', buffer: picture });
