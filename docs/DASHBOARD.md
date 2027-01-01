@@ -1,8 +1,8 @@
 # Staff dashboard
 
 `/operations/dashboard` shows Skycar's bookings, money, technicians and complaints on one page made for a phone. Only
-accounts with the `admin` role can open it; the database checks that on every read. The only thing it changes is closing
-a report about a technician.
+accounts with the `admin` role can open it; the database checks that on every read. The only things it changes are closing
+a report about a technician, and pausing one.
 
 Periods are the last 7 days, this month, last month and all time, in Adelaide time.
 

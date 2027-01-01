@@ -917,3 +917,13 @@ Status: The rule in bold follows Marcel's "We have to protect our customers". Ev
 - Staff call the customer before they say anything to the technician. Nothing is paused, cancelled or held by itself.
 - Reports show up on the staff dashboard, not by email.
 - See `docs/TECHNICIAN_RULES.md`. Needs `20270301090000_care_technician_reports.sql`, just before the website that uses it.
+
+## D-066 — Skycar staff can pause a technician
+Date: 2027-01-02
+Status: Everything here is a default Marcel can change. It follows from D-064: the account gets paused while Skycar looks into it.
+
+- Only a person pauses a technician, with a reason, and it can be undone. Who did it and why is kept.
+- Paused means no new jobs. Prices not chosen yet are taken back, and someone else is asked.
+- **Booked jobs aren't cancelled by it.** Staff see each of them, so no customer is left without a technician unnoticed, and decide with the customer.
+- The technician sees that they are paused, not why.
+- See `docs/TECHNICIAN_RULES.md`. Needs `20270301100000_care_technician_pauses.sql`, just before the website that uses it.

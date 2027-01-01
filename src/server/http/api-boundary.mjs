@@ -46,6 +46,8 @@ export const API_ROUTE_TEMPLATES = Object.freeze({
   technicianRules: '/api/v1/technician/rules',
   operationsTechnicianRules: '/api/v1/operations/technician-rules',
   operationsTechnicianReports: '/api/v1/operations/technician-reports',
+  operationsTechnicianPauses: '/api/v1/operations/technician-pauses',
+  technicianPause: '/api/v1/technician/pause',
   technicianNews: '/api/v1/technician/news',
   operationsTechnicianNews: '/api/v1/operations/technician-news',
   garageGoals: '/api/v1/garage/goals',

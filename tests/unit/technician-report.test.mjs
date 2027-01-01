@@ -5,7 +5,7 @@ import { readReportCommand, readReports } from '../../src/domain/care/technician
 import { createTechnicianReportHandlers } from '../../src/server/operations/technician-reports-http.mjs';
 
 const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const report = { id, request_id: id, technician: 'Sample', reason: 'sexual', details: '', reported_at: '2027-01-02T00:00:00Z', others: 0, closed_at: null, note: null };
+const report = { id, request_id: id, expert_id: id, technician: 'Sample', reason: 'sexual', details: '', reported_at: '2027-01-02T00:00:00Z', others: 0, closed_at: null, note: null };
 
 test('a report needs a reason, and words only for "Something else"', () => {
   assert.deepEqual(readReportCommand({ expert_id: id, reason: 'sexual', details: '  ' }), { expert_id: id, reason: 'sexual', details: '' });

@@ -20,6 +20,7 @@ const errors: Record<string,[number,string]> = {
  TIME_PASSED:[409,'Choose a later time, within the next 90 days.'],
  PHOTO_REQUIRED:[409,'This technician has no approved profile photo yet, so they can’t be sent jobs.'],
  MEMBERSHIP_REQUIRED:[409,'This technician’s trial is over and they haven’t joined, so they can’t be sent new jobs.'],
+ TECHNICIAN_PAUSED:[409,'This technician is paused, so they can’t be sent jobs. Undo the pause on the Technicians page first.'],
  EXPERT_ACCOUNT_REQUIRED:[409,'This expert has no technician login yet. Link a technician account before booking with them.'],
  AVAILABILITY_REQUIRED:[409,'This expert has not published availability yet. Choose another quote or ask operations.'],
  AVAILABILITY_SLOT_UNAVAILABLE:[409,'That appointment is outside the expert’s published availability. Choose another time.'],

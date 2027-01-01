@@ -56,7 +56,7 @@ begin
     raise exception using errcode = 'P0001', message = 'FORBIDDEN'; end if;
   return jsonb_build_object(
     'open', (select count(*) from public.care_technician_reports where closed_at is null),
-    'items', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'request_id', r.journey_id, 'technician', e.business_name, 'reason', r.reason,
+    'items', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'request_id', r.journey_id, 'expert_id', r.expert_id, 'technician', e.business_name, 'reason', r.reason,
         'details', r.details, 'reported_at', r.created_at, 'closed_at', r.closed_at, 'note', r.note,
         'others', (select count(*) - 1 from public.care_technician_reports o where o.expert_id = r.expert_id))
         order by r.closed_at is not null, r.closed_at desc, r.created_at, r.id), '[]'::jsonb)

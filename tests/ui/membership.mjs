@@ -37,6 +37,7 @@ try {
     return route.fulfill({ headers, json: { data: saved } });
   });
   let agreedAt = null; const agreedTo = [];
+  await tech.route('**/api/v1/technician/pause', route => route.fulfill({ headers, json: { data: { paused: agreedAt !== null } } }));
   await tech.route('**/api/v1/technician/rules', route => {
     const request = route.request();
     if (request.method() === 'POST') { assert.equal(request.headers()['x-skycar-account'], account); agreedTo.push(request.postDataJSON().version); agreedAt = new Date().toISOString(); }
@@ -107,6 +108,7 @@ try {
   await tech.getByRole('link', { name: 'Go to my jobs' }).click();
   await tech.getByRole('heading', { name: 'New jobs have stopped' }).waitFor(); await tech.waitForLoadState('networkidle');
   assert.equal(await tech.getByRole('link', { name: 'Read and agree' }).count(), 0);
+  await tech.getByRole('heading', { name: 'Your account is paused' }).waitFor();
 
   // ---- Staff ----
   const staff = await open();
@@ -116,10 +118,14 @@ try {
   await staff.route('**/api/v1/operations/memberships', route => route.fulfill({ json: { data: { technicians: list } } }));
   await staff.route('**/api/v1/operations/technician-rules', route => route.fulfill({ json: { data: { technicians: [
     { expert_id: '1', business_name: 'Synthetic Dent Studio', agreed_at: null }, { expert_id: '2', business_name: 'Synthetic Panel Care', agreed_at: days(-1) }] } } }));
+  await staff.route('**/api/v1/operations/technician-pauses', route => route.fulfill({ json: { data: { technicians: [{ expert_id: '21111111-1111-4111-8111-111111111111', business_name: 'Synthetic Dent Studio', paused: null, jobs: [], before: [{ at: days(-9), by: 'staff@skycar.test', reason: 'Insurance question.', ended_at: days(-8), ended_by: 'staff@skycar.test' }] }] } } }));
   await staff.goto(`${origin}/operations/technicians`);
   const panel = staff.getByRole('region', { name: 'Technician membership' });
   await panel.getByText(/Not being sent new jobs\./).waitFor();
   const ruled = staff.getByRole('region', { name: 'Technician rules' });
+  const pause = staff.getByRole('region', { name: 'Pause a technician' });
+  await pause.getByText('Pause this technician').click(); await pause.getByText('No booked jobs are affected.').waitFor();
+  await pause.getByText('Earlier pauses').click(); await pause.getByText(/Insurance question\. Undone/).waitFor();
   await ruled.getByText('Hasn’t agreed yet.').waitFor(); await ruled.getByText(/^Agreed on /).waitFor();
   await fits(staff);
   await panel.screenshot({ path: `${shots}/membership-staff.png` });

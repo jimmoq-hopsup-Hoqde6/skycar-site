@@ -29,11 +29,12 @@ export function readReportCommand(value) {
 export function readReports(value) {
   check(value && Number.isSafeInteger(value.open) && value.open >= 0 && Array.isArray(value.items));
   return { open: /** @type {number} */ (value.open), items: /** @type {any[]} */ (value.items).map(item => {
-    check(item && uuid(item.id) && uuid(item.request_id) && text(item.technician) && Object.hasOwn(REPORT_REASONS, item.reason) && text(item.details)
+    check(item && uuid(item.id) && uuid(item.request_id) && uuid(item.expert_id) && text(item.technician) && Object.hasOwn(REPORT_REASONS, item.reason) && text(item.details)
       && time(item.reported_at) && Number.isSafeInteger(item.others) && item.others >= 0
       && (item.closed_at === null ? item.note === null : time(item.closed_at) && text(item.note)));
     return {
-      id: /** @type {string} */ (item.id), request_id: /** @type {string} */ (item.request_id), technician: /** @type {string} */ (item.technician),
+      id: /** @type {string} */ (item.id), request_id: /** @type {string} */ (item.request_id),
+      expert_id: /** @type {string} */ (item.expert_id), technician: /** @type {string} */ (item.technician),
       reason: /** @type {keyof typeof REPORT_REASONS} */ (item.reason), details: /** @type {string} */ (item.details), reported_at: /** @type {string} */ (item.reported_at),
       // Other reports about the same technician, closed ones included.
       others: /** @type {number} */ (item.others),
