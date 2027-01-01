@@ -25,6 +25,7 @@ try {
     job(3, 'Toyota Corolla 2020', 'Dent in the left front guard', 'booking_requested'), job(4, 'Hyundai i30 2019', 'Deep scratch over two doors', 'scheduled', 2),
     job(5, 'Ford Ranger 2022', 'Tailgate scraped on a post', 'scheduled', 5), job(6, 'Mazda CX-5 2021', 'Scratch on the right rear door', 'scheduled', 26),
     job(7, 'Subaru Outback 2018', 'Rear bumper repaint', 'completed', -20), job(8, 'Honda Jazz 2017', 'Scuffed front bumper', 'completed', -90),
+    job(9, 'VW Golf 2019', 'Scratched left guard', 'completed', -600),
   ];
   const line = { label: 'Bumper', low_cents: 42000, high_cents: 55000, note: null }, estimate = { status: 'estimated', source: 'service', low_cents: 42000, high_cents: 55000, lines: [line] };
   const plan = deadline => ({ last_day: null, day: null, deadline, extra_cents: deadline ? 8000 : 0, minutes: 180, times: [], offered: [] });
@@ -44,7 +45,7 @@ try {
   await page.goto(`${origin}/technician/jobs`);
   await page.getByRole('heading', { name: '2 customers are waiting for your price' }).waitFor();
   // Every job is in one place only, in the order the technician needs them.
-  assert.deepEqual(await page.locator('.technician-shell h2').evaluateAll(all => all.map(node => node.textContent).slice(0, 5)), ['Needs you', '2 customers are waiting for your price', 'Booked jobs', 'Waiting for the customer', 'Finished jobs (1)']);
+  assert.deepEqual(await page.locator('.technician-shell h2').evaluateAll(all => all.map(node => node.textContent).slice(0, 5)), ['Needs you', '2 customers are waiting for your price', 'Booked jobs', 'Waiting for the customer', 'Coastline Paint Repair']);
   for (const { vehicle } of jobs) assert.equal(await page.getByText(vehicle, { exact: true }).count(), 1, vehicle);
   assert.match(await page.getByRole('navigation', { name: 'Your jobs at a glance' }).innerText(), /1\s*needs you[\s\S]*2\s*to price[\s\S]*3\s*booked[\s\S]*1\s*waiting for the customer/);
 
@@ -60,9 +61,11 @@ try {
   await fits(); await mkdir(shots, { recursive: true }); await page.screenshot({ path: `${shots}/job-board.png`, fullPage: true });
   await booked.scrollIntoViewIfNeeded(); await booked.screenshot({ path: `${shots}/job-board-booked.png` });
 
-  // Finished work is folded until it is asked for.
-  const finished = page.getByRole('link', { name: /Honda Jazz/ });
-  assert.equal(await finished.isVisible(), false); await page.getByText('Finished jobs (1)').click(); await finished.waitFor();
+  // Finished work is kept in the profile by month, with only the newest month open.
+  const mine = section('Your profile'), older = mine.getByRole('link', { name: /VW Golf/ });
+  await mine.getByRole('link', { name: /Honda Jazz.*Finished/ }).waitFor(); assert.match(await mine.innerText(), /January 2027\s*1 job[\s\S]*December 2026\s*1 job/);
+  assert.equal(await older.isVisible(), false); await mine.getByText('December 2026').click(); await older.waitFor();
+  await mine.screenshot({ path: `${shots}/job-board-profile.png` });
   for (const width of [320, 1280]) { await page.setViewportSize({ width, height: 900 }); await fits(); }
   await page.screenshot({ path: `${shots}/job-board-wide.png`, fullPage: true });
   await page.getByRole('link', { name: /Ford Ranger/ }).click(); await page.waitForURL(`**/technician/jobs/${uuid(5)}`);
@@ -71,5 +74,5 @@ try {
   inbox = { ...inbox, marks: undefined }; await page.setViewportSize({ width: 390, height: 844 }); await page.goto(`${origin}/technician/jobs`);
   await booked.getByText('Booked', { exact: true }).first().waitFor(); assert.equal(await page.getByText('Confirmed and paid').count(), 0);
   assert.deepEqual(errors, []);
-  console.log('PASS: jobs sorted by what comes next → 24-hour jobs first in gold → green tick only when paid → finished work folded → plain words when payments can’t be read (mock API).');
+  console.log('PASS: jobs sorted by what comes next → 24-hour jobs first in gold → green tick only when paid → finished work in the profile by month → plain words when payments can’t be read (mock API).');
 } finally { await browser?.close(); server.kill('SIGTERM'); }

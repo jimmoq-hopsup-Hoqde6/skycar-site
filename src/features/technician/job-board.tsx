@@ -63,7 +63,11 @@ export function WaitingForCustomer({ rows, extras }: { rows: Row[]; extras: Extr
   return rows.length ? <section id="waiting-for-customer" aria-labelledby="them-title"><h2 id="them-title" className="quick-title">Waiting for the customer</h2><Rows rows={rows} extras={extras} /></section> : null;
 }
 
-/** Folded: nothing is left to do here. */
-export function FinishedJobs({ rows, extras }: { rows: Row[]; extras: Extras }) {
-  return rows.length ? <details className="board-done"><summary><h2>Finished jobs ({rows.length})</h2></summary><Rows rows={rows} extras={extras} /></details> : null;
+/** Finished jobs in the technician's profile, by month. Only the newest month is open. */
+export function FinishedJobs({ months, more, extras }: { months: Board['months']; more: boolean; extras: Extras }) {
+  return <div id="finished" className="board-finished"><h3>Your finished jobs</h3>
+    {!months.length && <p>None yet. Each job is kept here, by month, once the customer has signed it off.</p>}
+    {months.map(({ month, rows }, index) => <details key={month} open={index === 0}><summary><strong>{new Intl.DateTimeFormat('en-AU', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01`))}</strong><span>{rows.length === 1 ? '1 job' : `${rows.length} jobs`}</span></summary><Rows rows={rows} extras={extras} /></details>)}
+    {more && <p>These are from your latest 50 jobs. Ask Skycar about older work.</p>}
+  </div>;
 }

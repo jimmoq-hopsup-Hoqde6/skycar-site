@@ -39,9 +39,9 @@ test('24-hour jobs come first, and lose their frame once work has started or the
 });
 
 test('booked jobs are listed by Adelaide day, soonest first, and finished ones newest first', () => {
-  const board = jobBoard([job('c', 'scheduled', 14), job('b', 'scheduled', 1), job('a', 'scheduled', 0.5), job('back', 'completed', -90), job('old', 'completed', -90), job('new', 'completed', -20)], { back: { ...NO_MARK, answer: 'problem', fix: 'booked', fix_at: hours(15) } }, now);
+  const board = jobBoard([job('c', 'scheduled', 14), job('b', 'scheduled', 1), job('a', 'scheduled', 0.5), job('back', 'completed', -90), job('old', 'completed', -90), job('new', 'completed', -20), job('older', 'completed', -800)], { back: { ...NO_MARK, answer: 'problem', fix: 'booked', fix_at: hours(15) } }, now);
   assert.deepEqual(board.days.map(({ day, rows }) => [day, rows.map(row => row.job.id)]), [['2026-12-28', ['a', 'b']], ['2026-12-29', ['c', 'back']]]);
-  assert.deepEqual(board.done.map(row => row.job.id), ['new', 'old']);
+  assert.deepEqual(board.months.map(({ month, rows }) => [month, rows.map(row => row.job.id)]), [['2026-12', ['new', 'old']], ['2026-11', ['older']]]);
 });
 
 test('the inbox only takes marks for the technician’s own jobs', () => {

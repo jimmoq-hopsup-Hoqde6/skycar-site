@@ -66,10 +66,18 @@ export function jobBoard(jobs, marks = {}, now = Date.now()) {
     const last = days.at(-1);
     if (last && last.day === day) last.rows.push(row); else days.push({ day, rows: [row] });
   }
+  // Finished jobs by Adelaide month, newest first.
+  /** @type {{ month: string, rows: typeof rows }[]} */
+  const months = [];
+  const ended = row => row.at ?? row.job.created_at;
+  for (const row of pick('done').sort((a, b) => time(ended(b)) - time(ended(a)))) {
+    const month = DAY.format(new Date(ended(row))).slice(0, 7), last = months.at(-1);
+    if (last?.month === month) last.rows.push(row); else months.push({ month, rows: [row] });
+  }
   return {
     // A 24-hour job comes first, then a problem, then work that is under way.
     you: pick('you').sort((a, b) => sooner(time(a.rush), time(b.rush)) || urgency[a.tone] - urgency[b.tone] || soonest(a, b)),
     days, them: pick('them').sort(soonest),
-    done: pick('done').sort((a, b) => time(b.at ?? b.job.created_at) - time(a.at ?? a.job.created_at)),
+    months,
   };
 }

@@ -6,7 +6,7 @@
 2. **Waiting for your price**: the quick quotes ([QUICK_QUOTES.md](QUICK_QUOTES.md)), 24-hour jobs first, then the longest wait.
 3. **Booked jobs**: by day, soonest first, with booked return visits.
 4. **Waiting for the customer**: sign-off, an offered time, a cancellation, and below it the prices already sent.
-5. **Finished jobs**: folded.
+5. **Your profile**: finished jobs by month, newest month open.
 
 The line at the top counts each group and jumps to it.
 

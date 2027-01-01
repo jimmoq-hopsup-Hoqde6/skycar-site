@@ -4,7 +4,7 @@
 .board-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .board-job, .board-summary a { --tone: var(--line); }
 .board-job { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; height: 100%; padding: 16px 18px; border: 1px solid transparent; border-left: 4px solid var(--tone); border-radius: 14px; background: var(--panel); color: inherit; text-decoration: none; line-height: 1.45; }
-.board-job:focus-visible, .board-summary a:focus-visible, .board-done summary:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.board-job:focus-visible, .board-summary a:focus-visible, .board-finished summary:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .board-head { display: flex; gap: 12px; align-items: baseline; width: 100%; font-size: 18px; }
 .technician-shell .board-head h3 { margin: 0; font-size: inherit; }
 .board-time { flex: none; }
@@ -27,9 +27,13 @@
 .board-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
 .board-summary a { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--tone); border-radius: 22px; color: var(--text); text-decoration: none; }
 .technician-shell section[id] { scroll-margin-top: 16px; }
-.board-done { margin-top: 32px; }
-.board-done summary { display: flex; align-items: center; min-height: 48px; cursor: pointer; }
-.technician-shell .board-done summary h2 { margin: 0; }
-.board-done summary::after { content: "Show"; margin-left: auto; text-decoration: underline; }
-.board-done[open] summary::after { content: "Hide"; }
+.technician-shell #finished { scroll-margin-top: 16px; }
+.board-finished { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.technician-shell .board-finished h3 { margin: 0 0 4px; }
+html body .technician-pages .technician-shell .board-finished summary { display: flex; gap: 12px; align-items: center; min-height: 48px; cursor: pointer; }
+.board-finished summary span { color: var(--muted); font-weight: 500; }
+.board-finished summary::after { content: "Show"; margin-left: auto; text-decoration: underline; font-weight: 500; }
+.board-finished details[open] summary::after { content: "Hide"; }
+.board-finished .board-list { margin: 4px 0 12px; }
+.board-finished .board-job { background: var(--inset); }
 @media (max-width: 700px) { .board-list { grid-template-columns: 1fr; } }
