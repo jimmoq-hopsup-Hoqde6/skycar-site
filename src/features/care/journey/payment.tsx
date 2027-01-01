@@ -14,7 +14,7 @@ import {api,clock,money,JourneyApiError,type Journey,type JourneyPayment} from '
 const NEEDS_REVIEW='We received a payment we need to check. Skycar will contact you; please don’t pay again.';
 // The booking whose payment was just checked.
 let cameBackFor='';
-export function JourneyPayment({id,account,payment,confirmed,reported,totalCents,credit,friendCodes,giftVouchers,protection,heldUntil=null,payer=null,payerLinks=false,onChanged}:{id:string;payer?:Journey['payer'];payerLinks?:boolean;heldUntil?:string|null;protection:ReactNode;credit:NonNullable<Journey['credit']>|null;friendCodes:boolean;giftVouchers:boolean;confirmed:boolean;reported:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
+export function JourneyPayment({id,payable,account,payment,confirmed,reported,totalCents,credit,friendCodes,giftVouchers,protection,heldUntil=null,payer=null,payerLinks=false,onChanged}:{id:string;/** There is an agreed time to pay for. */payable:boolean;payer?:Journey['payer'];payerLinks?:boolean;heldUntil?:string|null;protection:ReactNode;credit:NonNullable<Journey['credit']>|null;friendCodes:boolean;giftVouchers:boolean;confirmed:boolean;reported:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
  const [phase,setPhase]=useState<'idle'|'starting'|'open'|'confirming'>('idle');
  const [error,setError]=useState<string|null>(null);
  const mountRef=useRef<HTMLDivElement>(null);const checkoutRef=useRef<EmbeddedCheckout|null>(null);
@@ -96,6 +96,9 @@ export function JourneyPayment({id,account,payment,confirmed,reported,totalCents
   {returned>0&&<p>{money(returned)} went back onto your gift voucher. You have at least 90 days to use it.</p>}
  </section>;
  if(payment.status==='unavailable')return <section ref={panel} className="journey-panel journey-payment" aria-label="Payment"><p className="eyebrow">PAYMENT</p><p role="status">We couldn’t check your payment right now. Refresh in a moment — please don’t pay again until it shows.</p></section>;
+
+ // A checkout was opened, but the time has been let go or cancelled since: nothing to pay, only an answer still to wait for.
+ if(!payable&&phase!=='confirming'&&!error)return null;
 
  return <section ref={panel} className="journey-panel journey-payment" aria-label="Payment">
   {phase==='confirming'?<><p className="eyebrow">PAYMENT</p><h2>Checking your payment</h2><p role="status">{lost||slow?'Your signal is weak, so this is taking longer. Keep this page open and it will update by itself. Please don’t pay again.':'This only takes a moment.'}</p></>:<><p className="eyebrow">{heldUntil?'WE’RE HOLDING YOUR TIME':'LAST STEP'}</p>
