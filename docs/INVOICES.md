@@ -51,6 +51,35 @@ it works with or without them.
 Anything missing or invalid keeps invoices off. Paid jobs already signed off get their invoice once it is on. Switching it off
 stops new ones; customers keep those they have.
 
+## Itemised, for an insurer or whoever pays the customer back
+
+Asked for by the owner on 1 January 2027. A customer who pays for a repair and claims it back gets a second document, the
+**itemised repair invoice**, on their booking under "Claiming this back?". It explains the invoice above and never changes it:
+same number, same total, same GST, and it says that it isn't another bill or another tax invoice.
+
+| Part | Where it comes from |
+| --- | --- |
+| Customer, car, work, prices | The saved invoice |
+| Damage reported | The panels the customer chose when asking for the quote |
+| Labour, paint and materials, parts | The technician who did the job, only if the customer asks for it |
+| Claim number and number plate | Typed by the customer, and the document says so |
+| Before and after photos | The technician's. If there are no before photos, the customer's own |
+| Repaired by | The technician's business name, and their ABN if Skycar has approved it |
+
+- **Nothing is guessed.** The app only knows one price for each job. Without the technician's split, each line shows one price.
+- The technician enters their own price before GST, and it must add up to what they quoted, to the cent. Each amount printed
+  includes its share of Skycar's fee and GST, and the document says so. The technician can correct it, which prints a new
+  version number. What they're paid never changes.
+- The technician never sees the claim number, the number plate or who the invoice is sent to.
+- Only for repairs, and only while the job is paid in full. Once any of it is refunded, the document is gone.
+
+**Emailing it.** With `FEATURE_INVOICE_SENDING=true` and emails on ([NOTIFICATIONS.md](NOTIFICATIONS.md)), the customer can type an
+address and send the itemised invoice and the original from Skycar. Each email is one press by the customer, the wording is
+fixed, replies go to the customer's own email, and a booking can send ten at most. Staff can't send it. Without the setting, they
+download it and send it themselves.
+
+Needs `20270217090000_care_insurer_invoices.sql`. Without it, the booking shows that the itemised invoice couldn't be loaded.
+
 ## Limits
 
 - A job with a **partial** refund made in the Stripe dashboard gets no automatic invoice, and a partial refund afterwards gets
@@ -58,3 +87,5 @@ stops new ones; customers keep those they have.
 - The PDF prints Western European letters. Other accents are dropped (Nguyễn prints as Nguyen), and other alphabets print
   as "?".
 - Failures are logged as `invoice_run_failed` and `invoice_email_not_sent`.
+- While emails are off, a technician only sees that a price split is wanted when they open the finished job.
+- Most insurers decide before the repair whether they will pay. The itemised invoice comes after it, so it can't replace asking them first.

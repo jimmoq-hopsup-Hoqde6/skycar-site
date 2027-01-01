@@ -67,6 +67,7 @@ import { verifySavedTechnicians } from "./saved-technicians.acceptance.mjs";
 import { verifyCareWaits } from "./care-waits.acceptance.mjs";
 import { verifyPriceFirst } from "./price-first.acceptance.mjs";
 import { verifyInvoices } from "./invoices.acceptance.mjs";
+import { verifyInsurerInvoices } from "./insurer-invoice.acceptance.mjs";
 import { verifyTechnicianApplications } from "./technician-applications.acceptance.mjs";
 import { verifyCleaningPrices } from "./cleaning-prices.acceptance.mjs";
 import { verifyBusinessAccounts } from "./business-accounts.acceptance.mjs";
@@ -241,6 +242,7 @@ before(() => {
     '20270203090000_care_garage_photo_requests.sql',
     '20270204090000_car_picture_library.sql',
     '20270205090000_care_guest_garage.sql',
+    '20270217090000_care_insurer_invoices.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.
@@ -591,6 +593,10 @@ test('Extra work goes ahead only once the customer has paid, with its own refund
 
 test('Finished jobs get one numbered invoice and refunds get one adjustment note', async () => {
   await verifyInvoices({ sql, quote, result, garageCreate, carePayload, auth });
+});
+
+test('An itemised invoice explains a paid repair, and its split adds up to the quote (20270217090000)', () => {
+  verifyInsurerInvoices({ sql, quote });
 });
 
 test('An unanswered job finishes by itself after its day, and never while something is open (20270113090000, D-020)', async () => {

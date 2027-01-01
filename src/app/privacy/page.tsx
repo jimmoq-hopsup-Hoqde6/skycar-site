@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { lookupKeepDays } from "@/server/vehicle/lookup-results";
 import { carScanMode } from "@/server/vehicle/identify-http";
 import { cleaningPricesOn } from "@/server/care/cleaning";
+import { invoicesOn } from "@/server/care/invoices";
 import { featureEnabled } from "@/server/env";
 import { LegalPage } from "@/features/legal/legal-page";
 import { vouchersOnSale } from "@/server/vouchers/vouchers";
@@ -28,6 +29,7 @@ export default async function PrivacyPage() {
       {guestGarage && <li>If you send a request without an account, we keep your car’s details{carLookup && ', with its number plate if you scanned or typed it,'} together with the request, its photos, invoice and technician, so you can open them in a Garage. Only someone who confirms the email on the request can add it to theirs. Technicians don’t see the plate. If nobody adds it within a year, we delete the saved car details.</li>}
       <li>What you tell us about the damage, the clean or anything else you want done, and any photos you add. Photos can show a number plate or your surroundings, so check them before you send them.</li>
       <li>Your quotes, bookings, messages about a job, payments, invoices, refunds, reviews and the technicians you keep for next time.</li>
+      {invoicesOn() && <li>If you claim a repair back: your claim number and number plate, if you add them to the itemised invoice{featureEnabled("INVOICE_SENDING") && ", and the email address you ask us to send it to"}. Your technician doesn’t see these.</li>}
       {featureEnabled("CHAT") && <li>The messages you and the technicians who quote for you send each other about a job. Personal details such as phone numbers, emails and addresses are blocked there. If we email you about a new message, the email doesn’t include what it says.</li>}
       {vouchersOnSale() && <li>If you buy a gift voucher: your name and email, the name of the person it’s for, your message, and their email if you ask us to send it. We only use their email to send the voucher.</li>}
       {referralsOn() && <li>If you use a friend’s code, whose code it was. We compare your account, email and phone number with earlier bookings to check that you’re new. Your friend sees that someone used their code, not who.</li>}
@@ -51,6 +53,7 @@ export default async function PrivacyPage() {
       {googleCalendar && <li><strong>Google, if a technician connects Google Calendar:</strong> we add their Skycar jobs to a “Skycar jobs” calendar in their own Google account, with the type of job, time, postcode and a link. We don’t send customers’ names, phone numbers, addresses or photos. We use what Google sends us only to block those times. We don’t share it, use it for ads or train AI with it, and we delete it when the technician disconnects. Our use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noreferrer">Google API Services User Data Policy</a>, including its Limited Use requirements.</li>}
       {cleaningPricesOn() && <li><strong>Anyone looking for a clean</strong> can see the business name, rating, prices and next free time of technicians who publish cleaning prices.</li>}
       <li><strong>Customers who have booked and paid</strong> see their technician’s Skycar ID card: photo, name, business name, ABN, insurance company, insurance expiry, rating and finished jobs. They don’t see the photo before that. We look at a technician’s photo ID to check it’s them, and don’t keep a copy.</li>
+      {invoicesOn() && <li><strong>Your insurer, or whoever pays you back,</strong> if you give them your itemised invoice{featureEnabled("INVOICE_SENDING") && " or ask us to email it to them"}. It shows your name, your car, any claim number and number plate you added, what was done and paid, the before and after photos, and your technician’s business name and ABN.{featureEnabled("INVOICE_SENDING") && " If we email it, they also get your email address, so they can reply to you."}</li>}
       <li><strong>The public</strong> can see the star rating and comment you leave for a technician. Leave out anything private.</li>
       <li>Authorities, where the law requires it.</li>
     </ul>

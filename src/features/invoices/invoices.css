@@ -7,3 +7,6 @@
 .garage-invoices h2{font-size:22px;font-weight:500;margin:0}
 .garage-invoices h3{font-size:14px;margin:22px 0 0}
 .garage-invoices p{color:var(--muted);font-size:14px;line-height:1.6;margin:8px 0 0}
+.insurer-invoice h3{margin:24px 0 6px;padding-top:18px;border-top:1px solid var(--line)}
+.insurer-invoice p{line-height:1.55;overflow-wrap:anywhere}
+.insurer-invoice .invoice-list span{overflow-wrap:anywhere;min-width:0}

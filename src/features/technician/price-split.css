@@ -1,0 +1,9 @@
+.price-split-line+.price-split-line{margin-top:24px;padding-top:8px;border-top:1px solid #e3e4e5}
+.price-split-row{padding:4px 16px 16px;margin:12px 0;border:1px solid #dedfe0;border-radius:14px}
+.price-split-row>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+.technician-shell .price-split-row label{margin:12px 0}
+.technician-shell .price-split-row input{width:100%;min-width:0;box-sizing:border-box;font-size:16px}
+.price-split-left{font-weight:700}
+@media(max-width:480px){.price-split-row>div{grid-template-columns:1fr;gap:0}}
+html body .technician-shell .price-split button.price-split-send{background:#15181b;border-color:#15181b;color:#fff}
+html body .technician-shell .price-split button.price-split-send:disabled{opacity:.45}

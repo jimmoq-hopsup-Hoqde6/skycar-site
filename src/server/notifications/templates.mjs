@@ -21,14 +21,14 @@ function escapeHtml(value) {
 }
 
 /** The shared Skycar email layout. `body` is a list of plain-text lines. */
-export function emailHtml({ heading, body, link, action, footer = undefined }) {
+export function emailHtml({ heading, body, link, action = undefined, footer = undefined }) {
   return `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 ${emailBrand(link)}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:0 0 12px 12px;padding:12px 28px 28px">
 <tr><td style="padding-top:16px;font-size:22px;font-weight:700">${escapeHtml(heading)}</td></tr>
 ${body.map(line => `<tr><td style="padding-top:12px;font-size:16px;line-height:1.5">${escapeHtml(line)}</td></tr>`).join('\n')}
-<tr><td style="padding-top:24px"><a href="${escapeHtml(link)}" style="display:inline-block;background:#0b0c0e;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">${escapeHtml(action)}</a></td></tr>
+${action ? `<tr><td style="padding-top:24px"><a href="${escapeHtml(link)}" style="display:inline-block;background:#0b0c0e;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">${escapeHtml(action)}</a></td></tr>` : ''}
 <tr><td style="padding-top:28px;font-size:13px;color:#6b7280">Skycar car care · ${footer ?? 'You’re receiving this because you booked a service with Skycar.'}</td></tr>
 </table></td></tr></table></body></html>`;
 }
@@ -227,6 +227,23 @@ const copy = {
     action: 'View the job',
     path: '/technician/jobs/',
     footer: 'You’re receiving this because you’re a Skycar technician.',
+  }),
+  // Itemised invoice for an insurer (docs/INVOICES.md).
+  split_wanted_technician: () => ({
+    subject: 'A Skycar customer needs your price split up',
+    heading: 'Can you split up your price?',
+    lines: ['Your customer is claiming a finished repair back, and insurers often want labour, paint and parts shown separately.', 'Open the job and enter how your price was made up. It takes about a minute, and what you’re paid doesn’t change.'],
+    action: 'Split the price',
+    path: '/technician/jobs/',
+    hash: '#price-split',
+    footer: 'You’re receiving this because you’re a Skycar technician.',
+  }),
+  split_ready: () => ({
+    subject: 'Your itemised Skycar invoice is ready',
+    heading: 'Your itemised invoice is ready',
+    lines: ['Your technician has split the price into labour, paint and parts.', 'Open your booking to download the itemised invoice for your insurer.'],
+    action: 'Get your invoice',
+    hash: '#insurer-invoice',
   }),
   cancel_offered: () => ({
     subject: 'Your technician asks to cancel your Skycar job',

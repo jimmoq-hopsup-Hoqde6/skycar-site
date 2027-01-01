@@ -44,6 +44,10 @@ const errors: Record<string,[number,string]> = {
  VOUCHER_NOT_FOUND:[404,'We don’t recognise that code. Check it and try again.'],
  VOUCHER_EXPIRED:[409,'This voucher has expired.'],
  VOUCHER_EMPTY:[409,'There’s nothing left on this voucher, or another booking is using it.'],
+ // docs/INVOICES.md, itemised for an insurer
+ SPLIT_TOTAL:[409,'Each part needs to add up to the price you quoted.'],
+ SEND_LIMIT:[409,'You’ve sent this invoice as often as Skycar allows. Download the PDF and send it yourself.'],
+ EMAIL_NOT_SENT:[409,'That email didn’t go. Check the address and try again, or download the PDF and send it yourself.'],
  // docs/MESSAGES.md
  PERSONAL_DETAILS:[422,PERSONAL_DETAILS_MESSAGE],
  MESSAGE_LIMIT:[409,'You’ve sent a lot of messages. Wait a few minutes, then try again.'],
