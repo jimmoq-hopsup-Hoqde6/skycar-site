@@ -228,7 +228,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    {payNow&&payment}
    {data.state==='scheduled'&&!refunded&&data.appointment&&selected&&account&&<TechnicianTrip key={`${account}:trip`} id={id} account={account} name={selected.expert_name} appointment={data.appointment} onStarted={load}/>}
    {data.technician_card&&<TechnicianIdCard key={`${account}:id-card`} journey={id} card={data.technician_card}/>}
-   {agreeing&&selected&&account&&!data.staff_view&&<AgreeTime key={`${account}:time`} role="customer" id={id} account={account} name={selected.expert_name} revision={photoRevision} wait={data.wait} onAgreed={load}/>}
+   {agreeing&&selected&&account&&!data.staff_view&&<AgreeTime key={`${account}:time`} role="customer" id={id} account={account} name={selected.expert_name} revision={photoRevision} wait={data.wait} price={money(selected.total_price_cents)} onAgreed={load}/>}
    {selected&&account&&!data.staff_view&&['booking_requested','scheduled','in_progress','completed','cancellation_requested','cancelled'].includes(data.state)&&<Messages key={`${account}:messages`} role="customer" id={id} account={account} name={selected.expert_name} revision={photoRevision} agreeing={agreeing}/>}
    {deciding&&<FinishJob journey={data} paidBefore={everConfirmed} reportedBefore={reportedBefore} details={issueDetails} disabled={busy||uncertain} onDetails={setIssueDetails} onFinish={()=>void send('confirm_completion',{})} onReport={()=>void send('report_completion_issue',{details:issueDetails})}/>}
    {deciding&&jobPhotos}

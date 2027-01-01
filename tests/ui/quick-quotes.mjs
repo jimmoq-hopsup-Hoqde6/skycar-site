@@ -154,6 +154,8 @@ try {
   loseNext = true; await theirTime.getByRole('button', { name: 'Suggest this time' }).click();
   await theirTime.getByRole('button', { name: 'Try now' }).click(); await theirTime.getByText('You suggested').waitFor();
   assert.deepEqual(times[0], times[1]); assert.equal(times[0].command.starts_at, '2027-01-16T00:00:00.000Z'); assert.equal(times[0].command.ends_at, '2027-01-16T03:00:00.000Z');
+  await theirTime.getByRole('heading', { name: 'Waiting for Coastline Paint Repair to say yes' }).waitFor(); await theirTime.getByText('You can’t pay just yet.', { exact: false }).waitFor(); await theirTime.getByRole('listitem').filter({ hasText: /^3You pay \$[\d.,]+. The Pay button opens here by itself$/ }).waitFor();
+  await fits(customer); await theirTime.screenshot({ path: '.garage-qa/quick-time-waiting.png' });
   await theirTime.getByText('We expect an answer by 11:30 am.', { exact: false }).waitFor(); assert.equal(await theirTime.getByRole('button', { name: /^Accept/ }).count(), 0);
 
   // The technician sees it on the job, and suggests another one with a longer time.

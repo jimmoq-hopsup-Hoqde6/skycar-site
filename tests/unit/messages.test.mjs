@@ -11,7 +11,10 @@ const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 test('personal details are found, also when they are disguised', () => {
   const found = {
     phone: ['Call me on 0400 000 000', '0400000000', '04-00-000-000', '0400.000.000', '0400/000/000', '+61 400 000 000', '(08) 8000 0000', '8000 0000', '61400000000', '1300 000 000',
-      'zero four zero zero one two three four five six', 'oh four double zero 123 456', 'O4OO 123 456', '０４００ ０００ ０００', '0\u200b400 000 000', '0️⃣4️⃣0️⃣0️⃣1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣', '0 4 0 0 1 2 3 4 5 6', '0400\n123\n456', 'at 9:30 call 0400 123 456', '04/12 34/56 78', '04/12 345 678', '04 12 03 04 05', '81 23 45 67'],
+      'zero four zero zero one two three four five six', 'oh four double zero 123 456', 'O4OO 123 456', '０４００ ０００ ０００', '0\u200b400 000 000', '0️⃣4️⃣0️⃣0️⃣1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣', '0 4 0 0 1 2 3 4 5 6', '0400\n123\n456', 'at 9:30 call 0400 123 456', '04/12 34/56 78', '04/12 345 678', '04 12 03 04 05', '81 23 45 67',
+      // Marcel got one of these through on 1 January 2027: a digit glued to "double".
+      'Here is my number 0 four 0 zero double1 2 double3', '0four00 double1 2double3 4', 'zerofourzerozero123456', 'double0 double1 double2 double3', 'oh four hundred, twelve thirty four fifty six', 'zero forty one twenty two thirty three five six',
+      'oh for double oh won to three for five six', 'null vier null null eins zwei drei vier fünf sechs', '0400 then 123 and 456', 'four double oh one two three four five six', 'zero-four-zero-zero-1-2-3-four-5-6'],
     email: ['sam@example.com', 'sam @ example . com', 'sam at gmail dot com', 'sam (at) example (dot) com', 'sam[at]example[dot]com[dot]au', 'sam at gmail.com', 'sam@gmail', 'my gmail is samexample', 'SAM@EXAMPLE.COM.AU'],
     link: ['https://example.test/me', 'see www.example', 'look at example.com.au'],
     social: ['find me on Instagram', 'whats app me', 'I’m @samexample'],
@@ -24,7 +27,8 @@ test('personal details are found, also when they are disguised', () => {
 test('ordinary messages about a job get through', () => {
   for (const text of ['Is 9:30 am ok, or 10:30, 11:30 or 12:30?', 'See you on 28/12/2026 at 10:30', '2026-12-28 10:30 works', '28.12.2026 10:30', 'The extra door is $650, not $1,250.00', 'It took 2 hours, 3 at most', 'One of the two doors has three scratches',
     'Park on the driveway, the gate code is 4821', 'There are 2 cars on the road', 'It’s a 20 minute drive', 'About 15 metres down the street', 'Meet me at the front', 'I’ll be there at 5.', 'Oh, 4 more minutes', 'Mazda CX-5 2022, 85000 km', 'I live near the st with 2 trees', 'Paint code 41W. 2 coats', 'Can you come at 8 or 9?', 'My outlook on this is good', 'Thanks!👍',
-    '29/12 30/12 31/12', '02/01 03/01 04/01 at 9', 'Wed 30/12 or Thu 31/12, 9:00 to 11:00', '0900-1100 or 1300-1500', 'Between 0800 and 1000 on 05 01 2027', 'next week 28 29 30 31', '28-30 Dec or 4-6 Jan 2027', 'Tuesday the fifth at two'])
+    '29/12 30/12 31/12', '02/01 03/01 04/01 at 9', 'Wed 30/12 or Thu 31/12, 9:00 to 11:00', '0900-1100 or 1300-1500', 'Between 0800 and 1000 on 05 01 2027', 'next week 28 29 30 31', '28-30 Dec or 4-6 Jan 2027', 'Tuesday the fifth at two',
+    '0830 to 1030 or 1 to 3', 'Two doors, one bumper and three wheels for 2 hours', 'Free at 8 to 10 for two, or 1 to 3 for one', 'It costs one hundred and twenty for two', '04/12 and 05/12 and 06', 'I have two cars, one from 2012 and one from 2020', 'double park on the left, number 4'])
     assert.equal(personalDetails(text), null, text);
 });
 
@@ -32,6 +36,7 @@ test('a number split over several messages is found', () => {
   assert.equal(personalDetailsAcross(['0400', '123'], '456'), 'phone');
   assert.equal(personalDetailsAcross(['my number is 0400 123'], '456'), 'phone');
   assert.equal(personalDetailsAcross(['zero four zero zero'], 'one two three four five six'), 'phone');
+  assert.equal(personalDetailsAcross(['0 four 0 zero'], 'double1 2 double3 4'), 'phone');
   assert.equal(personalDetailsAcross(['See you at 10'], '2 cars are there'), null);
   assert.equal(personalDetailsAcross(['0400', 'ok'], '123 456'), null);
   assert.equal(personalDetailsAcross([], '4821'), null);

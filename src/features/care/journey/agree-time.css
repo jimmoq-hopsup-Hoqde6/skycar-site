@@ -16,3 +16,8 @@ html body .agree-time .agree-link { border-color: transparent; text-decoration: 
 .agree-time button:disabled { opacity: .6; cursor: wait; }
 .agree-time :is(button, input, select):focus-visible { outline: 3px solid var(--accent, #15181b); outline-offset: 3px; }
 .agree-time p[role="alert"] { padding: 12px 14px; border: 1px solid #e6cba3; border-radius: 12px; background: #fff6e8; color: #151617; }
+.agree-steps { display: grid; gap: 10px; margin: 14px 0 18px; padding: 0; list-style: none; }
+.agree-steps li { display: flex; gap: 12px; align-items: baseline; line-height: 1.4; opacity: .75; }
+.agree-steps li[aria-current] { font-weight: 700; opacity: 1; }
+.agree-steps span { flex: none; display: grid; place-items: center; align-self: flex-start; width: 26px; height: 26px; border: 1px solid currentColor; border-radius: 50%; font-size: 13px; }
+.agree-steps li[aria-current] span { border-color: var(--accent, #15181b); background: var(--accent, #15181b); color: var(--bg, #fff); }
