@@ -8,6 +8,7 @@ import {VoucherCode} from '@/features/vouchers/voucher-code';
 import {AskSomeoneToPay} from '@/features/payer/payer-link';
 import {startName} from '@/domain/care/payer-link.mjs';
 import {useKeepChecking,useSlow} from '@/features/care/keep-checking';
+import {MoneySafe} from './payment-protection';
 import {SignalNote} from '@/features/care/signal-note';
 import {api,clock,money,JourneyApiError,type Journey,type JourneyPayment} from './types';
 
@@ -110,6 +111,7 @@ export function JourneyPayment({id,payable,account,payment,confirmed,reported,to
   {phase==='idle'&&canEnterCode&&<FriendCode id={id} account={account}/>}
   {phase==='idle'&&giftVouchers&&cardCents>0&&<VoucherCode id={id} onSaved={onChanged}/>}
   {phase!=='open'&&<button className="care-entry-button" type="button" disabled={phase==='starting'} onClick={()=>void start()}>{phase==='starting'?(cardCents?'Opening secure checkout…':'One moment…'):cardCents?`Pay ${money(cardCents)} securely`:'Pay with your voucher'}</button>}
+  {phase!=='open'&&<MoneySafe/>}
   {cardCents>0&&<p className="care-help">Card, Apple Pay and Google Pay are processed by Stripe. Skycar never sees your card number.</p>}
   {phase==='idle'&&payer?.status==='expired'&&<p role="status" className="payer-note">{startName(payer.name)} didn’t pay in time, so that link no longer works. Nothing was charged. Pay it yourself, or make a new link.</p>}
   {phase==='idle'&&payerLinks&&cardCents>0&&<AskSomeoneToPay id={id} cents={cardCents} earlier={payer?.status==='expired'?payer:null} onSaved={onChanged}/>}</>}

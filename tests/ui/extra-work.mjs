@@ -75,7 +75,7 @@ try {
 
   // Before paying, the customer reads what protects them.
   await page.goto(journey);
-  await pay.getByRole('heading', { name: 'You’re protected when you pay upfront' }).waitFor();
+  await pay.getByRole('heading', { name: 'How your money is protected' }).waitFor(); await pay.getByText('Your money is safe.').waitFor();
   for (const promise of ['No extra costs.', 'Nothing is added without your OK.', 'Skycar holds your payment.', 'If something isn’t right, tell us before you sign off.']) await pay.getByText(promise).waitFor();
   assert.equal(await pay.getByText(/warranty/i).count(), 0, 'the hidden warranty is never promised');
   assert.equal(await extra.count(), 0, 'nothing about extra work until there is some');
@@ -156,6 +156,12 @@ try {
   await page.getByRole('button', { name: /^Book / }).first().click();
   await page.getByText('See how your money is protected').click();
   await page.getByText('No extra costs.').waitFor(); await fits();
+
+  // The same promises can be read before booking, from the first page.
+  await page.addInitScript(() => sessionStorage.setItem('skycar-opening', '1'));
+  await page.goto(new URL('/', journey).href); await page.getByRole('link', { name: 'How your money is protected' }).click(); await page.waitForURL('**/protection');
+  await page.getByRole('heading', { name: 'How you’re protected' }).waitFor(); await page.getByText('Skycar holds your payment.').waitFor(); await fits();
+  if (process.env.EVIDENCE_DIR) await page.screenshot({ path: `${process.env.EVIDENCE_DIR}/protection.png`, fullPage: true });
 
   assert.deepEqual(errors, []);
   console.log('PASS: upfront payment promises, extra work sent once, declined, approved by paying, refunded by staff, withdrawn and switched off, phone to desktop widths (mock API).');
