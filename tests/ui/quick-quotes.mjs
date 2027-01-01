@@ -125,6 +125,10 @@ try {
   await customer.bringToFront(); await customer.goto(`${origin}/care/journey/${id}`);
   const quote = customer.getByRole('article', { name: 'Quote from Coastline Paint Repair' });
   await quote.getByText('You agree on it together after you book').waitFor(); await fits(customer); await quote.screenshot({ path: '.garage-qa/quick-customer-quote.png' });
+  // On a phone with the browser's own bars, the way to book shows above the menu without scrolling.
+  await customer.setViewportSize({ width: 390, height: 664 }); await customer.evaluate(() => scrollTo(0, 0));
+  const yes = await customer.getByRole('button', { name: 'Yes, book Coastline Paint Repair' }).boundingBox(), dock = await customer.locator('.app-dock').boundingBox();
+  assert.ok(yes.y + yes.height < dock.y, 'the book button shows without scrolling'); await customer.setViewportSize({ width: 390, height: 844 });
   await quote.getByRole('button', { name: 'Book Coastline Paint Repair' }).click();
   await customer.getByLabel('Service street address').fill('1 Test Street');
   const theirTime = customer.locator('#time'), myTime = tech.locator('#time');
@@ -164,7 +168,7 @@ try {
   await customer.bringToFront(); await customer.clock.runFor(9000);
   await theirTime.getByText('Coastline Paint Repair suggests').waitFor(); await theirTime.getByText('Fri 15 Jan, 8:00 am to 12:00 pm').waitFor(); await theirTime.screenshot({ path: '.garage-qa/quick-time-accept.png' });
   await theirTime.getByRole('button', { name: 'Accept 8:00 am' }).click();
-  await customer.getByRole('heading', { name: 'Your appointment is confirmed' }).waitFor(); await customer.getByRole('button', { name: /pay/i }).first().waitFor(); assert.equal(await theirTime.count(), 0);
+  await customer.getByRole('heading', { name: 'Last step: pay to secure your booking' }).waitFor(); await customer.getByRole('button', { name: /pay/i }).first().waitFor(); assert.equal(await theirTime.count(), 0);
   await customer.screenshot({ path: '.garage-qa/quick-pay.png' });
   await tech.bringToFront(); await tech.clock.runFor(9000);
   await tech.getByRole('heading', { name: 'Booking confirmed' }).waitFor(); assert.equal(await myTime.count(), 0);

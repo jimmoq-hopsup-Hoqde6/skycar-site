@@ -59,7 +59,7 @@ try {
   const fits = async () => { for (const width of [320, 1440, 390]) { await page.setViewportSize({ width, height: 844 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `width ${width}`); } };
 
   // While comparing quotes, and after booking but before paying: no photo, name or ID card, on the page or in its data.
-  for (const [now, title] of [['quotes_ready', 'Your quote is ready'], ['scheduled', 'Your appointment is confirmed']]) {
+  for (const [now, title] of [['quotes_ready', 'Your quote is ready'], ['scheduled', 'Last step: pay to secure your booking']]) {
     stage = now;
     await page.goto(`${origin}/care/journey/${id}`); await page.getByRole('heading', { name: title }).waitFor();
     assert.equal(await page.locator('.id-card-panel').count(), 0);
