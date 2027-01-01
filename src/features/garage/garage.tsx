@@ -192,6 +192,6 @@ export function Garage({ plateLookup = 'off', cleaningPlans = false }: { plateLo
     {cleaningPlans && accountId && !loading && !error && !editor && !archived && !!page.items.length && <CleaningAdvert place="garage" car={page.items.length === 1 ? page.items[0].id : undefined}/>}
     {accountId && !loading && !error && !editor && <GarageInvoices key={accountId} accountId={accountId} />}
     {!loading && !error && !editor && <div className="garage-quick-actions"><Link href="/care/request/garage"><AppIcon name="care"/><span>Request car care</span><AppIcon name="arrow"/></Link><Link href="/garage/jobs"><AppIcon name="jobs"/><span>Follow your requests</span><AppIcon name="arrow"/></Link></div>}
-    <footer className="garage-footer">Your vehicle details stay connected to your account. · <Link href="/auth/sign-out">Sign out on this device</Link></footer>
+    <footer className="garage-footer">Your vehicle details stay connected to your account. · <Link href="/auth/sign-out" style={{ whiteSpace: "nowrap" }}>Sign out on this device</Link></footer>
   </GarageFrame>;
 }

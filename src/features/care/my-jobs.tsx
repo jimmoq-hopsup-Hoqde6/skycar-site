@@ -130,8 +130,8 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
       const state = errorState(error); setAccess(state);
       if (privateAccessLost(error)) { clearPrivateState(); setVehicleId(""); }
       else if (!discard && items.length) {
-        setStale(true); setMessage("We could not verify the latest requests. The list below is from your last successful check.");
-      } else setMessage("We could not load your requests. Check your connection and try again.");
+        setStale(true); setMessage("We couldn’t check the latest requests. The list below is from your last successful check.");
+      } else setMessage("Please check your connection and try again.");
     } finally {
       if (!current.signal.aborted) { setLoading(false); setLoadingMore(false); }
     }
@@ -191,7 +191,7 @@ export function MyJobs({ invite = false }: { invite?: boolean }) {
     {access === "session" && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">↗</div><h2>{sentHere ? "Have an account?" : "Sign in to see My Jobs"}</h2><p>{sentHere ? "Sign in to see the jobs saved in it." : "Your requests are private. Sign in to Skycar, then try again."}</p><Link className="jobs-link-button" href="/auth/sign-in?next=%2Fgarage%2Fjobs">Sign in</Link></section>}
     {access === "access" && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">!</div><h2>We couldn’t show those jobs</h2><p>The car you picked may no longer be in your Garage. Your jobs are still saved.</p><button type="button" onClick={() => { setVehicleId(""); void load({ discard: true }); }}>Show all my jobs</button></section>}
     {access === "role" && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">!</div><h2>You’re signed in as a technician or staff member</h2><p>My Jobs shows what you booked as a customer. {sentHere ? "The request sent from this device is above. Sign in with your customer account to see the rest." : "Sign in with your customer account, or sign out if you booked without one."}</p><div className="jobs-choices"><Link className="jobs-link-button" href="/auth/sign-in?next=%2Fgarage%2Fjobs">Sign in as a customer</Link><Link className="jobs-link-button jobs-link-outline" href="/auth/sign-out">Sign out</Link></div><p className="jobs-work-link"><Link href="/technician/jobs">Technicians: open My work</Link></p></section>}
-    {access === "error" && !items.length && !loading && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">…</div><h2>We couldn’t load My Jobs</h2><p>{message}</p><button type="button" onClick={() => void load({ discard: true })}>Try again</button></section>}
+    {access === "error" && !items.length && !loading && <section className="jobs-empty" role="alert"><div className="jobs-empty-icon" aria-hidden="true">…</div><h2>We couldn’t load My Jobs</h2><p>{message}</p><button type="button" className="jobs-link-outline" onClick={() => void load({ discard: true })}>Try again</button></section>}
     {loading && !items.length && access === "ready" && <div className="jobs-loading" role="status"><span>Loading your requests…</span><div /><div /></div>}
     {!loading && access === "ready" && !jobs.length && !(sentHere && !vehicleId) && <section className="jobs-empty"><div className="jobs-empty-icon" aria-hidden="true">+</div><h2>{vehicleId ? "No requests for this vehicle" : "No requests yet"}</h2><p>{vehicleId ? "Choose All vehicles to see other saved requests." : "Repair and cleaning requests you submit will appear here."}</p><Link className="jobs-link-button" href="/care/request/garage">Start a repair or cleaning request</Link></section>}
 

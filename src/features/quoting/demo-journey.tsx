@@ -47,7 +47,7 @@ export function DemoJourney({ job, step, go, onRestart }: { job: DemoJob; step: 
   useEffect(() => { window.scrollTo({ top: 0 }); title.current?.focus({ preventScroll: true }); }, [shown]);
 
   const [heading, intro] = TITLES[shown];
-  return <section className="demo-journey" aria-labelledby="demo-title">
+  return <section className="demo-journey" role="main" aria-labelledby="demo-title">
     <div className="cam-title"><p className="demo-badge">Demo · nothing is booked or charged</p><h1 id="demo-title" ref={title} tabIndex={-1}>{heading}</h1><p>{intro}</p></div>
     <div className="demo-body">
       {shown === "offers" && <>
@@ -68,7 +68,7 @@ export function DemoJourney({ job, step, go, onRestart }: { job: DemoJob; step: 
 
       {offer && ["review", "booked", "check", "bill"].includes(shown) && <Summary job={job} offer={offer} when={when} label={shown === "bill" ? "Paid (sample)" : shown === "review" ? "Total" : "Payment held (sample)"}/>}
       {shown === "review" && <button type="button" className="primary" onClick={() => go("booked")}>Confirm sample booking</button>}
-      {shown === "booked" && <button type="button" className="primary" onClick={() => go("check")}>Skip to the finished job</button>}
+      {shown === "booked" && <button type="button" className="primary" onClick={() => go("check")}>See the finished job</button>}
       {shown === "check" && <>
         {issue && <p className="demo-note" role="status">The payment stays on hold while Skycar sorts it out with you and the technician. In this demo, no report is sent.</p>}
         <button type="button" className="primary" onClick={() => go("bill")}>I’m happy with the repair</button>
@@ -94,7 +94,7 @@ export function DemoJourney({ job, step, go, onRestart }: { job: DemoJob; step: 
 function OfferCard({ offer, onChoose }: { offer: DemoOffer; onChoose: () => void }) {
   return <article className="demo-card" aria-label={`Sample offer from ${offer.name}`}>
     <span className="demo-sample">Sample</span>
-    <div className="demo-offer-top"><div><h2>{offer.name}</h2><small>{offer.level}</small></div><strong>{formatCents(offer.cents)}</strong></div>
+    <div className="demo-offer-top"><span className="demo-initials" aria-hidden="true">{offer.name.split(" ").map(word => word[0]).join("")}</span><div><h2>{offer.name}</h2><small>{offer.level}</small></div><strong>{formatCents(offer.cents)}</strong></div>
     <p><b>★ {offer.rating}</b> · {offer.reviews} reviews · {offer.jobs} jobs</p>
     <p>Available: <b>{offer.available}</b></p>
     <p className="demo-reason">{offer.reason}</p>

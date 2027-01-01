@@ -7,5 +7,5 @@ export const metadata: Metadata = { title: "Satisfaction guarantee | Skycar", de
 
 export default async function GuaranteePage() {
   await connection();
-  return <LegalPage title="If you’re not happy with the work" other={{ href: "/terms", label: "Terms of service" }}><AftercareTerms/></LegalPage>;
+  return <LegalPage title="If you’re not happy with the work" other={{ href: "/terms", label: "Terms" }}><AftercareTerms/></LegalPage>;
 }

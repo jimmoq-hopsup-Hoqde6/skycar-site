@@ -32,7 +32,7 @@ export async function refreshSupabaseSession(request: NextRequest) {
   // Keep this call adjacent to client creation so the response cannot lose cookies.
   try { await supabase.auth.getClaims(); }
   catch {
-    return NextResponse.json({ error: { code: "AUTH_UNAVAILABLE", message: "Unable to verify your session. Please retry." } },
+    return NextResponse.json({ error: { code: "AUTH_UNAVAILABLE", message: "Unable to verify your session. Please try again." } },
       { status: 503, headers: { "Cache-Control": "private, no-store" } });
   }
   return privateResponse();

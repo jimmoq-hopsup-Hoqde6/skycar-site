@@ -26,7 +26,7 @@ try {
   check(real.headers()['cache-control'] === 'private, no-store', 'private endpoint is uncached');
   await page.goto(`${origin}/garage`);
   await page.getByRole('heading', { name: 'We couldn’t load your Garage' }).waitFor();
-  check(await page.getByText('Garage is not available yet.').count() === 1, 'unavailable state is explicit');
+  check(await page.getByText('We can’t reach your Garage just now.').count() === 1, 'unavailable state is explicit');
 
   let mode = 'normal'; const retries = []; const ledger = new Map();
   let releaseDelayedGarage;
