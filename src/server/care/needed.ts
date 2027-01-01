@@ -3,6 +3,7 @@ import 'server-only';
 import { rushOn, timesToOffer, type readNeeded, type Needed, type Plan } from '@/domain/care/needed.mjs';
 import { jobMinutes, SUGGEST_DAYS, type Slot } from '@/domain/care/agree-time.mjs';
 import { GuestError } from '@/domain/care/guest.mjs';
+import { levelsOn } from '@/domain/technician/levels.mjs';
 import { readTechnicianCalendar } from '@/domain/technician/calendar.mjs';
 import { alertStaff } from '@/server/notifications/run';
 import { createRushRefund, listRefunds } from '@/server/payments/stripe';
@@ -85,7 +86,8 @@ export async function topTechnicians(db: Db, experts: string[]) {
 
 /** How far a technician is from being a top technician. Null while it is switched off. */
 export async function topProgress(db: Db, expert: string) {
-  if (!rushOn(process.env)) return null;
+  // The level card says it instead (docs/TECHNICIAN_LEVELS.md).
+  if (!rushOn(process.env) || levelsOn(process.env)) return null;
   const [rules, profile, top] = await Promise.all([
     db.from('care_rush_settings').select('top_jobs,top_ratings,top_average,top_minutes').maybeSingle(),
     db.rpc('care_technician_profiles', { p_experts: [expert] }), topTechnicians(db, [expert])]);

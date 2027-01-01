@@ -14,7 +14,9 @@ export type Quote={id:string;from_price_list?:boolean;weather?:BookingForecast|n
  /** Null until the two agree on a time (D-034). Price lists and staff quotes come with one. */
  starts_at:string|null;ends_at:string|null;
  /** Free times that came with the price, the part of the price that is the 24-hour extra, and a top technician (D-047). */
- times?:Slot[];extra_cents?:number;top?:boolean};
+ times?:Slot[];extra_cents?:number;top?:boolean;
+ /** 2 is a Pro, 3 a Top technician. Only while levels are switched on (D-048). */
+ level?:number};
 // The saved technician the customer asked before anyone else. until is null if they couldn't take the job.
 export type AskedFirst={name:string;until:string|null;waiting:boolean};
 function readAskedFirst(value:unknown):AskedFirst|undefined{const a=value as AskedFirst|null|undefined;return a&&typeof a==='object'&&typeof a.name==='string'&&typeof a.waiting==='boolean'&&(a.until===null||(typeof a.until==='string'&&Number.isFinite(Date.parse(a.until))))?{name:a.name,until:a.until,waiting:a.waiting}:undefined;}

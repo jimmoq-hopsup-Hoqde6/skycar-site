@@ -1,0 +1,29 @@
+/* Black and metal on the white technician pages, like the other rewards. */
+html body :is(.level-now,.level-card){color:#f3f5f6;border:1px solid #4a5056;background:radial-gradient(120% 90% at 50% -20%,#3a4046,#15181b 55%,#060708);box-shadow:inset 0 1px #ffffff24}
+.level-medal{flex:none;display:grid;place-items:center;width:56px;height:56px;border-radius:50%;color:#15181b;background:radial-gradient(circle,#eef0f2 0 58%,transparent 59%),conic-gradient(from 210deg,#7c838a,#f8f9fa,#9aa1a8,#e3e6e9,#6d747b,#f1f3f5,#7c838a);box-shadow:0 0 0 1px #0000001f,0 4px 12px #00000040}
+.level-medal svg{width:24px;height:24px}
+.level-medal[data-level="2"]{background:radial-gradient(circle at 34% 26%,#fff,#d3d8dc 38%,#a4abb2 60%,transparent 61%),conic-gradient(from 30deg,#fff,#848b92,#fff,#a4abb2,#fff,#747b82,#fff)}
+.level-medal[data-level="3"]{color:#f3f5f6;background:radial-gradient(circle at 34% 26%,#5a6168,#1b1e21 45%,#060708 60%,transparent 61%),conic-gradient(from 210deg,#565c63,#f8f9fa,#3a3f45,#e3e6e9,#24282c,#cfd3d7,#565c63)}
+.level-medal[data-ahead]{color:#606162;background:#e8eaec;box-shadow:inset 0 0 0 2px #d5d6d7}
+.level-bar{position:relative;display:block;height:10px;margin:6px 9px 6px 0;border-radius:10px;background:#2b2f33;box-shadow:inset 0 1px 3px #000c}
+.level-bar i{display:block;height:100%;border-radius:10px;background:linear-gradient(#ffffff80,#ffffff00 45%,#00000026),linear-gradient(90deg,#747b82,#e3e6e9 60%,#fff)}
+.level-bar b{position:absolute;top:50%;width:18px;height:18px;box-sizing:border-box;border:2px solid #5a6168;border-radius:50%;background:#15181b;transform:translate(-50%,-50%)}
+.level-bar b[data-reached]{border-color:#fff;background:#dfe3e6}
+.level-now{display:grid;gap:12px;justify-items:center;margin:22px 0;padding:28px 20px 24px;border-radius:22px;text-align:center}
+.level-now .level-medal{width:88px;height:88px}.level-now .level-medal svg{width:36px;height:36px}
+html body .technician-shell .level-now h2{margin:0;font-size:26px;font-weight:600;letter-spacing:-.02em;color:#fff}
+.level-now .level-bar{width:min(100% - 18px,420px);margin:8px 0}
+.level-now p{margin:0;color:#b9bfc5;line-height:1.5}
+.level-now ul{display:grid;gap:4px;margin:0;padding:0;list-style:none;font-size:18px;font-weight:600}
+.level-list{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.level-list>li{display:flex;gap:16px;padding:20px;border:1px solid #e3e4e5;border-radius:18px;background:#fff}
+.level-list>li[data-now]{border-color:#15181b}
+.level-list>li>div{min-width:0}
+html body .technician-shell .level-list h2{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 4px;font-size:19px;font-weight:650;letter-spacing:-.01em}
+.level-list h2 span{padding:3px 10px;border-radius:999px;background:#15181b;color:#fff;font-size:13px;font-weight:600;letter-spacing:0}
+.level-list p{margin:0;color:#565c61;line-height:1.5}
+.level-list ul{display:grid;gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.level-list ul li{display:flex;gap:8px;line-height:1.45}.level-list ul svg{flex:none;width:18px;height:18px;margin-top:2px}
+.level-card{display:flex;align-items:center;gap:16px;margin:18px 0;padding:16px 18px;border-radius:18px;text-decoration:none}
+.level-card>span:not(.level-medal){flex:1;min-width:0}.level-card :is(strong,small){display:block}.level-card strong{font-size:17px}
+.level-card .level-bar{margin:10px 9px 10px 0}.level-card small{color:#b9bfc5;font-size:14px;line-height:1.4}.level-card>svg{flex:none;width:20px;color:#b9bfc5}
