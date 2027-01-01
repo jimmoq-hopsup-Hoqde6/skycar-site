@@ -45,7 +45,11 @@ export function TechnicianApplication({ contractors = false }: { contractors?: b
       if (!next.technician) { const { latest } = await loadPhotoState(); setSavedPhoto(latest?.status === 'pending' ? latest.id : null); }
       setOwn(next); setError(''); setStatus(200);
     }
-    catch (caught) { fail(caught); }
+    catch (caught) {
+      fail(caught);
+      // Opening this page before signing in is normal: show the way in, not a warning.
+      if (caught instanceof ApplicationApiError && caught.status === 401) setError('');
+    }
   }, []);
   useEffect(() => { queueMicrotask(() => void load()); }, [load]);
 
@@ -98,16 +102,16 @@ export function TechnicianApplication({ contractors = false }: { contractors?: b
 
   return <main className="technician-shell">
     <nav className="technician-nav" aria-label="Main navigation"><SkycarHome/>{own && <Link href="/auth/sign-out">Sign out</Link>}</nav>
-    <header><p className="technician-eyebrow">WORK WITH SKYCAR</p><h1>Get car jobs near you</h1><p>Skycar sends you repair and cleaning requests in your area. You set your own price for each job.</p></header>
+    <header><p className="technician-eyebrow">WORK WITH SKYCAR</p>{own?.technician ? <h1>Welcome to Skycar</h1> : <><h1>Get car jobs near you</h1><p>Skycar sends you repair and cleaning requests in your area. You set your own price for each job.</p></>}</header>
     {error && <section className="technician-error" role="alert"><p>{error}</p>{status !== 401 && !own && <button type="button" onClick={() => void load()}>Try again</button>}</section>}
     {status === null && !error && <p role="status">Checking your account…</p>}
+    {status === 401 && <section className="technician-panel"><h2>First, create an account</h2><p>Use an email just for your technician work. It can’t be one you book Skycar repairs with.</p>
+      <p className="application-actions"><Link className="application-primary" href="/auth/sign-up?next=%2Ftechnician%2Fapply">Create an account</Link><Link href="/auth/sign-in?next=%2Ftechnician%2Fapply">I already have one</Link></p></section>}
     {contractors && status === 401 && <section className="technician-panel"><h2>Two ways to join</h2>
       <ul className="application-ways">{KINDS.map(([value, title, detail]) => <li key={value}><strong>{title}</strong><span>{detail}</span></li>)}</ul>
       <p>Skycar checks your ABN and insurance either way.</p></section>}
     {(status === 401 || showForm) && <><section className="technician-panel"><h2>You focus on the job. We take care of the rest.</h2>
       <p>Your first 6 months are a trial, with nothing to pay. After that, you need the Skycar membership to keep receiving jobs. It’s {perMonth(MEMBERSHIP_PRICE_CENTS)}, and you can stop at any time.</p></section><PaymentRule /></>}
-    {status === 401 && <section className="technician-panel"><h2>First, create an account</h2><p>Use an email just for your technician work. It can’t be one you book Skycar repairs with.</p>
-      <p className="application-actions"><Link className="application-primary" href="/auth/sign-up?next=%2Ftechnician%2Fapply">Create an account</Link><Link href="/auth/sign-in?next=%2Ftechnician%2Fapply">I already have one</Link></p></section>}
     {own?.technician && <section className="technician-panel"><h2>You’re approved</h2><p>Set the days you work and your bank details, then watch for jobs.</p>
       <p className="application-actions"><Link className="application-primary" href="/technician/availability">Set your availability</Link><Link href="/technician/payouts">Set up payouts</Link><Link href="/technician/jobs">See your jobs</Link></p></section>}
     {application?.status === 'pending' && !editing && <section className="technician-panel" role="status"><h2>We’re reviewing your application</h2>

@@ -78,6 +78,7 @@ try {
   // A technician starts signed out, signs up, and lands back on the application.
   await page.goto(`${origin}/technician/apply`);
   await page.getByText(/need the Skycar membership to keep receiving jobs\. It’s \$99 a month/).waitFor(); await page.getByRole('heading', { name: 'Every payment goes through Skycar' }).waitFor(); await shot(page, 'join');
+  assert.equal(await page.locator('.technician-error').count(), 0, 'not being signed in yet is no mistake'); assert.equal(await page.locator('main h2').first().innerText(), 'First, create an account');
   await page.getByRole('link', { name: 'Create an account' }).click();
   await page.getByLabel('Email').fill('New@Example.test'); for (const path of ['/terms', '/privacy']) assert.equal(await page.locator(`.auth-form a[href="${path}"]`).count(), 1); await shot(page, 'sign-up');
   await page.getByRole('button', { name: 'Email me a link' }).click();
