@@ -20,6 +20,7 @@ import {technicianDistances} from '@/server/technician/travel-repository';
 import {openTimes,readNeededFor,settleRush,topTechnicians} from '@/server/care/needed';
 import {technicianLevels} from '@/server/technician/levels-repository';
 import {bookingInvoices,invoicesOn} from '@/server/care/invoices';
+import {bookingPoints} from '@/server/goals/job-points';
 import {careJobPrice} from '@/domain/care/pricing.mjs';
 import {farAboveLimitCents} from '@/domain/quoting/job-estimate.mjs';
 import {readSavedEstimate} from '@/server/quoting/job-estimates.mjs';
@@ -240,6 +241,8 @@ export async function journeySnapshot(access:JourneyAccess) {
  const heldUntil=j?.state==='scheduled'&&['not_requested','awaiting_payment'].includes(results[3].data?.status??'not_requested')?(await access.db.rpc('care_time_held_until',{p_journey:access.id})).data as string|null:null;
  const weather=(j?.state==='quotes_ready'&&visibleQuotes.length)||(j?.starts_at&&['booking_requested','scheduled'].includes(j.state))?await pageForecast(details.postcode):undefined;
  const invoices=j?.state==='completed'?await bookingInvoices(access.db,access.id):[];
+ // The points this job gives on the reward bar. Null while that is off.
+ const points=['scheduled','in_progress','completed'].includes(j?.state??'')?await bookingPoints(access,j?.state==='completed'):null;
  const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await savedJobPhotos(access,'completion'):[];
  const arrival=access.admin||['in_progress','completed'].includes(j?.state??'')?await savedJobPhotos(access,'arrival'):[];
  // An extra: the booking opens without the photos of return visits.
@@ -256,7 +259,7 @@ export async function journeySnapshot(access:JourneyAccess) {
   ...(aftercare?{aftercare}:{}),...(finishBy?{finish_by:finishBy}:{}),...(idCard?{technician_card:idCard}:{}),...(cancelTogether?{cancel_together:cancelTogether}:{}),
   assessment:{mode:'expert_review'},payment:results[3].error?{status:'unavailable' as const}:paymentSummary(results[3].data),
   // An extra: without it the booking shows the full price, and the card is still charged the right amount.
-  ...(!results[5].error&&results[5].data?{credit:results[5].data}:{}),...(access.admin?{staff_view:true}:{}),friend_codes:referralsOn(),...(payerLinksOn(process.env)&&!access.admin?{payer_links:true}:{}),...(payer?{payer}:{}),gift_vouchers:featureEnabled('VOUCHERS'),...(invoices.length?{invoices}:{}),
+  ...(!results[5].error&&results[5].data?{credit:results[5].data}:{}),...(access.admin?{staff_view:true}:{}),friend_codes:referralsOn(),...(points?{points}:{}),...(payerLinksOn(process.env)&&!access.admin?{payer_links:true}:{}),...(payer?{payer}:{}),gift_vouchers:featureEnabled('VOUCHERS'),...(invoices.length?{invoices}:{}),
   // The invoice comes with the sign-off (D-023).
   ...(invoicesOn()&&j?.completion_review_state==='awaiting_review'&&!invoices.length&&results[3].data?.status==='held'&&!results[3].data.partial_refunded_cents?{invoice_next:true}:{}),
   ...(access.admin?{payout:results[4].error||results[6].error?{status:'unavailable' as const}:payoutRow(results[4].data,results[6].data)}:{})};

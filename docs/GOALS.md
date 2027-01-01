@@ -78,6 +78,11 @@ never 2,000 or an amount of money. A newly reached dot lights up once on each de
 **A second surprise for five friends** (Marcel's decision): once five friends a customer referred have each finished a first job, they get a
 gift, on top of the points and separate from the bar. They see five places to tick off, not what it is. It belongs to the same switch.
 
+**Points shown with the payment** (Marcel's wish): next to the Pay button the booking says how many points the job gives, and again once it is
+paid and once it is finished. It is a point for each whole dollar paid by card, as on the bar, and always says that they only count once the job
+is finished. Without a Garage it says that setting one up collects them. Nothing is shown while `CUSTOMER_REWARD` is off, for a gift voucher
+that covers it all, after a refund, or once the reward has been collected. When someone else pays, the points still go to whoever booked.
+
 **Bonus points** (Marcel's decision): 50 for an extra car in the Garage and 250 for a referred friend. A dollar spent is one point, so the
 reward takes 2,000 points. Customers see what each bonus gives and how many dots are left. Nothing depends on chance.
 

@@ -8,6 +8,7 @@ import {VoucherCode} from '@/features/vouchers/voucher-code';
 import {AskSomeoneToPay} from '@/features/payer/payer-link';
 import {startName} from '@/domain/care/payer-link.mjs';
 import {useKeepChecking,useSlow} from '@/features/care/keep-checking';
+import {JobPoints} from '@/features/goals/job-points';
 import {MoneySafe} from './payment-protection';
 import {SignalNote} from '@/features/care/signal-note';
 import {api,clock,money,JourneyApiError,type Journey,type JourneyPayment} from './types';
@@ -15,7 +16,7 @@ import {api,clock,money,JourneyApiError,type Journey,type JourneyPayment} from '
 const NEEDS_REVIEW='We received a payment we need to check. Skycar will contact you; please don’t pay again.';
 // The booking whose payment was just checked.
 let cameBackFor='';
-export function JourneyPayment({id,payable,account,payment,confirmed,reported,totalCents,credit,friendCodes,giftVouchers,protection,heldUntil=null,payer=null,payerLinks=false,onChanged}:{id:string;/** There is an agreed time to pay for. */payable:boolean;payer?:Journey['payer'];payerLinks?:boolean;heldUntil?:string|null;protection:ReactNode;credit:NonNullable<Journey['credit']>|null;friendCodes:boolean;giftVouchers:boolean;confirmed:boolean;reported:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
+export function JourneyPayment({id,payable,account,payment,confirmed,reported,totalCents,credit,friendCodes,giftVouchers,protection,heldUntil=null,payer=null,payerLinks=false,points=null,onChanged}:{points?:Journey['points'];id:string;/** There is an agreed time to pay for. */payable:boolean;payer?:Journey['payer'];payerLinks?:boolean;heldUntil?:string|null;protection:ReactNode;credit:NonNullable<Journey['credit']>|null;friendCodes:boolean;giftVouchers:boolean;confirmed:boolean;reported:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
  const [phase,setPhase]=useState<'idle'|'starting'|'open'|'confirming'>('idle');
  const [error,setError]=useState<string|null>(null);
  const mountRef=useRef<HTMLDivElement>(null);const checkoutRef=useRef<EmbeddedCheckout|null>(null);
@@ -88,6 +89,7 @@ export function JourneyPayment({id,payable,account,payment,confirmed,reported,to
   <p className="eyebrow">{confirmed?'PAYMENT RECEIVED':'PAYMENT HELD BY SKYCAR'}</p><h2>{paidBy?`${startName(paidBy)} has paid ${money(payment.amount_cents)}`:payment.amount_cents?`You’ve paid ${money(payment.amount_cents)}`:'Paid with your gift voucher'}</h2>
   <CreditLines credit={credit} paid paidBy={paidBy}/>
   <p>{confirmed&&reported?'You don’t pay anything more while the problem is put right.':confirmed?'The job is finished. No further payment is needed.':paidBy?'Your booking is paid and secured. Skycar holds the money until the job is finished and there are no open issues. You sign off the work.':'Skycar holds your payment until the job is finished and there are no open issues.'}</p>
+  {!confirmed&&!reported&&<JobPoints points={points} cents={payment.amount_cents-(payment.partial_refunded_cents??0)} step="paid"/>}
  </section>;
  if(payment.status==='refunding')return <section ref={panel} className="journey-panel journey-payment" aria-label="Payment">
   <p className="eyebrow">REFUND IN PROGRESS</p><h2>{payment.amount_cents?`Skycar is refunding ${money(payment.amount_cents)}`:'Skycar is refunding your booking'}</h2>
@@ -112,6 +114,7 @@ export function JourneyPayment({id,payable,account,payment,confirmed,reported,to
   {error&&<p role="alert" className="journey-payment-error">{error}</p>}
   {phase==='idle'&&canEnterCode&&<FriendCode id={id} account={account}/>}
   {phase==='idle'&&giftVouchers&&cardCents>0&&<VoucherCode id={id} onSaved={onChanged}/>}
+  {phase!=='open'&&<JobPoints points={points} cents={cardCents} step="pay"/>}
   {phase!=='open'&&<button className="care-entry-button" type="button" disabled={phase==='starting'} onClick={()=>void start()}>{phase==='starting'?(cardCents?'Opening secure checkout…':'One moment…'):cardCents?`Pay ${money(cardCents)} securely`:'Pay with your voucher'}</button>}
   {phase!=='open'&&<MoneySafe/>}
   {cardCents>0&&<p className="care-help">Card, Apple Pay and Google Pay are processed by Stripe. Skycar never sees your card number.</p>}
