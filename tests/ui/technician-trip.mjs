@@ -52,7 +52,7 @@ try {
   });
   await mkdir('.garage-qa', { recursive: true });
   const shoot = (page, name) => page.screenshot({ path: `.garage-qa/${name}.png` });
-  const panel = tech.getByRole('region', { name: /^(Your next job|On your way\?)$/ });
+  const panel = tech.getByRole('region', { name: 'Your next step' });
   const seen = customer.getByRole('status', { name: 'Your technician’s trip' });
 
   // The schedule lists confirmed work by day, soonest first, and opens the booking.
@@ -70,10 +70,9 @@ try {
   paid = true;
   await tech.getByRole('button', { name: 'Refresh jobs' }).click();
   await panel.getByRole('link', { name: 'I’m on my way' }).waitFor();
-  // Photos and starting wait for that tap, and each of them leads to it.
+  // Photos and starting wait for that tap.
   const pick = tech.getByLabel('Add before photos');
   assert.equal(await pick.count(), 0);
-  assert.equal(await tech.getByRole('link', { name: '“I’m on my way” or “I’m already here”' }).count(), 2);
   assert.equal(await panel.getByText('takes its place', { exact: false }).count(), 0);
   assert.match(await tech.getByRole('link', { name: 'Directions to 14 Example Street, Norwood' }).getAttribute('href'), /destination=14\+Example\+Street%2C\+Norwood\+5067/);
 
@@ -94,7 +93,7 @@ try {
   await panel.getByRole('button', { name: 'Pause' }).and(tech.locator(':enabled')).waitFor();
   assert.deepEqual(commands[0], commands[1]);
   assert.deepEqual(commands[0].command, { action: 'set_off', payload: { eta_minutes: 20 } });
-  await pick.waitFor({ state: 'attached' });
+  assert.equal(await pick.count(), 0, 'photos come after arriving');
   await panel.scrollIntoViewIfNeeded(); await shoot(tech, 'technician-driving');
 
   // The customer's open page finds out by itself.
@@ -114,8 +113,7 @@ try {
   const again = context.waitForEvent('page');
   await panel.getByRole('link', { name: 'Carry on driving' }).click(); await (await again).close();
   await panel.getByRole('button', { name: 'I’ve arrived' }).and(tech.locator(':enabled')).click();
-  await panel.getByText('You’ve arrived, and the customer can see it.').waitFor();
-  await panel.getByRole('link', { name: 'Next: take your before photos' }).click();
+  await pick.waitFor({ state: 'attached' });
   assert.equal(await tech.getByRole('heading', { name: 'Your before photos' }).evaluate(node => node.getBoundingClientRect().top < innerHeight), true);
   await shoot(tech, 'technician-before-photos-open');
   assert.deepEqual(commands.slice(2).map(item => item.command.action), ['pause', 'resume', 'arrive']);
@@ -130,7 +128,7 @@ try {
   await panel.scrollIntoViewIfNeeded(); await shoot(tech, 'technician-forgot');
   other = null;
   await panel.getByRole('button', { name: 'I’m already here' }).click();
-  await panel.getByText('You’ve arrived, and the customer can see it.').waitFor(); await pick.waitFor({ state: 'attached' });
+  await pick.waitFor({ state: 'attached' });
   assert.deepEqual(commands.at(-1).command, { action: 'arrive', payload: {} });
   assert.equal(maps.length, 2, 'already there, so no Maps');
   await tech.goto(`${origin}/technician/jobs`); await tech.getByRole('region', { name: 'Needs you' }).getByRole('link', { name: /Corolla.*Your next job: you’ve arrived/ }).waitFor(); await shoot(tech, 'technician-next-job');

@@ -905,3 +905,15 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
 - It needs the day of the booking and a held payment. Work still starts at the booked time.
 - There is still no live map: a website can't read the phone's location while Google Maps is open.
 - See `docs/TECHNICIAN_TRIPS.md`. Needs `20270224090000_care_on_my_way_opens_job.sql`, just before the website that uses it.
+
+## D-060 — A booked job is one step at a time
+Date: 2027-01-01
+Status: The rules in bold are Marcel's decisions, after doing a job on a phone. The details are defaults Marcel can change.
+
+- **The job in progress is organised into job information and an easy way to tap through: start driving, arrived, before photo,
+  the price matches the repair, after photo, repair completed.**
+- **Once a job is confirmed the technician sees only what they're paid, not the AI quote.** "Confirmed" starts when the customer picks them.
+- **Saving a photo never sends the page back to the top.**
+- "The price matches" is the technician's own check before starting. "No" leads to additional work (D-018). The booked price never changes.
+- Photos stay compulsory for repairs and optional for cleaning (D-019). The page says which photo is missing and which are saved.
+- No database change. See `docs/TECHNICIAN_TRIPS.md`.

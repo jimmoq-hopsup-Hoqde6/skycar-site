@@ -1,12 +1,31 @@
 # On the way to a booking
 
 The technician taps a booking under "Booked jobs" (`/technician/jobs`), then **I'm on my way** as they leave (D-059).
-That one tap makes it their next job, tells the customer, opens Google Maps with the address, and opens the before photos.
-Order of a job:
+That one tap makes it their next job, tells the customer, and opens Google Maps with the address.
 
-I'm on my way → I've arrived → before photos → Start work → after photos → Complete. Photos are optional for cleaning (D-019).
+## One step at a time (D-060)
 
-The booking stays `scheduled` while driving. "I've arrived" is not required before starting work.
+The top of a booked job's page is one card with six steps, and only the current one is open. Everything else is under "Job info".
+
+| Step | Moves on when |
+|---|---|
+| Drive | "I'm on my way", or "I'm already here" |
+| Arrive | "I've arrived" |
+| Before | One to three before photos are saved. "Continue without photos" for cleaning (D-019) |
+| Price | "Yes, start work", from the booked time. "No, it doesn't match" leads to additional work (D-018) where that is on, otherwise to the messages. The booked price never changes |
+| After | One to three after photos are saved, or "Continue without photos" for cleaning |
+| Done | "Repair completed" |
+
+- The step comes from what is saved (`src/domain/technician/job-steps.mjs`), so a refresh or another phone shows the same one.
+- A saved photo shows with a green tick and the number saved. A missing one is named, and no button that can't work is shown.
+- After a save the next step opens at once and the fresh copy follows quietly. While the sign-in is checked (the phone's photo
+  picker causes that), private things are hidden but keep their place, so the page never jumps to the top.
+- From the customer's pick on, the technician sees one amount: what they're paid. The AI estimate, prices of similar repairs and the customer's total
+  are only there while they set a price. They are left out of the page, not out of the saved job.
+
+The booking stays `scheduled` while driving. The page asks for "I've arrived" before the photos; the database only needs the tap.
+
+## The drive
 
 | Technician | Customer sees on their booking |
 |---|---|
@@ -20,7 +39,7 @@ The booking stays `scheduled` while driving. "I've arrived" is not required befo
 Rules (owner, 23 December 2026 and 1 January 2027): a pause lasts until the technician carries on, never by itself. Nothing
 is shared after arrival. The tap opens the features of the job.
 
-- **Before the tap** the page shows neither the photos nor Start work, only a link to the tap. The database refuses a
+- **Before the tap** the page shows neither the photos nor the start. The database refuses a
   technician's before photos without a trip. Skycar staff who record a job keep the older rule, one hour before.
 - **Nobody gets stuck at the door.** "I'm already here" works from the start of the day and has no closing time.
 - **One next job at a time.** Saying "on my way", "carry on" or "here" for one job pauses any other, after the page has said so.

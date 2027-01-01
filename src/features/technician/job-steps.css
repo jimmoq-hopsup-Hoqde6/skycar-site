@@ -1,0 +1,31 @@
+.job-steps{scroll-margin-top:16px}
+.job-steps>ol{list-style:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:0 0 20px;padding:0}
+.job-steps>ol>li{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;line-height:1.3;color:#606162}
+.job-steps>ol>li+li::before{content:"";position:absolute;top:14px;right:calc(50% + 18px);width:calc(100% - 36px);height:2px;background:#d5d6d7}
+.job-steps>ol>li>span:first-child{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px solid #c8c9ca;font-size:14px;font-weight:700}
+.job-steps>ol>li[data-step=past]>span:first-child{background:#e3e4e5;border-color:#e3e4e5;color:#15181b}
+.job-steps>ol>li[data-step=now]{color:#151617;font-weight:700}
+.job-steps>ol>li[data-step=now]>span:first-child{background:#15181b;border-color:#15181b;color:#fff}
+.job-steps-words{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.job-steps-notice{margin:0 0 16px;padding:12px 14px;border-radius:12px;background:#f1f2f3}
+.job-steps-now .technician-panel{margin:20px 0 0;padding:20px 0 0;border:0;border-top:1px solid #e3e4e5;border-radius:0}
+html body .technician-shell .job-steps .job-step-main,html body .technician-shell .job-steps form button[type=submit]{display:block;width:100%;min-height:52px;margin:16px 0 0;border-radius:28px;background:#15181b;border-color:#15181b;color:#fff;font-weight:700}
+html body .technician-shell .job-steps .job-step-main~button{display:block;width:100%;min-height:48px;margin-top:10px;border-radius:28px}
+.job-steps blockquote{margin:12px 0;padding-left:14px;border-left:3px solid #c8c9ca;line-height:1.5}
+.job-mismatch{margin-top:16px;padding:2px 16px;border:1px solid #e6cba3;border-radius:12px;background:#fff6e8}
+.job-mismatch a{color:inherit;font-weight:700}
+.job-pay{font-size:30px;font-weight:600;letter-spacing:-.02em}
+/* While the sign-in is checked: hidden, but the page keeps its length and its place. */
+.technician-private[data-hidden]{visibility:hidden}
+.technician-checking{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;margin:0;padding:12px 20px;border-radius:28px;background:#15181b;color:#fff;animation:technician-checking .2s .5s both}
+@keyframes technician-checking{from{opacity:0}}
+@media(max-width:700px){.technician-shell[data-steps]>header .technician-eyebrow{display:none}.technician-shell[data-steps]>header h1{font-size:28px;margin:0}.technician-shell[data-steps] .technician-toolbar{margin:8px 0}.technician-shell[data-steps] .technician-nav{margin-bottom:12px}}
+/* The box is as big as the picture, so the rings sit on the damage and not beside an upright photo. */
+.technician-shell .repair-pair .ringed{width:fit-content;max-width:100%;margin:0 auto}
+.technician-shell .repair-pair .ringed img{width:auto;height:auto;aspect-ratio:auto;max-width:100%;max-height:320px}
+.job-saved{display:flex;align-items:center;gap:10px;font-weight:700}
+.job-saved>span{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#7fce9f;color:#0b0d0f;font-size:15px}
+.job-missing{margin:16px 0 0;padding:12px 14px;border:1px solid #e6cba3;border-radius:12px;background:#fff6e8}
+html body .technician-shell .job-steps .job-missing~button{display:block;width:100%;min-height:48px;margin-top:10px;border-radius:28px}
+/* On a phone the step comes first. The other pages are one tap away, under Jobs. */
+@media(max-width:700px){.technician-shell[data-steps] .technician-menu a:not(.skycar-home){display:none}}

@@ -63,9 +63,8 @@ try {
 
   // A booked repair: the photos are for the arrival, and open with the technician's tap, however early they are (D-059).
   state = 'scheduled'; jobStarts = at(2); await tech.goto(`${origin}/technician/jobs/${id}`);
-  await tech.getByText('When you arrive, take photos of what you’ll work on, before you start work. They open here when you tap', { exact: false }).waitFor();
-  assert.equal(await tech.getByLabel('Add before photos').count(), 0); await tech.getByRole('heading', { name: 'Before photos' }).evaluate(element => element.scrollIntoView({ block: 'center' })); await shot(tech, 'arrival');
-  await tech.getByRole('button', { name: 'I’m already here' }).click(); await tech.getByText(/^When you arrive, take one to three photos of what you’ll work on/).waitFor();
+  await tech.getByRole('button', { name: 'I’m already here' }).waitFor(); assert.equal(await tech.getByLabel('Add before photos').count(), 0);
+  await tech.getByRole('button', { name: 'I’m already here' }).click(); await tech.getByText('No before photo saved yet. You can’t start without one.').waitFor(); await shot(tech, 'arrival');
   assert.equal(await tech.getByLabel('Add before photos').count(), 1); assert.equal(await tech.locator('main').getByText(/hour before/i).count(), 0);
   state = 'completed'; jobStarts = at(-1); trip = null;
 
@@ -75,7 +74,7 @@ try {
   const scratched = await draw(false), clean = await draw(true); picture = scratched;
   // The customer's photos of the damage are there at every stage, apart from the technician's own.
   for (const stage of ['booking_requested', 'scheduled', 'in_progress', 'completed', 'cancellation_requested']) {
-    state = stage; jobStarts = at(-1); await tech.reload();
+    state = stage; jobStarts = at(-1); trip = stage === 'scheduled' ? { status: 'arrived', set_off_at: at(0), expected_at: null, arrived_at: at(0) } : null; await tech.reload();
     const theirs = tech.locator('#customer-photos'); await theirs.getByRole('heading', { name: 'Customer’s photos of the damage' }).waitFor();
     await tech.waitForFunction(() => [...document.querySelectorAll('#customer-photos img')].filter(image => image.naturalWidth > 0).length === 2);
     assert.ok((await theirs.getByRole('img', { name: 'Request photo 1' }).boundingBox()).width > 140, `large enough to see: ${stage}`);
@@ -116,15 +115,14 @@ try {
 
   // Cleaning: nothing is asked for, but a chosen photo is never left behind by accident.
   service = 'cleaning'; state = 'scheduled'; photos.before = photos.after = null; await tech.reload();
-  await tech.getByRole('heading', { name: 'Before photos (optional)' }).waitFor();
   await tech.getByRole('button', { name: 'I’m already here' }).click(); await tech.getByText('Optional · 0/3').waitFor();
-  const start = tech.getByRole('button', { name: 'Start work', exact: true }); assert.equal(await start.isEnabled(), true); await tech.getByText('Optional · 0/3').waitFor();
+  const start = tech.getByRole('button', { name: 'Yes, start work' }), skip = tech.getByRole('button', { name: 'Continue without photos' }); assert.equal(await skip.isEnabled(), true);
   await tech.getByRole('heading', { name: 'Before photos (optional)' }).evaluate(element => element.scrollIntoView()); await shot(tech, 'cleaning-before');
-  await tech.getByLabel('Add before photos').setInputFiles({ name: 'seat.jpg', mimeType: 'image/jpeg', buffer: clean }); await tech.getByText('Save or remove the photos you chose first.').waitFor(); assert.equal(await start.isDisabled(), true);
+  await tech.getByLabel('Add before photos').setInputFiles({ name: 'seat.jpg', mimeType: 'image/jpeg', buffer: clean }); await tech.getByRole('button', { name: 'Remove photo 1' }).waitFor(); assert.equal(await skip.isDisabled(), true);
   await tech.getByRole('button', { name: 'Remove photo 1' }).click();
-  await tech.getByLabel('I’m here and ready to start.').check(); await start.click(); await tech.getByRole('heading', { name: 'After photos (optional)' }).waitFor();
+  await skip.click(); await start.click(); await tech.getByRole('heading', { name: 'After photos (optional)' }).waitFor();
   await customer.reload(); await customer.getByText('Work has started. This page tells you when it’s finished.').waitFor();
-  await tech.getByLabel('I’ve finished the work.').check(); await tech.getByRole('button', { name: 'Complete work', exact: true }).click();
+  await skip.click(); await tech.getByLabel('I’ve finished the work.').check(); await tech.getByRole('button', { name: 'Job completed', exact: true }).click();
   await tech.getByText('Work completion is recorded. The customer can sign off the work now.').waitFor(); assert.equal(await tech.getByRole('heading', { name: /After photos/ }).count(), 0);
   await customer.reload(); await customer.getByText('Check the work, then sign it off.').waitFor(); assert.equal(await customer.locator('main').getByText(/photos are below|after photos/i).count(), 0);
   assert.deepEqual(commands.map(command => command.action), ['finish_fix', 'start', 'complete']); assert.deepEqual(errors, []);

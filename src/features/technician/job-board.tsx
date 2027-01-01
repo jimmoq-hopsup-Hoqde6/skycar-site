@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { isToday } from '@/domain/care/trip.mjs';
 import { aboutKm } from '@/domain/technician/travel.mjs';
+import { withoutEstimate } from '@/domain/quoting/job-estimate.mjs';
 import type { jobBoard, Place } from '@/domain/technician/job-board.mjs';
 import { date } from '@/features/care/journey/types';
 import './job-board.css';
@@ -37,7 +38,7 @@ function JobRow({ row: { job, tone, label, at, rush }, when, extras }: { row: Ro
     <Mark tone={tone} label={label} />
     {NEXT[label] && <span>{NEXT[label]}</span>}
     {extras.tap === job.id && <strong>Leaving now? Open it and tap “I’m on my way”.</strong>}
-    <span className="board-work">{job.description}</span>
+    <span className="board-work">{job.access === 'selected' ? withoutEstimate(job.description) : job.description}</span>
     <span className="board-where">{at && when === 'day' && `${shortDay(at)}, ${clock(at)} · `}{job.service === 'repair' ? 'Repair' : 'Cleaning'} · {job.postcode}{km !== undefined && ` · ${aboutKm(km)} away`}</span>
     {extras.rain_jobs?.includes(job.id) && <span className="rain-label">Rain likely at this booking</span>}
     {extras.new_messages?.includes(job.id) && <span className="message-label">New message</span>}
