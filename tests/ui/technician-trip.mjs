@@ -57,7 +57,7 @@ try {
 
   // The schedule lists confirmed work by day, soonest first, and opens the booking.
   await tech.goto(`${origin}/technician/jobs`);
-  const schedule = tech.getByRole('region', { name: 'Your schedule' });
+  const schedule = tech.getByRole('region', { name: 'Booked jobs' });
   await schedule.getByRole('heading', { name: 'Today' }).waitFor();
   assert.match(await schedule.innerText(), /Today[\s\S]*9:30[\s\S]*Corolla[\s\S]*Thursday 31 December[\s\S]*CX-5/);
   await schedule.scrollIntoViewIfNeeded(); await shoot(tech, 'technician-schedule');

@@ -24,7 +24,9 @@ import {CustomerAnswer} from './customer-answer';
 import {useKeepChecking} from '@/features/care/keep-checking';
 import {QuickQuote,RequestThumb,type QuickOutcome,type QuickRequest} from './quick-quote';
 import {quickRequest} from '@/domain/technician/quick-quote.mjs';
-import {ContactAddress,TechnicianSchedule,TechnicianTripPanel} from './trip';
+import {ContactAddress,TechnicianTripPanel} from './trip';
+import {BoardSummary,BookedJobs,FinishedJobs,NeedsYou,RushLabel,WaitingForCustomer} from './job-board';
+import {jobBoard,type Mark} from '@/domain/technician/job-board.mjs';
 import {jobPhotosRequired} from '@/domain/care/job-photos.mjs';
 import {WorkProblem} from '@/features/care/journey/work-problem';
 import {BookingWeather,RainOutlookNote} from '@/features/care/journey/booking-weather';
@@ -42,7 +44,7 @@ import './inbox.css';
 
 type Profile={expert_id:string;business_name:string;description:string;services:string[];postcodes:string[];insurance_valid_until:string};
 type Job={id:string;kind:'account'|'guest';vehicle:string;service:'repair'|'cleaning';description:string;postcode:string;state:string;access:'invited'|'selected';created_at:string;appointment:{starts_at:string;ends_at:string}|null;contact:Record<string,string>|null;photos?:number[]};
-type Inbox={profile:Profile;jobs:Job[];has_more:boolean;requests?:QuickRequest[];rain_jobs?:string[];new_messages?:string[];distances?:Record<string,number>;top?:ReturnType<typeof readTopProgress>};
+type Inbox={profile:Profile;jobs:Job[];has_more:boolean;requests?:QuickRequest[];rain_jobs?:string[];new_messages?:string[];distances?:Record<string,number>;marks?:Record<string,Mark>;top?:ReturnType<typeof readTopProgress>};
 type OwnQuote={id:string;scope_summary:string;technician_price_cents?:number|null;total_price_cents:number;currency:string;status:string;expires_at:string;starts_at:string|null;ends_at:string|null};
 type JobEstimate={status:'estimated'|'needs_review';source:'service'|'preview';low_cents:number|null;high_cents:number|null;lines:{panel?:string;label:string;low_cents:number|null;high_cents:number|null;note:string|null}[]};
 type Detail={photo_groups?:PhotoGroup[];profile:Profile;job:Job;own_quotes?:OwnQuote[];arrival_photos?:number[];completion_photos?:number[];estimate?:JobEstimate|null;photo_checks?:JobPhotoCheck[];asked_first_until?:string|null;distance_km?:number|null;plan?:Plan;customer_answer?:ReturnType<typeof readCustomerAnswer>|null;cancel_together?:ReturnType<typeof readCancelView>;weather?:unknown;rain_outlook?:unknown};
@@ -243,11 +245,12 @@ export function TechnicianInbox({id}:{id?:string}){
   const quick:QuickRequest|null=job?.access==='invited'?quickRequest(job,detail?.estimate??null,current,detail?.plan):null;
   const justSent=job?fresh[job.id]:undefined;if(quick&&justSent&&justSent!=='gone')Object.assign(quick,withAnswer(quick,justSent));
   const jobs=inbox?.jobs.filter(item=>fresh[item.id]!=='gone')??[];
-  // The customer who has waited longest comes first.
-  const requests=(inbox?.requests??[]).flatMap(request=>{const item=jobs.find(found=>found.id===request.id),answer=fresh[request.id];return item?[{request:answer&&answer!=='gone'?withAnswer(request,answer):request,item}]:[];}).sort((a,b)=>Date.parse(a.item.created_at)-Date.parse(b.item.created_at));
+  // A 24-hour job comes first, then the customer who has waited longest.
+  const requests=(inbox?.requests??[]).flatMap(request=>{const item=jobs.find(found=>found.id===request.id),answer=fresh[request.id];return item?[{request:answer&&answer!=='gone'?withAnswer(request,answer):request,item}]:[];}).sort((a,b)=>Number(!a.request.plan?.deadline)-Number(!b.request.plan?.deadline)||Date.parse(a.item.created_at)-Date.parse(b.item.created_at));
+  const board=jobBoard(jobs.filter(item=>!requests.some(({request})=>request.id===item.id)),inbox?.marks,checkedAt||undefined);
   const waiting=requests.filter(({request})=>!request.quote),sent=requests.filter(({request})=>request.quote);
-  const listed=jobs.filter(item=>!requests.some(({request})=>request.id===item.id));
-  const requestCard=({request,item}:(typeof requests)[number])=><li key={item.id} className="quick-card">
+  const requestCard=({request,item}:(typeof requests)[number])=><li key={item.id} className="quick-card" data-rush={request.plan?.deadline?'':undefined}>
+    {request.plan?.deadline&&<RushLabel by={request.plan.deadline}/>}
     <div className="quick-head">{item.service !== "repair" && <RequestThumb id={item.id} account={account}/>}<div><h3>{item.vehicle}</h3><p className="quick-where">{item.service==='repair'?'Repair':'Cleaning'} · {item.postcode}{inbox?.distances?.[item.id]!==undefined&&` · ${aboutKm(inbox.distances[item.id])} away`}</p></div></div>
     <p className="quick-work">{item.description}</p>
     {inbox?.new_messages?.includes(item.id)&&<span className="message-label">New message</span>}
@@ -269,10 +272,15 @@ export function TechnicianInbox({id}:{id?:string}){
     {notice&&<section className="technician-panel" role="status"><p>{notice}</p>{!detail&&id&&<Link href="/technician/jobs">Return to your inbox</Link>}</section>}
     {uncertain&&<section className="technician-panel" role="status"><p>We’re not sure your last step went through. Try it again here. It won’t be sent twice.</p><button disabled={busy||loading||!account} onClick={()=>void send()}>Try again</button></section>}
     {job&&profile&&<section className="technician-profile"><h2>{profile.business_name}</h2></section>}
-    {waiting.length>0&&<section aria-labelledby="waiting-title"><h2 id="waiting-title" className="quick-title">{waiting.length===1?'1 customer is waiting for your price':`${waiting.length} customers are waiting for your price`}</h2><p className="quick-intro">Approve the price, or change it and say why. Your free times go with it. Skycar adds its fee and GST.</p><ul className="quick-list">{waiting.map(requestCard)}</ul></section>}
-    {inbox&&<TechnicianSchedule jobs={inbox.jobs}/>}
-    {inbox&&<section aria-label="Your technician jobs">{requests.length>0&&listed.length>0&&<h2 className="quick-title">Your jobs</h2>}{jobs.length===0?<div className="technician-panel"><h2>No jobs shared yet</h2><p>Skycar sends you jobs that match the work you can do, the distance you travel and your open hours. Keep your availability up to date so you’re asked.</p></div>:<ul className="technician-jobs">{listed.map(item=><li key={item.id}><Link href={`/technician/jobs/${item.id}`}><span className="technician-eyebrow">{item.service==='repair'?'REPAIR':'CLEANING'} · {item.access==='invited'?'INVITED TO REVIEW':'YOUR JOB'}</span><h2>{item.vehicle}</h2><p>{item.description}</p><strong>{states[item.state].title}</strong><span>Service postcode {item.postcode}{inbox.distances?.[item.id]!==undefined&&` · ${aboutKm(inbox.distances[item.id])} away`}</span>{inbox.rain_jobs?.includes(item.id)&&<span className="rain-label">Rain likely at this booking</span>}{inbox.new_messages?.includes(item.id)&&<span className="message-label">New message</span>}<span className="technician-open">Review job →</span></Link></li>)}</ul>}{inbox.has_more&&<p>Showing your latest 50 jobs. Ask Skycar about older work.</p>}</section>}
-    {sent.length>0&&<section aria-labelledby="sent-title"><h2 id="sent-title" className="quick-title">Prices you’ve sent</h2><ul className="quick-list">{sent.map(requestCard)}</ul></section>}
+    {inbox&&<BoardSummary parts={[{href:'#needs-you',count:board.you.length,label:board.you.length===1?'needs you':'need you',tone:'amber'},{href:'#to-price',count:waiting.length,label:'to price',tone:waiting.some(({request})=>request.plan?.deadline)?'gold':'plain'},{href:'#booked',count:board.days.reduce((sum,{rows})=>sum+rows.length,0),label:'booked',tone:'green'},{href:board.them.length?'#waiting-for-customer':'#sent',count:board.them.length+sent.length,label:'waiting for the customer',tone:'plain'}]}/>}
+    {inbox&&jobs.length===0&&<section className="technician-panel" aria-label="Your technician jobs"><h2>No jobs shared yet</h2><p>Skycar sends you jobs that match the work you can do, the distance you travel and your open hours. Keep your availability up to date so you’re asked.</p></section>}
+    {inbox&&<NeedsYou rows={board.you} extras={inbox}/>}
+    {waiting.length>0&&<section id="to-price" aria-labelledby="waiting-title"><h2 id="waiting-title" className="quick-title">{waiting.length===1?'1 customer is waiting for your price':`${waiting.length} customers are waiting for your price`}</h2><p className="quick-intro">Approve the price, or change it and say why. Your free times go with it. Skycar adds its fee and GST.</p><ul className="quick-list">{waiting.map(requestCard)}</ul></section>}
+    {inbox&&jobs.length>0&&<BookedJobs days={board.days} extras={inbox}/>}
+    {inbox&&<WaitingForCustomer rows={board.them} extras={inbox}/>}
+    {sent.length>0&&<section id="sent" aria-labelledby="sent-title"><h2 id="sent-title" className="quick-title">Prices you’ve sent</h2><ul className="quick-list">{sent.map(requestCard)}</ul></section>}
+    {inbox&&<FinishedJobs rows={board.done} extras={inbox}/>}
+    {inbox?.has_more&&<p>Showing your latest 50 jobs. Ask Skycar about older work.</p>}
     {inbox&&account&&<GoalsCard key={`goals:${account}`} side="technician" account={account}/>}
     {inbox&&profile&&<section className="technician-profile"><h2>{profile.business_name}</h2><p>{profile.description}</p><p>{profile.services.map(service=>service==='repair'?'Repair':'Cleaning').join(' · ')}</p>{profile.postcodes.length>5?<details><summary>You cover {profile.postcodes.length} postcodes</summary><p>{profile.postcodes.join(', ')}</p></details>:<p>Service postcodes: {profile.postcodes.join(', ')}</p>}</section>}
     {inbox&&account&&<LevelCard key={`level:${account}`} account={account}/>}
