@@ -725,5 +725,5 @@ Status: The rules in bold are Marcel's. The details are defaults Marcel can chan
 - **Each technician has their own Skycar calendar with every booked job, week by week, opened from the bar at the bottom. They block days in the same place.**
 - **It has to feel premium and simple, and show that the work makes them good money without surprise costs.** So the week opens with what the booked jobs pay, and every job shows its own amount.
 - The amounts are what really arrives (their price, GST if they charge it, less an agreed reserve), from confirmed jobs only. No forecasts.
-- The calendar is black and silver. The other technician pages stay white for now.
+- Every technician page is black and silver, like the calendar and the rest of the app. Staff pages stay white. Marcel hasn't chosen this page by page; it follows from black and silver through the whole app.
 - See `docs/TECHNICIAN_CALENDAR.md`.
