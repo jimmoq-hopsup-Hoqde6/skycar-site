@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adelaideInstant, freeTimes, jobMinutes, readTimeCommand, readTimeView, slot } from '../../src/domain/care/agree-time.mjs';
+import { adelaideInstant, adelaideWall, freeStarts, jobMinutes, readTimeCommand, readTimeView, slot } from '../../src/domain/care/agree-time.mjs';
 import { needsWords, priceReason, quickRequest, readQuickRequests, workSummary } from '../../src/domain/technician/quick-quote.mjs';
 import { PRICE_REASONS } from '../../src/domain/quoting/job-estimate.mjs';
 
@@ -47,19 +47,23 @@ test('times are Adelaide times, also around the clock changes', () => {
   assert.equal(adelaideInstant('', '09:00'), null);
 });
 
-test('suggested times are the first free one on each of the next days', () => {
+test('free starts fit the job, the calendar and a normal working day', () => {
   const now = Date.parse('2027-01-11T22:30:00Z'); // Tuesday 9 am
   const day = (date, open, jobs = []) => ({ date, works: true, open: open.map(([starts, ends]) => ({ starts, ends })), blocks: [], jobs: jobs.map(([starts, ends]) => ({ id, kind: 'booked', starts, ends })) });
   const calendar = { today: '2027-01-12', published: true, days: [
     day('2027-01-12', [['08:00', '17:00']], [['12:30', '13:15']]), // noon at the earliest, then a job until 1:15 pm
     day('2027-01-13', [['08:00', '10:00']]), // too short
-    day('2027-01-14', [['08:00', '10:00'], ['11:00', '16:00']]),
-    day('2027-01-15', []), day('2027-01-16', [['08:10', '17:00']]), day('2027-01-17', [['08:00', '17:00']]),
+    day('2027-01-14', [['08:00', '10:00'], ['11:00', '14:40']]),
+    day('2027-01-15', []), day('2027-01-16', [['06:00', '22:00']], [['10:00', '15:00']]), // never 6 am or the evening
+    day('2027-01-17', [['06:00', '09:30']]), // only works early
   ] };
-  const at = (date, time) => slot(adelaideInstant(date, time), 180);
-  assert.deepEqual(freeTimes(calendar, { minutes: 180, now, lastDay: '2030-01-01' }), [at('2027-01-12', '13:30'), at('2027-01-14', '11:00'), at('2027-01-16', '08:30')]);
-  assert.deepEqual(freeTimes(calendar, { minutes: 180, now, lastDay: '2027-01-13' }), [at('2027-01-12', '13:30')], 'not after the insurance ends');
-  assert.deepEqual(freeTimes({ ...calendar, days: [] }, { minutes: 180, now, lastDay: '2030-01-01' }), []);
+  const starts = options => Object.fromEntries(freeStarts(calendar, { minutes: 180, now, lastDay: '2030-01-01', ...options }).map(item => [item.date.slice(8), item.starts.map(at => adelaideWall(at).slice(11)).join()]));
+  assert.deepEqual(starts(), { 12: '13:30,14:00', 14: '11:00,11:30', 16: '15:00', 17: '06:00,06:30' });
+  assert.deepEqual(starts({ lastDay: '2027-01-13' }), { 12: '13:30,14:00' }, 'not after the insurance ends');
+  assert.deepEqual(freeStarts({ ...calendar, days: [] }, { minutes: 180, now, lastDay: '2030-01-01' }), []);
+  // A 24-hour job takes an early start when there is no other.
+  const soon = { ...calendar, days: [day('2027-01-13', [['06:00', '22:00']])] }, deadline = new Date(adelaideInstant('2027-01-13', '07:00')).toISOString();
+  assert.deepEqual(freeStarts(soon, { minutes: 180, now, lastDay: '2030-01-01', deadline })[0].starts.map(at => adelaideWall(at).slice(11)), ['06:00', '06:30', '07:00']);
 });
 
 test('time commands and answers carry nothing else', () => {

@@ -2,7 +2,7 @@
 // After the customer has chosen: the two agree on the day and time, next to their chat (D-034). One suggests a time, the
 // other accepts it or suggests another. Accepting confirms the booking.
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { adelaideInstant, adelaideWall, JOB_LENGTHS, LAST_DAY_MS, readTimeView, slot } from '@/domain/care/agree-time.mjs';
+import { adelaideInstant, adelaideWall, JOB_LENGTHS, LAST_DAY_MS, readTimeView, slot, WORKDAY } from '@/domain/care/agree-time.mjs';
 import { waitTime, type Wait } from '@/domain/care/wait.mjs';
 import { useKeepChecking } from '@/features/care/keep-checking';
 import { repliesChanged } from '@/features/care/replies/signals';
@@ -45,7 +45,7 @@ function PickTime({ view, technician, busy, onSend, onBack }: { view: View; tech
       : <form onSubmit={send} noValidate><fieldset disabled={busy}><legend className="sr-only">Your own day and time</legend>
         <div className="agree-fields">
           <label>Day<input type="date" required value={day} min={adelaideWall(now).slice(0, 10)} max={adelaideWall(now + LAST_DAY_MS).slice(0, 10)} onChange={event => { setDay(event.currentTarget.value); setProblem(''); }}/></label>
-          <label>Start<select value={start} onChange={event => { setStart(event.currentTarget.value); setProblem(''); }}>{STARTS.map(value => <option key={value} value={value}>{startLabel(value)}</option>)}</select></label>
+          <label>Start<select value={start} onChange={event => { setStart(event.currentTarget.value); setProblem(''); }}>{STARTS.filter(value => technician || value >= WORKDAY.starts).map(value => <option key={value} value={value}>{startLabel(value)}</option>)}</select></label>
           {technician && <label>How long it takes<select value={minutes} onChange={event => setMinutes(Number(event.currentTarget.value))}>{lengths.map(value => <option key={value} value={value}>{lengthLabel(value)}</option>)}</select></label>}
         </div>
         {!technician && <p className="agree-note">The job takes about {lengthLabel(minutes)}. Times are Adelaide time. Your technician has to say yes to this one before you can pay.</p>}
