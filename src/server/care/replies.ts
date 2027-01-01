@@ -10,6 +10,12 @@ type Job = { id: string; created_at: string };
 const WEEK_MS = 7 * 86_400_000;
 export const NO_REPLIES = { signed_in: false, waiting: false, replies: [] };
 
+/** A time held for an hour isn't an appointment until it's paid (D-056). An extra, so a failed check only leaves the usual words. */
+async function unpaid(db: Db, id: string) {
+  const { data, error } = await db.rpc('care_time_held_until', { p_journey: id });
+  return !error && data !== null;
+}
+
 /** The caller has already checked that these jobs belong to this person. */
 export async function repliesFor(db: Db, jobs: Job[], signedIn: boolean) {
   if (!jobs.length) return readReplies({ ...NO_REPLIES, signed_in: signedIn });
@@ -31,6 +37,6 @@ export async function repliesFor(db: Db, jobs: Job[], signedIn: boolean) {
   if (known.error) throw new JourneyError('UNAVAILABLE');
   const names = Object.fromEntries(known.data!.map(item => [item.id, item.business_name]));
   // A phone that sent a request without an account shows where it stands. One that was only just sent has no booking row yet.
-  const state = signedIn ? {} : { state: journeys.data![0]?.state ?? 'review' };
+  const state = signedIn ? {} : { state: journeys.data![0]?.state ?? 'review', ...(journeys.data![0]?.state === 'scheduled' && await unpaid(db, ids[0]) ? { pay: true } : {}) };
   return readReplies({ ...state, signed_in: signedIn, ...findReplies({ jobs, journeys: journeys.data!, quotes: quotes.data!, messages: messages.data!, read: read.data!, times: times.data!, names, paid: paid.data ?? [] }, Date.now()) });
 }

@@ -8,13 +8,14 @@ import {VoucherCode} from '@/features/vouchers/voucher-code';
 import {AskSomeoneToPay} from '@/features/payer/payer-link';
 import {startName} from '@/domain/care/payer-link.mjs';
 import {useKeepChecking,useSlow} from '@/features/care/keep-checking';
+import {MoneySafe} from './payment-protection';
 import {SignalNote} from '@/features/care/signal-note';
 import {api,clock,money,JourneyApiError,type Journey,type JourneyPayment} from './types';
 
 const NEEDS_REVIEW='We received a payment we need to check. Skycar will contact you; please don’t pay again.';
 // The booking whose payment was just checked.
 let cameBackFor='';
-export function JourneyPayment({id,account,payment,confirmed,reported,totalCents,credit,friendCodes,giftVouchers,protection,heldUntil=null,payer=null,payerLinks=false,onChanged}:{id:string;payer?:Journey['payer'];payerLinks?:boolean;heldUntil?:string|null;protection:ReactNode;credit:NonNullable<Journey['credit']>|null;friendCodes:boolean;giftVouchers:boolean;confirmed:boolean;reported:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
+export function JourneyPayment({id,payable,account,payment,confirmed,reported,totalCents,credit,friendCodes,giftVouchers,protection,heldUntil=null,payer=null,payerLinks=false,onChanged}:{id:string;/** There is an agreed time to pay for. */payable:boolean;payer?:Journey['payer'];payerLinks?:boolean;heldUntil?:string|null;protection:ReactNode;credit:NonNullable<Journey['credit']>|null;friendCodes:boolean;giftVouchers:boolean;confirmed:boolean;reported:boolean;account:string;payment:JourneyPayment;totalCents:number;onChanged:()=>void}){
  const [phase,setPhase]=useState<'idle'|'starting'|'open'|'confirming'>('idle');
  const [error,setError]=useState<string|null>(null);
  const mountRef=useRef<HTMLDivElement>(null);const checkoutRef=useRef<EmbeddedCheckout|null>(null);
@@ -27,7 +28,7 @@ export function JourneyPayment({id,account,payment,confirmed,reported,totalCents
  const confirmReturn=useCallback(async()=>{
   const url=new URL(window.location.href),session=url.searchParams.get('checkout_session');
   if(!session||confirming.current)return;
-  confirming.current=true;cameBackFor=id;setPhase('confirming');panel.current?.scrollIntoView({block:'center'});
+  confirming.current=true;cameBackFor=id;setPhase('confirming');
   try{
    const {data,account:seen}=await api(`/api/v1/care/journey/${id}/checkout?session=${encodeURIComponent(session)}`);
    if(seen===account&&data?.status==='not_paid')setError('Your payment was not completed. You can try again below.');
@@ -40,6 +41,8 @@ export function JourneyPayment({id,account,payment,confirmed,reported,totalCents
   setLost(false);setPhase('idle');onChanged();
  },[id,account,onChanged]);
  useEffect(()=>{queueMicrotask(()=>void confirmReturn());},[confirmReturn]);
+ // Only once the short message has taken the place of the long panel, or it ends up off the screen.
+ useEffect(()=>{if(phase==='confirming')panel.current?.scrollIntoView({block:'center'});},[phase]);
  // A paid booking shows this panel further down the page, as a new one. Bring the result into view there as well.
  useEffect(()=>{
   if(payment.status!=='held'||cameBackFor!==id)return;
@@ -97,6 +100,9 @@ export function JourneyPayment({id,account,payment,confirmed,reported,totalCents
  </section>;
  if(payment.status==='unavailable')return <section ref={panel} className="journey-panel journey-payment" aria-label="Payment"><p className="eyebrow">PAYMENT</p><p role="status">We couldn’t check your payment right now. Refresh in a moment — please don’t pay again until it shows.</p></section>;
 
+ // A checkout was opened, but the time has been let go or cancelled since: nothing to pay, only an answer still to wait for.
+ if(!payable&&phase!=='confirming'&&!error)return null;
+
  return <section ref={panel} className="journey-panel journey-payment" aria-label="Payment">
   {phase==='confirming'?<><p className="eyebrow">PAYMENT</p><h2>Checking your payment</h2><p role="status">{lost||slow?'Your signal is weak, so this is taking longer. Keep this page open and it will update by itself. Please don’t pay again.':'This only takes a moment.'}</p></>:<><p className="eyebrow">{heldUntil?'WE’RE HOLDING YOUR TIME':'LAST STEP'}</p>
   <h2>{cardCents?`Pay securely: ${money(cardCents)} total`:'Your gift voucher covers it all'}</h2>
@@ -107,6 +113,7 @@ export function JourneyPayment({id,account,payment,confirmed,reported,totalCents
   {phase==='idle'&&canEnterCode&&<FriendCode id={id} account={account}/>}
   {phase==='idle'&&giftVouchers&&cardCents>0&&<VoucherCode id={id} onSaved={onChanged}/>}
   {phase!=='open'&&<button className="care-entry-button" type="button" disabled={phase==='starting'} onClick={()=>void start()}>{phase==='starting'?(cardCents?'Opening secure checkout…':'One moment…'):cardCents?`Pay ${money(cardCents)} securely`:'Pay with your voucher'}</button>}
+  {phase!=='open'&&<MoneySafe/>}
   {cardCents>0&&<p className="care-help">Card, Apple Pay and Google Pay are processed by Stripe. Skycar never sees your card number.</p>}
   {phase==='idle'&&payer?.status==='expired'&&<p role="status" className="payer-note">{startName(payer.name)} didn’t pay in time, so that link no longer works. Nothing was charged. Pay it yourself, or make a new link.</p>}
   {phase==='idle'&&payerLinks&&cardCents>0&&<AskSomeoneToPay id={id} cents={cardCents} earlier={payer?.status==='expired'?payer:null} onSaved={onChanged}/>}</>}

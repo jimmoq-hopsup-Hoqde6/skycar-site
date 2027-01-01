@@ -96,6 +96,7 @@ test("recorded journey states outrank stale request projections", () => {
 test("an unpaid confirmed booking asks for payment", () => {
   const unpaid = { ...base, quote_state: "accepted", assignment_state: "accepted", fulfilment_state: "scheduled", journey_state: "scheduled", completion_review_state: null, payment_due: true };
   assert.equal(careJobSummary(unpaid).status, "Payment needed");
+  assert.doesNotMatch(careJobSummary(unpaid).detail, /confirmed/);
   assert.equal(careJobGroup(unpaid), "you");
   assert.equal(careJobGroup({ ...unpaid, payment_due: false }), "progress");
   assert.equal(careJobLink(unpaid), "Pay for your booking");

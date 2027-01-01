@@ -13,13 +13,15 @@ export function readTechnicianProfile(value){
 }
 
 const dayFormat=new Intl.DateTimeFormat('en-AU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
-/** The wording shared by quote cards and the profile page.
- * @param {TechnicianProfile} p */
-export function describeTechnicianProfile(p){
+const adelaideDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Adelaide',year:'numeric',month:'2-digit',day:'2-digit'});
+/** The wording shared by quote cards and the profile page. `first` is the first time offered with a price: the free day then matches it.
+ * @param {TechnicianProfile} p @param {string} [first] */
+export function describeTechnicianProfile(p,first){
+ const next=first?adelaideDay.format(new Date(first)):p.next_available;
  return {
   rating:p.rating_average===null?null:p.rating_average.toFixed(1),
   reviews:p.rating_count===0?'No reviews yet':`${p.rating_count} verified ${p.rating_count===1?'review':'reviews'}`,
   jobs:p.jobs_completed===0?'New to Skycar':`${p.jobs_completed} ${p.jobs_completed===1?'job':'jobs'} completed`,
-  next:p.next_available===null?'Ask Skycar':dayFormat.format(new Date(p.next_available)).replace(',',''),
+  next:next===null?'Ask Skycar':dayFormat.format(new Date(next)).replace(',',''),
  };
 }

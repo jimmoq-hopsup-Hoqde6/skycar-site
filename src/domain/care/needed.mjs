@@ -1,6 +1,6 @@
 // When the customer needs the job: a window with an optional day, or the 24-hour service (D-047, docs/RUSH_SERVICE.md).
 // Shared by the server and the pages. Days are Adelaide days.
-import { adelaideWall, freeTimes } from './agree-time.mjs';
+import { adelaideWall, freeStarts, slot } from './agree-time.mjs';
 
 /** `RUSH_SERVICE=practice` offers the 24-hour service with Stripe's test keys only. `on` offers it to real customers.
  * @param {Record<string, string | undefined>} env */
@@ -70,18 +70,31 @@ export function readOfferedTimes(value) {
   return value;
 }
 
+/** Morning, around midday and afternoon. */
+const PARTS = [0, 0.5, 1];
+/** Two times closer together than this are hardly a choice. */
+const APART_MS = 2 * 3_600_000;
 /**
- * Free times that fit what the customer asked for: on the day they'd like best or as close to it as possible, otherwise the first ones.
+ * Free times that fit what the customer asked for, spread over the day (D-057): three on the day they'd like best, or as close to it as
+ * possible. Without such a day, a morning, a midday and an afternoon on the next free days.
  * @param {import('../technician/calendar.mjs').TechnicianCalendar} calendar
  * @param {{ minutes: number, now: number, lastDay: string, wanted?: { last_day: string | null, day: string | null, deadline: string | null } | null, count?: number }} options
  */
 export function timesToOffer(calendar, { minutes, now, lastDay, wanted = null, count = MAX_TIMES }) {
-  const until = [lastDay, wanted?.last_day].filter(Boolean).sort()[0];
-  const free = freeTimes(calendar, { minutes, now, lastDay: until, count: calendar.days.length })
-    .filter(item => !wanted?.deadline || Date.parse(item.starts_at) <= Date.parse(wanted.deadline));
-  const best = wanted?.day;
-  const away = item => Math.abs(Date.parse(adelaideWall(Date.parse(item.starts_at)).slice(0, 10)) - Date.parse(best));
-  return (best ? [...free].sort((a, b) => away(a) - away(b)) : free).slice(0, count).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const until = [lastDay, wanted?.last_day].filter(Boolean).sort()[0], best = wanted?.day;
+  const days = freeStarts(calendar, { minutes, now, lastDay: until, deadline: wanted?.deadline });
+  if (best) days.sort((a, b) => Math.abs(Date.parse(a.date) - Date.parse(best)) - Math.abs(Date.parse(b.date) - Date.parse(best)));
+  /** @type {number[]} */
+  const picked = [];
+  const add = (day, part) => {
+    const at = day.starts[Math.round(part * (day.starts.length - 1))];
+    if (picked.length < count && picked.every(other => Math.abs(other - at) >= APART_MS)) picked.push(at);
+  };
+  if (best && days[0]?.date === best) for (const part of PARTS) add(days[0], part);
+  for (const day of days) add(day, PARTS[picked.length % PARTS.length]);
+  // Too few days: more times on the same ones.
+  for (const day of days) for (const part of PARTS) add(day, part);
+  return picked.sort((a, b) => a - b).map(at => slot(at, minutes));
 }
 
 /** How far a technician is from being a top technician. @param {any} value

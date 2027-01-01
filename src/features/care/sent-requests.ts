@@ -25,16 +25,20 @@ export function readSent(): Sent[] {
 
 // The same words as in My Jobs, for a request that isn't in an account.
 const STATUS: Record<string, string> = {
-  review: 'Waiting for quotes', quotes_ready: 'Quotes ready', booking_requested: 'Appointment requested', scheduled: 'Appointment confirmed',
+  review: 'Waiting for quotes', quotes_ready: 'Quotes ready', booking_requested: 'Appointment requested', to_pay: 'Pay to keep your time', scheduled: 'Appointment confirmed',
   in_progress: 'Service in progress', completed: 'Service finished', cancellation_requested: 'Cancellation requested', cancelled: 'Request cancelled',
 };
 export const sentStatus = (state?: string) => state && Object.hasOwn(STATUS, state) ? STATUS[state] : null;
+/** Held until it's paid is never the same as confirmed. */
+export const stateOf = (data?: { state?: unknown; pay?: unknown } | null) => typeof data?.state !== 'string' ? null : data.pay === true ? 'to_pay' : data.state;
+/** The next step is the customer's: choose, pay or sign off. */
+export const needsCustomer = (state: string | null) => state !== null && ['quotes_ready', 'to_pay', 'completed'].includes(state);
 /** Where a request sent from this phone stands. Null when there is no answer. */
 export async function sentState(id: string): Promise<string | null> {
   try {
     const response = await fetch(`/api/v1/care/journey/${encodeURIComponent(id)}/replies`, { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(20_000) });
-    const state = response.ok ? (await response.json()).data?.state : null;
-    return typeof state === 'string' ? state : null;
+    const data = response.ok ? (await response.json()).data : null;
+    return stateOf(data);
   } catch { return null; }
 }
 export function rememberSent(id: string, vehicle: string, at: string) {

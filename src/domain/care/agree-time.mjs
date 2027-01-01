@@ -3,7 +3,9 @@
 const MINUTE = 60_000, HOUR = 60 * MINUTE, STEP = 30 * MINUTE;
 /** A suggested time is never sooner than this, so both have a chance to see it. */
 export const NOTICE_MS = 3 * HOUR;
-export const SUGGESTED_TIMES = 3, SUGGEST_DAYS = 30, LAST_DAY_MS = 90 * 24 * HOUR;
+export const SUGGEST_DAYS = 30, LAST_DAY_MS = 90 * 24 * HOUR;
+/** When Skycar suggests work. A technician can still add an earlier or later time themselves. */
+export const WORKDAY = Object.freeze({ starts: '08:00', ends: '18:00' });
 /** What a job can take, in minutes. The database allows 30 minutes to 10 hours. */
 export const JOB_LENGTHS = [60, 90, 120, 180, 240, 300, 360, 420, 480, 600];
 
@@ -32,25 +34,29 @@ export function adelaideInstant(date, time) {
 export const slot = (from, minutes) => ({ starts_at: new Date(from).toISOString(), ends_at: new Date(from + minutes * MINUTE).toISOString() });
 
 /**
- * The first free time on each of the technician's next free days, long enough for the job, on the half hour.
+ * Every free start on each of the technician's days, long enough for the job, on the half hour. Work starts at 8 am or later and is
+ * done by 6 pm (D-057), also when their hours are longer. Only a day whose hours never allow that keeps its own early or late times.
  * @param {import('../technician/calendar.mjs').TechnicianCalendar} calendar
- * @param {{ minutes: number, now: number, lastDay: string, count?: number }} options `lastDay` is the last day the insurance covers.
+ * @param {{ minutes: number, now: number, lastDay: string, deadline?: string | null }} options
+ * `lastDay` is the last day the insurance covers. `deadline` is the latest start of a 24-hour job, which may be early or late if nothing else fits.
  */
-export function freeTimes(calendar, { minutes, now, lastDay, count = SUGGESTED_TIMES }) {
-  const length = minutes * MINUTE, found = [];
-  for (const day of calendar.days) {
-    if (day.date > lastDay || found.length === count) break;
+export function freeStarts(calendar, { minutes, now, lastDay, deadline = null }) {
+  const length = minutes * MINUTE, latest = deadline ? Date.parse(deadline) : Infinity;
+  /** @param {boolean} anyHour */
+  const find = anyHour => calendar.days.filter(day => day.date <= lastDay).map(day => {
     const span = item => [adelaideInstant(day.date, item.starts), adelaideInstant(day.date, item.ends)];
-    const taken = day.jobs.map(span).filter(([from, to]) => from !== null && to !== null).sort((a, b) => a[0] - b[0]);
-    for (const open of [...day.open].sort((a, b) => a.starts.localeCompare(b.starts))) {
-      const [opens, closes] = span(open);
-      if (opens === null || closes === null) continue;
-      let at = Math.ceil(Math.max(opens, now + NOTICE_MS) / STEP) * STEP;
-      for (const [from, to] of taken) if (from < at + length && to > at) at = Math.ceil(to / STEP) * STEP;
-      if (at + length <= closes) { found.push(slot(at, minutes)); break; }
-    }
-  }
-  return found;
+    const known = ([from, to]) => from !== null && to !== null;
+    const open = day.open.map(span).filter(known), taken = day.jobs.map(span).filter(known), [from, to] = span(WORKDAY);
+    const starts = (first, last) => open.flatMap(([opens, closes]) => {
+      const found = [];
+      for (let at = Math.ceil(Math.max(opens, first) / STEP) * STEP; at + length <= Math.min(closes, last); at += STEP) found.push(at);
+      return found;
+    }).sort((a, b) => a - b);
+    const usual = starts(from, to), fitting = anyHour || !usual.length ? starts(-Infinity, Infinity) : usual;
+    return { date: day.date, starts: fitting.filter(at => at >= now + NOTICE_MS && at <= latest && !taken.some(([a, b]) => a < at + length && b > at)) };
+  }).filter(day => day.starts.length);
+  const days = find(false);
+  return days.length || !deadline ? days : find(true);
 }
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);

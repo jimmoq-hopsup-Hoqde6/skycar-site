@@ -7,6 +7,8 @@ export const REPLIES_CHANGED = 'skycar-replies-changed';
 export const REPLY_ARRIVED = 'skycar-reply-arrived';
 /** The customer tapped the note while already on that booking. */
 export const REPLY_OPENED = 'skycar-reply-opened';
+/** Whether a request sent from this phone without an account waits for the customer. Its detail is true or false. */
+export const MY_TURN = 'skycar-my-turn';
 export const repliesChanged = () => { window.dispatchEvent(new Event(REPLIES_CHANGED)); };
 
 const STORE = 'skycar-replies', KEEP = 200;
