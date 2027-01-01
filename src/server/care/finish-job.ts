@@ -1,5 +1,5 @@
 import 'server-only';
-// Jobs the customer didn't answer by the end of the day finish by themselves, and the technician is paid (D-020).
+// Jobs the customer didn't answer by the end of the next day finish by themselves, and the technician is paid (D-020, D-063).
 import { autoFinishOn } from '@/domain/care/finish-job.mjs';
 import type { createSupabaseTrustedServerClient } from '@/server/supabase/server';
 import { releaseExtraWorkPayouts } from './extra-work-payments';

@@ -51,9 +51,10 @@ export default async function PrivacyPage() {
     <p>We collect these from you. If you leave out the details a form asks for, we may not be able to quote or book the job.</p>
     <h2>Why we use it</h2>
     <p>To quote, book, complete and support your job, take payment, pay technicians, keep your car’s history in your Garage, prevent misuse, meet our tax and legal duties, and improve how accurate our price estimates are. We don’t sell your details.</p>
+    <p>For repairs, the price range you see first is worked out by a computer from the damage you select{photoScanEnabled() && " and your photos"}. It is only a guide. A technician always checks your job and sets the price you’re asked to pay.</p>
     <h2>Who sees it</h2>
     <ul>
-      <li><strong>Technicians</strong> see the details and photos they need to quote on and complete a job they are invited to or assigned.</li>
+      <li><strong>Technicians</strong> see the details and photos they need to quote on and complete a job they are invited to or assigned. Before you book, that is the car, the damage and your postcode. Once you book, they also get your first name and address{featureEnabled("CHAT") ? ", but not your phone number or email" : " and phone number"}. After you sign off the work, they no longer see your address, unless they have to come back.</li>
       <li><strong>Skycar staff</strong> see requests, bookings{featureEnabled("CHAT") && ", messages between customers and technicians"} and payments so they can run and support them.</li>
       <li><strong>Companies that run parts of Skycar for us:</strong> Supabase (database and photo storage, in Sydney), Vercel (website hosting), Stripe (payments and technician payouts) and Resend (emails).</li>
       <li><strong>Google Maps:</strong> gets the service address when your technician opens directions to it.</li>

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-// D-020: the customer answers on the day the work is done, or the job finishes by itself that night.
+// D-020, D-063: the customer answers by the end of the next day, or the job finishes by itself.
 export async function verifyFinishOnTheDay({ sql, quote, result }) {
   const due = at => sql(`select to_char(public.care_answer_due(${quote(at)}::timestamp at time zone 'Australia/Adelaide') at time zone 'Australia/Adelaide','YYYY-MM-DD HH24:MI')`);
-  assert.equal(due('2026-12-24 15:00'), '2026-12-25 00:00', 'midnight at the end of that day');
-  assert.equal(due('2026-12-24 19:59'), '2026-12-25 00:00');
-  assert.equal(due('2026-12-24 20:00'), '2026-12-26 00:00', 'late work gets the next day too');
-  assert.equal(due('2026-12-25 00:10'), '2026-12-26 00:00');
-  assert.equal(due('2026-10-04 10:00'), '2026-10-05 00:00', 'the day the clocks change');
+  // D-063 (20270227090000): until the end of the next day.
+  assert.equal(due('2026-12-24 15:00'), '2026-12-26 00:00', 'the end of the next day');
+  assert.equal(due('2026-12-24 23:59'), '2026-12-26 00:00');
+  assert.equal(due('2026-12-25 00:10'), '2026-12-27 00:00');
+  assert.equal(due('2026-10-03 10:00'), '2026-10-05 00:00', 'the clocks change on the last day');
 
   assert.equal(sql(`select string_agg(has_table_privilege(r,'public.care_finish_deadlines',a)::text,',' order by r,a) from unnest(array['anon','authenticated','service_role']) r, unnest(array['insert','select']) a`), 'false,false,false,false,false,true');
   assert.equal(sql(`select relrowsecurity from pg_class where oid='public.care_finish_deadlines'::regclass`), 't');

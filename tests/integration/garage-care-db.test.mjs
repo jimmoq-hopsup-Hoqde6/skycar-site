@@ -278,6 +278,7 @@ before(() => {
     '20270223090000_care_book_free_time.sql',
     '20270224090000_care_on_my_way_opens_job.sql',
     '20270225090000_care_technician_settings.sql',
+    '20270227090000_care_sign_off_next_day.sql',
   ], 'combined verification must include every public migration in filename order');
   const sunset = '20261108120000_care_legacy_create_sunset.sql';
   // Files after the sunset (forward-only follow-ups) are applied after it, in filename order, below.

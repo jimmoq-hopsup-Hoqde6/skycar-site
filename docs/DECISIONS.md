@@ -476,9 +476,9 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
 
 - **When the technician is done, the customer decides that day.** The main button (now "Sign off", D-023) releases the payment.
   A smaller **"Reschedule technician"** is for work they aren't happy with: it opens the D-016 fix visit and the payment stays held.
-- **If they do neither, the job finishes by itself and the technician is paid.** This happens at midnight Adelaide time. Work
-  finished from 8 pm gets until the end of the next day.
-- They are reminded by email at about 6 pm, or an hour after the work was done if that is later. The booking page, the payment
+- **If they do neither, the job finishes by itself and the technician is paid.** This happens at midnight at the end of the next day,
+  Adelaide time (D-063).
+- They are reminded by email at about 6 pm on that last day. The booking page, the payment
   message and the terms say it happens, and only while it is switched on.
 - It never happens while a problem is open, after a refund has started, or once Skycar support has had to settle a problem.
   After a fix visit, or when the customer takes the problem back, a new day starts.
@@ -931,3 +931,15 @@ Status: The rules in bold are Marcel's decisions. The details are defaults Marce
   jobs are kept for tax law and past customers.
 - See `docs/TECHNICIAN_PROFILE.md`, with three questions for the lawyer. Needs `20270225090000_care_technician_settings.sql`, just before
   the website that uses it.
+
+## D-063 — Customers have until the end of the next day to sign off
+Date: 2027-01-02
+Status: The rules in bold are Marcel's decisions. The legal wording is a draft for a lawyer.
+
+- **A job nobody answers finishes by itself at the end of the next day, no longer the same day**, so paint can be looked at in daylight.
+  This changes D-020. Needs `20270227090000_care_sign_off_next_day.sql`, just before the website that says so.
+- The draft terms now say what Skycar is responsible for, what happens when a customer stops a job halfway, and that one technician
+  business belongs to Skycar's founder. The guarantee page says what the 2-year warranty doesn't cover.
+- Adding a booking from another phone needs the phone number on it (`docs/GUEST_GARAGE.md`).
+- **Customer details are hidden from technicians as far as the job allows.** They see the first name only, never the phone number while
+  the chat is on, and no address before the booking or after the sign-off. A return visit shows the address again.

@@ -13,7 +13,8 @@ export function AftercareTerms({ repair = true }: { repair?: boolean }) {
       <p>This covers scratch and dent repairs. If a fault in the repair work shows up within {WARRANTY_YEARS} years of the job being finished, such as paint that peels, bubbles or lifts, we repair it at no cost to you. If your technician is no longer available, we send another one.</p>
     </>}
     <h2>What isn’t part of {warranty ? "these promises" : "this promise"}</h2>
-    <p>New damage that happens after the job, and work that wasn’t in your quote.</p>
+    <p>New damage that happens after the job, such as stone chips, and work that wasn’t in your quote.</p>
+    {warranty && <p>The {WARRANTY_YEARS}-year warranty also doesn’t cover rust or a poor repair that was already under the paint, normal wear, or damage from not following the care instructions your technician gave you. Your rights under Australian Consumer Law still apply.</p>}
     <h2>How to claim</h2>
     <p>Open your booking and tell us what isn’t right, or contact us using the details below. Your technician offers a time to come back. If that doesn’t fix it, Skycar support steps in. Claiming is free, and we come to you.</p>
     <h2>Your rights under Australian Consumer Law</h2>

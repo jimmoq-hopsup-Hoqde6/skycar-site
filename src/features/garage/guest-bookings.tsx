@@ -20,15 +20,17 @@ async function load(signal?: AbortSignal): Promise<Bookings & { account: string 
   if (!account || !Array.isArray(data?.waiting) || !Array.isArray(data.added)) throw new Error("Unsupported bookings response");
   return { ...data, account };
 }
-const answer = (id: string, mine: boolean, account: string) => api(PATH, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, mine, account }) });
+const post = (path: string, body: unknown) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const answer = (id: string, mine: boolean, account: string, phone?: string) => post(PATH, { id, mine, account, phone });
 
 /**
- * A booking sent from this phone goes in by itself. One from another phone is asked about first, because anyone can mistype an email.
+ * A booking sent from this phone goes in by itself. One from another phone needs the phone number on it too, because anyone can mistype an email.
  * `onLoaded` runs after each answer, also when there is none: the page can then show the rest.
  */
 export function GuestBookings({ onLoaded, onAdded }: { onLoaded?: (added: AddedBooking[]) => void; onAdded?: () => void }) {
   const [state, setState] = useState<Awaited<ReturnType<typeof load>> | null>(null);
   const [done, setDone] = useState<{ booking: Waiting; mine: boolean; here?: boolean }[]>([]);
+  const [asking, setAsking] = useState(""), [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(""), [problem, setProblem] = useState("");
   const tell = useRef({ onLoaded, onAdded });
   useEffect(() => { tell.current = { onLoaded, onAdded }; });
@@ -48,7 +50,7 @@ export function GuestBookings({ onLoaded, onAdded }: { onLoaded?: (added: AddedB
         for (const booking of own) {
           if (signal.aborted) return;
           // If it fails, it stays on the list with its button.
-          try { await answer(booking.id, true, found.account); added = true; if (!signal.aborted) setDone(current => [...current, { booking, mine: true, here: true }]); } catch { /* asked below */ }
+          try { await post(`/api/v1/care/journey/${booking.id}/garage`, { account: found.account }); added = true; if (!signal.aborted) setDone(current => [...current, { booking, mine: true, here: true }]); } catch { /* asked below */ }
         }
         if (signal.aborted) return;
         if (added) { await refresh(signal); if (!signal.aborted) tell.current.onAdded?.(); }
@@ -58,16 +60,18 @@ export function GuestBookings({ onLoaded, onAdded }: { onLoaded?: (added: AddedB
     return () => controller.abort();
   }, [refresh]);
 
+  const ask = (id: string) => { setAsking(id); setPhone(""); setProblem(""); };
   async function choose(booking: Waiting, mine: boolean) {
     if (!state || busy) return;
     setBusy(booking.id); setProblem("");
     try {
-      await answer(booking.id, mine, state.account);
+      await answer(booking.id, mine, state.account, mine ? phone : undefined);
+      setAsking(""); setPhone("");
       setDone(current => [...current.filter(item => item.booking.id !== booking.id), { booking, mine }]);
       setState(current => current && { ...current, waiting: current.waiting.filter(item => item.id !== booking.id) });
       if (mine) { await refresh().catch(() => { /* the page's own refresh follows */ }); tell.current.onAdded?.(); }
     } catch (error) {
-      setProblem(error instanceof JourneyApiError && error.status === 404 ? "This booking isn’t available any more. Refresh the page." : "We couldn’t save that. Please try again.");
+      setProblem(error instanceof JourneyApiError && error.status === 404 ? "This booking isn’t available any more. Refresh the page." : error instanceof JourneyApiError && error.status === 409 ? error.message : "We couldn’t save that. Please try again.");
     } finally { setBusy(""); }
   }
 
@@ -77,14 +81,19 @@ export function GuestBookings({ onLoaded, onAdded }: { onLoaded?: (added: AddedB
     {/* Sent from this phone: the page already has a link to it. */}
     {done.map(({ booking, mine, here }) => <p key={booking.id} role="status">{here ? <>✓ Your booking for {booking.vehicle} is in your Garage.</> : mine
       ? <>✓ Your booking for {booking.vehicle} is in your Garage. <Link href={`/care/journey/${encodeURIComponent(booking.id)}`}>Open booking</Link></>
-      : <>We won’t show that booking again. <button type="button" disabled={!!busy} onClick={() => void choose(booking, true)}>It is mine</button></>}</p>)}
+      : <>We won’t show that booking again. <button type="button" disabled={!!busy} onClick={() => { setDone(current => current.filter(item => item.booking.id !== booking.id)); setState(current => current && { ...current, waiting: [booking, ...current.waiting] }); ask(booking.id); }}>It is mine</button></>}</p>)}
     {waiting.length > 0 && <>
       <h2 id="guest-bookings">{waiting.length > 1 ? "Are these yours?" : "Is this yours?"}</h2>
       <p>Booked with your email, without signing in.</p>
       <ul>{waiting.map(booking => <li key={booking.id}>
         <span><strong>{booking.vehicle}</strong><small>{booking.service === "cleaning" ? "Cleaning" : "Repair"} · sent {date(booking.created_at)}</small></span>
-        <span className="guest-bookings-choice"><button type="button" className="primary-button" disabled={!!busy} aria-label={`Add ${booking.vehicle} to my Garage`} onClick={() => void choose(booking, true)}>{busy === booking.id ? "Saving…" : "Add to my Garage"}</button>
+        <span className="guest-bookings-choice"><button type="button" className="primary-button" disabled={!!busy} aria-label={`Add ${booking.vehicle} to my Garage`} aria-expanded={asking === booking.id} onClick={() => ask(booking.id)}>Add to my Garage</button>
           <button type="button" className="secondary-button" disabled={!!busy} aria-label={`${booking.vehicle} is not mine`} onClick={() => void choose(booking, false)}>Not mine</button></span>
+        {asking === booking.id && <form onSubmit={event => { event.preventDefault(); void choose(booking, true); }}>
+          <label>The phone number you booked with<input type="tel" inputMode="tel" autoComplete="tel" required minLength={8} maxLength={24} autoFocus value={phone} disabled={!!busy} onChange={event => setPhone(event.target.value)}/></label>
+          <small>So nobody else can open your booking.</small>
+          <button type="submit" className="primary-button" disabled={!!busy}>{busy === booking.id ? "Saving…" : "Confirm"}</button>
+        </form>}
       </li>)}</ul></>}
     {problem && <p role="alert">{problem}</p>}
   </section>;

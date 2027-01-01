@@ -309,7 +309,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    {!deciding&&jobPhotos}
    {reported&&account&&<WorkProblem role="customer" id={id} account={account} revision={photoRevision} onChanged={load}/>}
    {data.state==='completed'&&data.completion_review.state==='confirmed'&&<section className="journey-panel journey-completion-outcome"><p className="eyebrow">ALL DONE</p><h2>Your job is finished</h2>
-     <p>{finishedItself?'We didn’t hear from you on the day, so the job finished by itself.':'Thanks for signing off the work.'} Skycar handles the technician’s payout automatically.</p>
+     <p>{finishedItself?'We didn’t hear from you in time, so the job finished by itself.':'Thanks for signing off the work.'} Skycar handles the technician’s payout automatically.</p>
      {!rate&&data.technician_review==='available'&&<Link className="care-entry-button technician-review-link" href={'/care/journey/'+id+'/review'}>Review your technician</Link>}
      {!rate&&data.technician_review==='submitted'&&<p role="status">Your verified booking review is published.</p>}
      {data.technician_review==='unavailable'&&<p role="status">We couldn’t check your technician review. Refresh to try again.</p>}

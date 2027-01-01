@@ -7,6 +7,16 @@ export class GuestBookingError extends Error { constructor(code) { super(code); 
 const fail = error => { throw new GuestBookingError(error?.code === 'P0001' && SAFE.includes(error.message) ? error.message : 'UNAVAILABLE'); };
 const check = ({ data, error }) => { if (error) fail(error); return data; };
 
+// 0400 000 000, +61 400 000 000 and 61400000000 are one number.
+const digits = value => String(value ?? '').replace(/\D/g, '').replace(/^61(?=\d{9}$)/, '0');
+
+/** From another phone the email alone isn't enough: anyone can mistype one. So the booking's own phone number is asked for too. */
+export async function samePhone(trusted, id, phone) {
+  const booking = check(await trusted.from('care_guest_requests').select('payload').eq('id', id).maybeSingle());
+  const given = digits(phone);
+  return given.length >= 8 && given === digits(booking?.payload?.phone);
+}
+
 /** The scanned car from a booking, or null. A car that can't be read never stops the booking. */
 export function readGuestCar(value) {
   try { return validateVehicleInput(value, 'create'); } catch { return null; }

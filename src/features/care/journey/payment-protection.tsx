@@ -11,7 +11,7 @@ export function PaymentProtection({ warranty, autoFinish, agreedRefunds, heading
     <p>You pay before the work starts. This is how we look after your money:</p>
     <ul>
       <li><strong>Skycar holds your payment.</strong> Your technician isn’t paid until the job is done. {autoFinish
-        ? `You check the work and sign it off, and then they’re paid. If you do nothing by the end of that day, the job finishes by itself and they’re paid. Your ${GUARANTEE_DAYS}-day guarantee still covers you.`
+        ? `You check the work and sign it off, and then they’re paid. If you do nothing by the end of the next day, the job finishes by itself and they’re paid. Your ${GUARANTEE_DAYS}-day guarantee still covers you.`
         : 'You check the work and sign it off, and then they’re paid.'}</li>
       <li><strong>If something isn’t right, tell us before you sign off.</strong> Your technician comes back to fix it, and isn’t paid while we sort it out.</li>
       <li><strong>No extra costs.</strong> The price you accepted is the full price. GST and all fees are already in it.</li>

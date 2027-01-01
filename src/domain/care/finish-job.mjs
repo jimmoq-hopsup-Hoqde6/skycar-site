@@ -1,6 +1,6 @@
 // Finishing the job on the day (D-020): the customer signs off the work or asks for the technician to come back.
 
-/** Whether an unanswered job finishes by itself at the end of the day. `AUTO_FINISH_JOBS=practice` works with Stripe's
+/** Whether an unanswered job finishes by itself at the end of the next day (D-063). `AUTO_FINISH_JOBS=practice` works with Stripe's
  * test keys only. `on` covers real payments too, and needs emails on, so the customer has been told and reminded.
  * @param {Record<string, string | undefined>} env */
 export function autoFinishOn(env) {

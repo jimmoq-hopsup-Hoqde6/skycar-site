@@ -9,4 +9,8 @@
 .guest-bookings small { color: var(--muted); font-size: 13px; }
 .guest-bookings-choice { display: flex; flex-wrap: wrap; gap: 10px; }
 .guest-bookings-choice button { min-height: 44px; cursor: pointer; }
+.guest-bookings form { display: grid; flex: 1 1 100%; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.guest-bookings form label { display: grid; gap: 6px; font-weight: 600; }
+.guest-bookings form input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--inset); color: var(--text); font: inherit; font-size: 16px; }
+.guest-bookings form button { min-height: 48px; }
 .guest-receipt .garage-offer p { margin: 0; text-align: left; }

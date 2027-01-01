@@ -84,9 +84,12 @@ export async function readTechnician(id?:string) {
   // An extra: the job opens without the customer's answer.
   const review=job.access==='selected'&&job.state==='completed'?await result.db.from('care_journeys').select('completion_review_state').eq('id',id).maybeSingle():null;
   const customer_answer=customerAnswer(review?.data?.completion_review_state,review?.data?.completion_review_state==='awaiting_review'?await finishDeadline(result.db,id):null);
+  // The address is needed again for a return visit, so only a signed-off job without an open problem hides it (D-063).
+  const open=review?.data?.completion_review_state==='confirmed'?await result.db.from('care_work_problems').select('status').eq('journey_id',id).neq('status','closed').limit(1):null;
+  const finished=!!open&&!open.data?.length;
   const distance=(await ownDistances(result.db,result.data.profile.expert_id,[job.postcode]))(job.postcode);
   const cancel_together=job.access==='selected'&&['scheduled','in_progress'].includes(job.state)?await readCancelTogether(result.db,id,job.state,await workStartPaymentHeld(result.db,id)==='held'):null;
-  return {account:result.actor,data:{...result.data,arrival_photos:arrival.map(p=>p.slot),...weather,completion_photos:completion.map(p=>p.slot),job:{...result.data.job,contact:technicianContact(result.data.job.contact,featureEnabled('CHAT')),photos:photos.map(p=>p.slot)},photo_groups:groupsFromManifest(photos),own_quotes:quotes.data,estimate,photo_checks,asked_first_until:first?.data?.asked_first_until??null,customer_answer,cancel_together,distance_km:distance??null,...(plan?{plan}:{})}};
+  return {account:result.actor,data:{...result.data,arrival_photos:arrival.map(p=>p.slot),...weather,completion_photos:completion.map(p=>p.slot),job:{...result.data.job,contact:technicianContact(result.data.job.contact,featureEnabled('CHAT'),finished),photos:photos.map(p=>p.slot)},photo_groups:groupsFromManifest(photos),own_quotes:quotes.data,estimate,photo_checks,asked_first_until:first?.data?.asked_first_until??null,customer_answer,cancel_together,distance_km:distance??null,...(plan?{plan}:{})}};
 }
 export async function readTechnicianPhoto(id:string,slot:number) {
   const result=await detailAccess(id);
