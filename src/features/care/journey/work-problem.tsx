@@ -12,9 +12,11 @@ type View = ReturnType<typeof readProblemView>;
 type Role = 'customer' | 'technician' | 'staff';
 type Props = { role: Role; id: string; account: string; revision: number; onChanged: () => void;
   /** Only the technician's page needs it: may this visit be finished without before and after photos (D-019)? */
-  photosRequired?: boolean };
+  photosRequired?: boolean;
+  /** The technician's way back to the customer's photos of the damage. */
+  children?: ReactNode };
 
-export function WorkProblem({ role, id, account, revision, onChanged, photosRequired = true }: Props) {
+export function WorkProblem({ role, id, account, revision, onChanged, photosRequired = true, children }: Props) {
   const url = role === 'technician' ? `/api/v1/technician/jobs/${id}/problem` : `/api/v1/care/journey/${id}/problem`;
   const [view, setView] = useState<View | null>(null);
   const [checkedAt, setCheckedAt] = useState(0);
@@ -112,11 +114,11 @@ export function WorkProblem({ role, id, account, revision, onChanged, photosRequ
   if (open.status === 'booked') {
     const saved = view.visits.find(item => item.round === open.round) ?? { before: 0, after: 0 }, started = Date.parse(open.starts_at!) <= checkedAt;
     const missing = photosRequired && !(saved.before && saved.after), unsaved = !missing && !saved.after && (files.length > 0 || holding);
-    return box('Fix visit booked', <>{report}{visit}{photos}
+    return box('Fix visit booked', <>{report}{visit}{children}{photos}
       <FixPhotoStep id={id} account={account} startsAt={open.starts_at!} now={checkedAt} saved={saved} required={photosRequired} disabled={off} files={files} onFiles={setFiles} onHolding={setHolding} onSaved={onChanged} />
       {started && <><h3>Finish the fix</h3>{(missing || unsaved) && <p>{missing ? 'Save your before and after photos first.' : 'Save or remove the photos you chose first.'}</p>}
         {noteForm('finish_fix', 'What you did (the customer sees this)', 'For example: repainted and polished the edge of the guard.', 'The fix is finished', !missing && !unsaved)}</>}</>);
   }
-  return box(open.status === 'time_offered' ? 'Waiting for the customer to accept your time' : 'The customer reported a problem', <>{report}{visit}
+  return box(open.status === 'time_offered' ? 'Waiting for the customer to accept your time' : 'The customer reported a problem', <>{report}{visit}{children}
     <p>Offer a time to come back and fix it at no extra cost.{!paid && ' The payout stays on hold until the customer confirms the work.'}</p>{offer}</>);
 }

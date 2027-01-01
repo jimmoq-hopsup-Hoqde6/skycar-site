@@ -43,15 +43,4 @@ export function directionsUrl(contact) {
   return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination: place, travelmode: 'driving', dir_action: 'navigate' })}`;
 }
 
-/** Confirmed work, soonest first, grouped by Adelaide day. */
-export function jobSchedule(jobs) {
-  const days = new Map();
-  const booked = jobs.filter(job => job.access === 'selected' && job.appointment && ['scheduled', 'in_progress'].includes(job.state));
-  for (const job of booked.sort((a, b) => Date.parse(a.appointment.starts_at) - Date.parse(b.appointment.starts_at))) {
-    const key = day(Date.parse(job.appointment.starts_at));
-    days.set(key, [...(days.get(key) ?? []), job]);
-  }
-  return [...days].map(([key, list]) => ({ day: key, jobs: list }));
-}
-
 export const isToday = (key, now = Date.now()) => key === day(now);

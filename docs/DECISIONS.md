@@ -461,7 +461,8 @@ and paint job, not for cleaning. The details below are defaults Marcel can chang
 - **Every repair and paint job needs one to three before photos to start and one to three after photos to finish**,
   "Something else" jobs (D-036) included. This applies to Skycar staff who record it too. The database enforces it.
 - **For cleaning and detailing the photos are optional**, because there are too many angles. The technician can still add them.
-- Before photos can be saved from one hour before the appointment, and can't be replaced once saved.
+- The technician takes the before photos on arrival. They can be saved up to an hour early, only so that a technician who
+  arrives early isn't held up; the pages don't mention it (Marcel, 1 January 2027). Saved photos can't be replaced.
 - The customer sees the before photos once work starts, and both sets when the job is done.
 - Jobs already under way when this is released have no before photos and can still be finished.
 - A return visit to fix a repair (D-016) needs its own before and after photos before the technician can finish it. The customer
@@ -881,3 +882,14 @@ Status: The rule in bold is Marcel's decision. The details are defaults Marcel c
 - With a preferred day, the three times are a morning, a midday and an afternoon on that day. Otherwise they are on the next free days.
 - A customer who suggests their own time can start at 8 am or later. Cleaning price lists still show every free time in the cleaner's hours.
 - See `docs/RUSH_SERVICE.md`.
+
+## D-058 — Payments outside Skycar aren't accepted
+Date: 2027-01-01
+Status: The rule in bold is Marcel's decision. The details are defaults Marcel can change.
+
+- **Technicians may not take payment for a Skycar job outside Skycar. If they do and don't declare it, their account is paused or
+  blocked, and Skycar handles no warranty for that work.**
+- It is about jobs that came through Skycar, extra work included. Work they find themselves isn't affected.
+- It is wording only, on the membership page and where technicians apply. Staff decide each case; nothing happens by itself.
+- It says what Skycar does for the technician. It doesn't take away the customer's rights under Australian Consumer Law.
+- It also belongs in the technician contract, once the lawyer has answered question 8 in `docs/CONTRACTORS.md`.

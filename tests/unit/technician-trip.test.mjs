@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { directionsUrl, isToday, jobSchedule, readTripCommand, readTripView, tripWindow } from '../../src/domain/care/trip.mjs';
+import { directionsUrl, isToday, readTripCommand, readTripView, tripWindow } from '../../src/domain/care/trip.mjs';
 
 const at = '2026-12-28T00:00:00.000Z';
 
@@ -31,11 +31,4 @@ test('directions need a street address and are safely encoded', () => {
   assert.equal(url.origin + url.pathname, 'https://www.google.com/maps/dir/');
   assert.deepEqual(Object.fromEntries(url.searchParams), { api: '1', destination: '2/14 King & Queen St, Norwood 5067, Australia', travelmode: 'driving', dir_action: 'navigate' });
   for (const contact of [null, {}, { address: ' ', suburb: 'Norwood' }]) assert.equal(directionsUrl(contact), null);
-});
-
-test('the schedule holds confirmed work only, soonest first, by Adelaide day', () => {
-  const job = (id, starts_at, extra = {}) => ({ id, access: 'selected', state: 'scheduled', appointment: { starts_at, ends_at: starts_at }, ...extra });
-  const days = jobSchedule([job('c', '2026-12-28T14:00:00Z'), job('b', '2026-12-28T01:00:00Z'), job('a', '2026-12-27T22:30:00Z', { state: 'in_progress' }),
-    job('x', at, { state: 'booking_requested' }), job('y', at, { state: 'completed' }), job('z', at, { access: 'invited' }), job('n', at, { appointment: null })]);
-  assert.deepEqual(days.map(entry => [entry.day, entry.jobs.map(item => item.id)]), [['2026-12-28', ['a', 'b']], ['2026-12-29', ['c']]]);
 });

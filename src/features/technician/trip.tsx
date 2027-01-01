@@ -2,28 +2,14 @@
 // The drive to a confirmed booking: directions, and telling the customer. No location is shared.
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { directionsUrl, DRIVE_MINUTES, isToday, jobSchedule, readTripView, tripWindow } from '@/domain/care/trip.mjs';
+import { directionsUrl, DRIVE_MINUTES, readTripView, tripWindow } from '@/domain/care/trip.mjs';
 import { api, JourneyApiError } from '@/features/care/journey/types';
 import './trip.css';
 
 type Appointment = { starts_at: string; ends_at: string };
 type Contact = Record<string, string> | null;
-type ScheduledJob = { id: string; vehicle: string; postcode: string; state: string; access: string; appointment: Appointment | null };
 const adelaide = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Adelaide', ...options });
 const clock = (value: string) => adelaide({ hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(value));
-
-export function TechnicianSchedule({ jobs }: { jobs: ScheduledJob[] }) {
-  const days = jobSchedule(jobs) as { day: string; jobs: (ScheduledJob & { appointment: Appointment })[] }[];
-  return <section className="technician-panel technician-schedule" aria-label="Your schedule"><h2>Your schedule</h2>
-    {!days.length && <p>No confirmed bookings yet. They appear here once a customer’s booking is confirmed.</p>}
-    {days.map(({ day, jobs: list }) => <div key={day}>
-      <h3>{isToday(day) ? 'Today' : adelaide({ weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(list[0].appointment.starts_at))}</h3>
-      <ul>{list.map(job => <li key={job.id}><Link href={`/technician/jobs/${job.id}`}>
-        <strong>{clock(job.appointment.starts_at)}</strong><span>{job.vehicle}<br />Postcode {job.postcode}{job.state === 'in_progress' ? ' · Work started' : ''}</span><span aria-hidden="true">→</span>
-      </Link></li>)}</ul>
-    </div>)}
-  </section>;
-}
 
 export function ContactAddress({ contact }: { contact: Record<string, string> }) {
   const url = directionsUrl(contact), lines = <>{contact.address}<br />{contact.suburb} {contact.postcode}</>;

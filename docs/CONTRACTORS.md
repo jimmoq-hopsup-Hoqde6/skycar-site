@@ -38,6 +38,13 @@ Someone who gets all their work through Skycar can look like an employee, whatev
    quotes if the full name shows after booking?
 6. Do they need a different contract from technicians with a business, and must they accept it in the app before approval?
 7. Which insurance must they hold besides public liability, and does South Australian work injury cover apply to them?
+8. For every technician, with a business or without: the owner's rule is that payments for Skycar jobs outside Skycar aren't
+   accepted, that an undeclared one gets the account paused or blocked, and that Skycar handles no warranty for that work (D-058).
+   - May the contract say so, and is it a fair term? What notice, proof and chance to answer must come before a pause or a block?
+   - What happens to booked jobs and money Skycar already holds for a blocked technician?
+   - What does Skycar still owe the customer, who may not have known the rule? They keep their Australian Consumer Law rights, so
+     must customers be told too, and may the technician be made to cover the cost?
+   - Does it make technicians look more like employees? It is limited to jobs that came through Skycar for that reason.
 
 ## Questions for the accountant
 

@@ -7,6 +7,7 @@ import {technicianFault,requireTechnicianAccount} from './http.mjs';
 import {customerAnswer} from '@/domain/care/finish-job.mjs';
 import {finishDeadline} from '@/server/care/finish-job';
 import {technicianContact} from '@/domain/care/messages.mjs';
+import {jobMarks} from './job-marks';
 import {unreadMessages} from '@/server/care/messages';
 import {readCancelTogether} from '@/server/care/cancel-together';
 import {storeCarePhotos} from '@/server/care/guest-photos.mjs';
@@ -50,7 +51,7 @@ async function detailAccess(id:string,expectedAccount?:string) {
 export async function technicianJobAccess(id:string){
   const result=await detailAccess(id);return {db:result.db,account:result.actor,selected:result.data.job.access==='selected',expert:result.data.profile.expert_id as string,service:result.data.job.service as string};
 }
-type ListedJob={id:string;state:string;postcode:string;appointment:{starts_at:string;ends_at:string}|null};
+type ListedJob={id:string;state:string;access:string;postcode:string;appointment:{starts_at:string;ends_at:string}|null};
 /** Confirmed jobs in the list that have rain likely, from forecasts already saved. */
 async function rainJobs(jobs:ListedJob[]) {
   const booked=jobs.filter(job=>job.state==='scheduled'&&job.appointment);if(!booked.length)return [];
@@ -59,9 +60,9 @@ async function rainJobs(jobs:ListedJob[]) {
 }
 export async function readTechnician(id?:string) {
   if(!id){const result=await access();const jobs:ListedJob[]=result.data.jobs,expert=result.data.profile.expert_id;
-   const [requests,top,rain_jobs,new_messages,distance]=await Promise.all([quickRequests(result.db,{...result.data.profile,actor:result.actor},result.data.jobs),topProgress(result.db,expert),rainJobs(jobs),unreadMessages(result.db,'technician',jobs.map(job=>job.id),result.actor),ownDistances(result.db,expert,jobs.map(job=>job.postcode))]);
+   const [requests,top,rain_jobs,new_messages,distance,marks]=await Promise.all([quickRequests(result.db,{...result.data.profile,actor:result.actor},result.data.jobs),topProgress(result.db,expert),rainJobs(jobs),unreadMessages(result.db,'technician',jobs.map(job=>job.id),result.actor),ownDistances(result.db,expert,jobs.map(job=>job.postcode)),jobMarks(result.db,jobs)]);
    const distances=Object.fromEntries(jobs.flatMap(job=>{const km=distance(job.postcode);return km===undefined?[]:[[job.id,km]];}));
-   return {account:result.actor,data:{...result.data,...(requests?{requests}:{}),...(top?{top}:{}),rain_jobs,new_messages,distances}};}
+   return {account:result.actor,data:{...result.data,...(requests?{requests}:{}),...(top?{top}:{}),rain_jobs,new_messages,distances,marks}};}
   const result=await detailAccess(id);let photos;
   try{photos=await photoManifest(result.media);}catch{throw technicianFault('UNAVAILABLE');}
   const quotes=await result.db.from('care_reviewed_quotes').select('id,scope_summary,technician_price_cents,total_price_cents,currency,status,expires_at,starts_at,ends_at').eq('journey_id',id).eq('expert_id',result.data.profile.expert_id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(20);

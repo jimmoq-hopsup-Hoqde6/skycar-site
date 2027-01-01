@@ -7,7 +7,7 @@ import { PrivateJourneyPhoto } from './private-photo';
 import { api, JourneyApiError } from './types';
 
 type Visits = ReturnType<typeof readFixVisits>;
-// Matches the database rule: before photos can be saved from one hour before the visit.
+// Matches the database rule. The hour is only there for a technician who arrives early, so the page never mentions it.
 const BEFORE_PHOTOS_OPEN_MS = 3_600_000;
 const WORDS = { before: 'Before', after: 'After' } as const;
 
@@ -27,7 +27,7 @@ export function FixPhotoStep({ id, account, startsAt, now, saved, required, disa
   if (saved.after) return null;
   const open = set === 'before' ? starts - BEFORE_PHOTOS_OPEN_MS <= now : starts <= now;
   if (!open) return <p>{set === 'after' ? 'Your before photos are saved. You can add the after photos once the visit has started.'
-    : `${required ? 'This visit needs before and after photos too.' : 'You can add before and after photos if you like.'} The before photos open one hour before the visit.`}</p>;
+    : `${required ? 'When you arrive, take photos of what you’ll fix, before you touch anything. Take photos of the finished fix too.' : 'You can take before and after photos if you like.'} You’ll add them here on the day.`}</p>;
 
   async function save() {
     setBusy(true); setError('');
@@ -45,7 +45,7 @@ export function FixPhotoStep({ id, account, startsAt, now, saved, required, disa
   }
   return <div>
     <h3>{WORDS[set]} photos{!required && ' (optional)'}</h3>
-    <p>{set === 'before' ? 'Take one to three photos of what you’ll fix, before you touch anything.' : 'Take one to three photos of the finished fix.'} Saved photos can’t be replaced.</p>
+    <p>{set === 'before' ? 'When you arrive, take one to three photos of what you’ll fix, before you touch anything.' : 'Take one to three photos of the finished fix.'} Saved photos can’t be replaced.</p>
     <DamagePhotos key={set} purpose={set === 'before' ? 'arrival' : 'completion'} optional={!required} files={files} disabled={busy || disabled} onChange={onFiles} onProcessing={holding} />
     {error && <p role="alert">{error}</p>}
     <button type="button" disabled={!files.length || preparing || busy || disabled} onClick={() => void save()}>{busy ? 'Saving…' : `Save ${set} photos`}</button>

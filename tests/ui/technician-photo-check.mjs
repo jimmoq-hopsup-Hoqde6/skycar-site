@@ -25,9 +25,9 @@ try {
     job: { id, kind: 'guest', vehicle: 'Synthetic Mazda 3 2020', service: 'repair', description: 'Scratch on the left guard', postcode: '5000', state: 'review', access: 'invited', created_at: now, appointment: null, contact: null, photos: [1, 2] },
     own_quotes: [], completion_photos: [], estimate: null, photo_checks: checks,
   });
-  let photo;
+  let photo, lost = false;
   await page.route(/\/api\/v1\/technician\/jobs\/.*$/, route => route.request().url().includes('/photos/')
-    ? route.fulfill({ body: photo, contentType: 'image/jpeg', headers: { 'X-Skycar-Account': account } })
+    ? lost ? route.abort('failed') : route.fulfill({ body: photo, contentType: 'image/jpeg', headers: { 'X-Skycar-Account': account } })
     : route.fulfill({ json: { data: detail() }, headers: { 'X-Skycar-Account': account } }));
   // Past the opening door, as on a second page view; tests/ui/opening.mjs covers the door itself.
   await page.addInitScript(() => sessionStorage.setItem("skycar-opening", "1"));
@@ -60,10 +60,27 @@ try {
   assert.equal(await page.getByLabel('Your price before GST, in dollars').inputValue(), '', 'the photo check never fills in a price');
   if (process.env.EVIDENCE) { await page.setViewportSize({ width: 390, height: 844 }); await page.locator('.technician-panel', { hasText: 'Customer’s photos' }).screenshot({ path: process.env.EVIDENCE }); }
 
+  // A tap fills the screen with the photo, rings included; a second tap zooms in on that spot.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Open request photo 1 large' }).click();
+  const large = page.getByRole('dialog', { name: 'Request photo 1' }), picture = large.locator('img'); await picture.waitFor();
+  assert.ok((await picture.boundingBox()).width >= 388, 'the photo fills the width of a phone'); assert.equal(await large.locator('.ring').count(), 2);
+  if (process.env.SKYCAR_SHOTS) await page.screenshot({ path: `${process.env.SKYCAR_SHOTS}/large.png` });
+  await large.locator('.ringed').click({ position: { x: 300, y: 60 } }); await large.getByRole('button', { name: 'Zoom out' }).waitFor();
+  assert.ok((await picture.boundingBox()).width > 900); assert.ok(await large.locator('.large-photo-stage').evaluate(node => node.scrollLeft) > 300, 'it zooms in where it was tapped');
+  if (process.env.SKYCAR_SHOTS) await page.screenshot({ path: `${process.env.SKYCAR_SHOTS}/zoomed.png` });
+  await large.getByRole('button', { name: 'Close' }).click(); await large.waitFor({ state: 'detached' });
+  // When the page checks the sign-in again, an open photo goes too, so nothing invisible blocks the page.
+  await page.getByRole('button', { name: 'Open request photo 2 large' }).click(); await page.getByRole('dialog').waitFor();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.getByRole('dialog').waitFor({ state: 'detached' });
+
   checks = [];
   await page.reload();
-  await page.getByRole('heading', { name: 'Customer’s photos' }).waitFor();
+  await page.getByRole('heading', { name: 'Customer’s photos of the damage' }).waitFor();
   assert.equal(await page.locator('.ringed').count(), 0); assert.equal(await page.getByText('AI ringed').count(), 0);
+  // A photo lost on a weak signal comes back with one tap.
+  lost = true; await page.reload(); const again = page.getByRole('button', { name: 'Try this photo again' }); await again.nth(1).waitFor();
+  lost = false; await again.first().click(); await page.getByRole('button', { name: 'Open request photo 1 large' }).waitFor(); assert.equal(await again.count(), 1);
   assert.deepEqual(errors, []);
   console.log('PASS: technicians see each ring on the right photo and in the right place, and nothing extra when there are none');
 } finally { if (browser) await browser.close(); server.kill('SIGTERM'); }

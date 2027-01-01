@@ -5,7 +5,7 @@ or none was offered, the day and time come later, with the one customer who chos
 
 ## The technician's list
 
-`/technician/jobs` starts with the customers who are waiting for a price, longest wait first. Each card has the first photo, the car,
+On `/technician/jobs` ([TECHNICIAN_INBOX.md](TECHNICIAN_INBOX.md)) the customers who are waiting for a price come 24-hour jobs first, then longest wait first. Each card has the first photo, the car,
 the distance, what the customer wrote and the AI estimate, and three buttons:
 
 - **Approve $485** sends the middle of the AI estimate, with the free times shown above it. One tap.
