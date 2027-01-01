@@ -12,6 +12,7 @@ html body .week-page .technician-menu a[aria-current=page]{background:var(--rais
 .week-header>div{display:flex;gap:8px;flex:none}
 .week-pill,.week-arrow{min-height:44px;border:1px solid var(--line);border-radius:28px;background:transparent;font-size:15px;font-weight:500}
 .week-pill{padding:8px 18px;white-space:nowrap}.week-arrow{display:grid;place-items:center;width:44px;padding:0}
+.week-header .week-pill{padding:8px 13px}
 .week-pill.is-main{background:var(--text);border-color:var(--text);color:#0b0d0f}
 
 .week{animation:week-in .22s ease-out}.week.is-next{--from:28px}.week.is-previous{--from:-28px}
