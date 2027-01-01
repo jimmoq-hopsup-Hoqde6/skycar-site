@@ -61,11 +61,15 @@ While they wait: see [WAITING.md](WAITING.md).
 
 Cleaning prices set in advance appear as quotes straight away: see [CLEANING_PRICES.md](CLEANING_PRICES.md).
 
-Every quote is shown. Up to three from members come first as "Preferred technicians", lowest price
-first. The rest are under "Further technicians". If no member has quoted, all quotes are in one list.
+Every quote is shown in one list, the best-rated technicians nearby first (D-044, `src/domain/care/quote-order.mjs`):
 
-Technicians ask to join and staff approve them: see [MEMBERSHIP.md](MEMBERSHIP.md). Membership never changes who is
-sent a job.
+- A technician's stars count more with every rating. Someone without ratings counts as 4.5 stars, so a new technician comes
+  before a poorly rated one and after a proven good one.
+- Every 10 km further away counts like a tenth of a star less, up to 50 km. The lower price breaks a tie.
+- Nobody can pay for a better place. A technician the customer saved is still asked first ([SAVED_TECHNICIANS.md](SAVED_TECHNICIANS.md)).
+
+After their trial, technicians need the membership to be sent new jobs, once that rule is switched on: see
+[MEMBERSHIP.md](MEMBERSHIP.md).
 
 ## What happens next
 

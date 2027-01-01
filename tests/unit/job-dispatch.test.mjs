@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dispatchJobs } from '../../src/server/care/job-dispatch.mjs';
-import { groupQuotes } from '../../src/domain/care/quote-groups.mjs';
+import { orderQuotes } from '../../src/domain/care/quote-order.mjs';
 import { jobNeeds } from '../../src/domain/care/job-types.mjs';
 import { createJobTypesHandlers } from '../../src/server/technician/job-types-http.mjs';
 import { createTravelHandlers } from '../../src/server/technician/travel-http.mjs';
@@ -55,12 +55,18 @@ test('what the damage needs decides who is asked', async () => {
   assert.deepEqual(calls[0], ['care_dispatch_job', { p_id: 'x', p_needs: ['pdr'] }]);
 });
 
-test('three members at most are preferred, and no quote is dropped', () => {
-  const quotes = [1, 2, 3, 4, 5, 6].map(id => ({ id, member: id !== 2 }));
-  const { members, others } = groupQuotes(quotes);
-  assert.deepEqual(members.map(q => q.id), [1, 3, 4]);
-  assert.deepEqual(others.map(q => q.id), [2, 5, 6]);
-  assert.deepEqual(groupQuotes([{ id: 1 }]), { members: [], others: [{ id: 1 }] });
+test('the best-rated technicians nearby come first, new ones get a fair place, and no quote is dropped', () => {
+  const quote = (id, average, count, km, total_price_cents = 50000) => ({ id, total_price_cents, ...(km === undefined ? {} : { distance_km: km }), technician: { rating_average: average, rating_count: count } });
+  const order = (...quotes) => orderQuotes(quotes).map(item => item.id).join(' ');
+  assert.equal(order(quote('poor', 3.9, 20, 5), quote('new', null, 0, 5), quote('best', 4.9, 20, 5)), 'best new poor');
+  assert.equal(order(quote('one-lucky-five', 5, 1, 5), quote('proven', 4.9, 40, 5)), 'proven one-lucky-five');
+  assert.equal(order(quote('far', 4.8, 20, 45), quote('near', 4.7, 20, 5)), 'near far');
+  assert.equal(order(quote('far-but-much-better', 4.9, 40, 25), quote('near', 4.2, 40, 5)), 'far-but-much-better near');
+  assert.equal(order(quote('dearer', null, 0, 5, 60000), quote('cheaper', null, 0, 5)), 'cheaper dearer', 'the lower price breaks a tie');
+  assert.equal(order(quote('b', 4.8, 9, 10), quote('unknown', 4.8, 9), quote('a', 4.8, 9, 30)), 'b unknown a');
+  const given = [{ id: 1, total_price_cents: 2 }, { id: 2, total_price_cents: 1 }];
+  assert.deepEqual(orderQuotes(given).map(item => item.id), [2, 1]);
+  assert.deepEqual(given.map(item => item.id), [1, 2]);
 });
 
 test('a technician saves only known job types, from Skycar', async () => {

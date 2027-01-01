@@ -1,4 +1,4 @@
-// Preferred technician membership: ask, wait, keep or stop, and the staff page (mock API).
+// Technician membership: the trial, staying, stopping, jobs stopped, and the staff page (mock API).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
@@ -19,23 +19,20 @@ try {
   const fits = async page => { for (const width of [320, 1440, 390]) { await page.setViewportSize({ width, height: 844 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `width ${width}`); } };
   const days = n => new Date(Date.now() + n * 86400000).toISOString();
   const count = (jobs_sent, jobs_quoted, jobs_won, value_cents) => ({ jobs_sent, jobs_quoted, jobs_won, value_cents });
-  const base = { state: 'none', requested_at: null, joined_at: null, free_until: null, agreed_price_cents: null, price_cents: 9900, results: count(9, 6, 2, 98000), member_results: null };
-  const joined = { ...base, state: 'free', joined_at: days(-60), free_until: days(122), results: count(31, 22, 9, 512000), member_results: count(22, 16, 7, 414000) };
+  const trial = { required: true, state: 'trial', started_at: days(-60), trial_until: days(122), price_cents: 9900, results: count(31, 22, 9, 512000) };
 
   // ---- Technician ----
   const account = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', headers = { 'X-Skycar-Account': account };
   const tech = await open();
-  let saved = base, refuse = false;
+  let saved = { ...trial, required: false }, refuse = false;
   const actions = [];
   await tech.route('**/api/v1/technician/membership', route => {
     const request = route.request();
     if (request.method() === 'POST') {
       assert.equal(request.headers()['x-skycar-account'], account);
       const { action } = request.postDataJSON(); actions.push(action);
-      if (refuse) { refuse = false; saved = { ...joined, state: 'ended' }; return route.fulfill({ status: 409, headers, json: { error: { message: 'This membership has changed.', retryable: false } } }); }
-      if (action === 'ask') saved = { ...base, state: 'requested', requested_at: days(0) };
-      if (action === 'keep') saved = { ...joined, agreed_price_cents: 9900 };
-      if (action === 'stop') saved = joined;
+      if (refuse) { refuse = false; saved = { ...trial, state: 'finished', trial_until: days(-1) }; return route.fulfill({ status: 409, headers, json: { error: { message: 'This membership has changed.', retryable: false } } }); }
+      saved = { ...saved, state: action === 'stay' ? (saved.state === 'trial' ? 'staying' : 'member') : saved.state === 'staying' ? 'trial' : 'finished' };
     }
     return route.fulfill({ headers, json: { data: saved } });
   });
@@ -43,66 +40,66 @@ try {
   await tech.route('**/api/v1/technician/jobs', route => route.fulfill({ headers, json: { data: { jobs: [], has_more: false,
     profile: { expert_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', business_name: 'Synthetic Panel Care', description: 'Repairs', services: ['repair'], postcodes: ['5000'], insurance_valid_until: '2030-12-31' } } } }));
 
+  // While the rule is off nobody is warned or asked to agree to anything.
   await tech.goto(`${origin}/technician/jobs`);
-  await tech.getByRole('link', { name: 'See how it works' }).click();
-  await tech.getByRole('heading', { name: 'What Skycar has brought you' }).waitFor();
-  await tech.getByText('$980', { exact: true }).waitFor();
+  await tech.getByRole('link', { name: 'Membership' }).click();
+  await tech.getByRole('heading', { name: 'You focus on the job. We take care of the rest.' }).waitFor();
+  await tech.getByText('$5,120', { exact: true }).waitFor();
+  await tech.getByText('122 days left').waitFor();
+  assert.deepEqual(await tech.locator('.membership-page h2').allTextContents(), ['What we take care of', 'What Skycar has brought you', 'Your 6-month trial', 'Good to know']);
+  await tech.getByText(/you need the membership to keep receiving jobs\. It’s \$99 a month/).waitFor();
+  assert.equal(await tech.locator('.membership-page button').count(), 0);
+  assert.doesNotMatch(await tech.locator('main').innerText(), /\bfree\b|preferred|shown first/i);
   await fits(tech);
-  await tech.screenshot({ path: `${shots}/membership-join.png`, fullPage: true });
-  await tech.getByRole('button', { name: 'Ask to join for free' }).click();
-  await tech.getByRole('heading', { name: 'Waiting for Skycar' }).waitFor();
-
-  saved = joined;
+  await tech.screenshot({ path: `${shots}/membership-trial.png`, fullPage: true });
+  saved = { ...saved, state: 'finished', trial_until: days(-3) };
   await tech.reload();
-  await tech.getByRole('heading', { name: 'Since you became a member' }).waitFor();
-  await tech.getByText(/9 of 31 jobs won, worth \$5,120\./).waitFor();
+  await tech.getByText(/your jobs keep coming and there’s nothing to pay/).waitFor();
+  await tech.goto(`${origin}/technician/jobs`);
+  await tech.getByRole('heading', { name: 'Set your job filters' }).or(tech.getByText('Synthetic Panel Care')).first().waitFor();
+  assert.equal(await tech.getByRole('link', { name: 'See my membership' }).count(), 0);
+
+  // On: a warning in the last 60 days, then stay, change their mind, and find out it ended meanwhile.
+  saved = { ...trial, trial_until: days(50) };
+  await tech.reload();
+  await tech.getByRole('heading', { name: /^Your trial ends on/ }).waitFor();
   await fits(tech);
-  await tech.screenshot({ path: `${shots}/membership-member.png`, fullPage: true });
-  await tech.getByRole('button', { name: 'Keep it for $99 a month' }).click();
-  await tech.getByRole('button', { name: 'Don’t keep it after the free months' }).click();
+  await tech.getByRole('link', { name: 'See my membership' }).click();
+  await tech.getByRole('button', { name: 'Stay for $99 a month' }).waitFor();
+  await tech.screenshot({ path: `${shots}/membership-ending.png`, fullPage: true });
+  await tech.getByRole('button', { name: 'Stay for $99 a month' }).click();
+  await tech.getByRole('button', { name: 'Don’t stay after the trial' }).click();
   refuse = true;
-  await tech.getByRole('button', { name: 'Keep it for $99 a month' }).click();
+  await tech.getByRole('button', { name: 'Stay for $99 a month' }).click();
   await tech.getByText('This membership has changed.').waitFor();
-  await tech.getByRole('heading', { name: 'Your membership has ended' }).waitFor();
-  assert.deepEqual(actions, ['ask', 'keep', 'stop', 'keep']);
-  saved = { ...joined, state: 'ended', free_until: days(-1) };
-  await tech.reload();
-  await tech.getByRole('button', { name: 'Ask to join for $99 a month' }).waitFor();
-  await tech.getByText(/nothing is charged/).waitFor();
-
-  saved = { ...joined, free_until: days(20) };
-  await tech.goto(`${origin}/technician/jobs`);
-  await tech.getByRole('heading', { name: /^Your free membership ends on/ }).waitFor();
+  assert.equal(await tech.locator('.membership-page h2').first().textContent(), 'New jobs have stopped', 'what to do comes first');
   await fits(tech);
+  await tech.screenshot({ path: `${shots}/membership-stopped.png`, fullPage: true });
+  await tech.goto(`${origin}/technician/jobs`);
+  await tech.getByRole('heading', { name: 'New jobs have stopped' }).waitFor();
+  await tech.getByRole('link', { name: 'See my membership' }).click();
+  await tech.getByRole('button', { name: 'Join for $99 a month' }).click();
+  await tech.getByRole('heading', { name: 'Your membership', exact: true }).waitFor();
+  await tech.getByText('Stop my membership', { exact: true }).click();
+  await tech.getByRole('button', { name: 'Stop today' }).click();
+  await tech.getByRole('heading', { name: 'New jobs have stopped' }).waitFor();
+  assert.deepEqual(actions, ['stay', 'stop', 'stay', 'stay', 'stop']);
 
   // ---- Staff ----
   const staff = await open();
   const row = (n, name, membership) => ({ expert_id: `${n}1111111-1111-4111-8111-111111111111`, business_name: name, ...membership });
-  let list = [row(1, 'Synthetic Panel Care', { ...base, state: 'requested', requested_at: days(-1) }), row(2, 'Synthetic Dent Studio', joined),
-    row(3, 'Synthetic Wheel Works', { ...joined, state: 'continuing', free_until: days(-5), agreed_price_cents: 9900 }), row(4, 'Synthetic Detailing', base)];
-  const decisions = [];
+  let list = [row(1, 'Synthetic Panel Care', trial), row(2, 'Synthetic Dent Studio', { ...trial, state: 'finished', trial_until: days(-5) })];
   await staff.route('**/api/v1/operations/technician-applications', route => route.fulfill({ json: { data: { applications: [] } } }));
-  await staff.route('**/api/v1/operations/memberships', route => {
-    if (route.request().method() === 'POST') {
-      const body = route.request().postDataJSON(); decisions.push(body.decision);
-      list = list.map(item => item.expert_id === body.expert_id ? { ...item, ...joined } : item);
-      return route.fulfill({ json: { data: { saved: true } } });
-    }
-    return route.fulfill({ json: { data: { memberships: list } } });
-  });
+  await staff.route('**/api/v1/operations/memberships', route => route.fulfill({ json: { data: { technicians: list } } }));
   await staff.goto(`${origin}/operations/technicians`);
-  const panel = staff.getByRole('region', { name: 'Preferred technician membership' });
-  await panel.getByRole('heading', { name: 'Members (2)' }).waitFor();
+  const panel = staff.getByRole('region', { name: 'Technician membership' });
+  await panel.getByText(/Not being sent new jobs\./).waitFor();
   await fits(staff);
   await panel.screenshot({ path: `${shots}/membership-staff.png` });
-  await panel.getByRole('button', { name: 'Approve: Synthetic Panel Care' }).click();
-  await panel.getByText('Synthetic Panel Care is now a preferred technician.').waitFor();
-  await panel.getByRole('heading', { name: 'Members (3)' }).waitFor();
-  await panel.getByText('Other technicians (1)').click();
-  await panel.getByRole('button', { name: 'Make a member: Synthetic Detailing' }).click();
-  await panel.getByRole('heading', { name: 'Members (4)' }).waitFor();
-  assert.deepEqual(decisions, ['approve', 'give']);
+  list = list.map(item => ({ ...item, required: false }));
+  await staff.reload();
+  await panel.getByText('This rule is switched off').waitFor();
 
   assert.deepEqual(errors, []);
-  console.log('PASS: technicians ask, keep, stop and come back; staff approve and give memberships.');
+  console.log('PASS: technicians see their trial, stay, stop and come back; staff see where everyone stands.');
 } finally { await browser?.close(); server.kill('SIGTERM'); }

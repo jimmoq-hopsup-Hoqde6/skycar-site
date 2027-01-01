@@ -2,14 +2,14 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, JourneyApiError, money } from '@/features/care/journey/types';
-import { freeMonthsUsed, membershipEndingSoon, readMembership } from '@/domain/technician/membership.mjs';
+import { readMembership, trialEndingSoon, trialProgress } from '@/domain/technician/membership.mjs';
 import { TechnicianNav } from './nav';
 import './inbox.css';
 import './membership.css';
 
 type Membership = ReturnType<typeof readMembership>;
 type Results = Membership['results'];
-type Action = 'ask' | 'ask_paid' | 'keep' | 'stop' | 'leave';
+type Action = 'stay' | 'stop';
 
 const PATH = '/api/v1/technician/membership';
 const dayFormat = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Australia/Adelaide' });
@@ -25,6 +25,12 @@ function ResultTiles({ results }: { results: Results }) {
     <div><dt>Worth to you, before GST</dt><dd>{dollars(results.value_cents)}</dd></div>
   </dl>;
 }
+
+const HELP = [
+  ['We find the customers', 'Jobs that match your work and your area come to you.'],
+  ['You see the job before you price it', 'The customer sends photos and tells us what’s wrong. You set your own price.'],
+  ['We collect the money', 'The customer pays before you start. Skycar holds it and pays you once the job is finished.'],
+];
 
 export function TechnicianMembership() {
   const [saved, setSaved] = useState<Membership | null>(null);
@@ -68,68 +74,70 @@ export function TechnicianMembership() {
     } finally { setBusy(false); }
   }
 
-  const price = saved ? perMonth(saved.agreed_price_cents ?? saved.price_cents) : '';
-  const used = saved ? freeMonthsUsed(saved) : false;
-  const member = saved?.state === 'free' || saved?.state === 'continuing';
-  const canAsk = saved && ['none', 'declined', 'ended'].includes(saved.state);
-  const leave = <details><summary>Leave now</summary><p>Your quotes stop being shown first straight away. You still get every job that matches you.</p>
-    <button type="button" disabled={busy} onClick={() => void change('leave', 'Your membership has ended.')}>End my membership today</button></details>;
+  const price = saved ? perMonth(saved.price_cents) : '';
+  const until = saved ? day(saved.trial_until) : '';
+  const progress = saved ? trialProgress(saved) : null;
+  const inTrial = saved?.state === 'trial' || saved?.state === 'staying';
+  const stopped = saved?.state === 'finished' && saved.required;
+  const stay = (label: string, done: string) => <button type="button" className="membership-primary" disabled={busy} onClick={() => void change('stay', done)}>{label}</button>;
 
-  return <main className="technician-shell">
+  const standing = saved && progress && <section className="technician-panel" aria-labelledby="membership-standing-title">
+    <h2 id="membership-standing-title">{inTrial ? 'Your 6-month trial' : saved.state === 'member' ? 'Your membership' : stopped ? 'New jobs have stopped' : 'Your trial has ended'}</h2>
+    {inTrial && <>
+      <progress aria-label="How much of your trial has passed" max={100} value={progress.percent} />
+      <p><strong>{progress.daysLeft === 1 ? '1 day left' : `${progress.daysLeft} days left`}</strong>, until {until}. There’s nothing to pay before then.</p>
+    </>}
+    {saved.state === 'trial' && <>
+      <p>After that, you need the membership to keep receiving jobs. It’s {price}, and you can stop at any time.</p>
+      {saved.required
+        ? <>{stay(`Stay for ${price}`, 'You’re staying. Your jobs will keep coming after the trial.')}<p className="technician-note">If you don’t stay, new jobs stop when your trial ends.</p></>
+        : <p className="technician-note">There’s nothing to do yet. We’ll ask you here before your trial ends.</p>}
+    </>}
+    {saved.state === 'staying' && <>
+      <p>You’ve chosen to stay after that for {price}, so your jobs will keep coming. You can change your mind at any time.</p>
+      <button type="button" disabled={busy} onClick={() => void change('stop', 'Your membership will end with your trial.')}>Don’t stay after the trial</button>
+    </>}
+    {saved.state === 'member' && <>
+      <p>It’s {price}, and it keeps your jobs coming. You can stop at any time.</p>
+      <details><summary>Stop my membership</summary><p>New jobs stop straight away. You can finish the jobs you’ve already booked, and you’ll still be paid for them.</p>
+        <button type="button" disabled={busy} onClick={() => void change('stop', 'Your membership has ended.')}>Stop today</button></details>
+    </>}
+    {saved.state === 'finished' && (stopped
+      ? <><p>Your trial ended on {until}. Join for {price} and new jobs start coming again. You can stop at any time.</p>{stay(`Join for ${price}`, 'You’re a member. New jobs will come to you again.')}</>
+      : <p>It ended on {until}. Skycar can’t take membership payments yet, so your jobs keep coming and there’s nothing to pay. We’ll tell you here before that changes.</p>)}
+  </section>;
+
+  return <main className="technician-shell membership-page">
     <TechnicianNav current="/technician/membership" />
-    <header><p className="technician-eyebrow">PREFERRED TECHNICIANS</p><h1>{member ? 'You’re a preferred technician' : 'Be shown to customers first'}</h1>
-      <p>Customers see up to three preferred technicians at the top of their quotes, lowest price first. Everyone else is under “Further technicians”.</p></header>
+    <header><p className="technician-eyebrow">SKYCAR MEMBERSHIP</p><h1>You focus on the job.{" "}<br />We take care of the rest.</h1></header>
     {error && <section className="technician-error" role="alert"><p>{error}</p>{signIn ? <Link href="/auth/sign-in?next=%2Ftechnician%2Fmembership">Sign in as a technician</Link> : !saved && <button type="button" onClick={() => void load()}>Try again</button>}</section>}
     {notice && <section className="technician-panel" role="status"><p>{notice}</p></section>}
     {!saved && !error && <p role="status">Loading your membership…</p>}
     {saved && <>
+      {stopped && standing}
+      <section className="technician-panel" aria-labelledby="membership-help-title">
+        <h2 id="membership-help-title">What we take care of</h2>
+        <ol className="membership-steps">{HELP.map(([title, detail]) => <li key={title}><strong>{title}</strong><p>{detail}</p></li>)}</ol>
+      </section>
       <section className="technician-panel" aria-labelledby="membership-results-title">
-        <h2 id="membership-results-title">{saved.member_results ? 'Since you became a member' : 'What Skycar has brought you'}</h2>
-        <ResultTiles results={saved.member_results ?? saved.results} />
-        {saved.member_results && <p>In all your time on Skycar: {saved.results.jobs_won} of {saved.results.jobs_sent} jobs won, worth {dollars(saved.results.value_cents)}.</p>}
+        <h2 id="membership-results-title">What Skycar has brought you</h2>
+        <ResultTiles results={saved.results} />
         <p className="technician-note">A job counts as won once its booking is confirmed. Cancelled and refunded jobs aren’t counted.</p>
       </section>
-
-      {canAsk && <section className="technician-panel">
-        <h2>{saved.state === 'ended' ? 'Your membership has ended' : used ? 'Join again' : 'Free for your first 6 months'}</h2>
-        {saved.state === 'declined' && <p><strong>Skycar didn’t approve your last request.</strong> Contact Skycar if you’d like to know why.</p>}
-        {used
-          ? <p>You’ve had your 6 free months, so coming back costs {price} from the day Skycar approves it. You can stop at any time.</p>
-          : saved.joined_at
-            ? <p>Your free months run until {day(saved.free_until)}, so you can come back for free until then.</p>
-            : <p>See what it does for you first. After 6 months it ends, unless you choose to keep it for {price}. You can stop at any time.</p>}
-        <p className="technician-note">Membership doesn’t change which jobs you’re sent. You get every job that matches you either way.</p>
-        <button type="button" className="membership-primary" disabled={busy} onClick={() => void change(used ? 'ask_paid' : 'ask', 'Skycar has your request.')}>{used ? `Ask to join for ${price}` : 'Ask to join for free'}</button>
-      </section>}
-
-      {saved.state === 'requested' && <section className="technician-panel">
-        <h2>Waiting for Skycar</h2>
-        <p>You asked to join on {day(saved.requested_at)}. {saved.agreed_price_cents ? `It costs ${price} from the day Skycar approves it.` : saved.joined_at ? '' : 'Your 6 free months start on the day Skycar approves it.'}</p>
-        <button type="button" disabled={busy} onClick={() => void change('leave', 'Your request is withdrawn.')}>Withdraw my request</button>
-      </section>}
-
-      {saved.state === 'free' && <section className="technician-panel">
-        <h2>Free until {day(saved.free_until)}</h2>
-        {saved.agreed_price_cents
-          ? <><p>You’ve chosen to keep your membership after that for {price}. You can change your mind at any time.</p>
-            <button type="button" disabled={busy} onClick={() => void change('stop', 'Your membership will end when your free months do.')}>Don’t keep it after the free months</button></>
-          : <><p>Your membership ends that day, unless you choose to keep it for {price}. You can stop at any time.</p>
-            <button type="button" className="membership-primary" disabled={busy} onClick={() => void change('keep', 'Your membership will carry on after your free months.')}>Keep it for {price}</button></>}
-        {leave}
-      </section>}
-
-      {saved.state === 'continuing' && <section className="technician-panel">
-        <h2>{price}, stop any time</h2>
-        <p>Your free months finished on {day(saved.free_until)}.</p>
-        {leave}
-      </section>}
-
-      <p className="technician-note">Skycar can’t take membership payments yet, so nothing is charged. You’ll be told how to pay, and whether the price includes GST, before any payment is taken.</p>
+      {!stopped && standing}
+      <section className="technician-panel" aria-labelledby="membership-know-title">
+        <h2 id="membership-know-title">Good to know</h2>
+        <dl className="membership-facts">
+          <div><dt>If you stop</dt><dd>You get no new jobs. You can finish the ones you’ve already booked, and you’ll still be paid for them.</dd></div>
+          <div><dt>Where your quotes appear</dt><dd>Customers see the best-rated technicians nearby first. Good work moves you up, and nobody can pay for a better place.</dd></div>
+          <div><dt>Paying</dt><dd>{saved.required ? 'You' : 'Skycar can’t take membership payments yet, so nothing is charged and your jobs keep coming. You'}’ll be told how to pay, and whether the price includes GST, before any payment is taken.</dd></div>
+        </dl>
+      </section>
     </>}
   </main>;
 }
 
-/** On the job inbox: an invitation to join, or a reminder in the last 30 days. Silent when it can't load. */
+/** On the job inbox: a warning in the last 60 days, and what to do once jobs have stopped. Silent when it can't load. */
 export function MembershipNotice({ account }: { account: string }) {
   const [saved, setSaved] = useState<Membership | null>(null);
   useEffect(() => {
@@ -139,7 +147,7 @@ export function MembershipNotice({ account }: { account: string }) {
       .catch(() => { /* the inbox works without it */ });
     return () => controller.abort();
   }, [account]);
-  if (saved && membershipEndingSoon(saved)) return <section className="technician-panel"><h2>Your free membership ends on {day(saved.free_until)}</h2><p>See what it has brought you, and choose whether to keep it.</p><Link href="/technician/membership">Review my membership</Link></section>;
-  if (saved?.state === 'none') return <section className="technician-panel"><h2>Be shown to customers first</h2><p>Preferred technicians appear at the top of the customer’s quotes. It’s free for your first 6 months.</p><Link href="/technician/membership">See how it works</Link></section>;
+  if (saved?.required && saved.state === 'finished') return <section className="technician-panel"><h2>New jobs have stopped</h2><p>Your trial ended on {day(saved.trial_until)}. Join for {perMonth(saved.price_cents)} to get jobs again. The jobs you’ve already booked carry on.</p><Link href="/technician/membership">See my membership</Link></section>;
+  if (saved && trialEndingSoon(saved)) return <section className="technician-panel"><h2>Your trial ends on {day(saved.trial_until)}</h2><p>To keep receiving jobs after that, stay for {perMonth(saved.price_cents)}.</p><Link href="/technician/membership">See my membership</Link></section>;
   return null;
 }

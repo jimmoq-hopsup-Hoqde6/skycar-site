@@ -19,7 +19,7 @@ On the same screen the customer can choose "Keep this technician for your next s
 - Signed in: the list belongs to the account.
 - No account: the list belongs to that browser, through a private cookie. The database stores only a hash of it.
 
-This has nothing to do with "Preferred technicians", which is the paid membership.
+This has nothing to do with the paid membership ([MEMBERSHIP.md](MEMBERSHIP.md)).
 
 ## Asking them first
 
