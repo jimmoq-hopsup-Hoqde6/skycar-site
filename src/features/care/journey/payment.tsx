@@ -28,7 +28,7 @@ export function JourneyPayment({id,payable,account,payment,confirmed,reported,to
  const confirmReturn=useCallback(async()=>{
   const url=new URL(window.location.href),session=url.searchParams.get('checkout_session');
   if(!session||confirming.current)return;
-  confirming.current=true;cameBackFor=id;setPhase('confirming');panel.current?.scrollIntoView({block:'center'});
+  confirming.current=true;cameBackFor=id;setPhase('confirming');
   try{
    const {data,account:seen}=await api(`/api/v1/care/journey/${id}/checkout?session=${encodeURIComponent(session)}`);
    if(seen===account&&data?.status==='not_paid')setError('Your payment was not completed. You can try again below.');
@@ -41,6 +41,8 @@ export function JourneyPayment({id,payable,account,payment,confirmed,reported,to
   setLost(false);setPhase('idle');onChanged();
  },[id,account,onChanged]);
  useEffect(()=>{queueMicrotask(()=>void confirmReturn());},[confirmReturn]);
+ // Only once the short message has taken the place of the long panel, or it ends up off the screen.
+ useEffect(()=>{if(phase==='confirming')panel.current?.scrollIntoView({block:'center'});},[phase]);
  // A paid booking shows this panel further down the page, as a new one. Bring the result into view there as well.
  useEffect(()=>{
   if(payment.status!=='held'||cameBackFor!==id)return;
