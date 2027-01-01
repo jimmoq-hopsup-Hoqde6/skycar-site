@@ -10,6 +10,13 @@ export const customerRewardOn = env => env.CUSTOMER_REWARD === 'on';
 // A dot on the customers' bar, so one referred friend moves it by exactly one dot (customer_bonus in the database).
 const DOT_CENTS = 25000;
 
+/** What a job adds to the customers' bar: a point for each whole dollar paid by card, as in customer_spent_cents. @param {number} cents */
+export const jobPoints = cents => Math.max(0, Math.floor(cents / 100));
+/** For one booking. `bar`: "closed" until there is a Garage, "unlocked" while the reward waits to be collected, "done" once it has been.
+ * @typedef {{ bar: 'closed' | 'open' | 'unlocked' | 'done', extra_cents: number }} JobPoints */
+/** @param {any} value @returns {JobPoints | null} */
+export const readJobPoints = value => value && ['closed', 'open', 'unlocked', 'done'].includes(value.bar) && Number.isSafeInteger(value.extra_cents) && value.extra_cents >= 0 ? { bar: value.bar, extra_cents: value.extra_cents } : null;
+
 // Without a car in the Garage a customer only hears that the Garage opens the bar, and nothing about how far it is.
 const CLOSED = { percent: 0, earned: false, close: false, address: null, sent_at: null, previous_sent_at: null, needs_garage: true };
 
