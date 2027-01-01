@@ -1,11 +1,12 @@
 "use client";
 
 import Link from 'next/link';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { AppIcon } from '@/components/app-icon';
 import { addressLines, checkAddress, readGift, STATES } from '@/domain/goals/pack.mjs';
 import { api } from '@/features/care/journey/types';
 import { day } from '@/features/technician/membership';
+import './goals.css';
 
 const FIELDS = [['name', 'Name on the parcel', 'name', 100], ['street', 'Street address or PO Box', 'street-address', 150], ['suburb', 'Suburb', 'address-level2', 80]] as const;
 
@@ -13,10 +14,10 @@ type Pack = ReturnType<typeof readGift>;
 
 type Side = 'customer' | 'technician';
 const COPY = {
-  technician: { api: '/api/v1/technician/goals', word: 'gift', locked: 'A gift from Skycar', next: 'Your next gift from Skycar', fills: 'The bar fills as you finish jobs.', thanks: 'Thank you for your great work.' },
-  customer: { api: '/api/v1/garage/goals', word: 'reward', locked: 'A reward from Skycar', next: 'Your next reward from Skycar', fills: 'The bar grows with every finished job.', thanks: 'Thank you for choosing Skycar.' },
+  technician: { api: '/api/v1/technician/goals', page: '/technician/goals', word: 'gift', locked: 'A gift from Skycar', next: 'Your next gift from Skycar', fills: 'The bar fills as you finish jobs.', thanks: 'Thank you for your great work.' },
+  customer: { api: '/api/v1/garage/goals', page: '/garage#reward', word: 'reward', locked: 'A reward from Skycar', next: 'Your next reward from Skycar', fills: 'The bar grows with every finished job.', thanks: 'Thank you for choosing Skycar.' },
 } as const;
-const title = (pack: Pack, { word, locked, next }: typeof COPY[Side]) => pack.sent_at ? `Your ${word} is on its way` : pack.earned ? `You’ve unlocked a ${word}`
+const title = (pack: Pack, { word, locked, next }: typeof COPY[Side]) => pack.needs_garage ? 'Unlock your reward bar' : pack.sent_at ? `Your ${word} is on its way` : pack.earned ? `You’ve unlocked a ${word}`
   : pack.close ? `You’re close to unlocking a ${word}` : pack.previous_sent_at ? next : locked;
 
 // The unlock plays once on each device for each gift. Without storage it plays each time.
@@ -55,7 +56,7 @@ export function Reward({ side, pack, account, onSaved }: { side: Side; pack: Pac
   }
   const problem = (name: string) => wrong[name] && <span className="pack-wrong" id={`pack-${name}`}>{wrong[name]}</span>;
   const described = (name: string) => ({ 'aria-invalid': !!wrong[name] || undefined, 'aria-describedby': wrong[name] ? `pack-${name}` : undefined });
-  return <section className="goals-pack" aria-labelledby="goals-pack" data-unlocking={unlocking || undefined}>
+  return <section id="reward" className="goals-pack" aria-labelledby="goals-pack" data-unlocking={unlocking || undefined}>
     <Medal locked={!pack.earned}/>
     <h2 id="goals-pack">{title(pack, copy)}</h2>
     <progress value={pack.percent} max={100} aria-label={`On the way to your ${copy.word}`}/>
@@ -80,13 +81,43 @@ export function Reward({ side, pack, account, onSaved }: { side: Side; pack: Pac
   </section>;
 }
 
-/** The same bar in one line on the technician's job inbox and the customer's My Jobs. */
-export function RewardCard({ side, pack, href }: { side: Side; pack: Pack; href: string }) {
+/** The same bar in one line on the technician's job inbox, and for the customer on My Jobs and the goals page. It opens the bar. */
+export function RewardCard({ side, pack }: { side: Side; pack: Pack }) {
   const copy = COPY[side];
-  return <Link className="goals-card reward-card" href={href}>
+  return <Link className="goals-card reward-card" href={copy.page}>
     <Medal locked={!pack.earned}/>
     <span><strong>{title(pack, copy)}</strong>{pack.earned ? <small>We’ll send it to your home. Tell us where.</small>
+      : pack.needs_garage ? <small>Set up your Garage to open it.</small>
       : <><span className="reward-bar" aria-hidden="true"><i style={{ width: `${pack.percent}%` }}/></span><small>{copy.fills}</small></>}</span>
     <AppIcon name="arrow"/>
   </Link>;
+}
+
+/** The customer's bar lives in the Garage and opens once there is a car in it. `account` is null while the Garage checks who is signed
+ * in: the bar is hidden then, and a half-typed address is kept for the same person. */
+export function useGarageReward(account: string | null, hasCar: boolean, onAddCar?: () => void) {
+  const [state, setState] = useState<{ account: string; pack: Pack } | null>(null);
+  const load = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const { account: owner, data } = await api(COPY.customer.api, { signal });
+      if (!signal?.aborted) setState(owner && data.pack ? { account: owner, pack: readGift(data.pack) } : null);
+    } catch { /* the cars matter more */ }
+  }, []);
+  useEffect(() => {
+    if (!account) return;
+    const controller = new AbortController();
+    queueMicrotask(() => void load(controller.signal));
+    return () => controller.abort();
+  }, [account, hasCar, load]);
+  const open = !!state && !state.pack.needs_garage;
+  // My Jobs links straight to the bar, which is only here once it has loaded.
+  useEffect(() => { if (open && location.hash === '#reward') document.getElementById('reward')?.scrollIntoView({ block: 'center' }); }, [open]);
+  if (!state || account && state.account !== account) return { invitation: null, bar: null };
+  if (open) return { invitation: null, bar: <div className="goals garage-reward" hidden={!account}><Reward key={state.account} side="customer" pack={state.pack} account={state.account} onSaved={() => load()}/></div> };
+  return { bar: null, invitation: account && !hasCar ? <div className="goals garage-reward"><section className="goals-pack" aria-labelledby="goals-pack">
+    <Medal locked/>
+    <h2 id="goals-pack">{title(state.pack, COPY.customer)}</h2>
+    <p>Add your first car to set up your Garage and open it. Jobs you’ve already finished count too.</p>
+    {onAddCar && <button type="button" className="goals-button" onClick={onAddCar}>Set up my Garage</button>}
+  </section></div> : null };
 }

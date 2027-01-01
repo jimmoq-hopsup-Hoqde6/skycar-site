@@ -32,17 +32,19 @@ language sql stable security definer set search_path = '' as $$
   where j.completion_review_state = 'confirmed' and public.goals_job_counts(j.id)
 $$;
 
--- The signed-in customer's own reward. With an address: where to post it, which can be changed until it is sent.
+-- The bar belongs to the Garage: it opens once there is a car in it, and everything spent before that counts. Once the customer has said
+-- where to post the reward it stays open, also without a car. With an address: where to post it, which can be changed until it is sent.
 create function public.customer_reward(p_actor uuid, p_address jsonb default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare spent bigint; reward public.customer_rewards;
+declare spent bigint; reward public.customer_rewards; car boolean;
 begin
   if p_actor is null or not exists (select 1 from public.user_roles where user_id = p_actor and role = 'customer') then
     raise exception using errcode = 'P0001', message = 'FORBIDDEN';
   end if;
   spent := public.customer_spent_cents(p_actor);
+  car := exists (select 1 from public.vehicles where owner_id = p_actor and archived_at is null);
   if p_address is not null then
-    if spent < public.customer_reward_target_cents() and not exists (select 1 from public.customer_rewards where user_id = p_actor) then
+    if (spent < public.customer_reward_target_cents() or not car) and not exists (select 1 from public.customer_rewards where user_id = p_actor) then
       raise exception using errcode = 'P0001', message = 'NOT_EARNED';
     end if;
     insert into public.customer_rewards as t (user_id, address, asked_at) values (p_actor, p_address, clock_timestamp())
@@ -55,7 +57,7 @@ begin
   select * into reward from public.customer_rewards where user_id = p_actor;
   return jsonb_build_object('total_cents', spent, 'from_cents', 0, 'target_cents', public.customer_reward_target_cents(),
     'close_cents', public.customer_reward_close_cents(), 'earned', spent >= public.customer_reward_target_cents() or reward.user_id is not null,
-    'address', reward.address, 'sent_at', reward.sent_at, 'previous_sent_at', null);
+    'address', reward.address, 'sent_at', reward.sent_at, 'previous_sent_at', null, 'needs_garage', not car and reward.user_id is null);
 end $$;
 
 -- Staff see the rewards to post and those sent. Someone who hasn't given an address yet isn't listed: there is nothing to do.

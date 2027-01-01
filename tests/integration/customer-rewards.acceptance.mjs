@@ -36,8 +36,8 @@ export function verifyCustomerRewards({ sql, quote }) {
 
   // Not paid, not confirmed, not finished, or somebody else's: none of these count, and credit isn't money spent.
   job(100000, { credit: 5000 }); job(90000, { paid: false }); job(90000, { review: 'awaiting_review' }); job(90000, { state: 'scheduled', review: null }); job(90000, { guestOf: null }); job(7000, { guestOf: two });
-  assert.deepEqual(own(one), { total_cents: 100000, from_cents: 0, target_cents: 200000, close_cents: 150000, earned: false, address: null, sent_at: null, previous_sent_at: null });
-  assert.equal(own(two).total_cents, 7000);
+  assert.deepEqual(own(one), { total_cents: 100000, from_cents: 0, target_cents: 200000, close_cents: 150000, earned: false, address: null, sent_at: null, previous_sent_at: null, needs_garage: false });
+  assert.deepEqual([own(two).total_cents, own(two).needs_garage], [7000, true], 'no car yet, and what was spent is kept');
   // A booking added to the Garage and extra work count, less what was given back.
   const added = job(80000, { guestOf: one });
   sql(`insert into public.care_extra_work(id,journey_id,expert_id,description,technician_price_cents,total_price_cents,status,answered_at,payment_status,stripe_checkout_session_id,stripe_payment_intent_id,paid_at)
@@ -46,7 +46,10 @@ export function verifyCustomerRewards({ sql, quote }) {
   assert.deepEqual([own(one).total_cents, own(one).earned], [199999, false]); reject(ask(one), 'NOT_EARNED');
   const last = job(1); assert.equal(own(one).earned, true); assert.deepEqual(list(), [], 'nothing to do before there is an address');
 
+  const archive = on => sql(`update public.vehicles set archived_at=${on ? 'now()' : 'null'} where id=${quote(vehicle)}`);
+  archive(true); assert.equal(own(one).needs_garage, true); reject(ask(one), 'NOT_EARNED'); archive(false);
   service(ask(one)); service(ask(one));
+  archive(true); assert.equal(own(one).needs_garage, false, 'a reward with an address stays open without a car');
   const [first] = list(); assert.deepEqual([first.address, first.name, first.total_cents], [address, 'Sam Example', 200000]);
   service(ask(one, { ...address, street: '2 Other Street' })); reject(sent(first), 'ADDRESS_CHANGED');
   service(`select public.care_refund_sync('pi_${last.token}','[{"id":"re_${last.token}","status":"succeeded","amount":1,"attempt":null}]'::jsonb)`);

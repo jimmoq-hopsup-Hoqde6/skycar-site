@@ -72,3 +72,4 @@ html body .goals .goals-pack :is(input,select){box-sizing:border-box;width:100%;
 @keyframes reward-light{to{transform:translateX(110%)}}
 @keyframes reward-words{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 }
+.goals.garage-reward{max-width:none;margin:28px 0;padding:0}.garage-reward[hidden]{display:none}.garage-reward .goals-pack{margin:0;scroll-margin:24px}

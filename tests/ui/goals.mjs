@@ -56,7 +56,7 @@ try {
   assert.equal(await card.count(), 0, 'My Jobs works without it');
 
   // ---- The customer's surprise reward, while it is switched on ----
-  let reward = { percent: 40, earned: false, close: false, address: null, sent_at: null, previous_sent_at: null }; const parcels = [];
+  let cars = [], reward = { percent: 40, earned: false, close: false, address: null, sent_at: null, previous_sent_at: null }; const parcels = [];
   facts = { cars: 1, jobs: 3, services: 1, ratings: 0, saved: 0 }; answer = null;
   await page.unroute('**/api/v1/garage/goals');
   await page.route('**/api/v1/garage/goals', route => {
@@ -65,8 +65,21 @@ try {
     return route.fulfill({ headers, json: { data: { saved: true } } });
   });
   const bar = page.locator('.goals-pack');
-  await page.goto(`${origin}/garage/goals`); await page.getByRole('region', { name: 'A reward from Skycar' }).getByText('The bar grows with every finished job.').waitFor();
-  await fits(page); await bar.screenshot({ path: `${shots}/reward-locked.png` });
+  await page.unroute('**/api/v1/garage/vehicles?*');
+  await page.route('**/api/v1/garage/vehicles?*', route => route.fulfill({ json: { data: { items: cars, nextCursor: null }, meta: { accountId: account } } }));
+  // No car yet: the way to the bar is setting up the Garage, and nothing says how far it is.
+  const open40 = reward; reward = { ...reward, percent: 0, needs_garage: true };
+  await page.goto(`${origin}/garage/jobs`); await card.getByText('Set up your Garage to open it.').waitFor(); await fits(page); await card.screenshot({ path: `${shots}/reward-closed-card.png` });
+  await card.click(); await page.getByRole('region', { name: 'Unlock your reward bar' }).getByText('Jobs you’ve already finished count too.').waitFor();
+  assert.equal(await page.getByRole('progressbar').count(), 0); await fits(page); assert.equal(await page.getByText('Every car has a story').count(), 0, 'one way to add the first car'); await bar.screenshot({ path: `${shots}/reward-closed.png` }); await page.screenshot({ path: `${shots}/reward-closed-page.png`, fullPage: true, style: '.app-dock{display:none}' });
+  await bar.getByRole('button', { name: 'Set up my Garage' }).click(); await page.locator('.garage-editor').waitFor(); assert.equal(await bar.count(), 0);
+  // With a car the bar is in the Garage.
+  await page.route('**/api/v1/garage/vehicles/*/photo*', route => route.fulfill({ status: 204, headers }));
+  await page.route('**/api/v1/garage/vehicles/*/picture*', route => route.fulfill({ status: 204, headers }));
+  reward = open40; cars = [{ id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', make: 'Toyota', model: 'Corolla', variant: null, year: 2021, year_to: null, registration: null, registration_state: null, body_style: 'hatch', colour: 'white', revision: 1, archived_at: null }];
+  await page.goto(`${origin}/garage/goals`); await page.locator('.reward-card').getByText('A reward from Skycar').waitFor(); await page.locator('.reward-card').click();
+  await page.getByRole('region', { name: 'A reward from Skycar' }).getByText('The bar grows with every finished job.').waitFor();
+  await fits(page); await bar.screenshot({ path: `${shots}/reward-locked.png` }); await page.locator('.own-photo').waitFor(); await page.waitForLoadState('networkidle'); await page.screenshot({ path: `${shots}/reward-garage.png`, fullPage: true, style: '.app-dock{display:none}' });
   reward = { ...reward, percent: 78, close: true };
   await page.goto(`${origin}/garage/jobs`); await card.getByText('You’re close to unlocking a reward').waitFor();
   await fits(page); await card.screenshot({ path: `${shots}/reward-close.png` });
@@ -79,6 +92,7 @@ try {
   await bar.getByRole('button', { name: 'Collect' }).click();
   for (const [label, value] of [['Name on the parcel', 'Sam Example'], ['Street address or PO Box', '1 Test Street'], ['Suburb', 'Adelaide'], ['Postcode', '5000']]) await bar.getByLabel(label).fill(value);
   await bar.getByLabel('State').selectOption('SA'); await fits(page);
+  await page.evaluate(() => dispatchEvent(new Event('focus'))); await page.waitForTimeout(500); await bar.waitFor(); assert.equal(await bar.getByLabel('Suburb').inputValue(), 'Adelaide', 'switching apps keeps a half-typed address');
   assert.ok(await bar.evaluate(box => [...box.querySelectorAll('input,select,button')].every(item => item.getBoundingClientRect().right <= box.getBoundingClientRect().right - 12)), 'the form stays inside its panel'); await bar.screenshot({ path: `${shots}/reward-address.png` });
   await bar.getByRole('button', { name: 'Send it here' }).click(); await bar.getByText('Adelaide SA 5000').waitFor(); assert.equal(parcels.length, 1);
   assert.doesNotMatch(await page.locator('main').innerText(), /\$|spen[dt]/i, 'no amount and no spending');

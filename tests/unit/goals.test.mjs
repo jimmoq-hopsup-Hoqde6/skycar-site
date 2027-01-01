@@ -55,6 +55,8 @@ test('the reward is only there while it is switched on, and its bar stays full o
   const second = { ...pack, from_cents: 500000, target_cents: 1500000 };
   assert.deepEqual([400000, 500000, 1000000, 1499999].map(total_cents => giftFor({ ...second, total_cents }).percent), [0, 0, 50, 99], 'the second bar starts empty');
   assert.deepEqual([149999, 150000, 200000].map(total_cents => giftFor({ ...pack, target_cents: 200000, close_cents: 150000, total_cents, earned: total_cents >= 200000 }).close), [false, true, false], 'a customer is told when they are close');
+  const closed = giftFor({ ...pack, total_cents: 160000, close_cents: 150000, needs_garage: true });
+  assert.deepEqual(closed, { ...gift, percent: 0, needs_garage: true }, 'without a Garage nothing says how far the bar is'); assert.deepEqual(readGift(closed), closed);
   assert.equal(customerRewardOn({}), false); assert.equal(customerRewardOn({ CUSTOMER_REWARD: 'on' }), true);
   assert.equal(giftFor({ ...pack, total_cents: 1200, earned: true }).percent, 100, 'a later refund takes nothing back');
 });

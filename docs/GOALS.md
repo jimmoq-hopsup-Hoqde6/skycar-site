@@ -69,12 +69,16 @@ $1,500 it says "You're close to unlocking a reward". **The amount and what it is
 **It is off** until the reward exists and the questions below are answered. To switch it on: run `20270211100000_customer_rewards.sql`,
 then set `CUSTOMER_REWARD=on`. The technicians' gifts have their own switch.
 
+**The bar lives in the Garage, and setting up the Garage opens it** (Marcel's decision). Without a Garage customers see an invitation instead,
+and neither the page nor its data says how far the bar is.
+
 These are defaults Marcel can change:
 
 - **Spent** is what the customer paid by card, GST included, for finished and confirmed jobs, with extra work, less what was refunded.
   Credit and vouchers don't count. Bookings made without an account count once they are in the customer's Garage. Earlier jobs count too.
 - **Once per customer.** Once an address is given, a later refund doesn't take it back. Before that, it does.
-- **In the app only:** on My Jobs and the goals page. No email or text goes out, because that could count as advertising (Spam Act).
+- **Set up** means at least one car that isn't archived. What was spent before that counts. Once an address is given, the bar stays open without a car.
+- **In the app only:** in the Garage, with one line on My Jobs and the goals page that leads there. No email or text goes out, because that could count as advertising (Spam Act).
 - **Address and staff:** as for technicians, under "Customer rewards to post" on `/operations/technicians`. Customers appear there only once
   they have given an address. The address is deleted when the reward is marked as sent.
 - **If a customer asks how it is earned:** say it follows from the finished jobs they paid for. Never that it is random.
