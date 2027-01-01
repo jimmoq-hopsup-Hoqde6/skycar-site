@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { isToday } from '@/domain/care/trip.mjs';
 import { aboutKm } from '@/domain/technician/travel.mjs';
+import { withoutEstimate } from '@/domain/quoting/job-estimate.mjs';
 import type { jobBoard, Place } from '@/domain/technician/job-board.mjs';
 import { date } from '@/features/care/journey/types';
 import './job-board.css';
@@ -10,7 +11,7 @@ import './job-board.css';
 type Job = { id: string; vehicle: string; service: string; description: string; postcode: string; state: string; access: string; created_at: string; appointment: { starts_at: string; ends_at: string } | null };
 export type Board = ReturnType<typeof jobBoard<Job>>;
 type Row = Board['you'][number];
-type Extras = { rain_jobs?: string[]; new_messages?: string[]; distances?: Record<string, number> };
+type Extras = { tap?: string | null;  rain_jobs?: string[]; new_messages?: string[]; distances?: Record<string, number> };
 const adelaide = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Adelaide', ...options });
 const clock = (value: string) => adelaide({ hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(value));
 const shortDay = (value: string) => adelaide({ weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(value)).replace(',', '');
@@ -18,6 +19,9 @@ const shortDay = (value: string) => adelaide({ weekday: 'short', day: 'numeric',
 const NEXT: Record<string, string> = {
   'Agree on a day and time': 'They picked you. Suggest a time.',
   'The customer suggested a time': 'Say yes, or suggest another one.',
+  'Your next job: you’re on your way': 'Tap “I’ve arrived” when you get there.',
+  'Your next job: you’ve arrived': 'Take your before photos, then start the work.',
+  'Trip paused': 'Open it to carry on driving.',
   'Work started': 'Finish the job when the work is done.',
   'The booked time has passed': 'Start the work, or agree on another time.',
   'The customer reported a problem': 'Offer a time to fix it.',
@@ -33,7 +37,8 @@ function JobRow({ row: { job, tone, label, at, rush }, when, extras }: { row: Ro
     <div className="board-head">{at && when === 'time' && <strong className="board-time">{clock(at)}</strong>}<h3>{job.vehicle}</h3><span className="board-arrow" aria-hidden="true">→</span></div>
     <Mark tone={tone} label={label} />
     {NEXT[label] && <span>{NEXT[label]}</span>}
-    <span className="board-work">{job.description}</span>
+    {extras.tap === job.id && <strong>Leaving now? Open it and tap “I’m on my way”.</strong>}
+    <span className="board-work">{job.access === 'selected' ? withoutEstimate(job.description) : job.description}</span>
     <span className="board-where">{at && when === 'day' && `${shortDay(at)}, ${clock(at)} · `}{job.service === 'repair' ? 'Repair' : 'Cleaning'} · {job.postcode}{km !== undefined && ` · ${aboutKm(km)} away`}</span>
     {extras.rain_jobs?.includes(job.id) && <span className="rain-label">Rain likely at this booking</span>}
     {extras.new_messages?.includes(job.id) && <span className="message-label">New message</span>}

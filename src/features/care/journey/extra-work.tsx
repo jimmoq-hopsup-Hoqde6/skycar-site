@@ -12,10 +12,10 @@ type View = ReturnType<typeof readExtraWorkView>;
 type Role = 'customer' | 'technician' | 'staff';
 /** `live`: the job is on, so answers can arrive at any moment and new extra work can be sent. `confirmed`: the customer has
  * confirmed the job, so the technician should be paid. `canCancel`: both sides can agree to cancel (D-028). */
-type Props = { role: Role; id: string; account: string; revision: number; live: boolean; confirmed?: boolean; canCancel?: boolean; onChanged: () => void };
+type Props = { role: Role; id: string; account: string; revision: number; live: boolean; confirmed?: boolean; canCancel?: boolean; onChanged: () => void; onView?: (view: { enabled: boolean; items: number }) => void };
 const REFRESH_MS = 10000;
 
-export function ExtraWork({ role, id, account, revision, live, confirmed = false, canCancel = false, onChanged }: Props) {
+export function ExtraWork({ role, id, account, revision, live, confirmed = false, canCancel = false, onChanged, onView }: Props) {
   const url = role === 'technician' ? `/api/v1/technician/jobs/${id}/extra-work` : `/api/v1/care/journey/${id}/extra-work`;
   const [view, setView] = useState<View | null>(null);
   const [failed, setFailed] = useState(false);
@@ -28,6 +28,8 @@ export function ExtraWork({ role, id, account, revision, live, confirmed = false
   const draft = useRef('');
   const target = useRef<HTMLDivElement>(null);
   const checkout = useRef<EmbeddedCheckout | null>(null);
+  const tell = useRef(onView);
+  useEffect(() => { tell.current = onView; });
   const closeCheckout = useCallback(() => { checkout.current?.destroy(); checkout.current = null; setPaying(''); }, []);
 
   const read = useCallback(async (signal?: AbortSignal) => {
@@ -36,7 +38,7 @@ export function ExtraWork({ role, id, account, revision, live, confirmed = false
       if (signal?.aborted) return;
       if (result.account !== account) throw new Error();
       const next = readExtraWorkView(result.data);
-      setView(next); setFailed(false);
+      setView(next); setFailed(false); tell.current?.({ enabled: next.enabled, items: next.items.filter(item => item.status !== 'withdrawn').length });
       // The customer's payment page closes if the technician took the request back.
       if (checkout.current && !next.items.some(item => item.status === 'sent')) closeCheckout();
       if (next.items.some(item => item.id === draft.current)) { draft.current = ''; setAdding(false); setError(''); }

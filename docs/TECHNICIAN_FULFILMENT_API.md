@@ -75,7 +75,7 @@ Acceptance: guest/account positive outcomes; admin/technician/other owner denial
 
 - `POST /api/v1/technician/jobs/{id}/arrival-photos` and `GET .../arrival-photos/{slot}` follow the completion photo rules
   above (1–3 files, private, write-once, identical retry). They are stored under `care-arrival/{id}`. Uploads need the
-  selected technician, a `scheduled` job and an appointment that starts within the hour or has started.
+  selected technician and a `scheduled` job they are on their way to or at (a row in `care_trips`, D-059).
 - `start` still takes `{}`. The server checks every saved byte, records the set with `care_arrival_photos`, then runs the
   start command. Without photos it answers 409 `ARRIVAL_PHOTOS_REQUIRED`, after the assignment and payment checks.
 - A trigger on `care_journeys` refuses `scheduled` → `in_progress` without `arrival_evidence`, for technicians and staff.

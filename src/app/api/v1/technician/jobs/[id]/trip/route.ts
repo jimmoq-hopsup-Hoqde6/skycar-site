@@ -27,7 +27,8 @@ export async function POST(request: Request, context: Context) {
   return journeyBoundary(async () => {
     const who = await access(context);
     const { action, status } = await runTripCommand(request, who);
-    if (action === 'set_off') kickJourneyNotifications();
+    // Carrying on can send an email that was held back while another job was the next one.
+    if (action === 'set_off' || action === 'resume') kickJourneyNotifications();
     return journeyJson({ status }, 200, who.actor);
   });
 }
