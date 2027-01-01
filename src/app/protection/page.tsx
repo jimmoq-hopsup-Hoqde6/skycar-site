@@ -14,8 +14,8 @@ export default async function ProtectionPage() {
   await connection();
   return <main className="legal-shell" id="main-content">
     <nav className="legal-nav" aria-label="Main navigation"><SkycarHome/><Link href="/guarantee">Guarantee</Link></nav>
-    <h1>How you’re protected</h1>
-    <PaymentProtection warranty={false} autoFinish={autoFinishOn(process.env)} agreedRefunds={agreedRefundsOn(process.env)}/>
+    <h1>How your money is protected</h1>
+    <PaymentProtection heading={false} warranty={false} autoFinish={autoFinishOn(process.env)} agreedRefunds={agreedRefundsOn(process.env)}/>
     <p><Link href="/care/start">Book a service</Link></p>
   </main>;
 }

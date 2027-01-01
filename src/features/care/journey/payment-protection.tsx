@@ -5,9 +5,9 @@ import { AftercareNote } from './aftercare';
 /** One line for the steps before paying. */
 export const MoneySafe = () => <p className="care-help"><strong>Your money is safe.</strong> Skycar holds your payment, and your technician is only paid after the job is done.</p>;
 
-export function PaymentProtection({ warranty, autoFinish, agreedRefunds }: { warranty: boolean; autoFinish: boolean; agreedRefunds: boolean }) {
+export function PaymentProtection({ warranty, autoFinish, agreedRefunds, heading = true }: { heading?: boolean; warranty: boolean; autoFinish: boolean; agreedRefunds: boolean }) {
   return <div className="journey-protection">
-    <h3>How your money is protected</h3>
+    {heading && <h3>How your money is protected</h3>}
     <p>You pay before the work starts. This is how we look after your money:</p>
     <ul>
       <li><strong>Skycar holds your payment.</strong> Your technician isn’t paid until the job is done. {autoFinish

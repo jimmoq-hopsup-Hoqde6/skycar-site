@@ -160,7 +160,7 @@ try {
   // The same promises can be read before booking, from the first page.
   await page.addInitScript(() => sessionStorage.setItem('skycar-opening', '1'));
   await page.goto(new URL('/', journey).href); await page.getByRole('link', { name: 'How your money is protected' }).click(); await page.waitForURL('**/protection');
-  await page.getByRole('heading', { name: 'How you’re protected' }).waitFor(); await page.getByText('Skycar holds your payment.').waitFor(); await fits();
+  await page.getByRole('heading', { name: 'How your money is protected', level: 1 }).waitFor(); await page.getByText('Skycar holds your payment.').waitFor(); await fits();
   if (process.env.EVIDENCE_DIR) await page.screenshot({ path: `${process.env.EVIDENCE_DIR}/protection.png`, fullPage: true });
 
   assert.deepEqual(errors, []);
