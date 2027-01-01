@@ -39,6 +39,9 @@ const errors: Record<string,[number,string]> = {
  OUT_OF_AREA:[422,'Skycar does not cover that postcode yet. Your service details were not changed.'],
  COVERAGE_UNAVAILABLE:[503,"We can't check your service area right now. Your service details were not changed. Please try again in a moment."],
  DETAILS_REQUIRED:[409,'A contact name, phone and service postcode are needed first. Save the service details, then try again.'],
+ // docs/REPAIR_PHOTOS.md
+ REPAIR_PHOTOS_INVALID:[400,'Choose what was repaired, one before and one after photo, and tick the check.'],
+ REPAIR_PHOTOS_CHANGED:[409,'The customer took back their yes, or this repair was already decided. The list below is up to date.'],
  PAYLOAD_TOO_LARGE:[413,'Choose up to three smaller photos.'],
  RATE_LIMITED:[429,'Too many photo uploads. Wait a little, then retry the same photos.'],
  VOUCHER_NOT_FOUND:[404,'We don’t recognise that code. Check it and try again.'],

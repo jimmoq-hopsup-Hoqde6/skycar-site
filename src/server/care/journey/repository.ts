@@ -13,6 +13,7 @@ import {referralsOn} from '@/server/referrals/settings.mjs';
 import {bookingForecast} from '@/domain/weather/forecast';
 import {pageForecast} from '@/server/weather/run';
 import {cleaningPricesOn,cleaningSummary,refreshCleaning} from '@/server/care/cleaning';
+import {repairGalleries,repairPhotosOn} from '@/server/care/repair-photos';
 import {technicianDistances} from '@/server/technician/travel-repository';
 import {bookingInvoices,invoicesOn} from '@/server/care/invoices';
 import {careJobPrice} from '@/domain/care/pricing.mjs';
@@ -170,6 +171,9 @@ export async function journeySnapshot(access:JourneyAccess) {
   else if(rating.data?.submitted===true)technicianReview='submitted';
   else if(rating.data?.eligible===true)technicianReview='available';
  }
+ // May the repair be shown on the technician's profile (D-049)? An extra: left out if it can't be read.
+ const shareState=repairPhotosOn()&&j?.state==='completed'&&!access.admin?(await access.db.rpc('care_repair_share_state',{p_journey:access.id})).data:null;
+ const repairShare=shareState&&(!access.privilegedReviewer||shareState.status!=='private')?shareState:null;
  // When the guarantee and the warranty end (D-017). An extra: without an answer the page leaves them out.
  const aftercare=j?.state==='completed'&&!access.admin?await aftercareDates(access.db,access.id):null;
  const finishBy=j?.completion_review_state==='awaiting_review'&&paymentSummary(results[3].data).status==='held'?await finishDeadline(access.db,access.id):null;
@@ -181,6 +185,7 @@ export async function journeySnapshot(access:JourneyAccess) {
   const result=await access.db.rpc('care_technician_profiles',{p_experts:[...new Set(visibleQuotes.map(q=>q.expert_id))]});
   if(!result.error&&result.data&&typeof result.data==='object')profiles=result.data;
  }
+ const repairs=j?.state==='quotes_ready'?await repairGalleries(access.db,visibleQuotes.map(q=>q.expert_id),1):{};
  // Who is coming (D-032). The database only answers for a confirmed and paid booking: never while quotes are compared.
  const card=j&&BOOKED.includes(j.state)?await bookedTechnicianCard(access.db,access.id):null;
  const idCard=card&&{id:card.expert_id,photo:card.photo,business_name:card.business_name,name:card.name,contractor:card.contractor,abn:card.abn,insurer:card.insurer,insured_until:card.insured_until,insured:card.insured,verified:card.verified,profile:(await access.db.rpc('care_technician_profiles',{p_experts:[card.expert_id]})).data?.[card.expert_id]};
@@ -220,9 +225,9 @@ export async function journeySnapshot(access:JourneyAccess) {
  const photos=await photoManifest(access);const completion=access.admin||j?.state==='completed'?await photoManifest(access,'completion'):[];
  const arrival=access.admin||['in_progress','completed'].includes(j?.state??'')?await photoManifest(access,'arrival'):[];
  return {id:access.id,kind:access.kind,request:access.source,state:j?.state||'review',details,revision:j?.revision||0,
-  ...(technicianReview?{technician_review:technicianReview}:{}),...(askedFirst?{asked_first:askedFirst}:{}),...(wait?{wait}:{}),
+  ...(technicianReview?{technician_review:technicianReview}:{}),...(repairShare?{repair_share:repairShare}:{}),...(askedFirst?{asked_first:askedFirst}:{}),...(wait?{wait}:{}),
   ...(cleaning?{cleaning:{choice:cleaning.choice,booked:cleaning.booked,held_until:cleaning.held_until}}:{}),
-  quotes:visibleQuotes.map(q=>({...q,...(cleaning?.listed.includes(q.id)?{from_price_list:true}:{}),...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),...nearby(q.expert_id),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(farAbove(q)?{far_above_estimate:true}:{}),...(weather===undefined||!q.starts_at?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
+  quotes:visibleQuotes.map(q=>({...q,...(cleaning?.listed.includes(q.id)?{from_price_list:true}:{}),...(profiles[q.expert_id]?{technician:profiles[q.expert_id]}:{}),...(repairs[q.expert_id]?{repairs:repairs[q.expert_id]}:{}),...nearby(q.expert_id),member:members.has(q.expert_id),...(reasons.has(q.id)?{price_reason:reasons.get(q.id)}:{}),...(farAbove(q)?{far_above_estimate:true}:{}),...(weather===undefined||!q.starts_at?{}:{weather:bookingForecast(weather,q.starts_at,q.ends_at)})})),
   selected_quote_id:j?.selected_quote_id||null,appointment:j?.starts_at ? {starts_at:j.starts_at,ends_at:j.ends_at}:null,
   ...(weather!==undefined&&j?.starts_at?{weather:bookingForecast(weather,j.starts_at,j.ends_at)}:{}),
   events:results[2].data||[],photos:photos.map(v=>v.slot),arrival_photos:arrival.map(v=>v.slot),completion_photos:completion.map(v=>v.slot),

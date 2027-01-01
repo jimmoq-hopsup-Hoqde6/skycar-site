@@ -19,6 +19,7 @@ import {TechnicianTrip} from './technician-trip';
 import {BookingWait,QuotesAnswered,QuoteWait} from './quote-wait';
 import {Aftercare,AftercareNote} from './aftercare';
 import {RateTechnician} from './technician-review';
+import {PastRepairs,ShareRepair} from './past-repairs';
 import {AskedFirstPanel} from '../saved-technicians';
 import {MobileService} from '@/features/care/mobile-service';
 import {BookCleaning,ChooseCleaning} from './cleaning';
@@ -190,6 +191,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
     <h3 className="journey-booking-title">{data.request.description}</h3>
     <p className="journey-booking-meta">{data.request.vehicle}{data.details.suburb?<><br/><span className="journey-booking-place">At your address in {data.details.suburb}</span></>:null}</p>
     <div className="journey-booking-scope">{!!data.photos.length&&<PrivateJourneyPhoto key={`${account}:quote:${q.id}:${data.photos[0]}:${photoRevision}`} id={id} slot={data.photos[0]} account={account}/>}<div><h4>What’s included</h4><p>{q.scope_summary}</p></div></div>
+    {q.repairs&&q.expert_id&&<PastRepairs gallery={q.repairs} name={shortName(q.expert_name)} profile={'/care/technicians/'+q.expert_id+'/reviews#past-repairs'}/>}
     {q.price_reason&&<div className="journey-booking-change"><h4>{q.far_above_estimate?'Well above the AI estimate':'Why the price differs from the AI estimate'}</h4>{q.far_above_estimate&&<p>This price is a lot higher than Skycar’s estimate for the damage you selected. The technician’s reason:</p>}<p>{q.price_reason}</p></div>}
     <dl><dt>{q.from_price_list?'Next free time':q.starts_at?'Proposed time':'Day and time'}</dt><dd>{q.starts_at&&q.ends_at?<>{dateRange(q.starts_at,q.ends_at)}<QuoteWeather forecast={q.weather}/></>:'You agree on it together after you book'}</dd><dt>{q.from_price_list?'Price held until':'Quote valid until'}</dt><dd>{date(q.expires_at)}</dd></dl>
     {q.expert_id&&account&&!data.staff_view&&<Messages role="customer" id={id} account={account} name={q.expert_name} revision={photoRevision} expert={q.expert_id} quoteId={q.id} onQuoteChanged={load}/>}
@@ -230,6 +232,7 @@ export function CustomerJourney({id,warranty=false,autoFinish=false,agreedRefund
    {deciding&&jobPhotos}
    {!!data.invoices?.length&&account&&<BookingInvoices id={id} account={account} invoices={data.invoices} guest={data.kind==='guest'} focus={justConfirmed} onSaved={load}/>}
    {rate&&<RateTechnician id={id} focus={justConfirmed&&!data.invoices?.length}/>}
+   {data.repair_share&&account&&!data.staff_view&&<ShareRepair key={`${account}:share`} id={id} account={account} share={data.repair_share}/>}
    {data.asked_first&&account&&['review','quotes_ready'].includes(data.state)&&<AskedFirstPanel id={id} account={account} asked={data.asked_first} quoted={availableQuotes.length>0} onChanged={load}/>}
    {data.cleaning&&account&&!data.staff_view&&['review','quotes_ready'].includes(data.state)&&<ChooseCleaning id={id} account={account} cleaning={data.cleaning} onChanged={load}/>}
    {data.state==='quotes_ready'&&<section id="quotes" className="journey-section"><div className="journey-section-title"><div><p className="eyebrow">YOUR OPTIONS</p><h2>{availableQuotes.length===1?'Book your technician':'Choose your technician'}</h2><QuotesAnswered data={data} quotes={availableQuotes.length}/></div></div>{!availableQuotes.length?<p role="status">There are no quotes to choose from right now. Refresh to check again.</p>:quoteGroups.members.length?<>

@@ -717,3 +717,13 @@ Status: The rule in bold is Marcel's wish. The details are defaults Marcel can c
 - A booking from another phone is asked about first ("Is this yours?"), because an email can be mistyped.
 - Saved car details that nobody claims are deleted after a year.
 - See `docs/GUEST_GARAGE.md`.
+
+## D-049 — Past repairs on a technician's profile
+Date: 2027-01-01
+Status: The rule in bold is Marcel's decision. The details are defaults Marcel can change. Off until `FEATURE_REPAIR_PHOTOS=true`.
+
+- **Customers see a technician's rating and photos of their past repairs before they book.**
+- A repair is shown only if its customer said yes after the job. They can take it back at any time.
+- Skycar staff cover number plates, people and house numbers on a copy, and check it, before it is public.
+- It goes by itself when the job is refunded or a problem is open. Cleaning photos are never used.
+- See `docs/REPAIR_PHOTOS.md`.
