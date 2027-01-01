@@ -49,6 +49,8 @@ try {
   await fits(); await shot('2-sent');
 
   await next({ wait: wait({ emails: false }) });
+  // This line only shows while email is off, so it is there once the update has arrived.
+  await box.getByText('Your request is saved.').waitFor();
   await box.getByText('To find it again, open Skycar on this phone.').waitFor();
   assert.equal(await box.getByText('We’ll email you').count(), 0, 'no promise of an email while email is off');
 
