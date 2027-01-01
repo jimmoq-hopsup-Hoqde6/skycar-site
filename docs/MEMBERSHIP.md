@@ -23,6 +23,9 @@ Membership has nothing to do with the order customers see quotes in: see [JOB_DI
 - Results count jobs sent, quoted and won, and what won jobs are worth at their own price before GST. A job is won once the
   booking is confirmed. Cancelled and refunded jobs don't count.
 
+- Both pages say that every payment for a Skycar job goes through Skycar, and what happens otherwise (D-058). Nothing in the app
+  detects, pauses or blocks by itself: staff decide.
+
 Staff see everyone's trial at `/operations/technicians`.
 
 ## Before switching it on
@@ -30,7 +33,7 @@ Staff see everyone's trial at `/operations/technicians`.
 - the owner's approval to take these payments, and whether $99 includes GST
 - a way to pay each month, what happens when a payment fails, and the fee in the dashboard figures ([DASHBOARD.md](DASHBOARD.md))
 - an email before the trial ends (today the warning is only in the app)
-- the rule in the technician contract, checked by the lawyer
+- the membership rule and the payment rule in the technician contract, checked by the lawyer ([CONTRACTORS.md](CONTRACTORS.md))
 
 Then run `update public.care_membership_rule set required_from = now();`. Set it to `null` to switch it off again.
 
