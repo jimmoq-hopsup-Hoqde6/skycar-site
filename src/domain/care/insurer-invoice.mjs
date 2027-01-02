@@ -64,7 +64,7 @@ export const insurerFileName = number => `Skycar-itemised-repair-invoice-${numbe
 export function insurerInvoiceView({ invoice, claim_number, registration, split, split_at, split_version, repairer, damage }) {
   const original = invoiceView(invoice), { lines, gst } = invoice.document, title = invoiceTitle('invoice', gst);
   const typed = [...(registration ? ['number plate'] : []), ...(claim_number ? ['claim number'] : [])];
-  const rows = !split ? original.lines.map(line => ({ work: line.description.replace(/^Repair: Repair: /, 'Repair: '), amounts: [line.amount] })) : lines.flatMap(line => {
+  const rows = !split ? original.lines.map(line => ({ work: line.description, amounts: [line.amount] })) : lines.flatMap(line => {
     const items = split.filter(item => item.source === line.source);
     const shares = shareCents(line.amount_cents, items.flatMap(item => SPLIT_PARTS.map(([key]) => item[key])));
     return items.map((item, index) => {
