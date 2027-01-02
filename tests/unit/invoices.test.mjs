@@ -28,6 +28,13 @@ test('a tax invoice holds everything the ATO asks for', () => {
     '$759.00', '-$20.00', '$1,065.50', 'GST included in the total', '$96.86', 'Paid with gift voucher', '$100.00', '$965.50']) assert.ok(text.includes(part), part);
 });
 
+test('a description that already starts with its label keeps it once', () => {
+  const described = (source, description) => invoiceView({ ...plain, document: { ...plain.document, lines: [{ ...document.lines[0], source, description }, document.lines[1]] } }).lines[0].description;
+  assert.equal(described('booking', 'Repair: Right rear door.'), 'Repair: Right rear door.');
+  assert.equal(described('booking', 'Repair the right rear door.'), 'Repair: Repair the right rear door.');
+  assert.equal(described('extra', 'Repair: Right rear door.'), 'Extra work: Repair: Right rear door.');
+});
+
 test('without GST registration it never mentions GST or tax', () => {
   for (const row of [plain, { ...adjustment, document: { ...adjustment.document, gst: false, gst_cents: null } }]) {
     assert.doesNotMatch(JSON.stringify(invoiceView(row)), /gst|tax/i);

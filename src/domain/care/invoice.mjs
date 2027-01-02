@@ -21,6 +21,12 @@ export const invoiceDate = value => new Intl.DateTimeFormat('en-AU', { day: 'num
 const wholeCents = value => Number.isSafeInteger(value) && value >= 0;
 const validDate = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
 
+// Quotes built from the estimate already start with "Repair: ", so the label isn't added twice.
+const lineText = (label, description) => {
+  const text = description.replace(/\s+/g, ' ').trim();
+  return text.startsWith(`${label}: `) ? text : `${label}: ${text}`;
+};
+
 /** The parts of a saved invoice that get printed. Throws rather than print a wrong or incomplete document. */
 export function invoiceView({ number, kind, issued_at, journey_id, document: d }) {
   const lines = d?.lines, adjustment = kind === 'adjustment';
@@ -45,7 +51,7 @@ export function invoiceView({ number, kind, issued_at, journey_id, document: d }
     ],
     reason: adjustment ? 'This work was refunded, so its price on the original invoice is reduced to zero.' : null,
     amountHeading: `${adjustment ? 'Refunded' : 'Price'}${d.gst ? ' (including GST)' : ''}`,
-    lines: lines.map(line => ({ description: `${line.source === 'booking' ? work : 'Extra work'}: ${line.description.replace(/\s+/g, ' ').trim()}`, quantity: '1', amount: money(line.amount_cents) })),
+    lines: lines.map(line => ({ description: lineText(line.source === 'booking' ? work : 'Extra work', line.description), quantity: '1', amount: money(line.amount_cents) })),
     totals: [
       ...(d.discount_cents ? [['Referral discount', `-${money(d.discount_cents)}`]] : []),
       [adjustment ? 'Total reduction' : 'Total', money(d.total_cents), true],
